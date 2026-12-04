@@ -5,8 +5,7 @@
 // Two parts (the owner's wish):
 //   - the city itself at 1:1 from the map: Grant Park and Summerhill in the south to Buckhead in the
 //     north, Georgia Tech and the Westside rail yards in the west to Inman Park and Virginia-Highland
-//     and Candler Park
-//     in the east (about 7.6 km x 13.3 km, 101 square km: the foundation's rule asks for at least 100)
+//     in the east (about 6.8 km x 13.3 km, 90 square km: the smallest box that holds every neighbourhood the owner named)
 //   - the counties to the north (Cobb, Cherokee with Woodstock, Gwinnett): far too large and too far
 //     away for 1:1, so they are the city's outer belt on its north side, brought near: generated
 //     land carrying the real names (`belt.n.parts`), not surveyed maps
@@ -17,7 +16,7 @@ export default {
     state: 'Georgia',
     ready: true,
     blurb: 'Downtown, Midtown and Buckhead along Peachtree Street under the trees; Cobb, Cherokee and Gwinnett to the north.',
-    area: { w: -84.418, e: -84.336, s: 33.730, n: 33.850 },
+    area: { w: -84.418, e: -84.345, s: 33.730, n: 33.850 },
     // every expressway of the map is kept (the Downtown Connector, I-20, the Buford Highway spur, GA 400)
     freeways: true,
     // real ground heights: the lowest ground of the area (Peachtree Creek) is the game's ground level,
@@ -43,7 +42,6 @@ export default {
         { name: 'Old Fourth Ward', lat: 33.7640, lon: -84.3690, kind: 'midtown', color: '#c86f9c', landmark: 'Ponce City Market', more: [[33.7725, -84.3680]] },
         { name: 'Inman Park', lat: 33.7575, lon: -84.3545, kind: 'villas', color: '#8fc0a0', landmark: 'the painted Victorians' },
         { name: 'Little Five Points', lat: 33.7645, lon: -84.3495, kind: 'old', color: '#c0855f', landmark: 'the record shops and bars', rise: 'low' },
-        { name: 'Candler Park', lat: 33.7655, lon: -84.3400, kind: 'villas', color: '#90bc84', landmark: 'the park and the golf links', more: [[33.7560, -84.3400]] },
         { name: 'Poncey-Highland', lat: 33.7725, lon: -84.3530, kind: 'old', color: '#b88f6f', landmark: 'the neon on Ponce', rise: 'low' },
         { name: 'Virginia-Highland', lat: 33.7830, lon: -84.3540, kind: 'villas', color: '#98b078', landmark: 'the bungalows and patios', more: [[33.7900, -84.3530]] },
         // Midtown and the Westside
@@ -107,7 +105,7 @@ export default {
         groundColors: { industry: [152, 98, 68], foundry: [148, 104, 78], blocks: [126, 132, 96], old: [140, 122, 104], woods: [76, 108, 58], forest: [68, 98, 54], civic: [98, 148, 70], villas: [100, 146, 70] },
         grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
     // hot humid summers, heavy thunderstorms, a tornado now and then; no hurricanes; ice or snow rare
-    weather: { climate: 'humid', tmeanYear: 17, tswing: 10, snow: false, snowRare: true, hurricanes: false, tornadoes: true, storms: 1.4, humidity: 0.75 },
+    weather: { climate: 'humid', rain: 0.64, tmeanYear: 17, tswing: 10, hurricanes: false, tornado: true, flood: true, wildfire: false, snow: false },
     // colours: street-name signs, taxis (white or yellow), police cars (white with blue and red)
     colors: { sign: '#0a6a3a', taxi: '#f4f4f0', taxis: ['#f4f4f0', '#f7c400'], police: ['#ffffff', '#1f4fa8', '#c8202a'] },
     // flights: the airport lies about 12 km south of the area, off the map; a flight point by rule stands
@@ -137,7 +135,7 @@ export default {
         { id: 'atl_marietta', name: 'Marietta Square', build: 'mariettaSquare', district: 'Marietta', lat: 33.868, lon: -84.404 },
         { id: 'atl_ballpark', name: 'The Ballpark at Cumberland', build: 'ballpark', district: 'Cumberland', lat: 33.856, lon: -84.408 },
         { id: 'atl_woodstock', name: 'Woodstock Depot', build: 'woodstock', district: 'Woodstock', lat: 33.874, lon: -84.384 },
-        { id: 'atl_allatoona', name: 'Lake Allatoona', build: 'allatoona', district: 'Lake Allatoona', lat: 33.88035, lon: -84.37495, flat: 165, flatEdge: 70, dig: 2 },
+        { id: 'atl_allatoona', name: 'Lake Allatoona', build: 'allatoona', district: 'Lake Allatoona', lat: 33.88035, lon: -84.37362, flat: 165, flatEdge: 70, dig: 2 },
         { id: 'atl_gwinnett', name: 'Gwinnett Place', build: 'gwinnett', district: 'Duluth', lat: 33.866, lon: -84.357 },
     ],
     // THE PEOPLE OF THE STREET. Who walks where (the share of each kind of person in each class of place), what they
@@ -247,12 +245,10 @@ export default {
             id: 'atl_dee', name: 'Delphine Whitlow', short: 'Dee',
             story: 'Drove picture cars for the film sets south of town, the chase scenes the stars took the credit for, until a stunt went wrong on a closed stretch of the Connector and the studio needed someone to blame.',
             face: 'A woman of thirty-one, deep brown skin, long braids tied back under a headset band, a small gap in a quick grin; wiry, restless hands.',
-            // (how she is drawn: skin, age, build, hair, face and clothes of her own; game/humanroster.js)
-            person: { height: 0.96, skin: 6, tone: [0.92, 0.84, 0.78], freckles: 0, hairStyle: 'braids', hairColor: 0x0c0a09, browColor: 0x0c0a09, top: 0xd8442c, bottom: 0x23262c, shoeColor: 0xe8e8e8, hat: null, glasses: false, props: [],
-                body: { sex: 0, age: 0.13, muscle: 0.5, weight: 0.36, race: [0.05, 0, 0.95], cup: 0.45 },
-                face: { 'head-oval': 0.4, 'cheek-bones': 0.6, 'chin-width': -0.1, 'nose-scale-horiz': 0.35, 'nose-flaring': 0.3, 'eye-scale': 0.1, 'mouth-scale-horiz': 0.25, 'mouth-lowerlip-volume': 0.5, 'mouth-upperlip-volume': 0.4, 'forehead-scale-vert': -0.1 } },
-            // (what she has on when a game begins: items of game/styledata.js)
-            wear: { top: 'tee_red', legs: 'jeans_black', shoes: 'trainers_white' },
+            // (the person she is: game/citycast.js makes the place's figure over; her starting clothes are items of game/styledata.js)
+            person: { height: 0.96, tone: [0.52, 0.39, 0.3], hairStyle: 'braids', hairColor: 0x0c0a09, browColor: 0x0c0a09, beard: 'none', stubble: 0,
+                body: { age: 0.13, muscle: 0.5, weight: 0.36, race: [0.05, 0, 0.95] },
+                wear: { top: 'tee_red', legs: 'jeans_black', shoes: 'trainers_white' } },
             look: { skin: 0x7a4a30, shirt: 0xd8442c, pants: 0x23262c, hair: 0x120c08, height: 1.0, width: 0.95, build: 0.95, belly: 1, female: true, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0xe8e8e8 },
             own: { name: 'Red crew tee, black jeans and white trainers' },
             skills: { driving: 0.9, shooting: 0.35, stealth: 0.4, strength: 0.3 },
@@ -263,10 +259,9 @@ export default {
             id: 'atl_otis', name: 'Otis Greer', short: 'Otis',
             story: 'Twenty-two years throwing bags on the ramp at the world\'s busiest airport, on nights, in every thunderstorm; the contract changed hands and his badge stopped opening the gate.',
             face: 'A big man of fifty-two, dark skin, shaved head, a grey beard kept short, reading glasses pushed up on his forehead; barrel chest, forearms like fence posts.',
-            person: { height: 1.07, skin: 7, tone: [0.8, 0.78, 0.76], scar: false, hairStyle: 'bald', hairColor: 0x8a8a88, browColor: 0x5a5a58, beard: 'shortbeard', stubble: 0.8, top: 0xe07818, bottom: 0x2c3440, shoeColor: 0x3a2a1a, hat: null, glasses: false, props: [],
-                body: { sex: 1, age: 0.36, muscle: 0.8, weight: 0.8, race: [0, 0.02, 0.98] },
-                face: { 'head-round': 0.5, 'head-fat': 0.45, 'nose-scale-horiz': 0.5, 'nose-flaring': 0.35, 'chin-width': 0.4, 'eye-bag': 0.4, 'eye-scale': -0.1, 'mouth-lowerlip-volume': 0.4, 'neck-scale-horiz': 0.6, 'cheek-volume': 0.3 } },
-            wear: { top: 'hivis_jacket', legs: 'work_black', shoes: 'boots_brown' },
+            person: { height: 1.07, tone: [0.8, 0.78, 0.76], hairStyle: 'bald', hairColor: 0x8a8a88, browColor: 0x5a5a58, beard: 'shortbeard', stubble: 0.8, voice: 0.94,
+                body: { age: 0.36, muscle: 0.8, weight: 0.8, race: [0, 0.02, 0.98] },
+                wear: { top: 'hivis_jacket', legs: 'work_black', shoes: 'boots_brown' } },
             look: { skin: 0x4a3020, shirt: 0xe07818, pants: 0x2c3440, hair: 0x8a8a8a, height: 1.07, width: 1.16, build: 1.34, belly: 1.2, female: false, hairStyle: 0, sleeves: 0, shorts: false, shoes: 0x3a2a1a },
             own: { name: 'Hi-vis ramp jacket, black work trousers and brown boots' },
             skills: { driving: 0.45, shooting: 0.3, stealth: 0.2, strength: 0.95 },
@@ -277,10 +272,9 @@ export default {
             id: 'atl_june', name: 'June Ashby', short: 'June',
             story: 'Grew up shooting pecans off fence rails in south Georgia, did two tours as an Army marksman, and came home to run a smoked-peach barbecue truck on the BeltLine; the permit office keeps finding new fees.',
             face: 'A woman of thirty-eight, sun-freckled fair skin, copper hair in a short ponytail under a faded cap, pale level eyes; compact and unhurried.',
-            person: { height: 0.95, skin: 0, tone: [1.0, 0.92, 0.86], freckles: 0.7, hairStyle: 'ponytail', hairColor: 0xa8501c, browColor: 0x8a4a20, top: 0x3f6a4a, bottom: 0x6a5a40, shoeColor: 0x4a3a2a, hat: 'cap', glasses: false, props: [{ kind: 'cap', c: [0x2a3a2a, 0x2a3a2a, 0x1c2a1c] }],
-                body: { sex: 0, age: 0.2, muscle: 0.6, weight: 0.46, race: [0.92, 0, 0.08], cup: 0.45 },
-                face: { 'head-square': 0.3, 'cheek-bones': 0.3, 'chin-width': 0.2, 'chin-prominent': 0.25, 'nose-point': 0.2, 'nose-scale-horiz': -0.15, 'eye-scale': -0.1, 'eyebrows-angle': -0.1, 'mouth-scale-horiz': -0.1, 'forehead-scale-vert': 0.1 } },
-            wear: { top: 'field_olive', legs: 'work_tan', shoes: 'hikers_brown', hat: 'cap_olive' },
+            person: { height: 0.95, tone: [1.0, 0.92, 0.86], hairStyle: 'ponytail', hairColor: 0xa8501c, browColor: 0x8a4a20, beard: 'none', stubble: 0, voice: 0.96,
+                body: { age: 0.2, muscle: 0.6, weight: 0.46, race: [0.92, 0, 0.08] },
+                wear: { top: 'field_olive', legs: 'work_tan', shoes: 'hikers_brown', hat: 'cap_olive' } },
             look: { skin: 0xe6b894, shirt: 0x3f6a4a, pants: 0x6a5a40, hair: 0xa8501c, hat: 0x2a3a2a, height: 0.97, width: 0.98, build: 1.02, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x4a3a2a },
             own: { name: 'Olive field shirt, tan work trousers, hiking boots and an olive cap' },
             skills: { driving: 0.5, shooting: 0.95, stealth: 0.5, strength: 0.35 },
@@ -291,10 +285,9 @@ export default {
             id: 'atl_zay', name: 'Xavier Tolliver', short: 'Zay',
             story: 'Makes beats in a Westside studio behind a tyre shop and wires the sound for half the clubs in Buckhead; he knows which doors have a sensor, which cameras are props, and when the bass covers a drill.',
             face: 'A slim man of twenty-four, light brown skin, short twists with a fade, round wire glasses, headphones round his neck; soft-spoken, always listening.',
-            person: { height: 0.98, skin: 5, tone: [0.84, 0.7, 0.54], freckles: 0, hairStyle: 'curls', hairColor: 0x14100c, browColor: 0x14100c, beard: 'none', stubble: 0.12, top: 0x2a2a34, bottom: 0x9a8a70, shoeColor: 0xd03838, hat: null, glasses: true, props: [{ kind: 'glasses', c: [0x101010, 0x3a2412, 0x0a0a0c] }],
-                body: { sex: 1, age: 0.02, muscle: 0.36, weight: 0.3, race: [0.25, 0, 0.75] },
-                face: { 'head-oval': 0.5, 'cheek-bones': 0.2, 'chin-width': -0.3, 'nose-scale-horiz': 0.2, 'nose-point': 0.1, 'eye-scale': 0.15, 'eyebrows-angle': 0.15, 'mouth-lowerlip-volume': 0.35, 'neck-scale-horiz': -0.3, 'forehead-scale-vert': 0.15 } },
-            wear: { top: 'jumper_charcoal', legs: 'chinos_stone', shoes: 'canvas_red', glasses: 'specs_gold' },
+            person: { height: 0.98, tone: [0.72, 0.56, 0.42], hairStyle: 'curls', hairColor: 0x14100c, browColor: 0x14100c, beard: 'none', stubble: 0.12, voice: 1.06,
+                body: { age: 0.02, muscle: 0.36, weight: 0.3, race: [0.25, 0, 0.75] },
+                wear: { top: 'jumper_charcoal', legs: 'chinos_stone', shoes: 'canvas_red', glasses: 'specs_gold' } },
             look: { skin: 0xa87850, shirt: 0x2a2a34, pants: 0x9a8a70, hair: 0x14100c, height: 0.98, width: 0.9, build: 0.86, belly: 0.95, female: false, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0xd03838 },
             own: { name: 'Charcoal jumper, stone chinos, red canvas shoes and gold wire glasses' },
             skills: { driving: 0.5, shooting: 0.3, stealth: 0.95, strength: 0.3 },

@@ -41,7 +41,7 @@ try {
         const ok = await page.evaluate(([at2, off2, up2, bearing2, lookY2, hour2]) => {
             const g = window.__NH, w = g.world;
             let t;
-            if (typeof at2 === 'string') { t = w.content.landmarks[at2]; if (!t) return `no landmark ${at2}`; }
+            if (typeof at2 === 'string') { t = (w.content.cityLandmarks && w.content.cityLandmarks[at2]) || w.content.landmarks[at2]; if (!t) return `no landmark ${at2}`; }
             else { const A = w.plan.miami, K = A.data; t = { x: A.x0 + (at2[1] - K.lon0) * K.kx, z: A.z0 + (K.lat0 - at2[0]) * K.kz }; if (!(K.kx > 0)) return 'no region scale'; }
             const b = bearing2 * Math.PI / 180, cx = t.x + Math.sin(b) * off2, cz = t.z - Math.cos(b) * off2;
             const gy = w.groundAt(t.x, t.z), cy = Math.max(w.groundAt(cx, cz) + 2, gy + up2), ty = gy + lookY2, dh = Math.hypot(t.x - cx, t.z - cz);
