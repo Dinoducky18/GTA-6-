@@ -188,7 +188,7 @@ export class MiamiRegion {
         if (dx === 0 && dz === 0) return -1;
         return dx >= dz ? (x < this.x0 ? 3 : 1) : (z < this.z0 ? 0 : 2);
     }
-    applyCity(plan, WORLD, HM_NX, HM_NZ, D, beltIds, seed) {
+    applyCity(plan, WORLD, HM_NX, HM_NZ, D, beltIds, seed, beltParts) {
         const hm = plan.hm, cell = WORLD.cell;
         const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
         const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
@@ -200,6 +200,12 @@ export class MiamiRegion {
             return o;
         };
         const o = [0, 0, 0];
+        // (a city whose belt's sides have depths of their own, or `roll`: how far it is to where the belt ends on the
+        // nearest side stands for "how far out" in the rim; the land rolls more. Every other city: as it was)
+        const sideDepth = ['n', 'e', 's', 'w'].map((k) => (B[k] && B[k].depth) || depth);
+        const shaped = sideDepth.some((v) => v !== depth), ROLL = B.roll || 1;
+        const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
+            : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
         // the height of the belt at a point outside the rectangle
         const beltH = this.beltHeight = (x, z) => {
             edge(x, z, o);
@@ -207,11 +213,13 @@ export class MiamiRegion {
             const h0 = this.heightAt(o[0], o[1]);
             if (s < 0) return h0;                               // the water goes on
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
-            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d);
+            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d) * ROLL;
             const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
-            const rim = RIM * sstep(depth * 0.78, depth + 60, d) * (0.45 + 0.55 * rr * rr);
+            const rim = RIM * rimAt(x, z, d) * (0.45 + 0.55 * rr * rr);
             return h0 + (roll + rim) * land;
         };
+        // (a side with several districts: the nearest of their seeds)
+        const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
         for (let j = 0; j < HM_NZ; j++) {
             const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
             for (let i = 0; i < HM_NX; i++) {
@@ -233,7 +241,7 @@ export class MiamiRegion {
                     edge(x, z, o);
                     const s = this.sdf(o[0] - X0, o[1] - Z0), side = this.beltSide(x, z);
                     plan.smap[k] = s;
-                    plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : beltIds[side];
+                    plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : partAt(side, x, z);
                     // (a side with no belt district: the map's own district carried out a little, then nothing)
                     if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
                 }

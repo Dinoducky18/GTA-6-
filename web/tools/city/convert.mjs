@@ -128,6 +128,8 @@ const polys = [];
 }
 const landClass = (t) => {
     if (t.building) return -1;
+    // (a city on high ground may leave its ponds and reservoirs uncut, `inlandWater: false` in its module: at the sea's level they would be pits)
+    if (CITYDEF.inlandWater === false && (t.natural === 'water' || t.waterway === 'riverbank' || t.landuse === 'reservoir' || t.landuse === 'basin' || t.waterway === 'canal')) return LC.PARK;
     if (t.natural === 'water' && t.water !== 'wastewater' || t.waterway === 'riverbank' || t.waterway === 'canal' && t.area === 'yes' || t.landuse === 'reservoir' || t.landuse === 'basin' || t.leisure === 'swimming_pool' && false) return LC.WATER;
     if (t.natural === 'beach' || t.natural === 'sand') return LC.BEACH;
     if (t.leisure === 'golf_course') return LC.GOLF;
@@ -793,6 +795,9 @@ section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t)
         let g = new Float32Array(HW * HH);
         for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) g[j * HW + i] = Math.max(0, elev(AREA.n - j * HC / KZ, AREA.w + i * HC / KX));
         for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(g.length); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) { let s2 = 0, n2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= HW || y >= HH) continue; s2 += g[y * HW + x]; n2++; } o[j * HW + i] = s2 / n2; } g = o; }
+        // (a city far above the sea, `heights: { base: 'min' }` or a number of metres in its module: the heights are taken
+        // above that base, so the area's lowest ground is the game's ground level)
+        { const hb = CITYDEF.heights && CITYDEF.heights.base; if (hb !== undefined) { let lo = Infinity; for (const v of g) lo = Math.min(lo, v); const base = hb === 'min' ? lo : +hb || 0; for (let k = 0; k < g.length; k++) g[k] = Math.max(0, g[k] - base); log(`heights: base ${base.toFixed(0)} m above the sea taken off`); } }
         let top = 0; for (const v of g) top = Math.max(top, v);
         if (top >= 6) {
             section('HGHT', (b) => { b.u16(HW); b.u16(HH); b.u16(HC); let prev = 0; for (let k = 0; k < g.length; k++) { const v = Math.round(g[k] * 10), d = v - prev; prev = v; b.vu(d < 0 ? -d * 2 - 1 : d * 2); } });
