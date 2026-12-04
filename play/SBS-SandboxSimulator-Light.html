@@ -24565,6 +24565,8 @@ function populate(plan, seed, opts = {}) {
         }
         return out;
     };
+    // (city landmarks that stand on or over a road on purpose: see the landmark hooks below)
+    const ON_ROAD = /bridge|stack|river|boulevard|connector|beltline|welcome|stripsigns|desert|lake|pond|reservoir|fountain|canal|allatoona|woodstock|marietta|gwinnett|ballpark|liberty|park/i;
     const G = {
         plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, kit, kitFace, lastPlain, KP, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
@@ -24581,7 +24583,24 @@ function populate(plan, seed, opts = {}) {
     // the builder of that name in world/cities/<id>/index.js; a builder that fails is left out and said so
     if (CITYMAP) for (const L of CITY_DEF.landmarks || []) {
         const fn = CITY_WORLD.landmarks[L.build]; if (!fn) continue;
-        const [x, z] = regionToGame(L.lat, L.lon), y = H(x, z);
+        let [x, z] = regionToGame(L.lat, L.lon);
+        // (round 21, the owner: "random buildings in the road") the game's streets are a simplified copy of the map's, so a
+        // building at its true place can stand in one (the Times Square tower in Seventh Avenue). A landmark that is a
+        // building is moved straight away from the street until it is clear of the roadway and its pavement by its own
+        // half-width (def.r, 10 m unless given). What belongs on or over a road says so (def.onRoad) or is known by its
+        // name: bridges, interchanges, boulevards, trails, signs, rivers and lakes.
+        if (!L.onRoad && !ON_ROAD.test(`${L.id || ''} ${L.build || ''}`)) {
+            for (let k = 0; k < 5; k++) {
+                const nr = plan.nearestRoad(x, z, 60);
+                if (!nr) break;
+                const need = ROAD_BY_ID[nr.edge.cls].width / 2 + 3 + (L.r || 10);
+                if (nr.dist >= need) break;
+                let dx = x - nr.x, dz = z - nr.z, d = Math.hypot(dx, dz);
+                if (d < 0.5) { const A = plan.nodes[nr.edge.a], B = plan.nodes[nr.edge.b]; dx = -(B.z - A.z); dz = B.x - A.x; d = Math.hypot(dx, dz) || 1; }
+                x += dx / d * (need - nr.dist + 0.5); z += dz / d * (need - nr.dist + 0.5);
+            }
+        }
+        const y = H(x, z);
         // (kept apart from the Miami land's own landmarks, C.landmarks.tower and the like, which world/landmarks.js builds by name:
         // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
         try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); const rec = { x, z, y, name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
@@ -41152,7 +41171,12 @@ function shopTrim(h) {
 function put(out, b, f, a, y, z, p, sx, sy, sz, tint, extra) {
     const Wf = f === 0 || f === 2 ? b.w : b.d, half = f === 0 || f === 2 ? b.d / 2 : b.w / 2;
     const n = FACE_N[f], t = FACE_T[f];
-    const o = { p, x: b.x + n[0] * (half + z) + t[0] * (a - Wf / 2), y: b.y0 + b.bury + y, z: b.z + n[1] * (half + z) + t[1] * (a - Wf / 2), yaw: YAW[f], sx, sy, sz, tint: tint || null, w: 0, near: false };
+    // (round 21) a building turned on the map (b.rot, three.js's yaw: the real-map quarters of Miami and of every
+    // city) has its pieces turned with it. They were put round it as if it stood square to the grid, so ledges,
+    // balconies and air conditioners hung in the air beside the wall or out over the street.
+    let dx = n[0] * (half + z) + t[0] * (a - Wf / 2), dz = n[1] * (half + z) + t[1] * (a - Wf / 2), yaw = YAW[f];
+    if (b.rot) { const c = Math.cos(b.rot), q = Math.sin(b.rot), x0 = dx; dx = x0 * c + dz * q; dz = -x0 * q + dz * c; yaw += b.rot; }
+    const o = { p, x: b.x + dx, y: b.y0 + b.bury + y, z: b.z + dz, yaw, sx, sy, sz, tint: tint || null, w: 0, near: false };
     if (extra) Object.assign(o, extra);
     out.push(o);
     return o;

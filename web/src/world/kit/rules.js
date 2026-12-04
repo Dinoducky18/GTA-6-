@@ -60,7 +60,12 @@ function shopTrim(h) {
 function put(out, b, f, a, y, z, p, sx, sy, sz, tint, extra) {
     const Wf = f === 0 || f === 2 ? b.w : b.d, half = f === 0 || f === 2 ? b.d / 2 : b.w / 2;
     const n = FACE_N[f], t = FACE_T[f];
-    const o = { p, x: b.x + n[0] * (half + z) + t[0] * (a - Wf / 2), y: b.y0 + b.bury + y, z: b.z + n[1] * (half + z) + t[1] * (a - Wf / 2), yaw: YAW[f], sx, sy, sz, tint: tint || null, w: 0, near: false };
+    // (round 21) a building turned on the map (b.rot, three.js's yaw: the real-map quarters of Miami and of every
+    // city) has its pieces turned with it. They were put round it as if it stood square to the grid, so ledges,
+    // balconies and air conditioners hung in the air beside the wall or out over the street.
+    let dx = n[0] * (half + z) + t[0] * (a - Wf / 2), dz = n[1] * (half + z) + t[1] * (a - Wf / 2), yaw = YAW[f];
+    if (b.rot) { const c = Math.cos(b.rot), q = Math.sin(b.rot), x0 = dx; dx = x0 * c + dz * q; dz = -x0 * q + dz * c; yaw += b.rot; }
+    const o = { p, x: b.x + dx, y: b.y0 + b.bury + y, z: b.z + dz, yaw, sx, sy, sz, tint: tint || null, w: 0, near: false };
     if (extra) Object.assign(o, extra);
     out.push(o);
     return o;

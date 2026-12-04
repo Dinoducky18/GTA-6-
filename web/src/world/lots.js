@@ -405,6 +405,8 @@ export function populate(plan, seed, opts = {}) {
         }
         return out;
     };
+    // (city landmarks that stand on or over a road on purpose: see the landmark hooks below)
+    const ON_ROAD = /bridge|stack|river|boulevard|connector|beltline|welcome|stripsigns|desert|lake|pond|reservoir|fountain|canal|allatoona|woodstock|marietta|gwinnett|ballpark|liberty|park/i;
     const G = {
         plan, get C() { return C; }, rng, H, minH, maxH, box, plain, cyl, gable, kit, kitFace, lastPlain, KP, tree, prop, ground, sign, pad, roofStuff, cornice, shopSigns, shopSign, roadFaces, mark, isOcc,
         parkedCar: (x, z, rot, kind) => parkedCar(x, z, rot, kind), oldQuarter: (r, o) => oldQuarter(r, o),
@@ -421,7 +423,24 @@ export function populate(plan, seed, opts = {}) {
     // the builder of that name in world/cities/<id>/index.js; a builder that fails is left out and said so
     if (CITYMAP) for (const L of CITY_DEF.landmarks || []) {
         const fn = CITY_WORLD.landmarks[L.build]; if (!fn) continue;
-        const [x, z] = regionToGame(L.lat, L.lon), y = H(x, z);
+        let [x, z] = regionToGame(L.lat, L.lon);
+        // (round 21, the owner: "random buildings in the road") the game's streets are a simplified copy of the map's, so a
+        // building at its true place can stand in one (the Times Square tower in Seventh Avenue). A landmark that is a
+        // building is moved straight away from the street until it is clear of the roadway and its pavement by its own
+        // half-width (def.r, 10 m unless given). What belongs on or over a road says so (def.onRoad) or is known by its
+        // name: bridges, interchanges, boulevards, trails, signs, rivers and lakes.
+        if (!L.onRoad && !ON_ROAD.test(`${L.id || ''} ${L.build || ''}`)) {
+            for (let k = 0; k < 5; k++) {
+                const nr = plan.nearestRoad(x, z, 60);
+                if (!nr) break;
+                const need = ROAD_BY_ID[nr.edge.cls].width / 2 + 3 + (L.r || 10);
+                if (nr.dist >= need) break;
+                let dx = x - nr.x, dz = z - nr.z, d = Math.hypot(dx, dz);
+                if (d < 0.5) { const A = plan.nodes[nr.edge.a], B = plan.nodes[nr.edge.b]; dx = -(B.z - A.z); dz = B.x - A.x; d = Math.hypot(dx, dz) || 1; }
+                x += dx / d * (need - nr.dist + 0.5); z += dz / d * (need - nr.dist + 0.5);
+            }
+        }
+        const y = H(x, z);
         // (kept apart from the Miami land's own landmarks, C.landmarks.tower and the like, which world/landmarks.js builds by name:
         // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
         try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); const rec = { x, z, y, name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
