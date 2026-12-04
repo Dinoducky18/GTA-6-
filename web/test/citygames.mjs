@@ -38,7 +38,7 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
             const h = plan.heightAt(c.x, c.z);
             const inB = S.buildingAt(c.x, c.z, 0);
             if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || !Number.isFinite(c.y)) { bad.push(`${c.id}: no place`); continue; }
-            if (c.kind === 'roof') { if (inB < 0) bad.push(`${c.id}: not over a building`); else if (Math.abs((plan.heightAt(c.x, c.z) + B.h[inB] + 1.3) - c.y) > 26) bad.push(`${c.id}: not at its roof's height`); }
+            if (c.kind === 'roof') { if (inB < 0) bad.push(`${c.id}: not over a building`); else if (Math.abs((plan.heightAt(c.x, c.z) + c.roof + 1.3) - c.y) > 26) bad.push(`${c.id}: not at its roof's height`); }
             else if (c.kind === 'bridge') { if (!nr || !nr.edge.bridge || nr.d > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
             else {
                 if (inB >= 0) bad.push(`${c.id}: inside a building`);
