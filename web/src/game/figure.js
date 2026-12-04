@@ -530,7 +530,10 @@ export class Figure {
                     const sg = segs[m], o = sg.bone * 7;
                     _v.copy(sg.off).applyQuaternion(pq);
                     px += _v.x; py += _v.y; pz += _v.z;
-                    _q.copy(pq).multiply(sg.q).multiply(_q2.setFromAxisAngle(sg.axis, -t * curl * (m === 0 ? (k === 0 ? 0.5 : 0.8) : 1)));
+                    // (round 22) a hand at rest is not a rake: the knuckle bends least, the middle joint most, the tip follows;
+                    // and each finger breathes a little out of step with the next, so a hand held still is alive
+                    const live = 1 + 0.06 * Math.sin(this.pool.time * (0.7 + k * 0.13) + this.h.seed * 40 + k * 1.7);
+                    _q.copy(pq).multiply(sg.q).multiply(_q2.setFromAxisAngle(sg.axis, -t * curl * live * (m === 0 ? (k === 0 ? 0.5 : 0.7) : m === 1 ? 1.15 : 0.8)));
                     bf[o] = px; bf[o + 1] = py; bf[o + 2] = pz; bf[o + 3] = _q.x; bf[o + 4] = _q.y; bf[o + 5] = _q.z; bf[o + 6] = _q.w;
                     pq = _qf[m].copy(_q);
                 }

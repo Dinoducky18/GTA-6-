@@ -201,6 +201,8 @@ const SKIN_ALBEDO = /* glsl */`
         sk *= 1.0 - 0.07 * poreF * smoothstep(0.3, 0.0, pc.x);
     }
     hBumpK = 0.00016 * (1.0 - cap);
+    // (round 22) hands close up: the fine creases over knuckles and between them (the skin of a hand is never smooth)
+    if (armT > 0.985) { float hn = hNearK(); if (hn > 0.0) { vec2 kc = hCell(vHuv * vec2(520.0, 300.0)); float kl = smoothstep(0.12, 0.0, abs(kc.x - 0.45)); hHeight += kl * 0.5 * hn * hFade(520.0); sk *= 1.0 - 0.02 * kl * hn * hFade(520.0); } }
     // oil on forehead and nose, sweat as a sheen and as beads that creep down
     hRough = mix(0.52 - 0.1 * step(0.5, headT), 0.72, cap);
     float bead = 0.0;
@@ -338,6 +340,41 @@ const CLOTH_ALBEDO = /* glsl */`
     float soak = max(0.0, vI1.x - 0.3) * step(zone, 0.5);
     ck *= 1.0 - 0.3 * smoothstep(0.75 - soak * 0.7, 0.9 - soak * 0.5, vMask.z + (hN2(vHuv * 40.0) - 0.5) * 0.25) * step(0.02, soak);
     hRough = zone > 1.5 ? 0.48 : 0.86;
+    // (round 22) close up only (within about 6 m): seams and hems with their stitching, folds where a sleeve or a leg
+    // bends, and on shoes the sole, the welt, the creases across the toes and the lines of stitching
+    float cNear = hNearK();
+    if (cNear > 0.0) {
+        float sm = vMask2.x;                        // 1 on the edge of a piece of the pattern (a seam or a hem), falling to 0 a triangle in
+        if (zone < 1.5 || zone > 2.5) {
+            // (a narrow band just in from the edge: the measure is known at the mesh's points only, so a wide band would show the triangles)
+            float ridge = smoothstep(0.78, 0.88, sm) * smoothstep(1.0, 0.95, sm);
+            float stitch = smoothstep(0.84, 0.88, sm) * smoothstep(0.95, 0.91, sm) * step(0.42, fract((vHuv.x + vHuv.y * 1.7) * 380.0));
+            hHeight += (ridge * 0.6 + stitch * 0.8) * cNear;
+            ck *= 1.0 - 0.09 * stitch * cNear;
+            if (zone < 1.5) {
+                float w = vMask.w, wob = hN2(vHuv * 34.0 + vI1.z) * 3.2;
+                float bend = exp(-pow((w - (zone > 0.5 ? 0.47 : 0.5)) / 0.1, 2.0)) + (zone > 0.5 ? exp(-pow((w - 0.9) / 0.06, 2.0)) * 1.2 : exp(-pow((w - 0.06) / 0.07, 2.0)) * 0.7);
+                float fold = sin(w * 46.0 + wob) * step(0.02, w);      // (broad: the measure along a limb is known at the mesh's points only)
+                hHeight += fold * bend * 0.55 * cNear;
+                ck *= 1.0 + 0.04 * fold * bend * cNear;
+            }
+        } else if (zone > 1.5) {
+            float al = vMask.w, up = vMask2.y;      // heel 0 .. toe 1; the ground 0 .. the top of the shoe 1
+            float sole = smoothstep(0.2, 0.15, up), upper = 1.0 - sole;
+            // the sole: darker, duller, ribbed along its side; the welt above it, stitched
+            ck = mix(ck, ck * 0.78, sole * 0.6 * cNear); hRough = mix(hRough, 0.82, sole * cNear);
+            hHeight += sole * (sin(al * 70.0) * 0.5 + 0.5) * 0.9 * cNear;
+            float welt = smoothstep(0.035, 0.012, abs(up - 0.215)) * step(0.45, fract(al * 38.0 + vHuv.x * 60.0));
+            // the upper: creases where the toes bend, a toe cap and a heel counter with their stitching, the grain of the leather
+            float flex = exp(-pow((al - 0.64) / 0.075, 2.0)) * upper * smoothstep(0.24, 0.42, up);
+            float capL = smoothstep(0.014, 0.005, abs(al - 0.8 - 0.06 * up)) + smoothstep(0.014, 0.005, abs(al - 0.17 + 0.03 * up));
+            float capS = capL * upper * step(0.4, fract(up * 22.0 + vHuv.y * 90.0));
+            vec2 gc = hCell(vHuv * 760.0);
+            hHeight += (flex * sin(al * 64.0 + 2.5 * hN2(vHuv * 36.0)) * 0.8 + (welt + capS) * 1.1 - capL * upper * 0.5 + upper * gc.x * 0.35 * hFade(760.0)) * cNear;
+            ck *= 1.0 - (0.14 * (welt + capS) + 0.05 * flex * (sin(al * 64.0) * 0.5 + 0.5)) * cNear;
+            hRough = mix(hRough, 0.36, upper * 0.5 * cNear);
+        }
+    }
     diffuseColor.rgb = ck;`;
 
 // --- face parts: eyes, teeth, tongue, brows, lashes in one piece
@@ -703,6 +740,17 @@ export class Humans {
             else zone = s.torso / s.n < 0.3 && s.arm / s.n < 0.1 ? 1 : 0;
             geo.mask[i * 4] = zone;
             geo.mask[i * 4 + 3] = Math.round((zone === 0 ? (whole ? Math.max(arm[i], leg[i]) : arm[i]) : zone === 1 ? leg[i] : 0) * 255);
+        }
+        // (round 22) for the close-up detail: where the pieces of the pattern end (an edge used by one triangle only is a
+        // seam, a hem or a welt), and on a shoe how far along the foot and how far up a point is
+        const edge = new Map();
+        for (let t = 0; t < geo.idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = geo.idx[t + k], b = geo.idx[t + (k + 1) % 3], key = a < b ? a * 65536 + b : b * 65536 + a; edge.set(key, (edge.get(key) || 0) + 1); }
+        for (const [key, cnt] of edge) if (cnt === 1) { geo.mask2[Math.floor(key / 65536) * 4] = 255; geo.mask2[(key % 65536) * 4] = 255; }
+        if (kind === 'shoes') {
+            const P = this.pack, pts = fit(f, P.base, new Float32Array(f.nv * 3));
+            let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
+            for (let p = 0; p < f.nv; p++) { const y = pts[p * 3 + 1], z = pts[p * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            for (let i = 0; i < geo.nv; i++) { const p = f.map[i]; geo.mask[i * 4 + 3] = Math.round(c01((pts[p * 3 + 2] - z0) / (z1 - z0 || 1)) * 255); geo.mask2[i * 4 + 1] = Math.round(c01((pts[p * 3 + 1] - y0) / (y1 - y0 || 1)) * 255); }
         }
         return geo;
     }
