@@ -286,4 +286,4 @@ The downloaded tiles are kept only in `web/tools/city/cache/atlanta/` (ignored b
 | 13.5 | Map screen | `map_screen.jpg` |
 | 13.6 | Characters | `characters_wheel.jpg`, `character_1.jpg` to `character_4.jpg` |
 | 13.7 | Cars | `taxi.jpg`, `police_car.jpg` |
-| 13.8 | From the shared tests | `boot.jpg`, `tour_1.jpg` to `tour_4.jpg` |
+| 13.8 | From the shared tests | `boot.jpg`, `tour_1.jpg` to `tour_5.jpg` |
