@@ -188,6 +188,10 @@ async function main() {
     let resume = null;
     try { resume = sessionStorage.getItem('sbs.resume'); sessionStorage.removeItem('sbs.resume'); } catch (e) { resume = null; }
     if (resume === '1' && hasSave()) game.startGame(true);
+    // (round 21) after a flight from another city: carry on with this city's game, or start one
+    let arrive = null;
+    try { arrive = sessionStorage.getItem('sbs.arrive'); sessionStorage.removeItem('sbs.arrive'); } catch (e) { arrive = null; }
+    if (arrive === 'play' && resume !== '1') game.startGame(hasSave());
 }
 
 main().catch((e) => {

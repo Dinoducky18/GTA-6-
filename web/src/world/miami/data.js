@@ -7,11 +7,16 @@
 // disk when first asked for. miamiBytes() returns the unpacked bytes, or null when there
 // are none (the region is then left out and the map is as it was).
 
+import { CITY, CITYMAP } from '../../core/city.js';
+// (round 21) in another city the same two functions give that city's file: <script id="nh-city-<id>">
+// in the page, web/models/cities/<id>.bin.gz on disk
+const ELEMENT = CITYMAP ? 'nh-city-' + CITY : 'nh-miami';
+
 let bytes = null, tried = false;
 
 export async function preloadMiami() {
     if (bytes || typeof document === 'undefined') return;
-    const el = document.getElementById('nh-miami');
+    const el = document.getElementById(ELEMENT);
     if (!el) { tried = true; return; }
     try {
         const bin = atob(el.textContent.trim());
@@ -31,7 +36,7 @@ export function miamiBytes() {
         if (gp) {
             const fs = gp('node:fs'), zlib = gp('node:zlib'), path = gp('node:path');
             // (from the repository or web/, or beside the script that runs: web/test/*.mjs, web/tools/...)
-            const rel = path.join('models', 'miami', 'miami.bin.gz');
+            const rel = CITYMAP ? path.join('models', 'cities', CITY + '.bin.gz') : path.join('models', 'miami', 'miami.bin.gz');
             const tries = [path.join(process.cwd(), 'web', rel), path.join(process.cwd(), rel)];
             if (process.argv[1]) for (let d = path.dirname(path.resolve(process.argv[1])), k = 0; k < 4; k++, d = path.dirname(d)) tries.push(path.join(d, rel), path.join(d, 'web', rel));
             const file = tries.find((f) => fs.existsSync(f));

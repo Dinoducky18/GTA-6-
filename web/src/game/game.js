@@ -94,6 +94,8 @@ import { threads } from '../core/threads.js';     // PERF r12: the background th
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
 import { installMiniEdge } from './miniedge.js';
+import { installCities } from './cities.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
@@ -384,6 +386,7 @@ export class Game {
         installHeat(this);        // SBS r12 POLICE HEAT: heat per county and investigations (heat.js; after the crimes, missions, phone, business and street events it hooks into)
         if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
+        installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
@@ -646,7 +649,7 @@ export class Game {
         this.canvas.focus();
         this.input.wantLock = true;
         this.input.capture();          // (the click on Play or Continue: the mouse turns the view at once)
-        this.ui.big('PORT MERIDIAN', 2.5);
+        this.ui.big(CITYMAP ? CITY_DEF.name.toUpperCase() : 'PORT MERIDIAN', 2.5);
         this.ui.message('W A S D to drive, F to get out, Esc for the map. On foot: right mouse aims, left mouse fires, Tab picks a weapon', 7);
         this.input.clearButtons();
         if (this.style) this.style.started(save ? save.style : null);      // (before the roster dresses anybody)
@@ -669,7 +672,9 @@ export class Game {
     startSpot() {
         const plan = this.world.plan;
         const markers = this.activities ? this.activities.markers : [];
-        const tries = [[60, 470], [60, 430], [110, 560], [10, 560], [60, 560]];
+        // (round 21: another city starts at its own start point, data/cities/<id>.js `start`)
+        const cs = this.world.content.cityStart;
+        const tries = cs ? [[cs.x, cs.z], [cs.x + 60, cs.z], [cs.x, cs.z + 60], [cs.x - 60, cs.z], [cs.x, cs.z - 60]] : [[60, 470], [60, 430], [110, 560], [10, 560], [60, 560]];
         let spot = null;
         for (const [x, z] of tries) {
             const nr = plan.nearestRoad(x, z, 600);
@@ -1555,7 +1560,7 @@ export class Game {
     updateTitleCam(dt) {
         this.titleAngle += dt * 0.03;
         this.hour = 17.9;
-        const t = this.world.content.landmarks.tower || { x: 0, z: 600, y: 4 };
+        const t = this.world.content.landmarks.tower || this.world.content.cityStart || { x: 0, z: 600, y: 4 };
         const r = 420;
         const cam = this.camera;
         cam.up.set(0, 1, 0);

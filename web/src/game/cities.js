@@ -1,0 +1,140 @@
+// The cities (round 21): choosing one on the title screen and flying between them in play.
+//
+// One city is loaded at a time (core/city.js). Changing city saves the game, stores the choice and
+// loads the page again in that city: nothing is torn down, so nothing leaks, and it works from
+// file://, in the desktop app and over http. Each city has its own saved games (core/settings.js:
+// the key's suffix), so arriving somewhere continues that city's game, or starts one.
+//
+//   title screen   a "City" button under Play: the list of cities with what each is; the ones whose
+//                  data is not in this file (or not made yet) are shown as coming
+//   in play        the phone's "Flights" app, and every airport, heliport or flight point of the map
+//                  (game.cities.points: a marker; walk or drive into it): the other cities, one press
+//   game.cities.fly(id)      for anything else (the tests use it)
+//
+// Nothing here runs per frame except the marker check, four times a second, with no allocation.
+
+import { CITY, CITY_IDS, CITIES_ON, cityCarried, chooseCity } from '../core/city.js';
+import { CITIES, CITY_DEF } from '../data/cities/index.js';
+import { hasSave } from '../core/settings.js';
+
+const PLANE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg>';
+const canPlay = (c) => !!c && (c.native || (c.ready && cityCarried(c.id)));
+
+export class Cities {
+    constructor(game) {
+        this.game = game;
+        this.here = CITIES[CITY];
+        this.list = CITY_IDS.map((id) => CITIES[id]).filter(Boolean);
+        this.points = [];           // { x, z, y, name }: where flights leave from on this map
+        this.t = 0; this.near = null; this.asked = 0;
+        this.on = CITIES_ON && this.list.some((c) => c.id !== CITY && canPlay(c));
+        this.titleUi();
+    }
+    others() { return this.list.filter((c) => c.id !== CITY); }
+
+    // ---------------------------------------------------------------- going
+    // Save (when a game is running), remember the city, load the page again in it.
+    fly(id, opts = {}) {
+        const c = CITIES[id];
+        if (!canPlay(c) || id === CITY) return false;
+        const g = this.game;
+        try { if (g.state === 'playing' || g.state === 'paused') g.save('auto', true); } catch (e) { /* the flight goes anyway */ }
+        // (the arrival carries on with that city's game, or starts one: main.js reads this after the reload)
+        try { sessionStorage.setItem('sbs.arrive', opts.title ? 'title' : 'play'); } catch (e) { /* it opens on the title screen */ }
+        if (!opts.quiet) { try { g.ui.message(`Flying to ${c.name}...`, 4); } catch (e) { /* only a message */ } }
+        this.leaving = true;
+        setTimeout(() => chooseCity(id), opts.quiet ? 0 : 350);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the title screen
+    titleUi() {
+        if (typeof document === 'undefined') return;
+        const sub = document.querySelector('#title .sub');
+        if (sub) sub.innerHTML = `An open-world sandbox &middot; ${this.here.name}`;
+        const credit = document.getElementById('osmcredit');
+        if (credit && CITY !== 'miami') credit.innerHTML = `${this.here.name} is built from OpenStreetMap: map data &copy; OpenStreetMap contributors, ODbL (openstreetmap.org/copyright).`;
+        const menu = document.getElementById('titlemenu');
+        if (!menu || !this.on || document.getElementById('btn-city')) return;
+        const b = document.createElement('button');
+        b.id = 'btn-city'; b.textContent = `City: ${this.here.name}`;
+        const after = document.getElementById('btn-load');
+        menu.insertBefore(b, after ? after.nextSibling : null);
+        const box = document.createElement('div');
+        box.id = 'citybox'; box.className = 'hidden';
+        box.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,8,24,0.72);z-index:30;';
+        const card = document.createElement('div');
+        card.style.cssText = 'background:rgba(16,18,48,0.96);border:1px solid rgba(255,255,255,0.18);border-radius:0.8rem;padding:1.4rem 1.6rem;max-width:34rem;width:90%;color:#fff;';
+        card.innerHTML = '<div style="font-size:1.3rem;font-weight:700;margin-bottom:0.2rem">Choose a city</div><div class="small" style="margin-bottom:0.9rem;opacity:0.8">Each city is its own map with its own saved games. The game loads again in the city you pick.</div>';
+        for (const c of this.list) {
+            const row = document.createElement('button');
+            const ok = canPlay(c), cur = c.id === CITY;
+            row.dataset.city = c.id;
+            row.disabled = !ok || cur;
+            row.style.cssText = `display:block;width:100%;text-align:left;margin:0.35rem 0;padding:0.6rem 0.8rem;border-radius:0.5rem;border:1px solid rgba(255,255,255,${cur ? 0.6 : 0.16});background:${cur ? 'rgba(0,171,235,0.25)' : 'rgba(255,255,255,0.06)'};color:#fff;cursor:${ok && !cur ? 'pointer' : 'default'};opacity:${ok ? 1 : 0.45};font:inherit;`;
+            row.innerHTML = `<b>${c.name}</b>${c.state ? `, ${c.state}` : ''}${cur ? ' &middot; you are here' : ok ? '' : ' &middot; coming'}<div class="small" style="opacity:0.8">${c.blurb || ''}</div>`;
+            if (ok && !cur) row.addEventListener('click', (e) => { e.stopPropagation(); this.fly(c.id, { title: true, quiet: true }); });
+            card.appendChild(row);
+        }
+        const close = document.createElement('button');
+        close.textContent = 'Back'; close.style.cssText = 'margin-top:0.7rem;padding:0.5rem 1.2rem;border-radius:0.5rem;border:1px solid rgba(255,255,255,0.25);background:transparent;color:#fff;cursor:pointer;font:inherit;';
+        close.addEventListener('click', (e) => { e.stopPropagation(); box.classList.add('hidden'); });
+        card.appendChild(close);
+        box.appendChild(card);
+        (document.getElementById('title') || document.body).appendChild(box);
+        b.addEventListener('click', (e) => { e.stopPropagation(); box.classList.remove('hidden'); });
+    }
+
+    // ---------------------------------------------------------------- the phone
+    hookPhone() {
+        const ph = this.game.phone;
+        if (!ph || !ph.addApp || !this.on) return;
+        ph.addApp({ id: 'flights', name: 'Flights', icon: PLANE, open: (el) => this.flightScreen(el) });
+    }
+    flightScreen(el) {
+        const h = document.createElement('div');
+        h.className = 'ph-head'; h.textContent = `Flights from ${this.here.name}`;
+        el.appendChild(h);
+        for (const c of this.others()) {
+            const ok = canPlay(c);
+            const b = document.createElement('button');
+            b.className = 'ph-item'; b.dataset.city = c.id; b.disabled = !ok;
+            b.innerHTML = `<b>${c.name}</b><span style="float:right;opacity:0.7">${ok ? 'Fly' : 'coming'}</span>`;
+            if (ok) b.addEventListener('click', () => this.fly(c.id));
+            el.appendChild(b);
+        }
+        const n = document.createElement('div');
+        n.className = 'ph-note'; n.style.cssText = 'opacity:0.7;font-size:0.8em;padding:0.5rem';
+        n.textContent = 'Your game here is saved before the flight. Each city keeps its own saved games.';
+        el.appendChild(n);
+        return null;
+    }
+
+    // ---------------------------------------------------------------- the airports
+    // Where flights leave from on this map (set by whoever knows: the Miami land's airports, a city's
+    // heliports and flight points), each a spot at a kerb.
+    setPoints(list) { this.points = list || []; }
+    // (four times a second) standing or driving slowly at a flight point: the offer, once per visit
+    update(dt) {
+        if (!this.on || !this.points.length || this.leaving) return;
+        this.t -= dt; if (this.t > 0) return; this.t = 0.25;
+        const g = this.game; if (g.state !== 'playing') return;
+        const P = g.playerPos();
+        let near = null;
+        for (let k = 0; k < this.points.length; k++) { const p = this.points[k], dx = p.x - P.x, dz = p.z - P.z; if (dx * dx + dz * dz < 64) { near = p; break; } }
+        if (near && near !== this.near) {
+            try { g.ui.message(`${near.name}: open Flights on the phone to fly to another city`, 6); } catch (e) { /* only a message */ }
+            
+        }
+        this.near = near;
+    }
+}
+
+export function installCities(game) {
+    const c = game.cities = new Cities(game);
+    c.perfName = 'cities';
+    c.hookPhone();
+    game.systems.push(c);
+    return c;
+}
+export { CITY, CITY_DEF, hasSave };

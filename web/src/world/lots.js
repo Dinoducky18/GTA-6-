@@ -23,6 +23,8 @@ import { SWAMP_KINDS } from './plan.js';
 import { KEYS_SIGNS } from './districts/keys.js';
 
 import { miamiChunk } from './miami/build.js';
+import { CITYMAP } from '../core/city.js';
+import { treeHere } from './cities/biome.js';
 import { makeRoadside } from './roadside.js';
 import { MINI } from '../core/edition.js';
 import { LC as MLC } from './miami/region.js';
@@ -142,6 +144,7 @@ export function populate(plan, seed, opts = {}) {
     const kit = (r) => { const o = { yaw: 0, sx: 1, sy: 1, sz: 1, tint: null, w: 0, near: false, ...r }; C.kit.push(o); return o; };
     const kitFace = (b, f, a, y, out, r) => { const p = facePoint(b, f, a, out, {}); return kit({ ...r, x: p.x, y, z: p.z, yaw: [Math.PI, Math.PI / 2, 0, -Math.PI / 2][f] }); };
     const tree = (x, z, type, s = 1, collide = true) => {
+        type = treeHere(type);      // (round 21: another city's own trees, world/cities/biome.js; Miami: as asked)
         const y = H(x, z);
         if (y < (WET_TREES.has(type) ? -1.6 : 0.8) || (NO_TREES.length && inNoTrees(x, z))) return;      // (swamp trees stand in the water; none on the off-road parks and the raceway: plan.js NO_TREES)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
@@ -409,7 +412,7 @@ export function populate(plan, seed, opts = {}) {
     dist.places(place);
     // the Everglades (world/everglades/content.js): its places, and its lots built by its own rule
     const swamp = swampGenerators(G);
-    swamp.places();
+    if (!CITYMAP) swamp.places();      // (round 21: another city has no swamp)
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -1166,7 +1169,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // ------------------------------------------------------------ the park
-    {
+    if (!CITYMAP) {      // (round 21: the Miami land's own; another city has none of it)
         const steps = 26;
         for (let k = 0; k < 160; k++) {
             const a = rng.float(0, Math.PI * 2), rr = Math.sqrt(rng.next()) * (PARK.r - 6);
@@ -1198,7 +1201,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // ------------------------------------------------------------ the airfield
-    {
+    if (!CITYMAP) {      // (round 21: the Miami land's own; another city has none of it)
         const zR = RUNWAY.z;
         C.landmarks.runway = { ...RUNWAY, y: H((RUNWAY.x0 + RUNWAY.x1) / 2, zR) };
         mark(RUNWAY.x0, zR - RUNWAY.w / 2, RUNWAY.x1, zR + RUNWAY.w / 2, 1);
@@ -1239,7 +1242,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // ------------------------------------------------------------ other landmarks
-    {
+    if (!CITYMAP) {      // (round 21: the Miami land's own; another city has none of it)
         // Big wheel and roller coaster on the Boardwalk beach; the pier runs out to sea.
         const bx = DISTRICTS[2].seed[0], bz = DISTRICTS[2].seed[1];
         // Find the beach line straight south of the district centre.

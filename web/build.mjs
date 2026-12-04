@@ -412,6 +412,20 @@ function peopleBlocks(lite) {
 // The Miami quarter's map data (web/models/miami/miami.bin.gz, from OpenStreetMap: map data
 // (c) OpenStreetMap contributors, ODbL), in both builds: it is part of the map.
 // src/world/miami/data.js unpacks it.
+// (round 21) The other cities' map data (web/models/cities/<id>.bin.gz, made by web/tools/city/ from
+// OpenStreetMap, ODbL): every city whose file is there is embedded, each in its own block
+// (<script id="nh-city-<id>">); only the chosen city's is unpacked (src/world/miami/data.js). Full, HD
+// and the tests' lite build only: the Light and Mini editions are Miami alone.
+function cityBlocks(on) {
+    const dir = path.join(WEB, 'models', 'cities'), out = { html: '', bytes: 0, ids: [] };
+    if (!on || !fs.existsSync(dir)) return out;
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.bin.gz')).sort()) {
+        const id = f.replace('.bin.gz', ''), buf = fs.readFileSync(path.join(dir, f));
+        out.html += `<script type="application/octet-stream" id="nh-city-${id}">${buf.toString('base64')}</script>\n`;
+        out.bytes += buf.length; out.ids.push(id);
+    }
+    return out;
+}
 function miamiBlock() {
     const f = path.join(WEB, 'models', 'miami', 'miami.bin.gz');
     if (!fs.existsSync(f)) return { html: '', bytes: 0 };
@@ -470,7 +484,8 @@ async function main() {
     // (--mini: every character past Latin-1 in the game's code written as a \\u escape: the 91 such characters
     // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
     // character, twice: the page's text and the script engine's copy of the source)
-    const code = `window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};\n` + cars.js + veh.js + world.js + js;
+    const cities = cityBlocks(edition === 'full' || edition === 'hd' || edition === 'lite');
+    const code = `window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
     html = html.replace('/*__GAME__*/', () => safeForScriptTag(mini ? code.replace(/[^\x00-\xff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : code));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     // (the Mini edition is built like the lite one: no assets, no people pack)
@@ -506,7 +521,7 @@ async function main() {
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     // (the Mini edition has no Miami quarter: its map data stays out of the file)
     const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
-    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);

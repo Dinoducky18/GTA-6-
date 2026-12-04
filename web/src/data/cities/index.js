@@ -1,0 +1,22 @@
+// The registry of cities (round 21): one module per city in this folder, each a plain description
+// (docs/ADDING-A-CITY.md). Every city is listed here already, so that a round that fills one in
+// touches only that city's own files.
+import { CITY, CITY_IDS, CITYMAP } from '../../core/city.js';
+import miami from './miami.js';
+import newyork from './newyork.js';
+import atlanta from './atlanta.js';
+import losangeles from './losangeles.js';
+import houston from './houston.js';
+import lasvegas from './lasvegas.js';
+
+export const CITIES = { miami, newyork, atlanta, losangeles, houston, lasvegas };
+export const cityList = () => CITY_IDS.map((id) => CITIES[id]);
+// the city this page plays
+export const CITY_DEF = CITIES[CITY];
+export { CITY, CITYMAP };
+
+// metres per degree of longitude and latitude at the middle of an area (the converter uses the same)
+export function metresPerDegree(area) {
+    const p = (area.s + area.n) / 2 * Math.PI / 180;
+    return [111412.84 * Math.cos(p) - 93.5 * Math.cos(3 * p), 111132.92 - 559.82 * Math.cos(2 * p) + 1.175 * Math.cos(4 * p)];
+}

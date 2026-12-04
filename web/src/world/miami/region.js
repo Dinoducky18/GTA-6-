@@ -20,6 +20,8 @@
 import { parseMiami } from './format.js';
 import { miamiBytes } from './data.js';
 import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami } from './consts.js';
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+import { fbm2 } from '../../core/rng.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -99,8 +101,16 @@ export class MiamiRegion {
         const at = (a, b) => (a < 0 || b < 0 || a >= W || b >= H ? -400 : sd[b * W + a]);
         return (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - tz) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * tz;
     }
-    // The open sea east of Miami Beach is deeper than the bay.
-    oceanF(x) { return sstep(MIAMI.x0 + 10300, MIAMI.x0 + 11100, x); }
+    // The open sea east of Miami Beach is deeper than the bay. (another city: no such sea)
+    oceanF(x) { return CITYMAP ? 0 : sstep(MIAMI.x0 + 10300, MIAMI.x0 + 11100, x); }
+    // (a city's data) the real height of the ground above the sea at a point of the region, from the data's
+    // height raster (bilinear); 0 without one
+    demAt(mx, mz) {
+        const G = this.data.hght; if (!G) return 0;
+        const fx = Math.max(0, Math.min(G.W - 1.001, mx / G.cell)), fz = Math.max(0, Math.min(G.H - 1.001, mz / G.cell));
+        const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = G.a, k = j * G.W + i;
+        return ((a[k] * (1 - tx) + a[k + 1] * tx) * (1 - tz) + (a[k + G.W] * (1 - tx) + a[k + G.W + 1] * tx) * tz) / 10;
+    }
     // The height of the ground at a point of the quarter (game x, z).
     heightAt(x, z) {
         const mx = x - this.x0, mz = z - this.z0;
@@ -109,10 +119,13 @@ export class MiamiRegion {
         if (s >= 0) {
             if (c === LC.BEACH) return 0.35 + 2.0 * sstep(0, 90, s);
             // seawalls along the bay, then flat: Miami stands two or three metres above the sea
-            return 0.9 + 1.5 * sstep(0, 10, s) + 0.45 * sstep(30, 500, s);
+            // (a city with real heights: the land rises to them away from the shore)
+            return 0.9 + 1.5 * sstep(0, 10, s) + 0.45 * sstep(30, 500, s) + (this.data.hght ? Math.max(0, this.demAt(mx, mz) - 2.5) * sstep(6, 90, s) : 0);
         }
         const d = -s;
         if (c === LC.WATER) return -0.4 - 2.8 * sstep(0, 18, d);
+        // (a city's rivers and harbour: deep enough for boats, the channel in the middle)
+        if (CITYMAP) return -0.6 - 3.0 * sstep(0, 40, d) - 5 * sstep(60, 300, d);
         return -0.6 - 3.0 * sstep(0, 60, d) - 10 * this.oceanF(x) * sstep(150, 900, d);
     }
     // The bay round the quarter (outside its rectangle): shallow near it, the open sea further out.
@@ -161,6 +174,155 @@ export class MiamiRegion {
         }
     }
 
+    // ------------------------------------------------------------------ a city: the whole world
+    // (round 21) In a city of the registry the region is the middle of the world and the plan has no
+    // other land: this writes every height, district and "metres inland" of the world. Inside the
+    // region's rectangle the map's own; round it the belt (data/cities/<id>.js `belt`): the edge of
+    // the map carried outwards, so land goes on as land (a district of the belt's kind for that side,
+    // with the game's lattice streets) and a river or the bay goes on as water to the world's edge.
+    // The belt's land rolls a little and ends in the rim (hills) the roads cannot climb.
+    // BELT_D0: the id of the first belt district (north, east, south, west: -1 where a side has none).
+    beltSide(x, z) {
+        const dx = x < this.x0 ? this.x0 - x : x > this.x0 + this.w ? x - this.x0 - this.w : 0;
+        const dz = z < this.z0 ? this.z0 - z : z > this.z0 + this.h ? z - this.z0 - this.h : 0;
+        if (dx === 0 && dz === 0) return -1;
+        return dx >= dz ? (x < this.x0 ? 3 : 1) : (z < this.z0 ? 0 : 2);
+    }
+    applyCity(plan, WORLD, HM_NX, HM_NZ, D, beltIds, seed) {
+        const hm = plan.hm, cell = WORLD.cell;
+        const X0 = this.x0, Z0 = this.z0, X1 = X0 + this.w, Z1 = Z0 + this.h;
+        const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
+        const RIM = { hills: 70, mountains: 160, desert: 45, forest: 55, plain: 18, sea: 0 }[B.rim || 'hills'] ?? 60;
+        const IN = 6;       // (the edge's own cells can be half a cell: a little inside)
+        const edge = this._edge = (x, z, o) => {
+            const cx = Math.max(X0 + IN, Math.min(X1 - IN, x)), cz = Math.max(Z0 + IN, Math.min(Z1 - IN, z));
+            o[0] = cx; o[1] = cz; o[2] = Math.hypot(x - cx, z - cz);
+            return o;
+        };
+        const o = [0, 0, 0];
+        // the height of the belt at a point outside the rectangle
+        const beltH = this.beltHeight = (x, z) => {
+            edge(x, z, o);
+            const s = this.sdf(o[0] - X0, o[1] - Z0), d = o[2];
+            const h0 = this.heightAt(o[0], o[1]);
+            if (s < 0) return h0;                               // the water goes on
+            const land = sstep(0, 40, s);                       // (the bank keeps its slope)
+            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d);
+            const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
+            const rim = RIM * sstep(depth * 0.78, depth + 60, d) * (0.45 + 0.55 * rr * rr);
+            return h0 + (roll + rim) * land;
+        };
+        for (let j = 0; j < HM_NZ; j++) {
+            const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
+            for (let i = 0; i < HM_NX; i++) {
+                const x = WORLD.x0 + i * cell;
+                hm[row + i] = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
+            }
+        }
+        // the districts and metres inland (16 m cells)
+        const C = 16;
+        for (let j = 0; j < plan.dH; j++) {
+            const z = WORLD.z0 + j * C + C / 2;
+            for (let i = 0; i < plan.dW; i++) {
+                const x = WORLD.x0 + i * C + C / 2, k = j * plan.dW + i;
+                if (x > X0 && x < X1 && z > Z0 && z < Z1) {
+                    const d = this.districtAt(x, z), s = this.sdf(x - X0, z - Z0);
+                    plan.dmap[k] = d === 255 || s < 0 ? D.SEA : d;
+                    plan.smap[k] = s;
+                } else {
+                    edge(x, z, o);
+                    const s = this.sdf(o[0] - X0, o[1] - Z0), side = this.beltSide(x, z);
+                    plan.smap[k] = s;
+                    plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : beltIds[side];
+                    // (a side with no belt district: the map's own district carried out a little, then nothing)
+                    if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
+                }
+            }
+        }
+    }
+
+    // (a city) Where the region's streets go on into the belt's lattice streets: for a street that ends
+    // at the map's edge (or passes within 90 m of it with that side free), the nearest lattice point of
+    // the belt just outside with the facing side free. plan.buildRoads asks before it numbers the
+    // lattice (the belt's networks that get no link are left out), and appendRoads lays the links.
+    //   arms(g): the sides of lattice point g that carry a candidate street (bits 1 north, 2 east, 4 south, 8 west)
+    planLinks(lx, lz, nx, nz, P, gx0, gz0, arms) {
+        const { nodes: DN, edges: DE } = this.data;
+        const X0 = this.x0, Z0 = this.z0, W = this.w, H = this.h;
+        const used = new Uint8Array(DN.n);
+        for (let k = 0; k < DE.n; k++) { const ew = !!(DE.fl[k] & 16); used[DE.a[k]] |= ew ? 2 : 4; used[DE.b[k]] |= ew ? 8 : 1; }
+        const links = [], taken = new Set();
+        const REACH = 90, OUT = 190;
+        for (let i = 0; i < DN.n; i++) {
+            const mx = DN.x[i], mz = DN.z[i];
+            // which edge of the map it stands at, and the side that faces out
+            let side = -1;
+            if (mz < REACH) side = 0; else if (mx > W - REACH) side = 1; else if (mz > H - REACH) side = 2; else if (mx < REACH) side = 3;
+            if (side < 0 || (used[i] & (1 << side)) || !used[i]) continue;
+            if (this.sdf(mx, mz) < 12) continue;
+            const x = X0 + mx, z = Z0 + mz, back = 1 << ((side + 2) % 4);
+            const gi = Math.round((x - gx0) / P), gj = Math.round((z - gz0) / P);
+            let best = -1, bd = 1e9;
+            for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) {
+                const a = gi + di, b = gj + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+                const g = b * nx + a, am = arms(g);
+                if (!am || (am & back) || taken.has(g)) continue;
+                const px = lx[g], pz = lz[g];
+                // outside the rectangle on this side, not far along the edge from the street's end
+                const out = side === 0 ? Z0 - pz : side === 1 ? px - X0 - W : side === 2 ? pz - Z0 - H : X0 - px;
+                const along = side === 0 || side === 2 ? Math.abs(px - x) : Math.abs(pz - z);
+                if (out < 14 || out > OUT || along > Math.max(30, out * 0.8)) continue;
+                const d = out + along * 1.5;
+                if (d < bd) { bd = d; best = g; }
+            }
+            if (best < 0) continue;
+            taken.add(best);
+            links.push({ r: i, g: best, side });
+        }
+        return (this.linkPlan = links);
+    }
+    // (a city) The links themselves, once both networks are numbered: a street from the region's node
+    // to the lattice node (pieces of at most 70 m), of the class of the street it carries on.
+    cityLinks(plan, ROAD, ROAD_BY_ID, gridNode) {
+        this.links = [];
+        for (const L of this.linkPlan || []) {
+            const q = plan.nodes[this.nodeBase + L.r], gk = gridNode[L.g];
+            if (gk < 0 || !q) continue;
+            const h = plan.nodes[gk], a = L.side, b = (a + 2) % 4;
+            if (q.arms[a] >= 0 || h.arms[b] >= 0) continue;
+            const from = q.edges.length ? plan.edges[q.edges[0]] : null;
+            const cls = from ? (from.cls === ROAD.HIGHWAY.id ? ROAD.AVENUE.id : from.cls) : ROAD.STREET.id;
+            const len = Math.hypot(h.x - q.x, h.z - q.z), pieces = Math.max(1, Math.ceil(len / 70));
+            let prev = q;
+            for (let s = 1; s <= pieces; s++) {
+                let n;
+                if (s === pieces) n = h;
+                else {
+                    const t = s / pieces;
+                    n = { id: plan.nodes.length, gi: 900 + (this.links.length % 90), gj: 900 + s, x: q.x + (h.x - q.x) * t, z: q.z + (h.z - q.z) * t, y: q.y + (h.y - q.y) * t, edges: [], arms: [-1, -1, -1, -1], junction: false, signal: false, district: q.district, miami: true, causewayNode: true };
+                    plan.nodes.push(n);
+                }
+                const id = plan.edges.length;
+                // (stored from the node whose south or east side it leaves, as every street is)
+                const fwd = a === 1 || a === 2, A = fwd ? prev : n, Bn = fwd ? n : prev;
+                const e = { id, a: A.id, b: Bn.id, cls, ew: a === 1 || a === 3, len: Math.hypot(n.x - prev.x, n.z - prev.z), district: q.district, miami: true, name: from ? from.name : '', lanes: from ? from.lanes : 2, oneway: 0, overWater: false, causeway: false, link: true };
+                plan.edges.push(e);
+                prev.edges.push(id); n.edges.push(id);
+                prev.arms[a] = id; n.arms[b] = id;
+                prev = n;
+            }
+            this.links.push({ from: { x: q.x, z: q.z, node: q.id }, to: { x: h.x, z: h.z, node: h.id } });
+            // (the lattice end: its junction box and lights again, with the new arm)
+            const deg = h.edges.length;
+            const straight = deg === 2 && ((h.arms[0] >= 0 && h.arms[2] >= 0) || (h.arms[1] >= 0 && h.arms[3] >= 0));
+            h.junction = !(straight && plan.edges[h.edges[0]].cls === plan.edges[h.edges[1]].cls);
+            let wx = 0, wz = 0;
+            for (let k = 0; k < 4; k++) { const ei = h.arms[k]; if (ei < 0) continue; const w = ROAD_BY_ID[plan.edges[ei].cls].width; if (k === 0 || k === 2) wx = Math.max(wx, w); else wz = Math.max(wz, w); }
+            h.hx = h.junction ? wx / 2 : 0; h.hz = h.junction ? wz / 2 : 0;
+            h.dead = false;
+        }
+    }
+
     // ------------------------------------------------------------------ streets
     appendRoads(plan, ROAD, ROAD_BY_ID, D, DISTRICTS) {
         const { nodes: DN, edges: DE } = this.data;
@@ -185,14 +347,18 @@ export class MiamiRegion {
             const len = Math.hypot(B.x - A.x, B.z - A.z);
             const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, dd = plan.districtNear(mx, mz);
             const e = { id, a: A.id, b: B.id, cls: DE.cls[k], ew, len, district: dd === D.SEA ? A.district : dd, miami: true,
-                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };      // (overWater, not bridge: e.bridge is a Keys bridge, built whole by world/keys/bridges.js)
+                name: strs[DE.name[k]] || '', lanes: DE.lanes[k], oneway: (fl & 3) === 1 ? 1 : (fl & 3) === 2 ? -1 : 0, overWater: !!(fl & 4), causeway: !!(fl & 8) };
+            if (fl & 32) e.tunnel = true;      // (overWater, not bridge: e.bridge is a Keys bridge, built whole by world/keys/bridges.js)
             edges.push(e);
             A.edges.push(id); B.edges.push(id);
             A.arms[armA] = id; B.arms[armB] = id;
         }
-        plan.nodes.push(...nodes);
-        plan.edges.push(...edges);
-        this.causeways(plan, ROAD, D);
+        // (a list this long cannot be spread into push(): one by one)
+        for (const n of nodes) plan.nodes.push(n);
+        for (const e of edges) plan.edges.push(e);
+        this.nodeBase = base; this.edgeBase = ebase;
+        // (a city: its streets go on into the belt's; Miami: the two causeways to the Keys)
+        if (CITYMAP) this.cityLinks(plan, ROAD, ROAD_BY_ID, plan.gridNode); else this.causeways(plan, ROAD, D);
         // junctions, their size, signals (as plan.buildRoads does for the lattice)
         const BIG = (cl) => cl === ROAD.AVENUE.id || cl === ROAD.HIGHWAY.id;
         for (let i = base; i < plan.nodes.length; i++) {
