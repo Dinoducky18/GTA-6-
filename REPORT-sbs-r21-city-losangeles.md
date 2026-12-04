@@ -142,7 +142,8 @@ Homes and haunts are chosen by rule (a home in the hills or the flats, the taxi 
 | 6.7.2 | Rain | Rare (the dry air of the climate table) |
 | 6.7.3 | Hot winds, dust | By the simulation's own rule in dry air |
 | 6.7.4 | Wildfire | Possible in the hills when it is hot and dry (the game's own wildfire, which needs dry ground with fuel) |
-| 6.7.5 | Hurricanes, snow | None |
+| 6.7.5 | Hurricanes, tornadoes, snow, blizzards | None (switched off for this city) |
+| 6.7.6 | Earthquakes | Possible, as everywhere in the game |
 
 ## 7.0 Shared files changed
 
@@ -177,6 +178,8 @@ Not shared changes, but worth knowing: the city's own folder (web/src/world/citi
 Tests 8.1 to 8.7 were run again on the final build after the last change; the figures above are from that run.
 
 After the last merge of the foundation branch (its commit 00dfa79) every edition was built again and tests 8.1 to 8.10 were run once more: all passed (title screen 19.2 s on the lite build in Los Angeles, 30.5 s Full, 25.4 s Light, 10.5 s Mini; tour median 2.1 ms a frame; shader limits at one place: 171 shaders, 13 textures at most).
+
+The foundation's last commit (af3dfbe: New York's landmarks, the weather switches per city) was merged after that; the plan test, the boot test and the places test for Los Angeles and the Miami node checks were run once more on that build and passed.
 
 ## 9.0 Sizes and timings
 

@@ -99,7 +99,7 @@ export default {
         scree: [330, 480],
     },
     // dry and sunny: rain rare, hot winds from the desert in autumn, fire possible in the hills, no hurricanes, no snow
-    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, rain: 0.15, hotWind: true, wildfire: true },
+    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, tornado: false, rain: 0.3, hotWind: true, wildfire: true },
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
     colors: { sign: '#1a4f9a', taxi: '#f2c200', police: ['#101012', '#f4f4f4'] },
     // no airport lies inside the area: flights leave from heliports, the main one Downtown
