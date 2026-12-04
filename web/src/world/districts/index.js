@@ -227,9 +227,12 @@ export function districtGenerators(G) {
         if (poles && county >= 1) {
             const side = hash2(A.gi, A.gj, seed + 77) < 0.5 ? -1 : 1, off = side * (cls.width / 2 + cls.walk + 2.2);
             const yaw = Math.atan2(dx, dz);
+            // (round 22, a city: no pole in the roadway of a street that crosses or runs beside this one, and no wires to a pole that is not there)
+            const poleOk = (t) => { const [x, z] = at(t, off); return !(H(x, z) < 1 || G.isOcc(x, z) > 1 || !G.tidy.clearOf(x, z, 0.5)); };
             for (let t = 4; t < e.len; t += 40) {
                 const [x, z] = at(t, off), g = H(x, z);
                 if (g < 1 || G.isOcc(x, z) > 1) continue;
+                if (G.cityTidy && (!poleOk(t) || (t + 40 < e.len && !poleOk(t + 40)))) { if (poleOk(t)) { cyl(x, g, z, 0.14, 9.5, 0x6a5040, { kind: 3 }); plain(x, g + 8.9, z, 2.2, 0.14, 0.14, 0x5a4434, { rot: yaw }); } continue; }
                 cyl(x, g, z, 0.14, 9.5, 0x6a5040, { kind: 3 });
                 plain(x, g + 8.9, z, 2.2, 0.14, 0.14, 0x5a4434, { rot: yaw });
                 // the wires to the next pole

@@ -145,9 +145,23 @@ export function sweepCore(env) {
         let gmin = 1e9, gmax = -1e9;
         for (const [x, z] of corners(R, 0.98)) { const g = H(x, z); gmin = Math.min(gmin, g); gmax = Math.max(gmax, g); }
         const gc = H(b.x, b.z);
-        if (!isLandmark && gc < -0.3 && gmax < 0.3) add('building-in-water', nameOf(b), b.x, b.z, -gc);
+        if (!isLandmark && gc < -0.3 && gmax < 0.3) {
+            // (a building over the water stands on a pier: a solid deck under the whole of it, its top above the water)
+            let deck = false;
+            for (const q of (o.ch ? o.ch.plain : [])) if (q.y + q.h > 0.25 && q.y < 0.2 && Math.abs(q.x - b.x) < 0.5 && Math.abs(q.z - b.z) < 0.5 && q.w >= b.w && q.d >= b.d) { deck = true; break; }
+            if (!deck) add('building-in-water', nameOf(b), b.x, b.z, -gc);
+        }
         if (o.y1 < gmax + 1.2 && gmax > 0.5) add('building-buried', nameOf(b), b.x, b.z, gmax - o.y1 + 1.2);
-        if (b.y0 > Math.max(gmin, 0) + 0.05 && !b.air) add('building-floats', nameOf(b), b.x, b.z, b.y0 - Math.max(gmin, 0));
+        if (b.y0 > Math.max(gmin, 0) + 0.05) {
+            // (a landmark's upper stages stand on its lower ones)
+            let on = false;
+            if (isLandmark) {
+                for (const q of C.boxes) if (q !== b && q.y0 < b.y0 && q.y0 + q.h > b.y0 - 0.4 && overlap(R, rectOf(q.x, q.z, q.w, q.d, -(q.rot || 0))) > 0.2) { on = true; break; }
+                if (!on) for (const q of C.plain) if (q.y < b.y0 && q.y + q.h > b.y0 - 0.4 && overlap(R, rectOf(q.x, q.z, q.w, q.d, -(q.rot || 0))) > 0.2) { on = true; break; }
+                if (!on) for (const q of C.cyl) if (q.y < b.y0 && q.y + q.h > b.y0 - 0.4 && overlap(R, rectOf(q.x, q.z, q.r * 2, q.r * 2, 0)) > 0.2) { on = true; break; }
+            }
+            if (!on) add('building-floats', nameOf(b), b.x, b.z, b.y0 - Math.max(gmin, 0));
+        }
         // other buildings
         bnear(R, (q) => {
             if (q === o || q.g === o.g) return;
@@ -155,7 +169,12 @@ export function sweepCore(env) {
             const m = overlap(R, q.R);
             if (m > 1.5) {
                 const lm = !!(b.lm || q.b.lm);
-                add(lm ? 'landmark-overlap' : 'building-overlap', `${nameOf(b)} and ${nameOf(q.b)}`, b.x, b.z, m);
+                // (a taller part whose middle stands in a lower, larger one is a tower on its base)
+                { const sm = b.w * b.d <= q.b.w * q.b.d ? o : q, bg = sm === o ? q : o; if (sm.y1 - sm.y0 > bg.y1 - bg.y0 + 1.5 && inRect(bg.R, sm.R.x, sm.R.z) > 0) return; }
+                // (how much of the smaller one's footprint lies in the other: five points)
+                const sm = b.w * b.d <= q.b.w * q.b.d ? o : q, bg = sm === o ? q : o;
+                let ins = inRect(bg.R, sm.R.x, sm.R.z) > 0 ? 1 : 0; for (const [x, z] of corners(sm.R, 0.9)) if (inRect(bg.R, x, z) > 0) ins++;
+                add(lm ? 'landmark-overlap' : 'building-overlap', `${nameOf(b)} and ${nameOf(q.b)}`, b.x, b.z, m, null, { inside: ins, hs: +(sm.y1 - sm.y0).toFixed(0), hb: +(bg.y1 - bg.y0).toFixed(0), as: Math.round(sm.b.w * sm.b.d), ab: Math.round(bg.b.w * bg.b.d) });
             }
         });
         bput(o);
@@ -168,7 +187,7 @@ export function sweepCore(env) {
     // a piece that stands on the ground or hangs: a box { x, y, z, w, h, d, rot } or a post { x, y, z, r, h }
     const sweepChunk = (ch, isStatic) => {
         const pieces = [];      // { x0, x1, z0, z1, y0, y1, grounded, what, x, z }
-        const boxes = isStatic ? [] : ch.boxes.map(boxRec);
+        const boxes = isStatic ? [] : ch.boxes.map((b) => { const o = boxRec(b); o.ch = ch; return o; });
         if (!isStatic) for (const o of boxes) checkBuilding(o, false);
         // (for "inside a building" and "stands on a roof": this chunk's buildings and the static ones near)
         const roofAt = (x, z, yMax) => { let top = -1e9; bnear({ x, z, ex: 0.5, ez: 0.5 }, (q) => { if (q.y1 <= yMax + 0.4 && inRect(q.R, x, z) > -0.3) top = Math.max(top, q.y1); }); return top; };
@@ -178,7 +197,8 @@ export function sweepCore(env) {
             things++;
             const a = -(p.rot || 0), R = rectOf(p.x, p.z, p.w, p.d, a);
             const g = H(p.x, p.z);
-            pieces.push({ x0: p.x - R.ex, x1: p.x + R.ex, z0: p.z - R.ez, z1: p.z + R.ez, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: `box ${p.w.toFixed(1)} x ${p.h.toFixed(1)} x ${p.d.toFixed(1)} m`, R });
+            // (a wire between two poles hangs on purpose: thinner than 6 cm both ways)
+            if (!(p.h <= 0.06 && Math.min(p.w, p.d) <= 0.06)) pieces.push({ x0: p.x - R.ex, x1: p.x + R.ex, z0: p.z - R.ez, z1: p.z + R.ez, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: `box ${p.w.toFixed(1)} x ${p.h.toFixed(1)} x ${p.d.toFixed(1)} m`, R, onRoad: p.onRoad, lm: p.lm });
             // in a roadway: only what a car would hit (its foot under 2.2 m above the road, more than a kerb high, not a deck)
             if (p.y < g + 2.2 && p.y + p.h > g + 0.45 && p.h > 0.3 && !p.onRoad) {
                 const rr = rectRoad(R, Math.max(p.y, g), p.y + p.h);
@@ -188,7 +208,7 @@ export function sweepCore(env) {
         for (const p of ch.cyl) {
             things++;
             const g = H(p.x, p.z);
-            pieces.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: `post or tank ${(p.r * 2).toFixed(1)} m across, ${p.h.toFixed(1)} m high` });
+            pieces.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: `post or tank ${(p.r * 2).toFixed(1)} m across, ${p.h.toFixed(1)} m high`, onRoad: p.onRoad, lm: p.lm });
             if (p.y < g + 2.2 && p.y + p.h > g + 0.45 && !p.onRoad) { const pr = pointRoad(p.x, p.z, g); if (pr.pen - 0 > 0.4 - Math.min(0.4, p.r)) add(isStatic ? 'landmark-in-road' : 'thing-in-road', `a post or tank ${(p.r * 2).toFixed(1)} m across`, p.x, p.z, pr.pen + p.r, pr.edge); }
         }
         for (const p of ch.gables) { const R = rectOf(p.x, p.z, p.w, p.d, -(p.rot || 0)); pieces.push({ x0: p.x - R.ex, x1: p.x + R.ex, z0: p.z - R.ez, z1: p.z + R.ez, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: 'a pitched roof' }); things++; }
@@ -230,8 +250,9 @@ export function sweepCore(env) {
                 if (gOf.get(r) || told.has(r)) continue;
                 told.add(r);
                 const p = pieces[i];
+                if (p.onRoad) continue;      // (the cables and towers of a bridge, an interchange's upper decks: they belong over the road)
                 let g = H(p.x, p.z); const roof = roofAt(p.x, p.z, p.y0 + 1e6);
-                add('thing-floats', (isStatic ? 'landmark piece: ' : '') + p.what, p.x, p.z, p.y0 - Math.max(g, roof, 0));
+                add('thing-floats', (isStatic ? `landmark ${p.lm || ''} piece: ` : '') + p.what, p.x, p.z, p.y0 - Math.max(g, roof, 0));
             }
         }
         if (isStatic) return;
@@ -289,13 +310,15 @@ export function sweepCore(env) {
     }
     sweepChunk({ plain: C.plain, cyl: C.cyl, gables: C.gables, boxes: [] }, true);
     // (each chunk and then its neighbours' buildings are known to the next: overlaps across a chunk's edge are found once, by the later chunk)
-    for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
-        if (!C.chunkHasLand(ci, cj)) continue;
-        const ch = C.newChunk(ci, cj);
-        for (let k = 0; k < 20000; k++) if (C.stepChunk(ch)) break;
-        if (C.plantChunk) { try { C.plantChunk(ch); } catch (e) { /* (the open land's trees need the neighbours in the game; not here) */ } }
-        chunks++;
-        sweepChunk(ch, false);
+    // (as in the game, a chunk's open-land trees are planted when the chunks round it have built what stands on them:
+    // one row ahead is built before a row is planted and swept)
+    const buildRow = (cj) => { const row = []; if (cj > cj1) return row; for (let ci = ci0; ci <= ci1; ci++) { if (!C.chunkHasLand(ci, cj)) continue; const ch = C.newChunk(ci, cj); for (let k = 0; k < 20000; k++) if (C.stepChunk(ch)) break; row.push(ch); } return row; };
+    let cur = buildRow(cj0), prev = [];
+    void prev;
+    for (let cj = cj0; cj <= cj1; cj++) {
+        const next = buildRow(cj + 1);
+        for (const ch of cur) { if (C.plantChunk) C.plantChunk(ch); chunks++; sweepChunk(ch, false); }
+        prev = cur; cur = next;
     }
     const order = ['building-in-road', 'building-on-pavement', 'building-overlap', 'landmark-in-road', 'landmark-overlap', 'building-in-water', 'building-buried', 'building-floats', 'thing-in-road', 'car-in-lane', 'thing-in-building', 'thing-floats', 'thing-sunk'];
     list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.by - a.by);
