@@ -27,9 +27,23 @@
 // - The speaking character acts: game.people.speak(ped, secs, mood) turns them to the
 //   player, talks with their hands and head, and moves the mouth (game/people.js); the
 //   missions do the same for their speakers (missions/missions.js say()).
+// - Round 22: where the neural voices' files are beside the page (audio/neuralvoice/index.js: the desktop app's
+//   Full and HD editions, a page served over http), a line is said by a small neural speech model in the speaker's
+//   own voice (by key, sex, age and city), played through the game's sound graph from where the speaker is. The
+//   line's pieces are asked for as soon as it is queued; if the first is not made within NV_HOLD of the line's
+//   turn, or anything fails, the present voice says the line (and the neural one is kept for the next time).
+//   mouthAt(who) gives the mouth's openness 0..1 while a line is said (from the sound itself for a neural line).
 
 import { Deck } from './deck.js';
 import { speakable, chunks, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr, isFemaleVoice, isMaleVoice } from './speechtext.js';
+import { NeuralVoice, NV } from './neuralvoice/index.js';
+import { nvAgeClass } from './neuralvoice/voices.js';
+
+// Round 22, the neural voices: how long a line's turn waits for its first piece (seconds; a story line longer: its
+// speaker should not change voice), how its pieces are cut (shorter than for the browser's voices: the first words
+// come sooner), how loud it is played, how a mood changes the playing speed (a little: pitch and pace together).
+const NV_HOLD = 0.3, NV_HOLD_STORY = 0.9, NV_WHOLE = 56, NV_MAX = 84, NV_LEVEL = 0.9, NV_NEXT_WAIT = 2.5, NV_WARM_REST = 2.4;
+const NV_EMO_RATE = { calm: 1, angry: 1, scared: 1.06, hurt: 1.03, joking: 1.02, whisper: 0.97, shout: 1.03, tired: 0.95, cold: 0.98 };
 
 // The named people who are given their voice first, in this order, so that two of them get two
 // different voices where the device has enough, and the same ones every time: the four who are
@@ -120,6 +134,8 @@ export class Speech {
         this.loadVoices();
         if (this.synth && this.synth.addEventListener) { try { this.synth.addEventListener('voiceschanged', this.onVoices); this.listening = true; } catch (e) { /* old browser */ } }
         this.murmurVoice = null;
+        // (round 22) the neural voices: o.nv a stand-in or null (the tests); else where there is a browser to run them
+        this.nv = o.nv !== undefined ? o.nv : (typeof window !== 'undefined' && typeof Worker !== 'undefined' && A && A.settings ? new NeuralVoice(() => A.settings || {}) : null);
     }
 
     // Let go of the one listener (the page is going away, or a test is done).
@@ -127,6 +143,7 @@ export class Speech {
         if (this.synth && this.listening && this.synth.removeEventListener) { try { this.synth.removeEventListener('voiceschanged', this.onVoices); } catch (e) { /* none */ } }
         this.listening = false;
         this.stop('dispose', true);
+        if (this.nv && this.nv.dispose) this.nv.dispose();
     }
 
     // The device's English voices (the list arrives late in some browsers). Round 18: every
@@ -200,13 +217,13 @@ export class Speech {
     // who, female, name (for the subtitle), at: {x, y, z} (where the speaker is, for the
     // volume and the murmur), sub (show a subtitle), onStart(), onEnd(), actor (game.people
     // speaks for it), emo ('calm' | 'angry' | 'scared' | 'hurt' | 'joking' | 'whisper' | 'shout' | 'tired'),
-    // age ('young' | 'adult' | 'elder'), type ('radio' | 'cop'), cls (0..3: how much it matters) }.
+    // age ('young' | 'adult' | 'elder', or 0..1 as the roster's body.age), type ('radio' | 'cop'), cls (0..3: how much it matters) }.
     // Returns the queued line, or null when it was dropped.
     say(text, o = {}) {
         if (!text) return null;
         const kind = KINDS[o.kind] ? o.kind : 'ped', K = KINDS[kind];
         const cls = o.cls ?? K.cls;
-        const line = { text, kind, pri: K.pri, cls, who: o.who ?? kind, female: o.female, name: o.name || '', at: o.at || null, sub: o.sub ?? K.sub, onStart: o.onStart, onEnd: o.onEnd, actor: o.actor || null, mood: o.mood || null, emo: o.emo || null, age: o.age || null, type: o.type || null, pitch: o.pitch || 0, t: this.clock + (o.delay || 0), spoken: false };
+        const line = { text, kind, pri: K.pri, cls, who: o.who ?? kind, female: o.female, name: o.name || '', at: o.at || null, sub: o.sub ?? K.sub, onStart: o.onStart, onEnd: o.onEnd, actor: o.actor || null, mood: o.mood || null, emo: o.emo || null, age: typeof o.age === 'number' ? nvAgeClass(o.age) : o.age || null, type: o.type || null, pitch: o.pitch || 0, t: this.clock + (o.delay || 0), spoken: false };
         // the same townsperson does not speak again so soon
         if (kind === 'ped' || kind === 'greet') {
             const last = this.recent.get(line.who);
@@ -247,7 +264,122 @@ export class Speech {
         let at = q.length;
         while (at > 0 && q[at - 1].pri < line.pri) at--;
         q.splice(at, 0, line);
+        this.nvAsk(line);
         return line;
+    }
+
+    // ---------------------------------------------------------------- the neural voices (round 22)
+    // Ask for the line's pieces in the speaker's neural voice, as soon as the line is queued (they are made in a
+    // worker while the line waits its turn). Nothing happens where the neural voices are not running.
+    nvAsk(line) {
+        const nv = this.nv, s = this.A.settings || {};
+        if (!nv || !nv.ready || s.speech === false) return;
+        try {
+            const p = line.prof || (line.prof = this.profile(line.who, line.female, line.age === 'elder' || line.age === 'child' ? line.age : undefined));
+            // (the speaker's age: given with the line, else what the actor's look says: 0..1 as the roster's body.age,
+            // or years)
+            let age = line.age;
+            if (!age && line.actor) { const L = line.actor.look, v = L && (typeof L.age === 'number' ? L.age : L.body && typeof L.body.age === 'number' ? L.body.age : undefined); if (v !== undefined) age = nvAgeClass(v > 1.5 ? (v - 18) / 60 : v); }
+            const voice = nv.voice(line.who, p.female, age, line.kind === 'ped' || line.kind === 'greet');
+            const pri = line.cls * 10 + line.pri;
+            const parts = chunks(line.text, NV_WHOLE, NV_MAX).map((c) => ({ text: c.text, pause: c.pause, e: null }));
+            for (let i = 0; i < parts.length; i++) parts[i].e = nv.request(speakable(parts[i].text), voice, pri + (i === 0 ? 3 : -i * 0.5));
+            if (parts.length && parts[0].e) line.nv = { voice, parts };
+        } catch (e) { line.nv = null; }
+    }
+    // Are the neural voices running (their files found, the worker started, not switched off)?
+    nvReady() { const nv = this.nv; return !!(nv && nv.ready && (this.A.settings || {}).speech !== false); }
+    // Make these lines ahead in a speaker's neural voice (the played character's remarks: game/charvoice.js), one piece
+    // at a time and only while nothing else is being made or waiting, with a rest after each (about half a processor
+    // core while it lasts; a line kept from an earlier start is not made again). o: { who, female, age }.
+    // False where the neural voices are not running (ask again later).
+    nvWarm(texts, o = {}) {
+        const nv = this.nv;
+        if (!this.nvReady() || !texts) return false;
+        const p = this.profile(o.who, o.female, undefined);
+        const list = [];
+        for (const t of texts) for (const c of chunks(t, NV_WHOLE, NV_MAX)) list.push(speakable(c.text));
+        this.warm = { voice: nv.voice(o.who, p.female, o.age, false), list, i: 0, next: 0, made: 0 };
+        return true;
+    }
+    nvWarmStep(now) {
+        const w = this.warm, nv = this.nv;
+        if (!nv || !nv.ready) { if (nv && nv.started && !nv.loading) this.warm = null; return; }
+        if (now < w.next || !nv.idle || this.q.length) return;
+        let skipped = 0;
+        while (w.i < w.list.length && skipped < 24 && nv.known(w.list[w.i], w.voice)) { w.i++; skipped++; }
+        if (w.i >= w.list.length) { this.warm = null; return; }
+        if (skipped >= 24) return;
+        nv.request(w.list[w.i++], w.voice, -100);
+        w.made++; w.next = now + NV_WARM_REST;
+    }
+    // The line's turn has come: does it wait a moment longer for its neural voice?
+    nvHold(line, now) {
+        const e = line.nv && line.nv.parts[0].e;
+        if (!e || e.state !== 'pending' || !this.nv || !this.nv.ready) return false;
+        if (line.nvDue === undefined) line.nvDue = now;
+        return now - line.nvDue < (line.cls >= 3 ? NV_HOLD_STORY : NV_HOLD);
+    }
+    // Play piece i of a neural line through the voice emitter (where the speaker is) or close by. False: it cannot.
+    nvPlay(line, i) {
+        const A = this.A, ctx = A.ctx, part = line.nv.parts[i], e = part.e;
+        if (!ctx || !e || e.state !== 'ready') return false;
+        const m = this.murmurVoice || (this.murmurVoice = this.makeMurmur());
+        if (!m) return false;
+        try {
+            const buf = ctx.createBuffer(1, e.pcm.length, e.sr), ch = buf.getChannelData(0), pcm = e.pcm;
+            for (let k = 0; k < pcm.length; k++) ch[k] = pcm[k] / 32768;
+            const src = ctx.createBufferSource();
+            src.buffer = buf; src.playbackRate.value = line.nvRate;
+            if (!m.nv) { m.nv = ctx.createGain(); m.nv.connect(m.out); }
+            m.nv.gain.value = line.vol * NV_LEVEL;
+            src.connect(m.nv);
+            const t0 = A.now() + 0.02;
+            src.start(t0);
+            if (line.at) { m.em.set(line.at.x, (line.at.y || 0) + 1.6, line.at.z, 1.5); A.set(m.dry.gain, 0, 0.02); }
+            else { m.em.off(); A.set(m.dry.gain, 0.8, 0.02); }
+            const secs = e.secs / line.nvRate;
+            line.nvSrc = src; line.nvAt = t0; line.nvEnv = e.env; line.nvPart = e; e.playing = true;
+            line.pi = i; line.phase = 'speak'; line.partT = this.clock; line.guard = this.clock + secs + 0.04;
+            this.stats.parts++;
+            if (line.sub) this.showSub(line, line.nv.parts.length > 1 ? part.text : line.text, Math.max(1.6, secs + 0.5));
+            return true;
+        } catch (err) { return false; }
+    }
+    nvStop(line) {
+        const src = line.nvSrc;
+        if (src) { try { src.stop(); src.disconnect(); } catch (e) { /* ended already */ } }
+        if (line.nvPart) line.nvPart.playing = false;
+        line.nvSrc = null; line.nvEnv = null; line.nvPart = null;
+    }
+    // How open the speaker's mouth is now, 0..1. who: the line (as say() returned it), the speaker's key (line.who),
+    // the actor given with the line, or nothing for whoever is speaking. 0 when that speaker is not speaking.
+    // A neural line: from the loudness of its sound (50 values a second, read at the sound's own clock). A line said
+    // by the browser's voice or the murmur has no sound the game can read: a syllable-like movement instead.
+    mouthAt(who) {
+        const l = this.talking;
+        if (!l || (who !== undefined && who !== null && who !== l && who !== l.who && who !== l.actor)) return 0;
+        if (l.phase === 'gap') return 0;
+        const env = l.nvEnv;
+        if (env) {
+            const x = (this.A.now() - l.nvAt) * l.nvRate * 50;
+            if (x < 0 || x >= env.length - 1) return 0;
+            const k = x | 0, f = x - k;
+            return (env[k] * (1 - f) + env[k + 1] * f) / 255;
+        }
+        const t = this.clock - (l.partT || l.started || 0);
+        return Math.max(0, Math.min(1, (0.25 + 0.75 * Math.abs(Math.sin(t * 13.2))) * (0.55 + 0.45 * Math.sin(t * 4.3 + 1.1))));
+    }
+    // Is that mouth movement the line's real sound (a neural line) or the stand-in?
+    mouthIsReal(who) { const l = this.talking; return !!(l && l.nvEnv && (who === undefined || who === null || who === l || who === l.who || who === l.actor)); }
+    // The whole envelope of the piece being said, for whoever wants to look ahead: { env: Uint8Array (0..255, 50 a
+    // second), hz: 50, at: seconds into it now, secs: its length as played } or null (no neural line being said).
+    mouthEnvelope(who) {
+        const l = this.talking;
+        if (!this.mouthIsReal(who)) return null;
+        const o = this.mouthOut || (this.mouthOut = { env: null, hz: 50, at: 0, secs: 0 });
+        o.env = l.nvEnv; o.at = (this.A.now() - l.nvAt) * l.nvRate; o.secs = l.nvEnv.length / 50 / l.nvRate;
+        return o;
     }
 
     // How far through its time a line is being said (0..1)
@@ -264,6 +396,7 @@ export class Speech {
             this.detach(cur);
             if (cur.spoken && this.synth) { try { this.synth.cancel(); } catch (e) { /* none */ } }
             if (cur.murmur) this.hush();
+            if (cur.neural) { this.nvStop(cur); this.hush(); }
             if (why === 'cut') this.stats.cut++;
             this.finish(cur);
         }
@@ -309,6 +442,9 @@ export class Speech {
         this.wall = wall;
         const now = this.clock;
         if (game && game.state === 'paused' && (this.talking || this.q.length)) { this.stop('pause', true); return; }
+        // (round 22: the neural voices start, once, when the game is first played: not during the loading)
+        if (this.nv && !this.nv.started && game && game.state === 'playing') this.nv.start();
+        if (this.warm) this.nvWarmStep(now);
         const cur = this.talking;
         if (cur) {
             if (!this.advance(cur, now)) return;
@@ -327,6 +463,7 @@ export class Speech {
         let k = -1;
         for (let i = 0; i < this.q.length; i++) if (!(now < (this.kindUntil[this.q[i].kind] || 0)) && this.q[i].t <= now) { k = i; break; }
         if (k < 0) return;
+        if (this.q[k].nv && this.nvHold(this.q[k], now)) return;         // (its neural voice is a moment away)
         const line = this.q.splice(k, 1)[0];
         this.begin(line, game);
     }
@@ -335,6 +472,21 @@ export class Speech {
     // answering. True when the line is over.
     advance(cur, now) {
         const synth = this.synth;
+        if (cur.neural) {                                   // (a neural line: its pieces one after another)
+            const parts = cur.nv.parts;
+            if (cur.phase === 'gap') {
+                if (now < cur.gapEnd) return false;
+                const next = parts[cur.pi + 1].e;
+                if (next && next.state === 'ready' && this.nvPlay(cur, cur.pi + 1)) return false;
+                // (the next piece is still being made: a longer pause; it failed, or takes too long: the line ends here)
+                return !next || next.state !== 'pending' || now > cur.gapEnd + NV_NEXT_WAIT;
+            }
+            if (now < cur.guard) return false;
+            this.nvStop(cur);
+            if (cur.pi < parts.length - 1) { cur.phase = 'gap'; cur.gapEnd = now + (parts[cur.pi].pause || 0.1); return false; }
+            this.hush();
+            return true;
+        }
         if (cur.timed) {                                    // (a murmur, or no sound: it takes its time)
             if (now > cur.guard) { if (cur.murmur) this.hush(); return true; }
             return false;
@@ -386,6 +538,19 @@ export class Speech {
         line.parts = chunks(line.text).map((c) => ({ text: c.text, say: speakable(c.text), pause: c.pause }));
         let est = 0;
         for (const c of line.parts) est += estimate(c.say, rate) + c.pause;
+        // (round 22) the neural voice says it if its first piece is made; else the present voice does
+        let neural = false;
+        if (line.nv) {
+            const first = line.nv.parts[0].e;
+            neural = !!(this.nv && this.nv.ready && s.speech !== false && first && first.state === 'ready' && A.ctx && A.space);
+            if (neural) {
+                // (how it is played: the voice's own pitch, the mood, and a nudge from a pitch given with the line)
+                line.nvRate = line.nv.voice.rate * (NV_EMO_RATE[line.emo || line.mood && EMOTIONS[line.mood] && line.mood || moodOf(line.text)] || 1)
+                    * (line.pitch ? Math.max(0.97, Math.min(1.03, line.pitch / (p.female ? 1.18 : 0.86))) : 1);
+                est = 0;
+                for (const c of line.nv.parts) est += (c.e && c.e.state === 'ready' ? c.e.secs / line.nvRate : estimate(c.text, rate)) + c.pause;
+            } else { NV.stats.fellBack++; line.nv = null; }
+        }
         line.est = est;
         line.started = this.clock;
         line.guard = this.clock + est * 1.8 + 1.5;
@@ -406,6 +571,11 @@ export class Speech {
         else if (line.kind === 'char' && game && game.people && game.people.speakPlayer) game.people.speakPlayer(est, line.text);      // (round 22: the played character's mouth moves with their own lines)
         if (line.onStart) { try { line.onStart(line); } catch (e) { /* the caller's */ } }
         if (vol <= 0.001) { this.timed(line, est, true); return; }          // silent: the line still takes its time (and its subtitle)
+        if (neural) {
+            line.neural = true;
+            if (this.nvPlay(line, 0)) { this.stats.neural = (this.stats.neural || 0) + 1; NV.stats.played++; return; }
+            line.neural = false; line.nv = null; NV.stats.fellBack++;
+        }
         if (this.hasVoice() && p.voice && s.speech !== false && this.Utterance) {
             line.spoken = true;
             line.voice = p.voice; line.pitchU = pitch; line.rateU = rate;
