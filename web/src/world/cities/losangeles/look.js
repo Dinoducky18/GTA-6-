@@ -52,8 +52,11 @@ export function dress(G) {
     const MU = new Set(['foundry', 'industry', 'old', 'blocks']);
     for (let i = 0; i < B.n && out.murals < 140; i++) {
         const h = B.h[i]; if (h < 5.5 || h > 15 || hsh(i, 11) > 0.045) continue;
-        const w = B.w[i], d = B.d[i]; if (Math.max(w, d) < 16 || Math.min(w, d) < 8) continue;
-        const x = M.x0 + B.x[i], z = M.z0 + B.z[i];
+        if (Math.max(B.w[i], B.d[i]) < 16 || Math.min(B.w[i], B.d[i]) < 8) continue;
+        // (round 22: on the wall as it is built: the box trimmed back from the street and its neighbours, world/tidy.js; none on a building left out)
+        const fit = plan.tidy ? plan.tidy.fit(i) : null; if (plan.tidy && !fit) continue;
+        const w = fit ? fit.w : B.w[i], d = fit ? fit.d : B.d[i]; if (Math.max(w, d) < 16 || Math.min(w, d) < 8) continue;
+        const x = fit ? fit.x : M.x0 + B.x[i], z = fit ? fit.z : M.z0 + B.z[i];
         if (!MU.has(kinds(x, z))) continue;
         const nr = plan.nearestRoad(x, z, 60); if (!nr) continue;
         const c = Math.cos(B.rot[i]), s = Math.sin(B.rot[i]);

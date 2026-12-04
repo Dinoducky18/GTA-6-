@@ -101,7 +101,7 @@ export function countyGenerators(G) {
         lplain(F, ud, setb - 0.04, 1.0, 0.1, g + 0.2, 2.05, rng.pick([0x6a2f25, 0x2f4a66, 0x3a3a3a, 0xf2f0ea, 0x4a6a3f]));
         lpad(F, ud, (setb - 1.4) / 2, 1.3, setb - 1.4, 'walk');
         // (round 22: on a flat roof the stack stands on the roof, not 0.55 m above it; in a city only, Miami's own land is as it was)
-        if (rng.chance(0.3)) { lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + (G.cityTidy && style === FAC.MODERN ? 0.05 : 0.6), 2.0, 0x8a5a48); lplain(F, uh + side * hw * 0.25, vh, 1.05, 1.05, g + hgt + 2.6, 0.14, 0x6f6a62); }
+        if (rng.chance(0.3)) { lplain(F, uh + side * hw * 0.25, vh, 0.8, 0.8, g + hgt + (G.cityTidy && style === FAC.MODERN ? 0.05 : 0.6), 2.0, 0x8a5a48); lplain(F, uh + side * hw * 0.25, vh, 1.05, 1.05, g + hgt + (G.cityTidy && style === FAC.MODERN ? 2.05 : 2.6), 0.14, 0x6f6a62); }
         else if (style !== FAC.MODERN && hash3(Math.round(wx(F, uh, vh)), Math.round(wz(F, uh, vh)), 7, 7171) < 0.34) {
             // a chimney on a third more of the houses, by the house's own numbers (not the lot's random stream)
             const cu = uh - side * hw * 0.22;

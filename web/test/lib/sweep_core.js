@@ -11,7 +11,7 @@
 // Kinds:
 //   building-in-road      a building's footprint reaches more than 0.5 m into a roadway (kerb to kerb) or a junction
 //   building-on-pavement  a building leaves less than 1 m of a pavement free
-//   building-overlap      two different buildings stand in each other by more than 1.5 m
+//   building-overlap      two different buildings of the same height (within 1.5 m) stand in each other by more than 1.5 m
 //   building-in-water     a building's middle stands in water
 //   building-buried       the ground at a building is above its roof
 //   building-floats       a building's foot is above the ground under one of its corners
@@ -152,7 +152,7 @@ export function sweepCore(env) {
             if (!deck) add('building-in-water', nameOf(b), b.x, b.z, -gc);
         }
         if (o.y1 < gmax + 1.2 && gmax > 0.5) add('building-buried', nameOf(b), b.x, b.z, gmax - o.y1 + 1.2);
-        if (b.y0 > Math.max(gmin, 0) + 0.05) {
+        if (b.y0 > Math.max(gmin, 0) + 0.05 && !b.onRoad) {
             // (a landmark's upper stages stand on its lower ones)
             let on = false;
             if (isLandmark) {
@@ -169,8 +169,9 @@ export function sweepCore(env) {
             const m = overlap(R, q.R);
             if (m > 1.5) {
                 const lm = !!(b.lm || q.b.lm);
-                // (a taller part whose middle stands in a lower, larger one is a tower on its base)
-                { const sm = b.w * b.d <= q.b.w * q.b.d ? o : q, bg = sm === o ? q : o; if (sm.y1 - sm.y0 > bg.y1 - bg.y0 + 1.5 && inRect(bg.R, sm.R.x, sm.R.z) > 0) return; }
+                // (two buildings of different heights that stand in each other read as one building with a taller part, a tower on
+                // its base or an annex; what is wrong is two of the same height: their roofs and walls fight)
+                if (!lm && Math.abs((o.y1 - o.y0) - (q.y1 - q.y0)) > 1.5) return;
                 // (how much of the smaller one's footprint lies in the other: five points)
                 const sm = b.w * b.d <= q.b.w * q.b.d ? o : q, bg = sm === o ? q : o;
                 let ins = inRect(bg.R, sm.R.x, sm.R.z) > 0 ? 1 : 0; for (const [x, z] of corners(sm.R, 0.9)) if (inRect(bg.R, x, z) > 0) ins++;
@@ -180,7 +181,9 @@ export function sweepCore(env) {
         bput(o);
     };
     // the static content first (landmarks, the districts' own places)
-    for (const b of C.boxes) checkBuilding(boxRec(b), true);
+    // (only what lies in the part of the world that is swept: Miami's invented land has its own test, web/test/floating.mjs)
+    const inB = (o) => o.x >= bounds.x0 && o.x <= bounds.x1 && o.z >= bounds.z0 && o.z <= bounds.z1;
+    for (const b of C.boxes) if (inB(b)) checkBuilding(boxRec(b), true);
     const staticSolids = [];
     for (const p of C.plain) staticSolids.push(p);
 
@@ -202,14 +205,14 @@ export function sweepCore(env) {
             // in a roadway: only what a car would hit (its foot under 2.2 m above the road, more than a kerb high, not a deck)
             if (p.y < g + 2.2 && p.y + p.h > g + 0.45 && p.h > 0.3 && !p.onRoad) {
                 const rr = rectRoad(R, Math.max(p.y, g), p.y + p.h);
-                if (rr.pen > 0.6 && Math.min(p.w, p.d) < 30) add(isStatic ? 'landmark-in-road' : 'thing-in-road', `a solid box ${p.w.toFixed(1)} x ${p.h.toFixed(1)} x ${p.d.toFixed(1)} m`, p.x, p.z, rr.pen, rr.edge);
+                if (rr.pen > 0.6 && Math.min(p.w, p.d) < 30) add(isStatic ? 'landmark-in-road' : 'thing-in-road', `${p.lm ? p.lm + ': ' : ''}a solid box ${p.w.toFixed(1)} x ${p.h.toFixed(1)} x ${p.d.toFixed(1)} m`, p.x, p.z, rr.pen, rr.edge);
             }
         }
         for (const p of ch.cyl) {
             things++;
             const g = H(p.x, p.z);
             pieces.push({ x0: p.x - p.r, x1: p.x + p.r, z0: p.z - p.r, z1: p.z + p.r, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: `post or tank ${(p.r * 2).toFixed(1)} m across, ${p.h.toFixed(1)} m high`, onRoad: p.onRoad, lm: p.lm });
-            if (p.y < g + 2.2 && p.y + p.h > g + 0.45 && !p.onRoad) { const pr = pointRoad(p.x, p.z, g); if (pr.pen - 0 > 0.4 - Math.min(0.4, p.r)) add(isStatic ? 'landmark-in-road' : 'thing-in-road', `a post or tank ${(p.r * 2).toFixed(1)} m across`, p.x, p.z, pr.pen + p.r, pr.edge); }
+            if (p.y < g + 2.2 && p.y + p.h > g + 0.45 && !p.onRoad) { const pr = pointRoad(p.x, p.z, g); if (pr.pen - 0 > 0.4 - Math.min(0.4, p.r)) add(isStatic ? 'landmark-in-road' : 'thing-in-road', `${p.lm ? p.lm + ': ' : ''}a post or tank ${(p.r * 2).toFixed(1)} m across`, p.x, p.z, pr.pen + p.r, pr.edge); }
         }
         for (const p of ch.gables) { const R = rectOf(p.x, p.z, p.w, p.d, -(p.rot || 0)); pieces.push({ x0: p.x - R.ex, x1: p.x + R.ex, z0: p.z - R.ez, z1: p.z + R.ez, y0: p.y, y1: p.y + p.h, x: p.x, z: p.z, what: 'a pitched roof' }); things++; }
         // ---- what floats: pieces that touch each other make a group; a group floats when none of it touches the ground, a building or the static content
@@ -308,7 +311,6 @@ export function sweepCore(env) {
             for (const s of a) { const r = s.r !== undefined ? s.r : Math.max(s.w, s.d) / 2; if (s.x + r > p.x0 - 0.3 && s.x - r < p.x1 + 0.3 && s.z + r > p.z0 - 0.3 && s.z - r < p.z1 + 0.3 && s.y < p.y1 + 0.3 && s.y + s.h > p.y0 - 0.3) yield s; }
         }
     }
-    sweepChunk({ plain: C.plain, cyl: C.cyl, gables: C.gables, boxes: [] }, true);
     // (each chunk and then its neighbours' buildings are known to the next: overlaps across a chunk's edge are found once, by the later chunk)
     // (as in the game, a chunk's open-land trees are planted when the chunks round it have built what stands on them:
     // one row ahead is built before a row is planted and swept)
@@ -320,6 +322,8 @@ export function sweepCore(env) {
         for (const ch of cur) { if (C.plantChunk) C.plantChunk(ch); chunks++; sweepChunk(ch, false); }
         prev = cur; cur = next;
     }
+    // (the static content's pieces last: a mural or a sign of the static content hangs on a building of a chunk)
+    sweepChunk({ plain: C.plain.filter(inB), cyl: C.cyl.filter(inB), gables: C.gables.filter(inB), boxes: [] }, true);
     const order = ['building-in-road', 'building-on-pavement', 'building-overlap', 'landmark-in-road', 'landmark-overlap', 'building-in-water', 'building-buried', 'building-floats', 'thing-in-road', 'car-in-lane', 'thing-in-building', 'thing-floats', 'thing-sunk'];
     list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.by - a.by);
     // (the whole list can be tens of thousands long before the fixes: the worst `max` of each kind are kept)

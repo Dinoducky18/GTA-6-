@@ -87,7 +87,7 @@ function hollywoodSign(ctx) {
         const rows = FONT[word[n]], cu = u0 + n * PITCH;
         // (the letters step in and out a little, as on the hill)
         const cv = [0, 1.5, 3, 2, 0, -1, 1, 2.5, 1][n];
-        const g = F.lo(cu, cv, 9.5, 1) + 1.0;
+        const g = F.lo(cu, cv, 9.5, 1) - 0.3;      // (round 22: the letters stand in the slope; they hung a metre above it)
         let r0 = 0;
         while (r0 < 7) {
             let r1 = r0; while (r1 + 1 < 7 && rows[r1 + 1] === rows[r0]) r1++;
@@ -102,7 +102,7 @@ function hollywoodSign(ctx) {
             r0 = r1 + 1;
         }
         // the steel behind, and a flood light at the foot
-        for (const du of [-3.9, 3.9]) F.cyl(cu + du, F.H(cu + du, cv - 1.2) - 0.5, cv - 1.2, 0.16, g + 12.6 - F.H(cu + du, cv - 1.2), 0x6a6e70, { kind: 3 });
+        for (const du of [-3.9, 3.9]) F.cyl(cu + du, F.H(cu + du, cv - 0.4) - 0.5, cv - 0.4, 0.16, g + 12.6 - F.H(cu + du, cv - 0.4), 0x6a6e70, { kind: 3 });
         F.light(cu, g + 0.6, cv + 7, 'flood');
         F.mark(cu, cv, 10, 4);
     }
@@ -193,7 +193,9 @@ function sailTower(ctx) {
 }
 // City Hall: the white tower of 1928, a stepped pyramid on its head and a beacon on top.
 function cityHall(ctx) {
-    const F = frame(ctx, DT_YAW), g = F.lo(0, 0, 120, 60), W = 0xece8dc;
+    // (round 22: the long side runs along Spring and Main Streets, as it does in life; it lay across the block and stood in Main Street.
+    // S: the frame of the steps and the forecourt, facing Spring Street; F: the building's own, a quarter turn from it)
+    const S = frame(ctx, DT_YAW), F = frame(ctx, DT_YAW + Math.PI / 2), g = S.lo(0, 0, 60, 120), W = 0xece8dc;
     F.clear(0, 0, 136, 72);
     F.fac(0, 0, 128, 62, g, 17, FAC.MODERN, { bury: 8, tint: 1.14 });
     F.box(0, g + 17, 0, 129, 0.9, 63, W);
@@ -209,7 +211,7 @@ function cityHall(ctx) {
     F.cyl(0, g + 134.1, 0, 0.5, 4.5, 0xc8c8c8, { kind: 3 });
     F.light(0, g + 139, 0, 'beacon');
     // the steps on the Spring Street side and the forecourt
-    F.box(0, g - 0.4, 36, 40, 1.2, 10, CONC, { collide: true });
+    S.box(0, g - 0.4, 36, 40, 1.2, 10, CONC, { collide: true });
     for (const [u, v] of [[70, 36], [-70, 36], [70, -36], [-70, -36], [20, 30], [-20, 30], [20, -30], [-20, -30]]) F.light(u, g + 1, v, 'flood');
     for (const [u, v] of [[14, 14], [-14, 14], [14, -14], [-14, -14]]) F.light(u, g + 46, v, 'flood');
     F.mark(0, 0, 132, 84);
@@ -343,10 +345,10 @@ function pantages(ctx) {
     F.box(0, g + 19, -3, 26, 3.5, 4, 0xd8d0c0); F.box(0, g + 22.5, -3, 16, 3, 3.6, 0xd8d0c0); F.box(0, g + 25.5, -3, 8, 2.5, 3.2, 0xd8d0c0);
     F.box(0, g + 4.2, 1.6, 20, 1.3, 5.2, 0x2a2a30);        // the marquee
     F.box(0, g + 4.4, 4.3, 20.2, 0.9, 0.2, 0xf0d890);
-    F.box(11.5, g + 6, 1.2, 1.3, 15, 2.6, 0xb02a20);        // the blade sign
-    F.box(11.5, g + 6.4, 2.55, 0.5, 14.2, 0.12, 0xf0d890);
+    F.box(11.5, g + 5.5, 0.2, 1.3, 15.5, 2.6, 0xb02a20);        // the blade sign (round 22: on the wall and the marquee; it hung clear of both)
+    F.box(11.5, g + 6.4, 1.55, 0.5, 14.2, 0.12, 0xf0d890);
     for (const u of [-7, 0, 7]) F.light(u, g + 4, 2.4, 'canopy');
-    F.light(11.5, g + 21.5, 1.2, 'beacon');
+    F.light(11.5, g + 21.5, 0.2, 'beacon');
     F.mark(0, -24, 42, 56);
 }
 

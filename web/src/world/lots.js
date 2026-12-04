@@ -460,8 +460,9 @@ export function populate(plan, seed, opts = {}) {
             // its middle and a guessed half-width) is moved, with everything built with it, by the shortest way that clears its
             // own boxes; and its boxes reach down to the lowest ground under their corners
             if (tidy && !onRoad) {
-                const sh = tidy.landmarkShift(C.boxes.slice(nb0));
+                const sh = tidy.landmarkShift(C.boxes.slice(nb0), C.plain.slice(np0));
                 if (sh) {
+                    if (typeof globalThis !== 'undefined' && globalThis.__NH_TIDY_LOG) globalThis.__NH_TIDY_LOG.push(`${L.name || lid}: moved ${Math.hypot(sh[0], sh[1]).toFixed(0)} m`);
                     const dy = H(x + sh[0], z + sh[1]) - y;
                     for (const k of Object.keys(len0)) for (let q = len0[k]; q < C[k].length; q++) {
                         const o = C[k][q]; if (!o || typeof o !== 'object') continue;
@@ -472,6 +473,10 @@ export function populate(plan, seed, opts = {}) {
                     }
                     x += sh[0]; z += sh[1];
                 }
+                tidy.landmarkClean(C, len0);
+            }
+            if (tidy) {
+                tidy.seat(C, len0);
                 for (let k = nb0; k < C.boxes.length; k++) {
                     const b = C.boxes[k]; if (b.y0 > H(b.x, b.z) + 1.5) continue;      // (an upper stage)
                     const a = b.rot || 0, c = Math.cos(a), sn = Math.sin(a);
@@ -600,7 +605,7 @@ export function populate(plan, seed, opts = {}) {
                 // into a building of the map or a landmark, or lie buried in a hillside, is left open land)
                 for (let q = 0; q < CELL_LISTS.length; q++) cellN[CELL_LISTS[q]] = ch[CELL_LISTS[q]].length;
                 buildCell(ch.cells[ch.k]);
-                if (tidy.cellBad(ch, cellN)) for (let q = 0; q < CELL_LISTS.length; q++) ch[CELL_LISTS[q]].length = cellN[CELL_LISTS[q]];
+                if (tidy.cellBad(ch, cellN, ch.cells[ch.k])) for (let q = 0; q < CELL_LISTS.length; q++) ch[CELL_LISTS[q]].length = cellN[CELL_LISTS[q]];
             }
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
@@ -1590,5 +1595,8 @@ export function populate(plan, seed, opts = {}) {
     };
     C0.forgetGrounds = () => { allGrounds = null; };
     Object.assign(C0, { newChunk, stepChunk, plantChunk, chunkHasLand, cellAt, cellGround, cellLand, nearestCell });
+    // (for the automated tests, like window.__NH: web/test/city_sweep.test.mjs --browser sweeps the page's own plan and content)
+    if (typeof window !== 'undefined') window.__NH_sweepEnv = () => ({ plan, C: C0, ROAD_BY_ID, DISTRICTS, SEA: D.SEA, bld: plan.miami && plan.miami.data.bld,
+        bounds: CITYMAP || !plan.miami ? { x0: WORLD.x0, z0: WORLD.z0, x1: WORLD.x1, z1: WORLD.z1 } : { x0: plan.miami.x0 - 100, z0: plan.miami.z0 - 100, x1: plan.miami.x0 + plan.miami.w + 100, z1: plan.miami.z0 + plan.miami.h + 100 } });
     return C0;
 }

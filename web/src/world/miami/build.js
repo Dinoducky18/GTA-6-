@@ -101,7 +101,7 @@ export function miamiChunk(G, M, ch, ctx) {
                 // a gantry crane on the quay: its boom out over the nearest water
                 let best = null;
                 for (let a = 0; a < 4; a++) { const o = [[0, -1], [1, 0], [0, 1], [-1, 0]][a]; for (let s = 10; s < 140; s += 10) if (H(x + o[0] * s, z + o[1] * s) < -0.5) { if (!best || s < best.s) best = { s, o }; break; } }
-                if (best) ctx.crane(x, z, Math.max(1.5, H(x, z)), best.o);
+                if (best && H(x, z) > 0.5) ctx.crane(x, z, Math.max(1.5, H(x, z)), best.o);      // (round 22: none standing in the water)
             }
         }
         landUse();
@@ -125,7 +125,7 @@ export function miamiChunk(G, M, ch, ctx) {
         for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const gc = H(x + c * a * w / 2 - s * b * d / 2, z + s * a * w / 2 + c * b * d / 2); g = Math.min(g, gc); gTop = Math.max(gTop, gc); }
         if (g < 0.4) g = Math.max(g, 0.4);
         // (round 22: a building that the map has wholly over the water, a pier shed or a boathouse, stands on a pier of its own)
-        if (G.tidy && gTop < 0.2) G.plain(x, -2.5, z, w + 2.4, 2.86, d + 2.4, 0x8d8a84, { rot: -rot, asIs: true });
+        if (G.tidy && gTop < 0.35) G.plain(x, -2.5, z, w + 2.4, 2.86, d + 2.4, 0x8d8a84, { rot: -rot, asIs: true });
         // (round 22: on a hillside the foot is at the low corner; a house whose roof would be under the ground at its high corner
         // is given the wall it has in life on the downhill side, so that a storey stands clear of the hill)
         if (G.tidy && gTop - g > h - 2.8) h = gTop - g + 2.8;

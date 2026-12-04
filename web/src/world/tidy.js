@@ -171,7 +171,8 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
             const area0 = B.w[i] * B.d[i];
             // (its foot is at its lowest corner: the ground under a tower's middle can be metres above the street beside it)
             let g = H(R.x, R.z); { const p = [0, 0]; for (let c = 0; c < 4; c++) { corner(R, c, p); g = Math.min(g, H(p[0], p[1])); } }
-            const top = g + B.h[i];
+            let gTop = g; { const p = [0, 0]; for (let c = 0; c < 4; c++) { corner(R, c, p); gTop = Math.max(gTop, H(p[0], p[1])); } }
+            const top = Math.max(g + B.h[i], gTop + 2.8);
             let state = 1;
             if (!inScope(R.x, R.z)) { st[i] = 1; fx[i] = R.x; fz[i] = R.z; fw[i] = B.w[i]; fd[i] = B.d[i]; }
             else {
@@ -186,8 +187,8 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
                         if (aj < area0 || (aj === area0 && j > i)) continue;
                         const Rj = mapRect(j);
                         if (overlap(R, Rj) <= 1) continue;
-                        // (a tower on its base stays as it is: the smaller one is the taller and its middle is in the larger; a lower part hidden in a bigger building goes)
-                        if (B.h[i] > B.h[j] + 2 && inRect(Rj, R.x, R.z) > 0) continue;
+                        // (a tower on its base stays as it is: the smaller one is the taller and its middle stands in the larger; a lower part hidden in a bigger building goes)
+                        if (B.h[i] > B.h[j] + 2.5 && inRect(Rj, R.x, R.z) > 0) continue;
                         if (within(R, Rj)) { state = 3; break; }
                         const T = trim(R, (X) => overlap(X, Rj) > 0.2);
                         if (!T) { state = 3; break; }
@@ -197,14 +198,14 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
                 // the roadways and their pavements
                 if (state !== 3) {
                     for (let pass = 0; pass < 4; pass++) {
-                        const L = roadsAt(R, g, top, 1.4, tmpRoads);
+                        const L = roadsAt(R, g - 4, top, 1.4, tmpRoads);
                         if (!L.length) break;
                         const o = L[0];
                         const T = trim(R, (X) => badRoad(X, o));
                         if (!T) { state = 3; break; }
                         R = T; state = 2;
                     }
-                    if (state !== 3 && roadsAt(R, g, top, 1.15, tmpRoads).length) state = 3;
+                    if (state !== 3 && roadsAt(R, g - 4, top, 1.15, tmpRoads).length) state = 3;
                 }
                 if (state === 2 && (R.hx * R.hz * 4 < area0 * 0.3 || R.hx * 2 < MINSIDE || R.hz * 2 < MINSIDE)) state = 3;
                 st[i] = state; fx[i] = R.x; fz[i] = R.z; fw[i] = R.hx * 2; fd[i] = R.hz * 2;
@@ -228,41 +229,82 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
     };
     // the landmarks' own buildings and big standing pieces (world/lots.js tells, once they are built and before any chunk is)
     const setLandmarks = (boxes, plains) => {
+        if (st) st.fill(0);      // (anything fitted before the landmarks were known is fitted again)
         for (const b of boxes) lm.push({ R: rect(b.x, b.z, b.w, b.d, -(b.rot || 0)), y0: b.y0, y1: b.y0 + b.h });
         for (const p of plains) lm.push({ R: rect(p.x, p.z, p.w, p.d, -(p.rot || 0)), y0: p.y, y1: p.y + p.h });
     };
     // A landmark that is a building, just built: how far to move it (and everything built with it) so that none of its
     // boxes stands in a roadway or on a pavement: [dx, dz], or null when it is clear where it is.
-    const landmarkShift = (boxes) => {
-        let sx = 0, sz = 0;
-        for (let it = 0; it < 8; it++) {
-            let moved = false;
-            for (const b of boxes) {
-                const R = rect(b.x + sx, b.z + sz, b.w, b.d, -(b.rot || 0)), g = b.y0 + (b.bury || 0);
-                if (b.y0 > H(b.x, b.z) + 4) continue;      // (an upper stage: its lower stage decides)
-                const L = roadsAt(R, g, b.y0 + b.h, 1.2, tmpRoads);
-                if (!L.length) continue;
-                const o = L[0];
-                // across the road (either way), or out of the junction's square along x or z: the shortest move that clears it
-                const dirs = o.S ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : (() => { const dx = o.bx - o.ax, dz = o.bz - o.az, l = Math.hypot(dx, dz) || 1; return [[-dz / l, dx / l], [dz / l, -dx / l]]; })();
-                let best = null, bs = 1e9;
-                for (const [nx, nz] of dirs) {
-                    const at = (t) => ({ x: R.x + nx * t, z: R.z + nz * t, hx: R.hx, hz: R.hz, c: R.c, s: R.s });
-                    let hi = 160; if (badRoad(at(hi), o)) continue;
-                    let lo = 0; for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (badRoad(at(mid), o)) lo = mid; else hi = mid; }
-                    if (hi < bs) { bs = hi; best = [nx * (hi + 0.3), nz * (hi + 0.3)]; }
-                }
-                if (best) { sx += best[0]; sz += best[1]; moved = true; break; }
+    const landmarkShift = (boxes, plains = []) => {
+        const low = boxes.filter((b) => b.y0 <= H(b.x, b.z) + 4);      // (upper stages stand on the lower ones)
+        // (and its big solid pieces that stand on the ground: steps, walls, plinths)
+        for (const p of plains) { const g = H(p.x, p.z); if (p.y < g + 1.5 && p.y + p.h > g + 0.45 && p.h > 0.3 && p.w * p.d > 20 && Math.min(p.w, p.d) < 30) low.push({ x: p.x, z: p.z, w: p.w, d: p.d, rot: p.rot, y0: p.y, h: p.h }); }
+        if (!low.length) return null;
+        // how badly it stands at an offset: 0 clear; else the number of roads and junctions its boxes are too near to
+        const score = (sx, sz) => { let n = 0; for (const b of low) n += roadsAt(rect(b.x + sx, b.z + sz, b.w, b.d, -(b.rot || 0)), H(b.x + sx, b.z + sz) - 2, b.y0 + b.h, 1.2, tmpRoads).length; return n; };
+        const s0 = score(0, 0);
+        if (!s0) return null;
+        // the nearest place round it where it is clear (rings of 3 m out to 160 m); failing that, where it is least in the way
+        let best = null, bs = s0;
+        for (let r = 3; r <= 160; r += 3) {
+            const n = Math.max(8, Math.round(2 * Math.PI * r / 3));
+            for (let k = 0; k < n; k++) {
+                const a = k / n * Math.PI * 2, sx = Math.cos(a) * r, sz = Math.sin(a) * r;
+                const sc = score(sx, sz);
+                if (!sc) return [sx, sz];
+                if (sc < bs) { bs = sc; best = [sx, sz]; }
             }
-            if (!moved) break;
+            if (r > 60 && best && bs <= 1) break;
         }
-        return sx || sz ? [sx, sz] : null;
+        return best;
+    };
+    // A landmark's own small pieces (lamp posts, flag poles, bollards, planters) that still stand in a roadway: taken out.
+    // lists: { plain, cyl, cols } of the static content; from: where this landmark's entries start.
+    const landmarkClean = (C, from) => {
+        const gone = new Set(), ck = (x, z) => Math.round(x * 8) * 100003 + Math.round(z * 8);
+        const sweepList = (list, n0, test) => { let w = n0; for (let k = n0; k < list.length; k++) { const o = list[k]; if (test(o)) list[w++] = o; else { gone.add(o); gone.add(ck(o.x, o.z)); } } list.length = w; };
+        sweepList(C.plain, from.plain, (q) => { const g = H(q.x, q.z); if (q.y > g + 2.2 || q.y + q.h < g + 0.45 || q.h <= 0.3 || Math.max(q.w, q.d) > 6) return true; return !roadsAt(rect(q.x, q.z, q.w, q.d, -(q.rot || 0)), Math.max(q.y, g), q.y + q.h, 0, tmpRoads).length; });
+        sweepList(C.cyl, from.cyl, (q) => { const g = H(q.x, q.z); if (q.y > g + 2.2 || q.y + q.h < g + 0.45 || q.r > 1.3) return true; return !(point(q.x, q.z, g).pen > -Math.min(q.r, 0.4) + 0.2); });
+        if (gone.size) {
+            let w = from.cols; for (let k = from.cols; k < C.cols.length; k++) { const c = C.cols[k]; if (!(gone.has(ck(c.x, c.z)) && !(c.hx > 6) && !(c.r > 1.3))) C.cols[w++] = c; } C.cols.length = w;
+            if (C.kit) { let w2 = from.kit; for (let k = from.kit; k < C.kit.length; k++) { const o = C.kit[k]; if (!((o.hide && o.hide.some((h) => gone.has(h))) || (o.hideC && o.hideC.some((h) => gone.has(h))))) C.kit[w2++] = o; } C.kit.length = w2; }
+        }
     };
     const inLandmark = (x, z, y, m = 0.5) => { for (let k = 0; k < lm.length; k++) { const L = lm[k]; if (y < L.y1 - 0.5 && y > L.y0 - 1 && Math.abs(L.R.x - x) < 300 && Math.abs(L.R.z - z) < 300 && inRect(L.R, x, z) > m) return true; } return false; };
 
     // ------------------------------------------------------------ a lot of the belt, just built
     // ch: the chunk; n0: the lengths of its lists before the lot was built ({ boxes, plain, cyl }). True: take the lot's things out again.
-    const cellBad = (ch, n0) => {
+    // On sloping ground a board, a post, a fence or a slab set at its lot's (or its landmark's) own level stands in the air on the
+    // low side: a piece whose foot is 0.3 to 2.2 m above the ground under it, with nothing of its own lot under it, reaches down
+    // to the ground. ch: a chunk or the static content; n0: where the lot's (the landmark's) entries start in its lists.
+    const seat = (ch, n0) => {
+        for (let k = n0.plain; k < ch.plain.length; k++) {
+            const q = ch.plain[k], g = H(q.x, q.z);
+            if (q.y < g + 0.3 || q.y > g + 2.2 || q.h < 0.25) continue;
+            const hw = Math.max(q.w, q.d) / 2;
+            let held = false;
+            for (let j = n0.plain; j < ch.plain.length && !held; j++) { const o = ch.plain[j]; if (o !== q && o.y < q.y && o.y + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < hw + Math.max(o.w, o.d) / 2 && Math.abs(o.z - q.z) < hw + Math.max(o.w, o.d) / 2) held = true; }
+            for (let j = n0.cyl; j < ch.cyl.length && !held; j++) { const o = ch.cyl[j]; if (o.y < q.y && o.y + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < hw + o.r && Math.abs(o.z - q.z) < hw + o.r) held = true; }
+            for (let j = n0.boxes; j < ch.boxes.length && !held; j++) { const o = ch.boxes[j]; if (o.y0 + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < hw + o.w / 2 + 0.3 && Math.abs(o.z - q.z) < hw + o.d / 2 + 0.3) held = true; }
+            if (!held) { q.h += q.y - (g - 0.03); q.y = g - 0.03; }
+        }
+        for (let k = n0.cyl; k < ch.cyl.length; k++) {
+            const q = ch.cyl[k], g = H(q.x, q.z);
+            if (q.y < g + 0.3 || q.y > g + 2.2 || q.h < 0.25) continue;
+            let held = false;
+            for (let j = n0.plain; j < ch.plain.length && !held; j++) { const o = ch.plain[j]; if (o.y < q.y && o.y + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < q.r + Math.max(o.w, o.d) / 2 && Math.abs(o.z - q.z) < q.r + Math.max(o.w, o.d) / 2) held = true; }
+            for (let j = n0.cyl; j < ch.cyl.length && !held; j++) { const o = ch.cyl[j]; if (o !== q && o.y < q.y && o.y + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < q.r + o.r && Math.abs(o.z - q.z) < q.r + o.r) held = true; }
+            for (let j = n0.boxes; j < ch.boxes.length && !held; j++) { const o = ch.boxes[j]; if (o.y0 + o.h > q.y - 0.15 && Math.abs(o.x - q.x) < q.r + o.w / 2 + 0.3 && Math.abs(o.z - q.z) < q.r + o.d / 2 + 0.3) held = true; }
+            if (!held) { q.h += q.y - (g - 0.03); q.y = g - 0.03; }
+        }
+    };
+    const stats = { lots: 0, lotsOpen: 0 };
+    const cellBad = (ch, n0, r) => {
+        stats.lots++;
+        if (cellBad1(ch, n0, r)) { stats.lotsOpen++; return true; }
+        return false;
+    };
+    const cellBad1 = (ch, n0, r) => {
         for (let k = n0.boxes; k < ch.boxes.length; k++) {
             const b = ch.boxes[k], R = rect(b.x, b.z, b.w, b.d, -(b.rot || 0)), g0 = b.y0 + (b.bury || 0);
             let gmin = 1e9, gmax = -1e9; const p = [0, 0];
@@ -282,17 +324,25 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
             if (q.y > g + 2.2 || q.y + q.h < g + 0.45) continue;
             if (point(q.x, q.z, g).pen > -q.r + 0.1) return true;
         }
+        seat(ch, n0);
         return false;
     };
 
     // ------------------------------------------------------------ a finished chunk
     // Takes out of a chunk's lists what stands in a roadway, on a junction or inside a building. Colliders, lamp lights
     // and kit pieces that belong to a removed thing go with it.
+    const lotsBy = new Map();
     const KEEP_PROP = new Set([9, 10, 18, 19]);      // cones and barriers (on the road on purpose), wire spans, highway signs
     const clean = (ch, treesOnly = false) => {
-        const lots = [];
-        for (const b of ch.boxes) if (b.lot >= 0 || b.rot === undefined) lots.push(b);
-        const inLot = (x, z, y) => { for (let k = 0; k < lots.length; k++) { const b = lots[k]; if (y < b.y0 + b.h - 0.5 && Math.abs(x - b.x) < b.w / 2 - 0.5 && Math.abs(z - b.z) < b.d / 2 - 0.5) return true; } return false; };
+        // (the buildings on this chunk's lots, kept by chunk as five numbers each: a tree of the next chunk can stand in one)
+        if (!treesOnly) { const a = []; for (const b of ch.boxes) if (b.rot === undefined) a.push(b.x, b.z, b.w / 2 - 0.5, b.d / 2 - 0.5, b.y0 + b.h - 0.5); lotsBy.set(ch.key, new Float32Array(a)); }
+        const inLot = (x, z, y) => {
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+                const a = lotsBy.get(ch.key + dj * 1024 + di); if (!a) continue;
+                for (let k = 0; k < a.length; k += 5) if (y < a[k + 4] && Math.abs(x - a[k]) < a[k + 2] && Math.abs(z - a[k + 1]) < a[k + 3]) return true;
+            }
+            return false;
+        };
         const inBuilding = (x, z, y) => inMapBuilding(x, z, y) || inLot(x, z, y) || inLandmark(x, z, y);
         const goneCols = new Set(), ck = (x, z) => Math.round(x * 8) * 100003 + Math.round(z * 8);
         let removed = 0;
@@ -335,5 +385,6 @@ export function makeTidy(plan, ROAD_BY_ID, opts = {}) {
         return removed;
     };
 
-    return { fit, clean, cellBad, clearOf, point, setLandmarks, landmarkShift, inMapBuilding, overlap, rect };
+    const fitStats = () => { let kept = 0, trimmed = 0, out = 0; if (st) for (let i = 0; i < st.length; i++) { if (st[i] === 1) kept++; else if (st[i] === 2) trimmed++; else if (st[i] === 3) out++; } return { kept, trimmed, out, ...stats }; };
+    return { fitStats, fit, clean, cellBad, clearOf, point, setLandmarks, landmarkShift, landmarkClean, seat, inMapBuilding, overlap, rect };
 }

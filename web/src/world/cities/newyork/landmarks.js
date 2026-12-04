@@ -36,7 +36,7 @@ export const landmarks = {
         T.fbox(0, 0, 44, 44, y + 60, 60, FAC.OFFICE, { tint: 0.98, collide: false });
         T.fbox(0, 0, 33, 33, y + 120, 82, FAC.OFFICE, { tint: 1.02, collide: false });
         // the eagles: steel heads thrust out from the four corners
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) T.pbox(a * 19.5, y + 198, b * 19.5, 6.5, 2.2, 2.4, STEEL, { turn: Math.atan2(a, b) + Math.PI / 2 });
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) T.pbox(a * 17.6, y + 198, b * 17.6, 6.5, 2.2, 2.4, STEEL, { turn: Math.atan2(a, b) + Math.PI / 2 });
         T.fbox(0, 0, 28, 28, y + 202, 44, FAC.OFFICE, { tint: 1.06, collide: false });
         // the crown: seven steel tiers, each narrower, with a dark triangle of windows on each face
         for (let k = 0; k < 7; k++) {
@@ -121,23 +121,24 @@ export const landmarks = {
     // figures, and a low copper roof; its front looks down Park Avenue
     grandcentral(ctx) {
         const T = tools(ctx), y = T.Y;
-        T.fbox(0, 0, 92, 64, y, 9, FAC.MODERN, { tint: 0.92, flags: 1, name: 'Grand Central Terminal' });
-        T.fbox(0, 0, 88, 60, y + 9, 23, FAC.MODERN, { tint: 0.99, collide: false });
-        T.pbox(0, y + 32, 0, 93, 1.6, 65, STONE);
-        T.pbox(0, y + 33.6, 0, 80, 4, 52, STONE_D);
-        ctx.G.gable(...T.at(0, 0), 78, 50, y + 37.6, 7, T.yaw, COPPER);
+        // (round 22: 78 m wide, not 92: the game's Park Avenue passes on both sides, 105 m apart, and the terminal has to stand between its two roadways)
+        T.fbox(0, 0, 78, 64, y, 9, FAC.MODERN, { tint: 0.92, flags: 1, name: 'Grand Central Terminal' });
+        T.fbox(0, 0, 74, 60, y + 9, 23, FAC.MODERN, { tint: 0.99, collide: false });
+        T.pbox(0, y + 32, 0, 79, 1.6, 65, STONE);
+        T.pbox(0, y + 33.6, 0, 68, 4, 52, STONE_D);
+        ctx.G.gable(...T.at(0, 0), 66, 50, y + 37.6, 7, T.yaw, COPPER);
         // the front: three arched windows between pairs of columns
         for (const e of [-1, 0, 1]) {
-            T.pbox(e * 24, y + 10, 30.3, 15, 17, 0.5, COL.glass);
-            T.cyl(e * 24, y + 27, 30.3, 7.5, 0.6, COL.glass, { kind: 1 });
-            for (const s of [-1, 1]) T.cyl(e * 24 + s * 10, y + 9, 31.4, 1.2, 22, STONE, { kind: 1 });
+            T.pbox(e * 21, y + 10, 30.3, 13, 17, 0.5, COL.glass);
+            T.cyl(e * 21, y + 27, 30.3, 6.5, 0.6, COL.glass, { kind: 1 });
+            for (const s of [-1, 1]) T.cyl(e * 21 + s * 8.6, y + 9, 31.4, 1.2, 22, STONE, { kind: 1 });
         }
         // the clock and the figures over it
         T.pbox(0, y + 33.6, 30.6, 22, 7, 3, STONE);
         T.cyl(0, y + 35, 32.3, 3.2, 0.5, 0xe8e0c8, { kind: 1 });
         T.pbox(0, y + 40.6, 30.6, 9, 6, 2.6, STONE_D); T.pbox(-9, y + 40.6, 30.6, 5, 3.4, 2.4, STONE_D); T.pbox(9, y + 40.6, 30.6, 5, 3.4, 2.4, STONE_D);
         T.text('GRAND CENTRAL TERMINAL', 0, y + 30.4, 30.5, 1.5, 0, 1, 70);
-        for (const e of [-1, 1]) { T.lamp(e * 40, 36); T.light(e * 24, y + 30, 33, 'flood'); }
+        for (const e of [-1, 1]) { T.lamp(e * 34, 36); T.light(e * 21, y + 30, 33, 'flood'); }
     },
 
     // The towers of a bridge of the map (def.bridge: its name): stone gate towers with two pointed arches (Brooklyn), or

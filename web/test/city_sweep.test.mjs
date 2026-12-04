@@ -74,6 +74,7 @@ if (!process.env.NH_SWEEP_CHILD) {
 const id = process.env.NH_SWEEP_CHILD;
 if (id !== 'miami') globalThis.__NH_FORCE_CITY = id;
 const t0 = Date.now();
+globalThis.__NH_TIDY_LOG = [];
 const P = await import(src('world/plan.js'));
 const { populate } = await import(src('world/lots.js'));
 const R = await import(src('world/region.js'));
@@ -83,6 +84,8 @@ const C = populate(plan, 1, { treeDensity: 1 });
 // a city: the whole world; Miami: its real-map quarter and 100 m round it
 const bounds = id === 'miami' ? { x0: R.REGION.x0 - 100, z0: R.REGION.z0 - 100, x1: R.REGION.x0 + R.REGION.w + 100, z1: R.REGION.z0 + R.REGION.h + 100 } : { x0: P.WORLD.x0, z0: P.WORLD.z0, x1: P.WORLD.x1, z1: P.WORLD.z1 };
 const r = sweepCore({ plan, C, ROAD_BY_ID: P.ROAD_BY_ID, DISTRICTS: P.DISTRICTS, SEA: P.D.SEA, bounds, bld: plan.miami && plan.miami.data.bld });
+if (globalThis.__NH_TIDY_LOG.length) console.log(`[sweep] ${id}: landmarks moved clear of the roads: ${globalThis.__NH_TIDY_LOG.join('; ')}`);
+if (plan.tidy) { const f = plan.tidy.fitStats(); console.log(`[sweep] ${id}: buildings of the map: ${f.kept} as they are, ${f.trimmed} trimmed, ${f.out} left out; belt lots: ${f.lots}, of them ${f.lotsOpen} left open`); }
 const fails = report(id, r, +arg('show', 4));
 const out = arg('json', '');
 if (out && out !== true) { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, `sweep_${id}.json`), JSON.stringify(r)); }
