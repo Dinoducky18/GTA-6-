@@ -247,7 +247,8 @@ export class People {
         this.playerLip = lipTrack(text, this.playerLip || new Float32Array(LIP_N * 3)); this.playerLipT0 = this.time; this.playerLipSecs = Math.max(0.3, secs);
     }
     // how loud the voice is now (0 .. 1), where the speech knows it (the neural voice); -1 otherwise
-    loudNow() { const A = this.game.audio, sp = A && A.speech; return sp && sp.mouthNow ? sp.mouthNow() : -1; }
+    // (who: the townsperson, or nothing for whoever is speaking)
+    loudNow(who) { const A = this.game.audio, sp = A && A.speech; return sp && sp.mouthIsReal && sp.mouthIsReal(who) ? sp.mouthAt(who) : -1; }
     // What a townsperson's arms are doing (the name of the upper-body action), or null.
     gestureOf(ped) { const e = this.pedFigs.get(ped); return e && e.anim.upper ? e.anim.upper.name : null; }
     // Something for a townsperson to carry in the right hand (null: nothing).
@@ -677,7 +678,7 @@ export class People {
             }
             an.update(adt);
             // (round 22) the mouth of someone speaking follows the line's letters
-            if (e.lipSecs > 0 && e.speakUntil > this.time && p.mode !== 'dead') lipPose(e.lip, (this.time - e.lipT0) / e.lipSecs, fig.pose, e.speakMood === 'angry' ? 1.2 : 1, this.loudNow());
+            if (e.lipSecs > 0 && e.speakUntil > this.time && p.mode !== 'dead') lipPose(e.lip, (this.time - e.lipT0) / e.lipSecs, fig.pose, e.speakMood === 'angry' ? 1.2 : 1, this.loudNow(p));
             this.sweat(fig, adt, effort);
             fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
