@@ -37,7 +37,7 @@ export function parseMiami(u8) {
             out.nodes = { n, x, z, f };
         } else if (tag === 'REDG') {
             const n = u32();
-            // fl: bits 0-1 one way (1 a to b, 2 b to a), 2 bridge, 3 causeway, 4 east-west (the road leaves a to the east; else to the south)
+            // fl: bits 0-1 one way (1 a to b, 2 b to a), 2 bridge, 3 causeway, 4 east-west (the road leaves a to the east; else to the south), 5 (a city's data) a tunnel under water, driven as a crossing
             const a = new Int32Array(n), b = new Int32Array(n), cls = new Uint8Array(n), lanes = new Uint8Array(n), fl = new Uint8Array(n), name = new Uint16Array(n);
             for (let i = 0; i < n; i++) { a[i] = vu(); b[i] = vu(); cls[i] = u8r(); lanes[i] = u8r(); fl[i] = u8r(); name[i] = u16(); }
             out.edges = { n, a, b, cls, lanes, fl, name };
@@ -51,6 +51,11 @@ export function parseMiami(u8) {
             const n = u32(), list = [];
             for (let i = 0; i < n; i++) { const x = u16() / Q, z = u16() / Q, name = out.strs[u16()], kind = out.strs[u16()], chain = out.strs[u16()], b = u32(); list.push({ x, z, name, kind, chain, box: b === 0xffffffff ? -1 : b }); }
             out.pois = list;
+        } else if (tag === 'HGHT') {
+            // (a city's data, optional) the real ground heights above the sea: a raster of `cell` metres, in decimetres
+            const W = u16(), H = u16(), cell = u16(), a = new Int16Array(W * H);
+            let v = 0; for (let i = 0; i < W * H; i++) { const d = vu(); v += (d & 1) ? -((d + 1) >> 1) : (d >> 1); a[i] = v; }
+            out.hght = { W, H, cell, a };
         } else if (tag === 'FEAT') {
             const n = u32(), list = [];
             for (let i = 0; i < n; i++) { const t = u8r(); list.push({ t, x: u16() / Q, z: u16() / Q }); }

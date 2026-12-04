@@ -16,6 +16,7 @@
 //              simple lit materials (POTATO), no crash physics (no dents, parts, debris, glass, wall damage)
 
 // (round 20: a worker made from the game's modules has no window; carprebuild.js sets self.__NH_EDITION there)
+import { CITYMAP } from './city.js';
 export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
 export const MINI = EDITION === 'mini';
 // (round 15) "Potato" drawing: the Mini edition is for Intel UHD 6xx laptops and Chromebooks, so it always
@@ -108,6 +109,8 @@ export const MINI_PHONE_APPS = new Set(['contacts', 'messages', 'jobs', 'weather
 // (window.__NH_EDITION === 'hd'); until then the Full file opened with ?hd=1 in its address is HD too, for
 // testing. Everything the bigger map adds is gated by isHD(): Full, Light, lite and Mini are exactly as they were.
 export function isHD() {
+    // (round 21) another city is its own map: the HD edition's bigger Miami land is not there
+    if (CITYMAP) return false;
     if (EDITION === 'hd') return true;
     // (node.js tests: globalThis.__NH_FORCE_HD before the game's modules are imported)
     if (typeof globalThis !== 'undefined' && globalThis.__NH_FORCE_HD) return true;

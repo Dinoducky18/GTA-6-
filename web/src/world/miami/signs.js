@@ -7,6 +7,9 @@
 // the graphics card on its own: the whole texture is never sent again) and given back when
 // no chunk in full detail needs it. One instanced field draws them all (one draw call).
 
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+// (round 21) the colour of a street-name sign: Miami's green, or the city's own (data/cities/<id>.js colors.sign)
+const SIGN_GREEN = (CITYMAP && CITY_DEF.colors && CITY_DEF.colors.sign) || '#0b6b3a';
 import * as THREE from 'three';
 import { signAspect } from './consts.js';
 import { logoFor, logosOn } from '../../data/logos.js';
@@ -77,7 +80,7 @@ export class SignAtlas {
         const maxW = w - (look === 1 ? 4 : 10);
         if (tw > maxW) { fs *= maxW / tw; ctx.font = `${look === 2 ? 700 : 900} ${fs}px ${FONT}`; tw = ctx.measureText(text).width; }
         if (look === 2) {
-            ctx.fillStyle = '#0b6b3a'; ctx.fillRect(x0 + 1, y0 + 2, w - 2, h - 4);
+            ctx.fillStyle = SIGN_GREEN; ctx.fillRect(x0 + 1, y0 + 2, w - 2, h - 4);
             ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 2.5, y0 + 3.5, w - 5, h - 7);
             ctx.fillStyle = '#ffffff'; ctx.fillText(text, x0 + w / 2, y0 + h / 2 + 1);
         } else if (look === 1) {

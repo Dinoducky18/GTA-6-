@@ -16,6 +16,7 @@
 //   game.places.onPlace              array of (place) => {} called when a place is found
 //   game.places.home()               { id, x, z } of the player's home, or null
 
+import { POLICE_NAME, CITY_NAME } from '../data/cities/index.js';
 import * as THREE from 'three';
 import { makeTextTexture } from '../world/textures.js';
 import { SignAtlas } from './signatlas.js';     // (round 16: the boards in one texture)
@@ -145,7 +146,7 @@ export class Places {
             }
         };
         each(spots.gunshops, 'gunstore', 70, 2200, 260, 'Harbor Arms');
-        each(spots.police, 'police', 120, 4000, 500, 'Miami-Dade Police station');
+        each(spots.police, 'police', 120, 4000, 500, `${POLICE_NAME} station`);
         each(spots.hospitals, 'hospital', 200, 6000, 900, 'Hospital');
         // (a map built as the player goes: three dealer spots chosen by rule from its lots, which
         // are known before their buildings are; the building is picked when they arrive)

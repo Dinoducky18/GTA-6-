@@ -10,6 +10,7 @@
 // Where there is no Worker (or it cannot be made), bodies are grown on the main thread a
 // little at a time by tick(), as before.
 
+import { CITY } from '../core/city.js';
 import { buildBody, wholeBody, isBuilt, hasWhole, adoptBody, touchBody } from './carbody.js';
 import { unpackModel } from './carpack.js';
 import { buildKit, unpackKit } from './bodykit.js';
@@ -26,7 +27,7 @@ function workerSource() {
     const need = new Set();
     const visit = (id) => { if (need.has(id)) return; need.add(id); for (const d of mods.deps[id] || []) visit(d); };
     visit(ENTRY);
-    let src = '"use strict";\nself.__NH_CAR_WORKER = true;\nself.__NH_EDITION = ' + JSON.stringify((typeof window !== 'undefined' && window.__NH_EDITION) || 'full') + ';\nconst __m = Object.create(null);\n';      // (round 20: the worker grows bodies for this edition)
+    let src = '"use strict";\nself.__NH_CAR_WORKER = true;\nself.__NH_EDITION = ' + JSON.stringify((typeof window !== 'undefined' && window.__NH_EDITION) || 'full') + ';self.__NH_CITY = ' + JSON.stringify(CITY) + ';self.__NH_CITIES = ' + JSON.stringify([CITY]) + ';\nconst __m = Object.create(null);\n';      // (round 20: the worker grows bodies for this edition)
     for (const id of ['three', ...mods.order]) if (need.has(id)) src += `__m[${JSON.stringify(id)}] = (${mods.f[id].toString()})();\n`;
     return src;
 }

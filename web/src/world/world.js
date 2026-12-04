@@ -13,7 +13,8 @@ import { Rain } from './rain.js';
 import { FarCull } from './farcull.js';
 import { pbrSky } from './pbr/hooks.js';
 import { DynamicWeather } from './weather/weather.js';
-import { MIAMI_SEA, MIAMI } from './miami/consts.js';
+import { MIAMI_SEA, MIAMI, toGame, cityWaterName } from './miami/consts.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { waterName } from './keys/keysplan.js';
 import { KeysBridges } from './keys/bridges.js';
 import { MINI, inMini } from '../core/edition.js';
@@ -45,6 +46,12 @@ export class World {
         this.content = populate(this.plan, this.seed, { treeDensity: this.quality.name === 'low' ? 0.55 : 1 });
         // (the Mini edition: no spot of the map outside the island's bounds)
         if (MINI) for (const k of Object.keys(this.content.spots)) this.content.spots[k] = this.content.spots[k].filter((s) => inMini(s.x, s.z));
+        // (round 21) another city: where a new game starts and the title screen looks (a street near the city's start point)
+        if (CITYMAP) {
+            const st = CITY_DEF.start || CITY_DEF.districts[0], p = toGame(st.lat, st.lon), nr = this.plan.nearestRoad(p[0], p[1], 800);
+            const x = nr ? nr.x : p[0], z = nr ? nr.z : p[1];
+            this.content.cityStart = { x, z, y: this.plan.heightAt(x, z) };
+        }
         prepareLandmarks(this.content, this.plan);
         // (the landmarks' own buildings: always made in the same order, so their ids are stable too)
         { let k = 0; for (const b of this.content.boxes) if (b.id === undefined) { b.id = 0x5000000 + k++; b.lot = -1; } }
@@ -55,7 +62,7 @@ export class World {
         const prog = { textures: [0.5, 'Building the ground'], ground: [0.6, 'Raising the buildings'], buildings: [0.7, 'Roofs, tanks and containers'], details: [0.8, 'Planting trees'], streets: [0.88, 'Street lamps and signs'] };
         this.city.build((k) => { if (prog[k]) progress(prog[k][0], prog[k][1]); });
         // the land round where the title screen looks, before the first frame
-        { const t = this.content.landmarks.tower || { x: 0, z: 600 }; const c = this.city; c.stream.update(t.x, t.z, fullRadius(this.quality), silRadius(this.quality), 1e9); for (const f of c.fields) f.update(t.x, t.z, true); }
+        { const t = this.content.landmarks.tower || this.content.cityStart || { x: 0, z: 600 }; const c = this.city; c.stream.update(t.x, t.z, fullRadius(this.quality), silRadius(this.quality), 1e9); for (const f of c.fields) f.update(t.x, t.z, true); }
         this.content.forgetGrounds();
         this.stream = this.city.stream;
         mark('city');
@@ -110,7 +117,7 @@ export class World {
         }
         // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
         // passes under one)
-        if (z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
+        if (CITYMAP || z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
         // inside an open building: its floors and stairs (world/interiors)
         if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
         // inside a walk-in bank: its floors, stairs and vault level (world/interiors/banks.js; only while one is open)
@@ -140,7 +147,7 @@ export class World {
     }
     districtName(x, z) {
         const d = this.plan.districtNear(x, z);
-        if (d === D.SEA) return (this.plan.miami && z > MIAMI.z0 - 400 ? MIAMI_SEA : waterName(x, z)) || 'Biscayne Bay';
+        if (d === D.SEA) return CITYMAP ? cityWaterName(x, z) : (this.plan.miami && z > MIAMI.z0 - 400 ? MIAMI_SEA : waterName(x, z)) || 'Biscayne Bay';
         return DISTRICTS[d].name;
     }
     // What the game's other systems read as `world.content.boxes`, `.trees` and `.props`

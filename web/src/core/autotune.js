@@ -228,6 +228,27 @@ export class AutoTune {
         return r;
     }
 
+    // (round 21, the owner's request) "Max quality, locked 30": the highest quality level this edition has, everything
+    // on, held as it is: the frame floor off (nothing is taken away), the frame rate capped at an even 30, and dynamic
+    // resolution on, so that a heavy scene costs a little sharpness for a moment and not frames. The settings are marked
+    // as chosen by hand, so the automatic tuning leaves them alone.
+    maxLocked() {
+        const s = this.settings, top = QUALITY.hd ? 'hd' : 'ultra', p = QUALITY[top];
+        Object.assign(s, { quality: top, resScale: p.resScale, shadows: true, drawDistance: p.drawDistance, traffic: 1, people: 1, effects: 'full', frameFloor: 'off', fpsCap: 30, dynRes: 'on' });
+        if (!s.manual || typeof s.manual !== 'object') s.manual = {};
+        for (const k of TUNED_KEYS) s.manual[k] = true;
+        this.floor.configure(floorMode(s), floorTarget(s), true);        // (off: it takes nothing from now on)
+        this.floor.load({ level: 0 });
+        if (this.game) this.game.applyFloor(this.floor.knobs, 0);
+        if (s.device) { s.device.stepped = null; s.device.floor = null; }
+        saveSettings(s);
+        if (this.game && this.game.ui) {
+            this.game.ui.changed('all');
+            this.game.ui.buildSettings();
+            this.game.ui.message('Max quality, locked at 30 frames a second. Some of it applies after a restart of the game.', 6);
+        }
+    }
+
     apply() {
         this.lowT = 0;
         if (this.game) this.game.applySettings('all');
@@ -567,6 +588,13 @@ export class AutoTune {
         rb.title = 'Picture quality, resolution, shadows, draw distance, traffic and people back to what suits this device';
         rb.addEventListener('click', () => { if (!this.bench) this.recommend(); });
         buttons.appendChild(rb);
+        // (round 21) everything at its highest, held at an even 30 frames a second
+        const mb = document.createElement('button');
+        mb.type = 'button'; mb.id = 'btn-maxlocked';
+        mb.textContent = 'Max quality, locked 30';
+        mb.title = 'The highest picture quality with everything on, 30 frames a second, nothing lowered automatically; only the picture size gives a little in heavy scenes';
+        mb.addEventListener('click', () => { if (!this.bench) this.maxLocked(); });
+        buttons.appendChild(mb);
         if (s.device && s.device.stepped) {
             const u = document.createElement('button');
             u.type = 'button'; u.id = 'btn-undostep';

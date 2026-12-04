@@ -23,9 +23,10 @@
 // is made region by region as the player comes near (world/stream.js, world/lots.js).
 
 import { fbm2, noise2, hash2, smoothstep, clamp, lerp, Rng } from '../core/rng.js';
-import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, toGame } from './miami/consts.js';
+import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, toGame, inMiami } from './miami/consts.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { loadMiami } from './miami/region.js';
-import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES } from '../data/miami.js';
+import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES, setCityNames, CITY as MIAMI_NAME, POLICE as MIAMI_POLICE, SEA as MIAMI_BAY } from '../data/miami.js';
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
 import { MINI, MINI_ISLE, HD } from '../core/edition.js';
@@ -123,6 +124,83 @@ for (const [k, m] of MIAMI_DISTRICTS.entries()) {
     const [x, z] = toGame(m.lat, m.lon);
     DISTRICTS.push({ id: MIAMI_D0 + k, name: m.name, seed: [Math.round(x), Math.round(z)], w: 1, color: m.color, landmark: m.landmark, county: 0, kind: m.kind, miami: true });
 }
+// (round 21) ANOTHER CITY (core/city.js CITYMAP). The world is that city's own map: its real-map region
+// (the districts just added: in a city MIAMI_DISTRICTS is the city's list, world/miami/consts.js) and
+// the belt round it (data/cities/<id>.js `belt`), whose districts come next: BELT_D0 and up, one for
+// each side that has one (north, east, south, west), built with the lattice streets and lots of their
+// kind. Nothing of the Miami land exists there. Its districts (ids below MIAMI_D0) stay in the list so
+// that every D.X and every id keeps its meaning, marked `off`, and each stands for the district of
+// the city that is most like it (`alias`: its seed, name and landmark are that district's), so a rule
+// that names a kind of place or one of the old districts finds a real place of the city.
+export const BELT_D0 = DISTRICTS.length;
+export const BELT_IDS = [-1, -1, -1, -1];          // north, east, south, west
+// (a side with `parts` in the city's module: its districts, each { id, x, z }; BELT_IDS holds the first)
+export const BELT_PARTS = [null, null, null, null];
+// kinds a city may not have, and the kinds most like each (in order)
+export const KIND_LIKE = {
+    downtown: ['towers', 'midtown', 'blocks'], docks: ['port', 'industry', 'foundry', 'marina'], beach: ['deco', 'marina', 'civic', 'villas'],
+    old: ['blocks', 'midtown'], villas: ['suburb', 'marina', 'blocks'], industry: ['foundry', 'port', 'docks', 'blocks'], airfield: ['airport', 'civic', 'port', 'industry'],
+    ridge: ['woods', 'forest', 'civic', 'villas', 'suburb'], midtown: ['towers', 'blocks'], blocks: ['old', 'midtown'], foundry: ['industry', 'port', 'blocks'],
+    village: ['town', 'suburb', 'old', 'blocks'], suburb: ['villas', 'blocks'], golf: ['civic', 'villas', 'suburb'], town: ['village', 'old', 'blocks'],
+    farm: ['suburb', 'civic', 'villas'], forest: ['woods', 'civic', 'suburb'], woods: ['forest', 'civic', 'suburb'], quarry: ['industry', 'foundry', 'port'],
+    deco: ['beach', 'midtown', 'old'], marina: ['villas', 'port', 'civic'], towers: ['downtown', 'midtown'], port: ['docks', 'industry', 'foundry'],
+    airport: ['airfield', 'civic', 'port'], civic: ['blocks', 'old'], glades: ['civic', 'woods', 'suburb'], cypress: ['civic', 'woods', 'suburb'], mangrove: ['civic', 'marina', 'suburb'],
+    key: ['marina', 'villas', 'old'], keytown: ['old', 'marina', 'villas'],
+};
+// The kind of place of this map that stands for `kind` (the kind itself where the map has it).
+let cityKinds = null;
+export function kindHere(kind) {
+    if (!CITYMAP) return kind;
+    if (!cityKinds) cityKinds = new Set(DISTRICTS.filter((d) => !d.off).map((d) => d.kind));
+    if (cityKinds.has(kind)) return kind;
+    for (const k of KIND_LIKE[kind] || []) if (cityKinds.has(k)) return k;
+    return DISTRICTS.find((d) => !d.off).kind;
+}
+if (CITYMAP) {
+    const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
+    const mid = [[MIAMI.x0 + MIAMI.w / 2, MIAMI.z0 - depth * 0.45], [MIAMI.x0 + MIAMI.w + depth * 0.45, MIAMI.z0 + MIAMI.h / 2], [MIAMI.x0 + MIAMI.w / 2, MIAMI.z0 + MIAMI.h + depth * 0.45], [MIAMI.x0 - depth * 0.45, MIAMI.z0 + MIAMI.h / 2]];
+    const countyOf = (b) => b.county ?? (['suburb', 'village', 'golf'].includes(b.kind) ? 1 : ['farm', 'forest', 'woods', 'town', 'quarry'].includes(b.kind) ? 2 : 0);
+    ['n', 'e', 's', 'w'].forEach((side, k) => {
+        const b = B[side]; if (!b) return;
+        BELT_IDS[k] = DISTRICTS.length;
+        // (a side shaped by the city: several named districts on it, `parts`, each at [along, out] of the side (0..1 from its
+        // west or north end, 0..1 from the map's edge outwards), and a depth of its own; a spot of that side takes the nearest)
+        if (b.parts && b.parts.length) {
+            const dp = b.depth || depth, x0 = MIAMI.x0 - ((B.w && B.w.depth) || depth), x1 = MIAMI.x0 + MIAMI.w + ((B.e && B.e.depth) || depth), z0 = MIAMI.z0 - ((B.n && B.n.depth) || depth), z1 = MIAMI.z0 + MIAMI.h + ((B.s && B.s.depth) || depth);
+            BELT_PARTS[k] = b.parts.map((p) => {
+                const a = p.at[0], o = p.at[1] * dp;
+                const seed = k === 0 ? [x0 + a * (x1 - x0), MIAMI.z0 - o] : k === 2 ? [x0 + a * (x1 - x0), MIAMI.z0 + MIAMI.h + o] : k === 1 ? [MIAMI.x0 + MIAMI.w + o, z0 + a * (z1 - z0)] : [MIAMI.x0 - o, z0 + a * (z1 - z0)];
+                const id = DISTRICTS.length;
+                DISTRICTS.push({ id, name: p.name, seed: seed.map(Math.round), w: 1, color: p.color || '#9aa880', landmark: p.landmark || 'the edge of town', county: countyOf(p), kind: p.kind, dens: p.dens, belt: true, side, countyName: p.countyName });
+                return { id, x: seed[0], z: seed[1] };
+            });
+            return;
+        }
+        DISTRICTS.push({ id: DISTRICTS.length, name: b.name, seed: [Math.round(mid[k][0]), Math.round(mid[k][1])], w: 1, color: b.color || '#9aa880', landmark: b.landmark || 'the edge of town', county: countyOf(b), kind: b.kind, dens: b.dens, belt: true, side });
+    });
+    const real = DISTRICTS.filter((d) => d.id >= MIAMI_D0);
+    // (the Miami names in written texts become this city's: data/miami.js setCityNames; a name both cities have stays)
+    const taken = new Set(real.map((d) => d.name)), pairs = [];
+    for (const d of DISTRICTS) {
+        if (d.id >= MIAMI_D0) continue;
+        let pool = real.filter((r) => r.kind === d.kind);
+        for (const k of KIND_LIKE[d.kind] || []) { if (pool.length) break; pool = real.filter((r) => r.kind === k); }
+        if (!pool.length) pool = real;
+        const t = pool[d.id % pool.length];
+        if (!taken.has(d.name)) pairs.push([d.name, t.name]);
+        d.off = true; d.alias = t.id; d.seed = t.seed.slice(); d.name = t.name; d.landmark = t.landmark; d.color = t.color;
+    }
+    // (the counties: the city, its suburbs, the country round it)
+    {
+        const st = CITY_DEF.state || CITY_DEF.name, cast = CITY_DEF.cast || [];
+        pairs.push([MIAMI_NAME, CITY_DEF.name], [MIAMI_POLICE, CITY_DEF.police || `${CITY_DEF.name} Police`], [MIAMI_BAY, (CITY_DEF.waters && CITY_DEF.waters[0] && CITY_DEF.waters[0].name) || 'the river'], ['Florida', st], ['FLORIDA', st.toUpperCase()],
+            ['Miami-Dade County', CITY_DEF.name], ['Miami-Dade', CITY_DEF.name], ['West Dade', `the ${CITY_DEF.name} suburbs`], ['South Dade', `the country round ${CITY_DEF.name}`], ['Jackson Memorial', `${CITY_DEF.name} General`]);
+        // the four: Miami's people's names in every line become this city's (the same order: data/cities/<id>.js cast)
+        [['Mara Vance', 'Mara'], ['Dez Okafor', 'Dez'], ['Lena Sorokin', 'Lena'], ['Tomas Reyes', 'Tomas']].forEach(([full, short], i) => { const c = cast[i]; if (c) pairs.push([full, c.name], [short, c.short || c.name]); });
+        setCityNames(pairs, CITY_DEF.name);
+    }
+    COUNTIES[0].name = CITY_DEF.name; COUNTIES[1].name = `${CITY_DEF.name} suburbs`; COUNTIES[2].name = `${CITY_DEF.state || CITY_DEF.name} countryside`; COUNTIES[3].name = CITY_DEF.name;
+}
 // (HD map) the HD edition's new land south of the Miami quarter (world/hd/hdplan.js), after every other
 // district: HD_D0 and up. (Only in HD: every other edition has the list it always had.)
 export const HD_D0 = DISTRICTS.length;
@@ -136,7 +214,11 @@ if (HD) HD_DISTRICTS.forEach((h, n) => {
 // (MINI: the old island and a ring of its sea only, about a tenth of the land; the corners stay on the
 // full map's 256 m lattice, so the 16 m and 4 m grids line up as they do in the other editions)
 // (HD map: the world reaches on south over the new land, to z 23000)
-export const WORLD = MINI ? { x0: -1168, z0: -240, x1: 880, z1: 1808, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: HD ? HDZ.z1 : 14200, cell: 4 };
+// (round 21, another city: the city's rectangle and its belt, and 256 m of rim beyond; corners on the 256 m lattice)
+// (a side of the belt may have a depth of its own: data/cities/<id>.js belt.<side>.depth)
+const CITY_M = (side) => { const B = (CITYMAP && CITY_DEF.belt) || {}; return ((B[side] && B[side].depth) || B.depth || 1800) + 256; };
+export const WORLD = CITYMAP ? { x0: Math.floor((MIAMI.x0 - CITY_M('w')) / 256) * 256, z0: Math.floor((MIAMI.z0 - CITY_M('n')) / 256) * 256, x1: Math.ceil((MIAMI.x0 + MIAMI.w + CITY_M('e')) / 256) * 256, z1: Math.ceil((MIAMI.z0 + MIAMI.h + CITY_M('s')) / 256) * 256, cell: 4 }
+    : MINI ? { x0: -1168, z0: -240, x1: 880, z1: 1808, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: HD ? HDZ.z1 : 14200, cell: 4 };
 const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
@@ -145,18 +227,22 @@ export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 // map; both are multiples of 8, so every line of the city keeps its class.
 // (HD map: the lattice goes on south over the new land; its rows past the Miami quarter come after every
 // old row, so every old lattice point keeps its number)
-export const GRID = { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: HD ? HD_GRID_NZ : 363 };
+// (another city: the lattice covers its world; only the belt's districts lay streets on it)
+export const GRID = CITYMAP ? { x0: WORLD.x0 + 45, z0: WORLD.z0 + 45, pitch: 45, nx: Math.floor((WORLD.x1 - WORLD.x0) / 45) - 1, nz: Math.floor((WORLD.z1 - WORLD.z0) / 45) - 1 }
+    : { x0: -6705, z0: -10395, pitch: 45, nx: 299, nz: HD ? HD_GRID_NZ : 363 };
 // Meridian International: a levelled field round its district's seed; the runway runs
 // east-west along the lattice row midway between the two main roads (every 16th line)
 // either side of the seed, and nothing crosses it (lineAllowed).
 export const AIRPORT = (() => {
+    // (another city: no airfield of the plan's own; this one is nowhere, so every test of it fails)
+    if (CITYMAP) return { x: 1e7, z: 1e7, a: 1000, b: 300, len: 1600, w: 50, jMain: [-99, -99], none: true };
     const s = DISTRICTS[34].seed;
     const j = Math.round((s[1] - GRID.z0) / GRID.pitch), jl = j - ((j - 4) % 16 + 16) % 16;
     const z = GRID.z0 + (jl + 8) * GRID.pitch;
     return { x: s[0], z, a: 1000, b: 300, len: 1600, w: 50, jMain: [jl, jl + 16] };
 })();
 // (HD map) every airport with a field, a runway and a terminal: Meridian International, and in HD Sawtooth Field
-export const AIRPORTS = HD ? [AIRPORT, HD_AIRPORT] : [AIRPORT];
+export const AIRPORTS = CITYMAP ? [] : HD ? [AIRPORT, HD_AIRPORT] : [AIRPORT];
 export { HD_AIRPORT };
 
 // The city's peninsula (the old island) and the land north of it.
@@ -168,7 +254,7 @@ export const LAKE = { x: 277, z: -325, r: 150, level: 0 };
 export const RUNWAY = { x0: 640, x1: 1660, z: -560, w: 46 };
 export const AIRFIELD_PAD = { x0: 560, x1: 1740, z0: -760, z1: -420 };
 // Where nothing is scattered by the dressing rules (boulders, stumps, shrubs): the airfields. Rectangles; the airstrips of the counties are added as they are built (districts/rural.js).
-export const KEEP_CLEAR = [
+export const KEEP_CLEAR = CITYMAP ? [] : [
     { x0: AIRFIELD_PAD.x0 - 25, x1: AIRFIELD_PAD.x1 + 25, z0: AIRFIELD_PAD.z0 - 25, z1: AIRFIELD_PAD.z1 + 25 },
     // Meridian International: the whole levelled field, its runway, taxiway, apron and the land round them
     { x0: AIRPORT.x - AIRPORT.len / 2 - 160, x1: AIRPORT.x + AIRPORT.len / 2 + 160, z0: AIRPORT.z - AIRPORT.b, z1: AIRPORT.z + AIRPORT.b },
@@ -185,6 +271,14 @@ export const HARLOW_LAKE = { x: 1650, z: -4900, r: 420 };
 export const QUARRY = { x: 5500, z: -4500, r: 260, depth: 28 };
 // Where the city ends: its peninsula, and a rounded block of land north of it.
 export const CITY_EXT = { x: 0, z: -2100, a: 4360, b: 2450, n: 3 };
+// (round 21, another city: none of the Miami land's places exist; each is moved out of the world, so every
+// test "is this spot in the lake, the park, on the runway" fails wherever it is asked)
+if (CITYMAP) {
+    for (const o of [BAY, PARK, LAKE, HARLOW_LAKE, QUARRY]) { o.x = 1e7; o.z = 1e7; }
+    RUNWAY.x0 = RUNWAY.x1 = 1e7; RUNWAY.z = 1e7;
+    AIRFIELD_PAD.x0 = AIRFIELD_PAD.x1 = 1e7; AIRFIELD_PAD.z0 = AIRFIELD_PAD.z1 = 1e7;
+    for (const p of RIVER.pts) { p[0] = 1e7; p[1] += 1e7; }
+}
 
 // Road classes. Widths are kerb to kerb; lanes per direction; parking lane each side.
 export const ROAD = {
@@ -204,7 +298,7 @@ export const ROAD_BY_ID = [ROAD.AVENUE, ROAD.STREET, ROAD.LANE, ROAD.RURAL, ROAD
 //   Route 40   across the north, over the river
 //   Route 3    down through the suburbs to the south shore (Brightwater's main street)
 //   Route 27   down through the farmland and Cedar Fork (its main street)
-export const HIGHWAYS = [
+export const HIGHWAYS = CITYMAP ? [] : [
     { name: 'Route 9', ew: true, idx: 196 },
     { name: 'Route 12', ew: true, idx: 140 },
     { name: 'Route 40', ew: true, idx: 76 },
@@ -226,7 +320,7 @@ const HWY_EW = new Set(HIGHWAYS.filter((h) => h.ew).map((h) => h.idx));
 const HWY_NS = new Set(HIGHWAYS.filter((h) => !h.ew && h.j0 === undefined).map((h) => h.idx));
 // (HD map: Route 3 and Route 27 end where the new land begins; its own highways are hdHwy's)
 const HD_J0 = Math.floor((HDZ.z0 - GRID.z0) / GRID.pitch);
-const isHwy = (eastWest, idx, along) => (eastWest ? HWY_EW.has(idx) : (HWY_NS.has(idx) && !(HD && along >= HD_J0)) || (idx === US41.idx && hwyOn(US41, along))) || (HD && !!hdHwy(eastWest, idx, along));
+const isHwy = (eastWest, idx, along) => !CITYMAP && (eastWest ? HWY_EW.has(idx) : (HWY_NS.has(idx) && !(HD && along >= HD_J0)) || (idx === US41.idx && hwyOn(US41, along))) || (HD && !!hdHwy(eastWest, idx, along));
 export const SWAMP_KINDS = new Set(['glades', 'cypress', 'mangrove']);
 
 // Which lattice lines carry a road in a district of each kind. (ew: the line runs east-west.)
@@ -531,6 +625,7 @@ export class Plan {
 
     // ---------------------------------------------------------------- build
     build(progress) {
+        if (CITYMAP) return this.buildCity(progress);
         this.buildTerrain();
         progress && progress('terrain');
         this.buildRoads();
@@ -539,6 +634,53 @@ export class Plan {
         this.carveSwampCanals();
         this.measure();
         return this;
+    }
+
+    // (round 21) The plan of another city: the region's own terrain and the belt round it
+    // (world/miami/region.js applyCity), the belt's lattice streets and the region's streets joined
+    // (buildRoads), the ground brought to the roads.
+    buildCity(progress) {
+        if (!this.miami) throw new Error(`The map data of ${CITY_DEF.name} is not in this file`);
+        const C = 16, step = C / WORLD.cell;
+        const cx = Math.ceil((HM_NX - 1) / step) + 1, cz = Math.ceil((HM_NZ - 1) / step) + 1;
+        this.sW = cx; this.sH = cz; this.smap = new Float32Array(cx * cz);
+        this.dW = cx; this.dH = cz; this.dmap = new Uint8Array(cx * cz);
+        this.swmap = new Uint8Array(cx * cz);
+        LAKE.level = 0;
+        this.miami.applyCity(this, WORLD, HM_NX, HM_NZ, D, BELT_IDS, this.seed, BELT_PARTS);
+        // the lattice: square near the map's edge (its streets meet the lattice there), swaying further out
+        const { nx, nz } = GRID, s = this.seed;
+        this.lx = new Float32Array(nx * nz); this.lz = new Float32Array(nx * nz);
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            const x = GRID.x0 + i * GRID.pitch, z = GRID.z0 + j * GRID.pitch, k = j * nx + i;
+            const dx = Math.max(MIAMI.x0 - x, 0, x - MIAMI.x0 - MIAMI.w), dz = Math.max(MIAMI.z0 - z, 0, z - MIAMI.z0 - MIAMI.h);
+            const m = smoothstep(260, 700, Math.hypot(dx, dz));
+            this.lx[k] = x + (m > 0 ? m * (40 * fbm2(x / 1350, z / 1350, 2, s + 81) + 13 * noise2(x / 410, z / 410, s + 83)) : 0);
+            this.lz[k] = z + (m > 0 ? m * (40 * fbm2(x / 1350 + 4.7, z / 1350 - 3.3, 2, s + 82) + 13 * noise2(x / 410 - 6.1, z / 410 + 1.9, s + 84)) : 0);
+        }
+        this.canals = [];
+        progress && progress('terrain');
+        this.buildRoads();
+        progress && progress('streets');
+        this.carveRoads();
+        this.swampCanals = []; this.culverts = []; this.locks = [];
+        this.measureCity();
+        return this;
+    }
+    // (another city) the land in km2, and where the views of each kind of place are
+    measureCity() {
+        const a = [0, 0, 0, 0], C = 16;
+        for (let k = 0; k < this.dmap.length; k++) { const d = this.dmap[k]; if (d !== D.SEA) a[DISTRICTS[d].county] += C * C; }
+        this.countyAreas = a.map((v) => Math.round(v / 1e4) / 100);
+        this.swampArea = 0;
+        // (every name the Miami plan gives, each at the district of this city that stands for it)
+        const at = (id) => ({ x: DISTRICTS[id].seed[0], z: DISTRICTS[id].seed[1] });
+        this.viewSpots = {
+            suburb: at(D.MAPLE_GLEN), village: at(D.BRIGHTWATER), rural: at(D.AMBER_FIELDS), town: at(D.CEDAR_FORK), farm: at(D.AMBER_FIELDS), forest: at(D.BLACKPINE),
+            midtown: at(D.MIDTOWN), beach: at(D.CORAL_BEACH), marina: at(D.PALM_ISLES), towers: at(D.BAYFRONT), port: at(D.SEAPORT), airport: at(D.INTERNATIONAL), stadium: at(D.FOUNDERS_PARK),
+            glades: at(D.EVERGLADES), cypress: at(D.BIG_CYPRESS), mangrove: at(D.MANGROVE_COAST),
+        };
+        for (const d of DISTRICTS) if (d.miami && !this.viewSpots[d.name]) this.viewSpots[d.name] = at(d.id);
     }
 
     buildTerrain() {
@@ -937,7 +1079,7 @@ export class Plan {
                 nh[k] = Math.max(sum / n, 2.0);
                 land[k] = this.landOK(x, z) ? 1 : 0;
                 // a lattice point of US-1 out over the water in the Keys: the bridge's deck
-                if (!MINI && !land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
+                if (!MINI && !CITYMAP && !land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
             }
         }
         const edges = [];
@@ -959,12 +1101,12 @@ export class Plan {
             // Route 40 and two country roads cross the river on causeways; nothing else
             // goes into the water
             const wet = !land[a] || !land[b];
-            let cause = eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
+            let cause = !CITYMAP && eastWest && (hwy || idx % 16 === 4) && mz < -5300 && Math.abs(mx) < 1400 && this.inland(mx, mz) > -90 && this.inland(x0, z0) > -90 && this.inland(x1, z1) > -90;
             // (HD map) the Sunrise Motorway and the island's main cross streets go over Coquina Sound on causeways
             const hdE = HD && mz > HDZ.z0;
             if (hdE && !cause && eastWest && (hwy || idx % 48 === 4) && mx > 3900 && mx < 5400 && this.inland(mx, mz) > -480 && this.inland(x0, z0) > -480 && this.inland(x1, z1) > -480) cause = true;
             // US-1 in the Keys crosses the water on bridges (world/keys/)
-            let us1 = !MINI && KP.onUS1(i0, j0, i1, j1, eastWest);
+            let us1 = !MINI && !CITYMAP && KP.onUS1(i0, j0, i1, j1, eastWest);
             let bridge = false;
             if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
             // (Route 27 on the mainland's own land stays Route 27)
@@ -1046,7 +1188,16 @@ export class Plan {
             for (const e of edges) if (e.hd && comp[e.a] !== bestC) cnt.set(comp[e.a], (cnt.get(comp[e.a]) || 0) + 1);
             let bn = 0; for (const [k, v] of cnt) if (v > bn) { bn = v; hdC = k; }
         }
-        const kept = edges.filter((e) => comp[e.a] === bestC || (hdC >= 0 && comp[e.a] === hdC));
+        // (round 21, another city: the belt's streets are in pieces, each side of a river its own; the ones
+        // the region's streets go on into are kept, world/miami/region.js planLinks)
+        let cityKeep = null;
+        if (CITYMAP) {
+            const arm = new Uint8Array(nx * nz);
+            for (const e of edges) { if (e.ew) { arm[e.a] |= 2; arm[e.b] |= 8; } else { arm[e.a] |= 4; arm[e.b] |= 1; } }
+            const links = this.miami.planLinks(lx, lz, nx, nz, GRID.pitch, GRID.x0, GRID.z0, (g) => arm[g]);
+            cityKeep = new Set(links.map((L) => comp[L.g]));
+        }
+        const kept = cityKeep ? edges.filter((e) => cityKeep.has(comp[e.a])) : edges.filter((e) => comp[e.a] === bestC || (hdC >= 0 && comp[e.a] === hdC));
         // (the Keys' roads last: every road the map had before keeps its number, and so do its junctions)
         // (HD map: and the new land's after them)
         const isKeys = (e) => e.us1 || DISTRICTS[e.district].keys;
@@ -1129,6 +1280,7 @@ export class Plan {
         // The Miami quarter's streets join the same network (nodes and edges after the
         // lattice's, so that every id above stays as it was), with the causeways to the island.
         if (this.miami) this.miami.appendRoads(this, ROAD, ROAD_BY_ID, D, DISTRICTS);
+        if (CITYMAP) this.indexBridges();      // (round 21: a city's river crossings are bridges, among the region's roads)
         // (HD map) the new land's lattice streets after everything else, then the bridge and the causeway
         // from the quarter to them
         if (HD) {
@@ -1225,7 +1377,7 @@ export class Plan {
     }
     // The deck of a bridge under (x, z): its height, or -Infinity where there is none.
     deckAt(x, z) {
-        if (z < KP.KEYS.zone.z0 || !this.bridgeIdx) return -Infinity;
+        if ((!CITYMAP && z < KP.KEYS.zone.z0) || !this.bridgeIdx) return -Infinity;
         const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
         if (!l) return -Infinity;
         let y = -Infinity;
@@ -1235,8 +1387,9 @@ export class Plan {
             const t = ((x - A.x) * ex + (z - A.z) * ez) / (ex * ex + ez * ez);
             if (t < -0.02 || t > 1.02) continue;
             const ox = x - A.x - ex * t, oz = z - A.z - ez * t;
-            // the deck is 11 m wide (the two lanes, the shoulders and the parapets)
-            if (ox * ox + oz * oz > 5.6 * 5.6) continue;
+            // the deck is 11 m wide (the two lanes, the shoulders and the parapets) (round 21: a city's, as wide as its road)
+            const hw = e.deckW ? e.deckW / 2 + 0.1 : 5.6;
+            if (ox * ox + oz * oz > hw * hw) continue;
             const h = this.edgeHeight(e, clamp(t, 0, 1));
             if (h > y) y = h;
         }
@@ -1323,7 +1476,8 @@ export class Plan {
         if (!M || !M.grid) return this.nearestLattice(x, z, maxDist, skip);
         // (deep in the Miami quarter there are no lattice streets to look through)
         // (HD map: south of the quarter the new land's lattice streets again)
-        const deep = x > MIAMI.x0 + 300 && x < MIAMI.x0 + MIAMI.w + 2000 && z > MIAMI.z0 + 700 && !(HD && z > MIAMI.z0 + MIAMI.h - 200);
+        // (round 21, another city: the region is the middle of the world, the lattice streets all round it)
+        const deep = CITYMAP ? inMiami(x, z, -300) : x > MIAMI.x0 + 300 && x < MIAMI.x0 + MIAMI.w + 2000 && z > MIAMI.z0 + 700 && !(HD && z > MIAMI.z0 + MIAMI.h - 200);
         let best = deep ? null : this.nearestLattice(x, z, maxDist, skip);
         if (x > MIAMI.x0 - maxDist - 900 && x < MIAMI.x0 + MIAMI.w + maxDist + 900 && z > MIAMI.z0 - maxDist - 900 && z < MIAMI.z0 + MIAMI.h + maxDist + 900) {
             const m = M.nearestEdge(this, x, z, best ? best.dist : maxDist, skip);

@@ -23,7 +23,8 @@
 //   }
 // Every result is { x, z, yaw, y, edge?, t?, lot?, box?, place? }.
 
-import { DISTRICTS, ROAD_BY_ID } from '../../world/plan.js';
+import { DISTRICTS, ROAD_BY_ID, kindHere } from '../../world/plan.js';
+import { CITYMAP } from '../../core/city.js';
 import { clamp } from '../../core/rng.js';
 import { MINI, MINI_DISTRICT_MAP } from '../../core/edition.js';
 
@@ -39,6 +40,19 @@ function miniRule(rule) {
     return r;
 }
 
+// (round 21) another city: a rule's kinds of district become the kinds this city has (world/plan.js kindHere), and a
+// county the city does not have is not asked for (what is found then is in the city itself)
+let cityCounties = null;
+function cityRule(rule) {
+    if (!rule || typeof rule !== 'object' || rule.__city) return rule;
+    if (!cityCounties) cityCounties = new Set(DISTRICTS.filter((d) => !d.off).map((d) => d.county));
+    const r = { ...rule, __city: true };
+    if (r.district) r.district = Array.isArray(r.district) ? [...new Set(r.district.map(kindHere))] : kindHere(r.district);
+    if (r.county !== undefined && !cityCounties.has(r.county)) delete r.county;
+    if (r.or) r.or = cityRule(r.or);
+    return r;
+}
+
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 
 export class Where {
@@ -50,7 +64,16 @@ export class Where {
 
     // Districts that fit a rule, in a fixed order.
     districts(rule) {
-        const kinds = rule.district ? [].concat(rule.district) : null;
+        let kinds = rule.district ? [].concat(rule.district) : null;
+        // (round 21) another city: only its own districts; a kind it does not have is the kind most like it, and a
+        // county it does not have (no countryside round New York) is not asked for
+        if (CITYMAP) {
+            if (kinds) kinds = [...new Set(kinds.map(kindHere))];
+            const here = DISTRICTS.filter((d) => !d.off);
+            const county = rule.county !== undefined && here.some((d) => d.county === rule.county) ? rule.county : undefined;
+            const list = here.filter((d) => (!kinds || kinds.includes(d.kind)) && (county === undefined || d.county === county));
+            return list.length ? list : here.filter((d) => !kinds || kinds.includes(d.kind));
+        }
         return DISTRICTS.filter((d) => (!kinds || kinds.includes(d.kind)) && (rule.county === undefined || d.county === rule.county) && (!MINI || d.id < 8));
     }
 
@@ -111,6 +134,7 @@ export class Where {
     resolve(rule, ctx = { points: {} }, key = 'p') {
         if (!rule) return null;
         if (MINI) rule = miniRule(rule);
+        if (CITYMAP) rule = cityRule(rule);
         const g = this.game, C = this.world.content;
         if (rule.x !== undefined && rule.z !== undefined) return { x: rule.x, z: rule.z, y: this.world.groundAt(rule.x, rule.z), yaw: rule.yaw || 0 };
         if (rule.same) return (rule.same === 'prev' ? ctx.prev : ctx.points[rule.same]) || null;

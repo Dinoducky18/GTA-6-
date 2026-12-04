@@ -28,7 +28,7 @@ import { HD } from '../../core/edition.js';
 import { FLAG } from './local.js';
 export { FLAG };
 
-const ROUTE12 = HIGHWAYS.find((h) => h.name === 'Route 12').idx;
+const ROUTE12 = (HIGHWAYS.find((h) => h.name === 'Route 12') || { idx: -9999 }).idx;      // (round 21: another city has no Route 12)
 const NEW_KINDS = new Set(['deco', 'marina', 'towers', 'port', 'airport', 'civic', 'key', 'keytown']);
 
 export function districtGenerators(G) {

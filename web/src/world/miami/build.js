@@ -19,6 +19,25 @@ import { FAC } from '../styles.js';
 import { DISTRICTS } from '../plan.js';
 import { LC } from './region.js';
 import { MIAMI_D0, MIAMI_DISTRICTS, signAspect } from './consts.js';
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+import { CITY_WORLD } from '../cities/index.js';
+import { toGame } from './consts.js';
+
+// (round 21, a city's own hooks, all optional: world/cities/<id>/index.js)
+//   style(kind, dkind, dname, h, area, r, FAC)  the facade of a building of the map, or undefined for the shared rule below
+//   chunk({ G, M, ch, offRoad, hsh })           after a chunk of the map is built: the city's own trees and street furniture
+// and data/cities/<id>.js landmarks[].clear: the map's own buildings within that many metres of a landmark are left out
+function skipOf(M) {
+    if (M.skipBox !== undefined) return M.skipBox;
+    M.skipBox = null;
+    const L = CITYMAP ? (CITY_DEF.landmarks || []).filter((l) => l.clear > 0) : [];
+    if (!L.length) return null;
+    const B = M.data.bld, pts = L.map((l) => { const [x, z] = toGame(l.lat, l.lon); return [x - M.x0, z - M.z0, l.clear]; });
+    const sk = M.skipBox = new Uint8Array(B.n);
+    for (let i = 0; i < B.n; i++) for (const [x, z, r] of pts) { const dx = B.x[i] - x, dz = B.z[i] - z; if (dx * dx + dz * dz < r * r) { sk[i] = 1; break; } }
+    return sk;
+}
+const cityStyle = CITYMAP && CITY_WORLD.style ? (kind, dkind, dname, h, area, r) => CITY_WORLD.style(kind, dkind, dname, h, area, r, FAC) ?? styleOf(kind, dkind, dname, h, area, r) : null;
 
 export const MIAMI_ID0 = 0x6000000;
 const KIND = { GENERIC: 0, HOUSE: 1, FLATS: 2, SHOPS: 3, OFFICE: 4, HOTEL: 5, SHED: 6, CIVIC: 7, GARAGE: 8, CHURCH: 9 };
@@ -86,12 +105,14 @@ export function miamiChunk(G, M, ch, ctx) {
             }
         }
         landUse();
+        if (CITYMAP && CITY_WORLD.chunk) CITY_WORLD.chunk({ G, M, ch, offRoad, hsh });
         st.phase = 2;
         return true;
     }
     return true;
 
     function building(i) {
+        const sk = skipOf(M); if (sk && sk[i]) return;
         const kindB = B.kind[i], kind = kindB & 15, first = !!(kindB & 16);
         const x = M.x0 + B.x[i], z = M.z0 + B.z[i], w = B.w[i], d = B.d[i], rot = B.rot[i], h = B.h[i];
         const c = Math.cos(rot), s = Math.sin(rot);
@@ -102,7 +123,7 @@ export function miamiChunk(G, M, ch, ctx) {
         const dId = plan.district(x, z), ds = dId === 255 ? null : DISTRICTS[dId];
         const dkind = ds ? ds.kind : 'old', dname = DNAME(dId);
         const r = hsh(i, 1);
-        const style = styleOf(kind, dkind, dname, h, w * d, r);
+        const style = (cityStyle || styleOf)(kind, dkind, dname, h, w * d, r);
         const pois = first ? M.poiByBox.get(i) : null;
         const shopNames = pois ? pois.filter((p) => SHOP_KINDS.test(D.pois[p].kind)) : null;
         const shop = h > 6.5 && (kind === KIND.SHOPS || (shopNames && shopNames.length > 0)) && style !== FAC.METAL_SHED;
@@ -218,11 +239,12 @@ export function miamiChunk(G, M, ch, ctx) {
 export function miamiSkyline(plan, tall = 20) {
     const M = plan.miami; if (!M) return [];
     const B = M.data.bld, out = [];
+    const sk = skipOf(M);
     for (let i = 0; i < B.n; i++) {
-        if (B.h[i] < tall) continue;
+        if (B.h[i] < tall || (sk && sk[i])) continue;
         const x = M.x0 + B.x[i], z = M.z0 + B.z[i], g = Math.max(0.4, plan.heightAt(x, z));
         const dId = plan.district(x, z), ds = dId === 255 ? null : DISTRICTS[dId];
-        const style = styleOf(B.kind[i] & 15, ds ? ds.kind : 'old', DNAME(dId), B.h[i], B.w[i] * B.d[i], hsh(i, 1));
+        const style = (cityStyle || styleOf)(B.kind[i] & 15, ds ? ds.kind : 'old', DNAME(dId), B.h[i], B.w[i] * B.d[i], hsh(i, 1));
         out.push({ x, z, y0: g - 2, w: B.w[i], d: B.d[i], h: B.h[i] + 2, bury: 2, style, seed: hsh(i, 2), rot: -B.rot[i] });
     }
     return out;

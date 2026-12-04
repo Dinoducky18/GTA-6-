@@ -8,6 +8,7 @@
 // there. Its legend is a row of switches, one per kind of place. Pointing at a place (or a
 // legend entry) shows a tooltip with its name and what it is (blip.label, blip.kind).
 
+import { POLICE_NAME, CITY_NAME } from '../data/cities/index.js';
 import { WORLD, ROAD_BY_ID, DISTRICTS, COUNTIES } from '../world/plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,7 +30,7 @@ export const CATS = {
     shop: { name: 'Shops', kind: 'shop', color: '#7fd0ff', icon: 'bag' },
     property: { name: 'Your property', kind: 'your property', color: '#6dffb0', icon: 'house' },
     card: { name: 'Postcards nearby', kind: 'collectible', color: '#ffe066', icon: 'card' },
-    police: { name: 'Miami-Dade Police', kind: 'police', color: '#4d8dff', icon: 'shield' },
+    police: { name: POLICE_NAME, kind: 'police', color: '#4d8dff', icon: 'shield' },
     other: { name: 'Other', kind: 'place', color: '#ffffff', icon: 'dot' },
 };
 

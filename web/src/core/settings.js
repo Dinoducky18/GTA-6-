@@ -202,7 +202,9 @@ export const DEFAULTS = {
 // what an earlier version saved under the old keys is copied to the new ones once, at
 // the first read (which is after storageReady(), see below), and left where it was.
 const SKEY = 'sbs.settings.v1';
-const GKEY = 'sbs.save.v1';            // the autosave slot; manual slots are GKEY + '.slot1' ...
+import { SAVE_SUFFIX } from './city.js';
+// (round 21: each city has its own saved games: the key ends in the city's id; Miami's keys are what they always were)
+const GKEY = 'sbs.save.v1' + SAVE_SUFFIX;            // the autosave slot; manual slots are GKEY + '.slot1' ...
 const MKEY = 'sbs.migrated';
 const OLD = [['neonharbor.settings.v1', SKEY], ['neonharbor.save.v1', GKEY]];
 export const SAVE_SLOTS = ['auto', 'slot1', 'slot2', 'slot3'];

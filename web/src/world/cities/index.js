@@ -1,0 +1,10 @@
+// Each city's own world pieces (round 21): world/cities/<id>/index.js. Every city is listed here
+// already, so a round that fills one in touches only its own folder.
+import { CITY } from '../../core/city.js';
+import newyork from './newyork/index.js';
+import atlanta from './atlanta/index.js';
+import losangeles from './losangeles/index.js';
+import lasvegas from './lasvegas/index.js';
+
+const ALL = { newyork, atlanta, losangeles, lasvegas };
+export const CITY_WORLD = ALL[CITY] || { landmarks: {} };

@@ -17,6 +17,9 @@ import { detailUniforms, DETAIL_GLSL } from './detail.js';     // (round 9: near
 import { keysWeight } from '../keys/keysplan.js';
 import { ZONE } from './zones.js';
 import { noteTexture } from '../../assets/textures.js';
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+// (round 21) where a city's high ground turns to scree: data/cities/<id>.js biome.scree = [from, to] metres (default 90 to 170; ten metres lower here, as before)
+const SCREE = (CITYMAP && CITY_DEF.biome && CITY_DEF.biome.scree) || [90, 170];
 
 // weights per channel: A = dry grass, forest floor, sand; B = gravel, dirt, desert;
 // C = concrete, plaza paving, cobbles. What is left over is lawn.
@@ -110,7 +113,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
                 dry += (t.dry - dry) * m; forest += (t.forest - forest) * m; sand += (t.sand - sand) * m; gravel += (t.gravel - gravel) * m; dirt += (t.dirt - dirt) * m; desert += (t.desert - desert) * m;
             }
             // high ground: scree
-            if (ht > 80) { const t = smoothstep(80, 150, ht); forest *= 1 - t; dry *= 1 - t; gravel = Math.max(gravel, t); }
+            if (ht > SCREE[0] - 10) { const t = smoothstep(SCREE[0] - 10, SCREE[1] - 20, ht); forest *= 1 - t; dry *= 1 - t; gravel = Math.max(gravel, t); }
             const k = (j * w + i) * 4;
             imgs[0].data[k] = dry * 255; imgs[0].data[k + 1] = forest * 255; imgs[0].data[k + 2] = sand * 255; imgs[0].data[k + 3] = 255;
             imgs[1].data[k] = gravel * 255; imgs[1].data[k + 1] = dirt * 255; imgs[1].data[k + 2] = desert * 255; imgs[1].data[k + 3] = 255;
