@@ -510,7 +510,11 @@ relink();
     let linked = 0;
     const deg = new Int32Array(N.length); for (const e of E) { deg[e.a]++; deg[e.b]++; }
     for (const e of E.slice()) {
-        if (!e.r.causeway) continue;
+        // (round 22: and a bridge's approach over the land that the area's edge cuts off before it comes down, like the
+        // Brooklyn and Manhattan Bridges' in Brooklyn: its last piece comes down to the nearest main road as a plain street)
+        const approach = GRADE && !e.r.causeway && !e.r.fw && e.r.lvl > 0;
+        if (!e.r.causeway && !approach) continue;
+        const lr = approach ? { ...e.r, lvl: 0, bridge: false, tun: false, tunnel: false, up: false, down: false } : e.r;
         for (const v of [e.a, e.b]) {
             if (deg[v] !== 1) continue;
             const p = N[v];
@@ -532,7 +536,7 @@ relink();
             for (let s2 = 1; s2 <= pieces; s2++) {
                 let nk = m;
                 if (s2 < pieces) { nk = N.length; N.push({ x: p.x + (best.q.x - p.x) * s2 / pieces, z: p.z + (best.q.z - p.z) * s2 / pieces, signal: false, edges: [] }); }
-                E.push({ a: prev, b: nk, r: e.r, oneway: 0 }); prev = nk;
+                E.push({ a: prev, b: nk, r: lr, oneway: 0 }); prev = nk;
             }
             deg[v] = 2; linked++;
         }
@@ -551,7 +555,7 @@ function mergeNodes(keep, gone) {
     const k = N[keep], g = N[gone];
     const dk = k.edges.length, dg = g.edges.length;
     if (dk >= 3 && dg >= 3) { k.x = (k.x + g.x) / 2; k.z = (k.z + g.z) / 2; } else if (dg >= 3 && dk < 3) { k.x = g.x; k.z = g.z; }
-    k.signal = k.signal || g.signal; k.cut = k.cut || g.cut;
+    k.signal = k.signal || g.signal; k.cut = k.cut || g.cut; k.fwEnd = k.fwEnd || g.fwEnd;
     for (const e of E) { if (e.a === gone) e.a = keep; if (e.b === gone) e.b = keep; }
     g.dead = true;
 }
@@ -590,7 +594,7 @@ if (GRADE) {
         const n = N[i]; if (n.dead || n.edges.length !== 1) continue;
         const e = E[n.edges[0]]; if (!e.r.fw || e.r.link || !e.oneway) continue;
         if (Math.min(n.x, n.z, W - n.x, H - n.z) > 160) continue;
-        ends.push({ i, out: e.b === i, e, done: false });
+        ends.push({ i, out: e.b === i, e, done: false }); n.fwEnd = true;
     }
     let turns = 0;
     for (const o of ends) {
@@ -697,6 +701,7 @@ let ND, ED;
         if (comp[s] >= 0 || N[s].dead || !N[s].edges.length) continue;
         const st = [s]; comp[s] = c; let n = 0;
         while (st.length) { const v = st.pop(); n++; for (const ei of N[v].edges) { const e = E[ei], w = e.a === v ? e.b : e.a; if (comp[w] < 0) { comp[w] = c; st.push(w); } } }
+        if (n > 40) log(`  a network of ${n} points round ${Math.round(N[s].x)}, ${Math.round(N[s].z)}`);
         if (n > bestN) { bestN = n; best = c; } c++;
     }
     const map = new Int32Array(N.length).fill(-1);
@@ -1017,7 +1022,7 @@ const sec = [];
 const section = (tag, fill) => { const b = new Buf(); fill(b); sec.push([tag, b.out()]); };
 section('LAND', (b) => { b.u16(RW); b.u16(RH); b.u8(CELL); let k = 0; while (k < lab.length) { const v = lab[k]; let n = 1; while (k + n < lab.length && lab[k + n] === v) n++; b.u8(v); b.vu(n); k += n; } });
 section('DIST', (b) => { b.u8(DNAMES.length); for (const n of DNAMES) b.u16(str(n)); let k = 0; while (k < dist.length) { const v = dist[k]; let n = 1; while (k + n < dist.length && dist[k + n] === v) n++; b.u8(v); b.vu(n); k += n; } });
-section('RNOD', (b) => { b.u32(ND.length); for (const n of ND) { b.u16(n.x * Q); b.u16(n.z * Q); b.u8((n.signal ? 1 : 0) | (n.cut ? 2 : 0)); } });
+section('RNOD', (b) => { b.u32(ND.length); for (const n of ND) { b.u16(n.x * Q); b.u16(n.z * Q); b.u8((n.signal ? 1 : 0) | (n.cut ? 2 : 0) | (n.fwEnd ? 4 : 0)); } });
 section('REDG', (b) => {
     b.u32(ED.length);
     for (const e of ED) {

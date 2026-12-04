@@ -40,7 +40,7 @@ import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
 import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
-import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
+import { ROAD_BY_ID, D, DISTRICTS, ANY_ROAD } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { AI } from './tuning.js';      // (round 20: the numbers the drivers are tuned by)
 import { MINI, MINI_CAPS, MINI_TRAFFIC_KINDS } from '../core/edition.js';
@@ -205,7 +205,7 @@ export class Traffic {
             const a = this.rnd() * Math.PI * 2, r = minR + this.rnd() * (maxR - minR);
             const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
             if (r < 160 && camFwd && (Math.cos(a) * camFwd.x + Math.sin(a) * camFwd.z) > 0.2) continue;
-            const nr = this.world.plan.nearestRoad(x, z, 50);
+            const nr = this.world.plan.nearestRoad(x, z, 50, ANY_ROAD);      // (round 22: every road, a city's freeways too)
             if (!nr) continue;
             const e = nr.edge;
             let dir = this.rnd() < 0.5 ? 1 : -1;
@@ -776,7 +776,7 @@ export class Traffic {
             let joined = false;
             // (a car that shows its crash does not drive on: as traffic it would be drawn as new. It stands where it
             // is, its driver's day spoilt, until nobody is looking)
-            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoadAt(p.x, p.z, p.y, 14) : null;      // (round 22: the road at the car's own height)
             if (nr) {
                 // the lane to take: on the nearest street, or (standing in a junction) on
                 // whichever of the junction's streets it faces best

@@ -13,6 +13,8 @@ export default {
     // and the south end of Central Park in the north, the middle of the Hudson in the west to the Brooklyn
     // waterfront (Brooklyn Heights, DUMBO, the Navy Yard, the Williamsburg shore) in the east: 4.8 km x 8.0 km
     area: { w: -74.0185, e: -73.962, s: 40.698, n: 40.770 },
+    // (round 22) the expressways and the tunnels are kept, each on its own level (docs/ADDING-A-CITY.md 3.2.6)
+    freeways: true,
     // the neighbourhoods as the game's districts. kind: one of the game's district kinds (world/plan.js),
     // so every rule treats the real place like the made-up one it is most like. rise: how tall the
     // buildings without a height on the map are guessed (high, mid, low, flat, house).

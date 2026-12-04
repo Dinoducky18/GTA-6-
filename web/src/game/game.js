@@ -719,7 +719,10 @@ export class Game {
         const B = this.builtQuality;
         if (B && B.name === 'low' && (opts.physical || opts.wear)) opts = { ...opts, physical: false, wear: false };
         const car = new Car(this.world, kind, opts);
-        car.place(x, this.world.groundAt(x, z), z, yaw);
+        // (round 22, a city) on the street it was asked for, not on a freeway's deck that passes over it: the ground at the height of the nearest street
+        let gy = this.world.groundAt(x, z);
+        if (CITYMAP) { const nr = opts.y === undefined ? this.world.plan.nearestRoad(x, z, 14) : null; if (opts.y !== undefined) gy = this.world.groundAt(x, z, opts.y + 1); else if (nr) gy = this.world.groundAt(x, z, this.world.plan.edgeHeight(nr.edge, nr.t) + 1.2); }
+        car.place(x, gy, z, yaw);
         car.onCrash = (c, impact, px, py, pz) => this.onCrash(c, impact, px, py, pz);
         car.onProp = (col, speed, c) => this.onProp(col, speed, c);
         car.onParked = (pc, c) => this.onParkedHit(pc, c);
@@ -842,7 +845,7 @@ export class Game {
             const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
             s.x += dz * off * 2; s.z -= dx * off * 2;
         }
-        v.place(s.x, this.world.groundAt(s.x, s.z), s.z, yaw);
+        v.place(s.x, this.world.groundAt(s.x, s.z, s.y + 1.2), s.z, yaw);      // (round 22: the street's own height, not a deck over it)
         if (this.activities) this.activities.airborne = false;
         if (v === this.ownCar || v.owned) v.repair();
         if (!quiet) this.ui.message('Back on the road', 1.5);

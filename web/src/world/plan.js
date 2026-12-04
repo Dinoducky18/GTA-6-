@@ -1539,8 +1539,12 @@ export class Plan {
 
     // Nearest point on the network: returns {edge, x, z, t, dist}.
     // (skip: optional, edges not to return; HD map: game/actsites.js keeps the old map's places so)
+    // (round 22, a city: with no `skip` given, a freeway's carriageways and ramps, tunnels and roads in a cutting are not
+    // returned: nearly everything that asks is looking for a street to stand a place, a person or a parked car at. Who
+    // wants every road passes Plan.ANY; who wants the road at a height asks nearestRoadAt)
     nearestRoad(x, z, maxDist = 400, skip = null) {
         const M = this.miami;
+        if (skip === null && CITYMAP) skip = STREETS_ONLY;
         if (!M || !M.grid) return this.nearestLattice(x, z, maxDist, skip);
         // (deep in the Miami quarter there are no lattice streets to look through)
         // (HD map: south of the quarter the new land's lattice streets again)
@@ -1552,6 +1556,13 @@ export class Plan {
             if (m) best = m;
         }
         return best;
+    }
+    // The nearest road of any kind whose height is within a few metres of y (the deck a car is on, not the street under
+    // it; the street, not the deck over it); if there is none, the nearest of any height.
+    nearestRoadAt(x, z, y, maxDist = 400) {
+        if (!CITYMAP) return this.nearestRoad(x, z, maxDist);
+        this._atY = y;
+        return this.nearestRoad(x, z, maxDist, this._skipY || (this._skipY = (e) => { const a = this.nodes[e.a].y, b = this.nodes[e.b].y, q = this._atY; return q < Math.min(a, b) - 3.5 || q > Math.max(a, b) + 3.5; })) || this.nearestRoad(x, z, maxDist, ANY_ROAD);
     }
     nearestLattice(x, z, maxDist = 400, skip = null) {
         const P = GRID.pitch;
@@ -1586,6 +1597,9 @@ export class Plan {
 // the height map's edge gives it), and the new land's streets, bridge and causeway are not there. With
 // it, every place the map had keeps its place and its id in HD; the new land's are planned after them
 // on the plan itself.
+// (round 22) for nearestRoad: every road; streets only (the default in a city)
+export const ANY_ROAD = () => false;
+const STREETS_ONLY = (e) => !!(e.fw || e.tube || e.cut || e.span);
 export const OLD_Z1 = 14200;
 export function oldView(plan) {
     if (!HD) return plan;

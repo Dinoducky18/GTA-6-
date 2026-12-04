@@ -120,7 +120,7 @@ export class Peds {
             social: undefined, streamer: undefined, filming: undefined, hitBy: undefined, death: undefined, nhStep: undefined, faceYaw: undefined, slow: undefined, pose: undefined, wx: undefined, nhPanner: undefined, nhKey: undefined, nhEngine: undefined,
         };
         this.pave(e, side, t, p);
-        p.y = this.world.groundAt(p.x, p.z, 50);
+        p.y = this.world.groundAt(p.x, p.z, this.plan.edgeHeight(e, Math.max(0, Math.min(1, t / e.len))) + 1.5);      // (round 22: the pavement of this street, not a deck that passes over it)
         this.list.push(p);
         return p;
     }

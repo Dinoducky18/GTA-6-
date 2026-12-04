@@ -39,12 +39,12 @@ export class EscapeSearch extends RouteSearch {
     // (CREW AI round 12) as RouteSearch.begin, but the end of the car's road that lies behind it
     // costs `behind` metres more (RouteSearch: 90): chased, a U-turn costs seconds with the police
     // on the bumper, so a longer way that starts ahead is better
-    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0) {
+    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0, sy = NaN) {
         const behind = this.chased ? 320 : 90;
         const plan = this.plan;
         if (plan.nodes.length !== this.n) this.size(plan.nodes.length);
         this.state = 'idle';
-        const a = plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
+        const a = sy === sy ? plan.nearestRoadAt(sx, sz, sy, 700) : plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
         if (!a || !b) return false;
         this.gen++; this.hn = 0;
         this.sx = sx; this.sz = sz; this.tx = tx; this.tz = tz;
@@ -166,7 +166,7 @@ export class Driver {
         const stopR = o.stopR || 8;
         const dEnd = Math.hypot(last.x - c.x, last.z - c.z);
         if (dEnd < stopR) { this.arrived = true; ctl.throttle = 0; ctl.brake = v > 0.5 ? 1 : 0; ctl.handbrake = Math.abs(v) < 2 ? 1 : 0; ctl.steer = 0; this.rev = 0; return 'arrived'; }
-        const nr = g.world.plan.nearestRoad(c.x, c.z, 40);
+        const nr = g.world.plan.nearestRoadAt(c.x, c.z, c.y, 40);
         const cls = nr ? ROAD_BY_ID[nr.edge.cls] : ROAD_BY_ID[1];
         const chase = !!o.chased, calm = !!o.calm;
         const L = 6 + Math.max(0, v) * (chase ? 0.5 : 0.6);
@@ -365,7 +365,7 @@ export class Getaway {
         const vv = car.vel ? Math.hypot(car.vel.x, car.vel.z) : 0;
         if (vv > 3) { hx = car.vel.x / vv; hz = car.vel.z / vv; }
         this.heading = { x: hx, z: hz, v: vv };
-        const ok = S.begin(c.x, c.z, x, z, true, hx, hz);
+        const ok = S.begin(c.x, c.z, x, z, true, hx, hz, c.y);
         this.searching = ok;
         this.stats.replans++;
         return ok;

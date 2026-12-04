@@ -281,7 +281,7 @@ export class MiamiRegion {
         const { nodes: DN, edges: DE } = this.data;
         const X0 = this.x0, Z0 = this.z0, W = this.w, H = this.h;
         const used = new Uint8Array(DN.n);
-        for (let k = 0; k < DE.n; k++) { const ew = !!(DE.fl[k] & 16); used[DE.a[k]] |= ew ? 2 : 4; used[DE.b[k]] |= ew ? 8 : 1; if (DE.fl[k] & 64) { used[DE.a[k]] = used[DE.b[k]] = 15; } }      // (round 22: a freeway's end at the map's edge is not carried on as a belt street)
+        for (let k = 0; k < DE.n; k++) { const ew = !!(DE.fl[k] & 16); if (DE.fl[k] & 64) { used[DE.a[k]] |= 16; used[DE.b[k]] |= 16; continue; } used[DE.a[k]] |= ew ? 2 : 4; used[DE.b[k]] |= ew ? 8 : 1; }      // (round 22: a freeway's pieces take no side; only a carriageway's end at the map's edge is carried on as a belt street)
         const links = [], taken = new Set();
         const REACH = 90, OUT = 190;
         for (let i = 0; i < DN.n; i++) {
@@ -289,7 +289,7 @@ export class MiamiRegion {
             // which edge of the map it stands at, and the side that faces out
             let side = -1;
             if (mz < REACH) side = 0; else if (mx > W - REACH) side = 1; else if (mz > H - REACH) side = 2; else if (mx < REACH) side = 3;
-            if (side < 0 || (used[i] & (1 << side)) || !used[i]) continue;
+            if (side < 0 || (used[i] & (1 << side)) || !used[i] || (used[i] === 16 && !(DN.f[i] & 4))) continue;
             if (this.sdf(mx, mz) < 12) continue;
             const x = X0 + mx, z = Z0 + mz, back = 1 << ((side + 2) % 4);
             const gi = Math.round((x - gx0) / P), gj = Math.round((z - gz0) / P);
@@ -320,7 +320,9 @@ export class MiamiRegion {
             const q = plan.nodes[this.nodeBase + L.r], gk = gridNode[L.g];
             if (gk < 0 || !q) continue;
             const h = plan.nodes[gk], a = L.side, b = (a + 2) % 4;
+            if (q.fw && q.arms[a] >= 0 && h.arms[b] < 0) { const fr = q.arms.indexOf(-1); if (fr >= 0) { q.arms[fr] = q.arms[a]; q.arms[a] = -1; } }
             if (q.arms[a] >= 0 || h.arms[b] >= 0) continue;
+            q.fw = false;      // (round 22: a freeway's end that goes on into the belt is a junction)
             const from = q.edges.length ? plan.edges[q.edges[0]] : null;
             const cls = from ? (from.cls === ROAD.HIGHWAY.id ? ROAD.AVENUE.id : from.cls) : ROAD.STREET.id;
             const len = Math.hypot(h.x - q.x, h.z - q.z), pieces = Math.max(1, Math.ceil(len / 70));
@@ -424,15 +426,15 @@ export class MiamiRegion {
             }
         }
         // (round 22) on hilly ground a carried piece can come out steeper than a road should be (its ends stand on ground
-        // of different heights): the lower end is raised (a deck can always be higher), or the upper one brought down
-        if (CITYMAP && LIFT) for (let pass = 0; pass < 6; pass++) {
+        // of different heights): the lower end is raised (a deck can always be higher)
+        if (CITYMAP && LIFT) for (let pass = 0; pass < 24; pass++) {
             let n = 0;
             for (const e of edges) {
-                if (!e.span && !e.fw) continue;
+                if (!e.span) continue;
                 const A = nodes[e.a - base], B = nodes[e.b - base], m = 0.125 * Math.max(8, e.len), d = Math.abs(A.y - B.y);
                 if (d <= m) continue;
                 const lo = A.y < B.y ? A : B, hi = lo === A ? B : A;
-                if (lo.lift > 0) lo.y += d - m; else if (hi.lift) hi.y -= d - m; else continue;
+                lo.y += d - m;
                 n++;
             }
             if (!n) break;

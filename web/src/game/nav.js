@@ -107,11 +107,12 @@ export class RouteSearch {
     // From (sx, sz) to (tx, tz). False when there is no road near one of them.
     // hx, hz: the way a car is facing (a unit vector): the end of its road that lies
     // behind it costs 90 m more, so a car is not turned round for a few metres' gain.
-    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0) {
+    // (round 22) sy: the height the start is at (the road at that height is where the route starts: a deck, or the street under it)
+    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0, sy = NaN) {
         const plan = this.plan;
         if (plan.nodes.length !== this.n) this.size(plan.nodes.length);      // the plan grew
         this.state = 'idle';
-        const a = plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
+        const a = sy === sy ? plan.nearestRoadAt(sx, sz, sy, 700) : plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
         if (!a || !b) return false;
         this.gen++; this.hn = 0;
         this.sx = sx; this.sz = sz; this.tx = tx; this.tz = tz;
@@ -240,7 +241,7 @@ export class Nav {
     routeTo(x, z) {
         const p = this.game.playerPos(), q = this.query;
         const straight = Math.hypot(x - p.x, z - p.z);
-        if (!q.begin(p.x, p.z, x, z, this.driving())) return straight;
+        if (!q.begin(p.x, p.z, x, z, this.driving(), 0, 0, p.y)) return straight;
         // (bounded: a route across the whole map is a few thousand junctions)
         if (q.step(60000) !== 'done') return straight * 1.3;
         return length(q.points(this._qp || (this._qp = [])));
@@ -284,7 +285,7 @@ export class Nav {
         this.sx = p.x; this.sz = p.z;
         const plane = this.game.vehicle && (this.game.vehicle.type === 'plane' || this.game.vehicle.type === 'heli' || this.game.vehicle.type === 'boat') && this.game.mode === 'drive';
         const drv = this.driving(), yaw = drv ? this.game.vehicle.yaw : 0;
-        if (plane || !this.search.begin(p.x, p.z, t.x, t.z, drv, drv ? Math.sin(yaw) : 0, drv ? Math.cos(yaw) : 0)) {
+        if (plane || !this.search.begin(p.x, p.z, t.x, t.z, drv, drv ? Math.sin(yaw) : 0, drv ? Math.cos(yaw) : 0, p.y)) {
             // no road (at sea, in the air): as the crow flies
             this.searching = false;
             this.setPath([{ x: p.x, z: p.z }, { x: t.x, z: t.z }]);
