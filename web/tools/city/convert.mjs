@@ -260,9 +260,14 @@ let roads = [];
         if (mway && !causeway && !FREEWAYS) continue;
         // (the pieces of it on the land that is left: none of it in the cut along the area's edges)
         const runs = []; let run = null;
-        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { run = null; return; } if (!run) runs.push(run = []); run.push(id); });
+        let outBefore = false;
+        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { if (run) run.cutEnd = true; run = null; outBefore = true; return; } if (!run) { runs.push(run = []); run.cutStart = outBefore; } run.push(id); });
+        // (a crossing that the area's edge cuts off over the water, a bridge or tunnel to a shore outside the map: left out,
+        // or it would be a bridge that ends in mid-river)
+        const wetAt = (id) => { const p = P(id); return !!p && !landAt(p[0], p[1]); };
         for (const ids of runs) {
         if (ids.length < 2) continue;
+        if (causeway && ((ids.cutStart && wetAt(ids[0])) || (ids.cutEnd && wetAt(ids[ids.length - 1])))) continue;
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
@@ -270,6 +275,15 @@ let roads = [];
         const lanes = parseInt(t.lanes) || 0;
         roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false });
         }
+    }
+    // (what is left of a crossing that the edge cut: pieces that end over the water where no other road meets them)
+    for (let pass = 0, cutN = 1; pass < 40 && cutN; pass++) {
+        const use = new Map();
+        for (const r of roads) { for (const id of [r.ids[0], r.ids[r.ids.length - 1]]) use.set(id, (use.get(id) || 0) + 1); for (let k = 1; k < r.ids.length - 1; k++) use.set(r.ids[k], (use.get(r.ids[k]) || 0) + 2); }
+        const loose = (id) => use.get(id) === 1 && !landAt(pos.get(id)[0], pos.get(id)[1]);
+        const n0 = roads.length;
+        roads = roads.filter((r) => !(r.causeway && (loose(r.ids[0]) || loose(r.ids[r.ids.length - 1]))));
+        cutN = n0 - roads.length;
     }
     log(`streets: ${roads.length} ways kept`);
     dbg('kept', roads);
