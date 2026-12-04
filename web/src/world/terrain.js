@@ -3,11 +3,15 @@
 // grain close up. Rock shows where it is steep; rain darkens it. The land is large, so a
 // chunk's meshes are made when the camera comes near and dropped when it has gone.
 
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
 import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
+<<<<<<< HEAD
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+=======
+>>>>>>> 00dfa79560133876a10e264490dec66fa6e8a3f0
 // (round 21) a city's own ground: data/cities/<id>.js biome.groundColors = { <district kind or kind of ground>: [r, g, b] } in place of the
 // colours below for those, and biome.scree = [from, to] metres for where the high ground turns to rock (default 90 to 170)
 const CITY_BIOME = (CITYMAP && CITY_DEF.biome) || {}, CITY_GROUND = CITY_BIOME.groundColors || null, SCREE = CITY_BIOME.scree || [90, 170];
@@ -43,6 +47,9 @@ export const KIND_GROUND = {
     glades: [150, 138, 78], cypress: [118, 120, 70], mangrove: [84, 86, 56],
     key: [150, 158, 100], keytown: [140, 152, 96],
 };
+// (round 21) a city's own ground (data/cities/<id>.js biome): `groundColors` { <district kind>: [r, g, b] } for the natural ground
+// of its districts, `grounds` { <ground type>: [r, g, b] } for made ground (dirt, path ...). Atlanta's bare ground is red clay.
+if (CITYMAP && CITY_DEF.biome) { Object.assign(KIND_GROUND, CITY_DEF.biome.groundColors || {}); Object.assign(GROUND_COLORS, CITY_DEF.biome.grounds || {}); }
 // The swamp's ground by its height above the water (world/everglades/): sawgrass gold over
 // the shallows with green and brown in it, dark peat under the sloughs, grey mud on the
 // banks, the dark floor of the hammocks, pale limestone fill.

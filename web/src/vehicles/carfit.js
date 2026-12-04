@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { part, merge, box, cyl } from '../core/geom.js';
 import { LAMPK, code, PAINT, TRIM, CHROME, RUBBER, GLOSSBLK, STEEL, PLASTIC, hexCol, tube, C_LINE } from './carkit.js';
 import { nameRect } from './cardecals.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 21) a city's police stripes: the second and third colours of data/cities/<id>.js colors.police (see carbody.js)
+const CITY_STRIPES = CITYMAP && CITY_DEF.colors && Array.isArray(CITY_DEF.colors.police) && CITY_DEF.colors.police.length >= 3 ? CITY_DEF.colors.police.slice(1, 3).map((c) => hexCol(parseInt(String(c).replace('#', ''), 16))) : null;
 
 const sphere = new THREE.SphereGeometry(0.5, 10, 7);
 
@@ -307,6 +310,7 @@ export function addFittings(ctx) {
         // the open platform at the back
         shell.geo(box(0.9, 1.9, 0.02, 0x0a0a0c, -P.W / 2 + 0.5, 1.3, zOf(L) + 0.012, TRIM));
     }
+    if (CITY_STRIPES && P.police && !lod) for (const s of [1, -1]) { ctx.sidePatch(shell, s, 0.45, L - 0.3, S.belt(L / 2) - 0.34, S.belt(L / 2) - 0.17, CITY_STRIPES[0], [0, 0.4, 0.1, 0], { off: 0.007 }); ctx.sidePatch(shell, s, 0.45, L - 0.3, S.belt(L / 2) - 0.43, S.belt(L / 2) - 0.36, CITY_STRIPES[1], [0, 0.4, 0.1, 0], { off: 0.007 }); }
     if (P.sideStripe !== undefined && !lod) for (const s of [1, -1]) ctx.sidePatch(shell, s, 0.5, L - 0.3, S.belt(L / 2) - 0.34, S.belt(L / 2) - 0.14, hexCol(P.sideStripe), [0, 0.4, 0.1, 0], { off: 0.007 });
     if (P.blackBand && !lod) for (const s of [1, -1]) for (const y of [S.belt(L / 2) - 0.12, S.belt(L / 2) - 0.6, S.sill + 0.3]) ctx.sidePatch(shell, s, cowlX + 0.2, L - 0.2, y, y + 0.07, [0.03, 0.03, 0.035], [0, 0.5, 0.1, 0], { off: 0.007 });
     if (P.sideExhaust && !lod) for (const s of [1, -1]) {

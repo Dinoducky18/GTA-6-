@@ -163,16 +163,18 @@ Not shared changes, but worth knowing: the city's own folder (web/src/world/citi
 | # | Test | Build | Result |
 |---|---|---|---|
 | 8.1 | cities.test.mjs (the plan: land, one road network, districts, flight point, places) | node | Passed |
-| 8.2 | city_boot.mjs | lite | Passed: title screen in 20.9 s, new game on the ground in Hollywood |
-| 8.3 | city_tour.mjs (a 3.3 km drive) | lite | Passed: ground under the car all the way, 0 of 11,508 ground rays missed, 66 to 293 buildings near, traffic and people seen; script time per frame median 2.2 ms |
+| 8.2 | city_boot.mjs | lite | Passed: title screen in 19.1 s, new game on the ground in Hollywood |
+| 8.3 | city_tour.mjs (a 3.3 km drive) | lite | Passed: ground under the car all the way, 0 of 11,508 ground rays missed, 66 to 293 buildings near, traffic and people seen; script time per frame median 2.0 ms |
 | 8.4 | city_places.mjs | lite | Passed: 11 hospitals, 10 police stations, 9 gun shops, 12 garages, 10 taxi ranks, bank, 14 stores, 4 safehouses, 3 flight points, all on land at a street and reachable; Flights app on the phone; the four present |
 | 8.5 | city_travel.mjs | lite | Passed: Miami to Los Angeles and back twice, both saved games intact |
-| 8.6 | gl_limits.mjs started in Los Angeles | Full, High | Passed: 174 shaders, the most textures read by one 13 (Windows allows 16); all link with three spare varying rows; by day, in rain, at night |
-| 8.7 | boot.mjs | Full | Passed: title screen in 30.4 s |
+| 8.6 | gl_limits.mjs started in Los Angeles | Full, High | Passed (run twice, the second time on the final build): 173 shaders, the most textures read by one 13 (Windows allows 16); all link with three spare varying rows; by day, in rain, at night |
+| 8.7 | boot.mjs | Full | Passed: title screen in 31.9 s |
 | 8.8 | boot.mjs | Light | Passed: title screen in 25.9 s |
 | 8.9 | boot.mjs | Mini | Passed |
 | 8.10 | miami.mjs (node checks) | node | Passed: all checks |
-| 8.11 | Pictures | lite, High | 37 pictures in web/test/shots/r21/losangeles/ (web/test/losangeles_shots.mjs makes them) |
+| 8.11 | Pictures | Full, High | 46 pictures in web/test/shots/r21/losangeles/: the skyline by day, at dusk and at night, every landmark, eight street scenes, the map screen, the four characters, and the pictures of the tour and places tests (web/test/losangeles_shots.mjs makes them) |
+
+Tests 8.1 to 8.7 were run again on the final build after the last change; the figures above are from that run.
 
 ## 9.0 Sizes and timings
 

@@ -21,6 +21,10 @@ import { PROFILES } from './carprofiles.js';
 import { glbBody } from './carglb.js';
 import { prebuild } from './carprebuild.js';
 import { merge, box } from '../core/geom.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 21) a city's own taxi paints (data/cities/<id>.js colors.taxis: ['#rrggbb', ...]); one after the other
+const CITY_TAXIS = CITYMAP && CITY_DEF.colors && Array.isArray(CITY_DEF.colors.taxis) ? CITY_DEF.colors.taxis.map((c) => parseInt(String(c).replace('#', ''), 16)) : null;
+let taxiN = 0;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _col = new THREE.Color();
 const _y = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0), _flip = new THREE.Quaternion().setFromAxisAngle(_y, Math.PI);
@@ -316,5 +320,6 @@ export function prewarmCars(renderer, scene, camera, { physical = true, wear = t
 // The paint a model wears when nobody chose one (buses, fire engines...), or null.
 export function liveryOf(kind) {
     const p = PROFILES[kind];
+    if (CITY_TAXIS && CITY_TAXIS.length && (kind === 'taxi' || (p && p.taxi))) return CITY_TAXIS[taxiN++ % CITY_TAXIS.length];
     return p && p.livery !== undefined ? p.livery : kind === 'taxi' ? 0xf2c200 : null;
 }

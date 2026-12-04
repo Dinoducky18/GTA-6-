@@ -128,6 +128,8 @@ const polys = [];
 }
 const landClass = (t) => {
     if (t.building) return -1;
+    // (a city on high ground may leave its ponds and reservoirs uncut, `inlandWater: false` in its module: at the sea's level they would be pits)
+    if (CITYDEF.inlandWater === false && (t.natural === 'water' || t.waterway === 'riverbank' || t.landuse === 'reservoir' || t.landuse === 'basin' || t.waterway === 'canal')) return LC.PARK;
     if (t.natural === 'water' && t.water !== 'wastewater' || t.waterway === 'riverbank' || t.waterway === 'canal' && t.area === 'yes' || t.landuse === 'reservoir' || t.landuse === 'basin' || t.leisure === 'swimming_pool' && false) return LC.WATER;
     if (t.natural === 'beach' || t.natural === 'sand') return LC.BEACH;
     if (t.leisure === 'golf_course') return LC.GOLF;
@@ -258,9 +260,14 @@ let roads = [];
         if (mway && !causeway && !FREEWAYS) continue;
         // (the pieces of it on the land that is left: none of it in the cut along the area's edges)
         const runs = []; let run = null;
-        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { run = null; return; } if (!run) runs.push(run = []); run.push(id); });
+        let outBefore = false;
+        wp.ids.forEach((id, k) => { const p = wp.pts[k]; if (!inArea(p) || cutAt(p[0], p[1])) { if (run) run.cutEnd = true; run = null; outBefore = true; return; } if (!run) { runs.push(run = []); run.cutStart = outBefore; } run.push(id); });
+        // (a crossing that the area's edge cuts off over the water, a bridge or tunnel to a shore outside the map: left out,
+        // or it would be a bridge that ends in mid-river)
+        const wetAt = (id) => { const p = P(id); return !!p && !landAt(p[0], p[1]); };
         for (const ids of runs) {
         if (ids.length < 2) continue;
+        if (causeway && ((ids.cutStart && wetAt(ids[0])) || (ids.cutEnd && wetAt(ids[ids.length - 1])))) continue;
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
@@ -268,6 +275,15 @@ let roads = [];
         const lanes = parseInt(t.lanes) || 0;
         roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false });
         }
+    }
+    // (what is left of a crossing that the edge cut: pieces that end over the water where no other road meets them)
+    for (let pass = 0, cutN = 1; pass < 40 && cutN; pass++) {
+        const use = new Map();
+        for (const r of roads) { for (const id of [r.ids[0], r.ids[r.ids.length - 1]]) use.set(id, (use.get(id) || 0) + 1); for (let k = 1; k < r.ids.length - 1; k++) use.set(r.ids[k], (use.get(r.ids[k]) || 0) + 2); }
+        const loose = (id) => use.get(id) === 1 && !landAt(pos.get(id)[0], pos.get(id)[1]);
+        const n0 = roads.length;
+        roads = roads.filter((r) => !(r.causeway && (loose(r.ids[0]) || loose(r.ids[r.ids.length - 1]))));
+        cutN = n0 - roads.length;
     }
     log(`streets: ${roads.length} ways kept`);
     dbg('kept', roads);
@@ -662,11 +678,17 @@ const blds = [];
         out.push(r);
     };
     let bi = 0;
+    // a landmark hook of the city's module may ask for its plot to be left empty, for the model the city
+    // builds there itself: `clear: true` leaves out the building the hook stands in, `clear: <metres>` every
+    // building whose middle is within that distance of the hook (no hook asks: nothing changes)
+    const CLEAR = (CITYDEF.landmarks || []).filter((l) => l.clear).map((l) => ({ x: (l.lon - AREA.w) * KX, z: (AREA.n - l.lat) * KZ, r: l.clear === true ? 0 : +l.clear }));
+    let cleared = 0;
     for (const p of polys) {
         const t = p.tags;
         if (!t.building || t.building === 'roof' || t.building === 'no' || t.building === 'construction' && false) continue;
         const ring = p.outer[0]; if (!ring || ring.length < 4) continue;
         const c0 = G.centroid(ring);
+        if (CLEAR.length && CLEAR.some((q) => (q.r > 0 ? Math.hypot(c0[0] - q.x, c0[1] - q.z) < q.r : G.pointInRing(q.x, q.z, ring)))) { cleared++; continue; }
         if (!inArea(c0, -10) || cutAt(c0[0], c0[1]) || !landAt(c0[0], c0[1]) && p.area < 3000) continue;
         if (p.area < 14) continue;
         let poly = ring.slice(0, -1);
@@ -698,6 +720,7 @@ const blds = [];
         bi++;
     }
     log(`buildings: ${blds.length} (${boxes.length} boxes; ${split} footprints split, ${cut} cut back from a street, ${gone} on a street or too small)`);
+    if (cleared) log(`buildings left out for the city's own landmarks: ${cleared}`);
 }
 
 // ------------------------------------------------------------------ places with names
@@ -820,6 +843,12 @@ section('FEAT', (b) => { b.u32(feats.length); for (const f of feats) { b.u8(f.t)
         let g = new Float32Array(HW * HH);
         for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) g[j * HW + i] = Math.max(0, elev(AREA.n - j * HC / KZ, AREA.w + i * HC / KX));
         for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(g.length); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) { let s2 = 0, n2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= HW || y >= HH) continue; s2 += g[y * HW + x]; n2++; } o[j * HW + i] = s2 / n2; } g = o; }
+<<<<<<< HEAD
+=======
+        // (a city far above the sea, `heights: { base: 'min' }` or a number of metres in its module: the heights are taken
+        // above that base, so the area's lowest ground is the game's ground level)
+        { const hb = CITYDEF.heights && CITYDEF.heights.base; if (hb !== undefined) { let lo = Infinity; for (const v of g) lo = Math.min(lo, v); const base = hb === 'min' ? lo : +hb || 0; for (let k = 0; k < g.length; k++) g[k] = Math.max(0, g[k] - base); log(`heights: base ${base.toFixed(0)} m above the sea taken off`); } }
+>>>>>>> 00dfa79560133876a10e264490dec66fa6e8a3f0
         // (optional, the city's `heights: 'above-water'`; default: heights above the sea, as before) An inland city's
         // rivers and lakes are not at sea level, but the game's water is one level: with heights above the sea a lake
         // 130 m up would lie at the bottom of a 130 m pit. So the heights become heights above the local water: a

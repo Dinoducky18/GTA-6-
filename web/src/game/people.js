@@ -11,6 +11,7 @@
 //   ped.cower = true                             a townsperson ducks and covers his head
 //   game.people.actor(look) / release(actor)     a figure of your own to direct
 
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import * as THREE from 'three';
 import { FigurePool, P } from './figure.js';
 import { Animator, ANIM_EVENTS, ONE_SHOT, IDLE_VARIANTS, DANCES, COWERS, FIGHT_STRIKES, TALKS, noteInterest, interestNear } from './poses.js';
@@ -30,6 +31,8 @@ const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Mat
 const copLook = () => ({ skin: 0xc68c64, shirt: 0x1c2a4a, pants: 0x141c30, hair: 0x1a1410, hairStyle: 4, hat: 0x141c30, sleeves: 1, shorts: false, female: false, build: 1.12, shoes: 0x0a0a0a, ...pickLook('officer') });
 // the kind of place a district is, for who walks there
 // (the districts of the counties and the newer parts of the city, by their kind)
+// (round 21) a city's own classes of place by kind of district (data/cities/<id>.js people.where)
+const CITY_WHERE = CITYMAP && CITY_DEF.people ? CITY_DEF.people.where || null : null;
 const KIND_WHERE = { midtown: 'downtown', blocks: '', foundry: 'industry', suburb: 'hills', village: 'old', golf: 'hills', town: 'old', farm: 'forest', forest: 'forest', woods: 'forest', quarry: 'industry', docks: 'harbor', villas: 'hills', ridge: 'forest' };
 // (round 10) the arguments of the newer clips, made once: none, and the two flee runs (poses.js, anim.move's clip)
 const NOARG = {}, FLEE_FLAIL = { clip: 'fleeFlail' }, FLEE_LOOK = { clip: 'fleeLook' }, FLEE_CROUCH = { clip: 'crouchRun' };
@@ -46,7 +49,7 @@ export class People {
         const world = game.world;
         ANIM_EVENTS.ground = (x, z, y) => world.groundAt(x, z, y);
         ANIM_EVENTS.surface = (x, z) => (world.surfaceAt ? world.surfaceAt(x, z) : world.plan && world.plan.nearestRoad && world.plan.nearestRoad(x, z, 6) ? 'pavement' : 'ground');
-        this.where = (x, z) => { if (!world.plan || !world.plan.district) return ''; const d = world.plan.district(x, z); return WHERE[d] || (DISTRICTS[d] && KIND_WHERE[DISTRICTS[d].kind]) || ''; };
+        this.where = (x, z) => { if (!world.plan || !world.plan.district) return ''; const d = world.plan.district(x, z); return WHERE[d] || (DISTRICTS[d] && ((CITY_WHERE && CITY_WHERE[DISTRICTS[d].kind]) ?? KIND_WHERE[DISTRICTS[d].kind])) || ''; };
         // the player: Mara Vance (another character's writer calls setLook with his own look)
         const pl = game.player;
         this.playerFig = this.pool.make({ ...rosterLook('mara'), skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x1a1410, shoes: 0xe8e8e8 });

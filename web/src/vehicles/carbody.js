@@ -24,6 +24,10 @@ import { indexed } from './carpack.js';
 import { applyAo, aoFactor, aoOfMerged } from './carao.js';
 import { MINI } from '../core/edition.js';
 import { addDetail, finishBody } from './cardetail.js';
+import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 21) a city's own police cars (data/cities/<id>.js colors.police with three colours: the body, and two stripes along the
+// side, vehicles/carfit.js); with two colours or none the cars keep the game's black and white
+const CITY_COP = CITYMAP && CITY_DEF.colors && Array.isArray(CITY_DEF.colors.police) && CITY_DEF.colors.police.length >= 3 ? hexCol(parseInt(String(CITY_DEF.colors.police[0]).replace('#', ''), 16)) : null;
 
 export { LAMPK, carShape };
 const RW = NK * 2 - 2;
@@ -214,7 +218,7 @@ function build(id, lod) {
             // liveries
             if (mat === PAINT && P.police) {
                 const door = di >= 0 && k < K.EDGE;
-                col = door ? [0.95, 0.95, 0.95] : [0.04, 0.045, 0.05]; mat = [0, 0.28, 0.4, 0];
+                col = CITY_COP ? CITY_COP : door ? [0.95, 0.95, 0.95] : [0.04, 0.045, 0.05]; mat = [0, 0.28, 0.4, 0];
             }
             if (mat === PAINT && P.stripes && (k === NK - 3 || k === NK - 4) && !glass) { col = [0.95, 0.95, 0.95]; mat = [0, 0.3, 0.2, 0]; }
             if (mat === PAINT && P.steel) { mat = [0, 0.3, 0.95, 0]; col = [0.6, 0.61, 0.63]; }

@@ -8,10 +8,11 @@ export default {
     name: 'New York',
     state: 'New York',
     ready: true,
-    blurb: 'Manhattan below 79th Street, the Brooklyn and Queens waterfront, Jersey City and Hoboken.',
-    // the real area: Liberty Island and Jersey City in the west to Astoria and Bushwick in the east,
-    // Brooklyn Heights in the south to 79th Street in the north (about 11.8 km x 10 km)
-    area: { w: -74.060, e: -73.920, s: 40.685, n: 40.775 },
+    blurb: 'Lower and Midtown Manhattan up to the south end of Central Park, and the Brooklyn waterfront under the bridges.',
+    // the real area (about 40 square km, land and the rivers between it): the Battery in the south to 62nd Street
+    // and the south end of Central Park in the north, the middle of the Hudson in the west to the Brooklyn
+    // waterfront (Brooklyn Heights, DUMBO, the Navy Yard, the Williamsburg shore) in the east: 4.8 km x 8.0 km
+    area: { w: -74.0185, e: -73.962, s: 40.698, n: 40.770 },
     // the neighbourhoods as the game's districts. kind: one of the game's district kinds (world/plan.js),
     // so every rule treats the real place like the made-up one it is most like. rise: how tall the
     // buildings without a height on the map are guessed (high, mid, low, flat, house).
@@ -31,54 +32,35 @@ export default {
         { name: 'Midtown', lat: 40.7560, lon: -73.9830, kind: 'towers', color: '#2f5fa8', landmark: 'Times Square', more: [[40.7520, -73.9760], [40.7610, -73.9760]] },
         { name: 'Murray Hill', lat: 40.7470, lon: -73.9760, kind: 'blocks', color: '#7aa0a8', landmark: 'the brownstones' },
         { name: "Hell's Kitchen", lat: 40.7640, lon: -73.9920, kind: 'blocks', color: '#b0705a', landmark: 'Restaurant Row' },
-        { name: 'Upper West Side', lat: 40.7740, lon: -73.9820, kind: 'blocks', color: '#8fb878', landmark: 'Lincoln Center' },
-        { name: 'Upper East Side', lat: 40.7690, lon: -73.9610, kind: 'blocks', color: '#9cc083', landmark: 'Museum Mile' },
-        { name: 'Central Park', lat: 40.7700, lon: -73.9730, kind: 'civic', color: '#78b46e', landmark: 'the Sheep Meadow' },
-        { name: 'Roosevelt Island', lat: 40.7610, lon: -73.9500, kind: 'blocks', color: '#66c8d0', landmark: 'the tramway' },
-        { name: 'Governors Island', lat: 40.6890, lon: -74.0170, kind: 'civic', color: '#80c890', landmark: 'the old fort' },
-        { name: 'Liberty Island', lat: 40.6895, lon: -74.0445, kind: 'civic', color: '#6fd0a8', landmark: 'the Statue of Liberty' },
-        { name: 'Ellis Island', lat: 40.6990, lon: -74.0395, kind: 'civic', color: '#78d4b8', landmark: 'the immigration hall' },
+        { name: 'Lincoln Square', lat: 40.7685, lon: -73.9850, kind: 'blocks', color: '#8fb878', landmark: 'Columbus Circle' },
+        { name: 'Central Park', lat: 40.7675, lon: -73.9760, kind: 'civic', color: '#78b46e', landmark: 'the Pond' },
+        { name: 'Midtown East', lat: 40.7575, lon: -73.9690, kind: 'towers', color: '#4a6fb0', landmark: 'the United Nations' },
+        { name: 'Kips Bay', lat: 40.7410, lon: -73.9770, kind: 'blocks', color: '#98a888', landmark: 'the hospitals on First Avenue' },
+        { name: 'Two Bridges', lat: 40.7110, lon: -73.9940, kind: 'blocks', color: '#b89070', landmark: 'the bridge approaches' },
+        { name: 'Garment District', lat: 40.7535, lon: -73.9900, kind: 'midtown', color: '#a070a8', landmark: 'the showrooms' },
         // Brooklyn
-        { name: 'Brooklyn Heights', lat: 40.6960, lon: -73.9950, kind: 'old', color: '#c0855f', landmark: 'the Promenade', more: [[40.6880, -73.9960]], rise: 'low' },
+        { name: 'Brooklyn Heights', lat: 40.6995, lon: -73.9950, kind: 'old', color: '#c0855f', landmark: 'the Promenade', rise: 'low' },
         { name: 'DUMBO', lat: 40.7030, lon: -73.9890, kind: 'midtown', color: '#b06f9c', landmark: 'the bridge arches' },
-        { name: 'Downtown Brooklyn', lat: 40.6925, lon: -73.9850, kind: 'towers', color: '#5a6fc0', landmark: 'Borough Hall' },
-        { name: 'Fort Greene', lat: 40.6900, lon: -73.9730, kind: 'old', color: '#a87a5a', landmark: 'the park on the hill', more: [[40.6900, -73.9630]], rise: 'low' },
-        { name: 'Navy Yard', lat: 40.7020, lon: -73.9700, kind: 'port', color: '#7c8a96', landmark: 'the dry docks' },
-        { name: 'Williamsburg', lat: 40.7140, lon: -73.9590, kind: 'midtown', color: '#c88f6f', landmark: 'the bridge', more: [[40.7060, -73.9550]] },
-        { name: 'Greenpoint', lat: 40.7290, lon: -73.9530, kind: 'blocks', color: '#b89a6a', landmark: 'the waterfront' },
-        { name: 'Bushwick', lat: 40.7080, lon: -73.9330, kind: 'foundry', color: '#86705e', landmark: 'the warehouses', more: [[40.7200, -73.9330]] },
-        { name: 'Bedford-Stuyvesant', lat: 40.6900, lon: -73.9450, kind: 'blocks', color: '#a8866a', landmark: 'the brownstone rows', more: [[40.6950, -73.9300]] },
-        // Queens
-        { name: 'Long Island City', lat: 40.7460, lon: -73.9500, kind: 'towers', color: '#5f96c4', landmark: 'the waterfront towers' },
-        { name: 'Sunnyside', lat: 40.7430, lon: -73.9270, kind: 'blocks', color: '#b0a070', landmark: 'the rail yards' },
-        { name: 'Astoria', lat: 40.7660, lon: -73.9300, kind: 'blocks', color: '#a8a060', landmark: 'the film studios' },
-        { name: 'Maspeth', lat: 40.7290, lon: -73.9280, kind: 'industry', color: '#8e6a52', landmark: 'the creek' },
-        // New Jersey
-        { name: 'Jersey City', lat: 40.7170, lon: -74.0390, kind: 'towers', color: '#4f8fb0', landmark: 'Exchange Place', more: [[40.7260, -74.0380]] },
-        { name: 'Bergen-Lafayette', lat: 40.7120, lon: -74.0570, kind: 'blocks', color: '#a09070', landmark: 'the canal' },
-        { name: 'Liberty State Park', lat: 40.7030, lon: -74.0530, kind: 'civic', color: '#6fb46a', landmark: 'the old rail terminal' },
-        { name: 'The Heights', lat: 40.7450, lon: -74.0500, kind: 'blocks', color: '#98b078', landmark: 'the cliff' },
-        { name: 'Hoboken', lat: 40.7440, lon: -74.0320, kind: 'old', color: '#c89a70', landmark: 'the terminal', rise: 'low' },
-        { name: 'Weehawken', lat: 40.7690, lon: -74.0200, kind: 'villas', color: '#8fc0a0', landmark: 'the duelling ground' },
+        { name: 'Downtown Brooklyn', lat: 40.6995, lon: -73.9840, kind: 'towers', color: '#5a6fc0', landmark: 'the Manhattan Bridge plaza' },
+        { name: 'Navy Yard', lat: 40.7020, lon: -73.9715, kind: 'port', color: '#7c8a96', landmark: 'the dry docks' },
+        { name: 'Williamsburg', lat: 40.7135, lon: -73.9650, kind: 'midtown', color: '#c88f6f', landmark: 'the bridge', more: [[40.7200, -73.9635]] },
     ],
     // what the game makes round the real area (world/plan.js): on each side the land goes on for `depth`
     // metres as a district of the given kind with the game's own streets (they join the real ones and
     // loop back), where the area's edge is land; water at the edge goes on as water. Beyond the belt:
     // `rim` (low wooded hills here; the sea carries on where the bay is)
     belt: {
-        depth: 1800,
+        depth: 1500,
         n: { name: 'Uptown', kind: 'blocks', color: '#8a9a78' },
-        e: { name: 'Queens', kind: 'suburb', color: '#a8b080' },
-        s: { name: 'South Brooklyn', kind: 'blocks', color: '#a89878' },
-        w: { name: 'Hudson County', kind: 'suburb', color: '#98a880' },
+        e: { name: 'Brooklyn', kind: 'blocks', color: '#a89878' },
+        s: { name: 'South Brooklyn', kind: 'blocks', color: '#a09070' },
         rim: 'hills',
     },
     // the names of the waters: the nearest of these to a spot in the water
     waters: [
-        { name: 'Hudson River', lat: 40.7400, lon: -74.0200 }, { name: 'Hudson River', lat: 40.7650, lon: -74.0050 }, { name: 'Hudson River', lat: 40.7150, lon: -74.0250 },
-        { name: 'East River', lat: 40.7080, lon: -73.9950 }, { name: 'East River', lat: 40.7300, lon: -73.9680 }, { name: 'East River', lat: 40.7550, lon: -73.9580 }, { name: 'East River', lat: 40.7720, lon: -73.9400 },
-        { name: 'Upper New York Bay', lat: 40.6920, lon: -74.0300 }, { name: 'Buttermilk Channel', lat: 40.6880, lon: -74.0080 },
-        { name: "Newtown Creek", lat: 40.7385, lon: -73.9590 }, { name: "Wallabout Bay", lat: 40.7068, lon: -73.9745 },
+        { name: 'Hudson River', lat: 40.7400, lon: -74.0150 }, { name: 'Hudson River', lat: 40.7650, lon: -74.0050 }, { name: 'Hudson River', lat: 40.7150, lon: -74.0175 },
+        { name: 'East River', lat: 40.7080, lon: -73.9950 }, { name: 'East River', lat: 40.7300, lon: -73.9690 }, { name: 'East River', lat: 40.7480, lon: -73.9670 },
+        { name: 'Upper New York Bay', lat: 40.6995, lon: -74.0170 }, { name: 'Wallabout Bay', lat: 40.7068, lon: -73.9745 },
     ],
     police: 'NYPD',
     // trees and ground (world/cities/biome.js reads these): temperate, deciduous; no palms

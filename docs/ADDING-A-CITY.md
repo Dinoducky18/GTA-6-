@@ -1,6 +1,6 @@
 # Adding a city to SBS - Sandbox Simulator
 
-The contract for a round that adds or polishes one city (New York, Atlanta, Los Angeles, Houston, Las Vegas). It is written so that several rounds can work at the same time, each on its own city, without two of them ever editing the same file.
+The contract for a round that adds or polishes one city (New York, Atlanta, Los Angeles, Las Vegas). It is written so that several rounds can work at the same time, each on its own city, without two of them ever editing the same file.
 
 ## 1.0 Purpose
 
@@ -12,7 +12,7 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 
 ## 2.0 Scope: the files of a city round
 
-`<id>` is one of `newyork`, `atlanta`, `losangeles`, `houston`, `lasvegas`. All five are already registered, so no shared list has to be edited.
+`<id>` is one of `newyork`, `atlanta`, `losangeles`, `lasvegas`. All four are already registered, so no shared list has to be edited.
 
 ### 2.1 Files a city round owns (create or replace freely)
 
@@ -241,7 +241,7 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 
 | # | Question | Flag |
 |---|----------|------|
-| 10.1 | Expressways as elevated roads (Los Angeles, Houston, Atlanta are freeway cities): today they are either left out or laid on the ground. | (Needs Discussion) |
+| 10.1 | Expressways as elevated roads (Los Angeles and Atlanta are freeway cities): today they are either left out or laid on the ground. | (Needs Discussion) |
 | 10.2 | Rivers mapped as open riverbanks (3.2.3). | (Needs Discussion) |
 | 10.3 | A short story per city. Out of scope of round 21. | (Needs Discussion) |
 | 10.4 | An airport inside the area: today it is a flight point and its ground is whatever the map says (paved land); runways are not built by rule. | (Needs Discussion) |
