@@ -636,11 +636,17 @@ const blds = [];
         out.push(r);
     };
     let bi = 0;
+    // a landmark hook of the city's module may ask for its plot to be left empty, for the model the city
+    // builds there itself: `clear: true` leaves out the building the hook stands in, `clear: <metres>` every
+    // building whose middle is within that distance of the hook (no hook asks: nothing changes)
+    const CLEAR = (CITYDEF.landmarks || []).filter((l) => l.clear).map((l) => ({ x: (l.lon - AREA.w) * KX, z: (AREA.n - l.lat) * KZ, r: l.clear === true ? 0 : +l.clear }));
+    let cleared = 0;
     for (const p of polys) {
         const t = p.tags;
         if (!t.building || t.building === 'roof' || t.building === 'no' || t.building === 'construction' && false) continue;
         const ring = p.outer[0]; if (!ring || ring.length < 4) continue;
         const c0 = G.centroid(ring);
+        if (CLEAR.length && CLEAR.some((q) => (q.r > 0 ? Math.hypot(c0[0] - q.x, c0[1] - q.z) < q.r : G.pointInRing(q.x, q.z, ring)))) { cleared++; continue; }
         if (!inArea(c0, -10) || cutAt(c0[0], c0[1]) || !landAt(c0[0], c0[1]) && p.area < 3000) continue;
         if (p.area < 14) continue;
         let poly = ring.slice(0, -1);
@@ -671,6 +677,7 @@ const blds = [];
         bi++;
     }
     log(`buildings: ${blds.length} (${boxes.length} boxes; ${split} footprints split, ${cut} cut back from a street, ${gone} on a street or too small)`);
+    if (cleared) log(`buildings left out for the city's own landmarks: ${cleared}`);
 }
 
 // ------------------------------------------------------------------ places with names
