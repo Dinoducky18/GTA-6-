@@ -52,7 +52,7 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 
 | # | Step | Command | Notes |
 |---|------|---------|-------|
-| 3.1.1 | Choose the area | edit `area` in `web/src/data/cities/<id>.js` | A lat/lon box of about 12 km x 10 km (at least 100 square km). Each side must stay under 16 km. |
+| 3.1.1 | Choose the area | edit `area` in `web/src/data/cities/<id>.js` | A lat/lon box of the size the owner gave the city. There is no fixed size: 20 to 120 square km has been built (section 3.4). Each side must stay under 16 km. |
 | 3.1.2 | Fetch | `node web/tools/city/fetch.mjs --city <id>` | About 150 requests to the main OpenStreetMap API, one at a time with a pause of 2.5 s (never lower than 2 s), about 10 minutes. Tiles are cached; a second run fetches nothing. `--source overpass` uses an Overpass server in a few big tiles when one has room. The client names itself generically; no project or personal name. |
 | 3.1.2a | Fetch the ground heights | `node web/tools/city/fetch.mjs --city <id> --dem` | A handful of height tiles (AWS Terrain Tiles, about 30 m a pixel). The converter writes them into the map file when they are there and the land is not flat. Skip for a flat city, or set `heights: false`. |
 | 3.1.3 | List the districts | edit `districts` in the city's module | See 4.2. The converter needs them: each piece of land takes the name of the nearest district seed on that piece of land. |
@@ -80,6 +80,24 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 |---|------|
 | 3.3.1 | Map data is (c) OpenStreetMap contributors, Open Database Licence (ODbL). The title screen says so for the city being played; the round's report must say it too. |
 | 3.3.2 | Never write mapper names, changeset ids or timestamps into any file. The converter does not. |
+
+### 3.4 How big a city may be, and what it costs
+
+| # | Real area | Example | Map data | Plan of the land | Whole world build | Height map |
+|---|-----------|---------|----------|------------------|-------------------|-----------|
+| 3.4.1 | about 20 km2 | Las Vegas | about 0.3 to 0.5 MB | well under 1 s | about 2 s | under 20 MB |
+| 3.4.2 | 38 km2 (4.8 x 8.0 km) | New York as shipped | 0.70 MB | 0.9 s | 2.5 s | 24 MB |
+| 3.4.3 | about 70 km2 | Los Angeles | about 1 to 1.4 MB | about 1.5 s | about 3.5 s | about 40 MB |
+| 3.4.4 | 118 km2 (11.8 x 10.0 km) | New York as first built | 1.87 MB | 2.3 s | 4.3 s | 56 MB |
+| 3.4.5 | Miami, for comparison | - | 0.46 MB | 2.0 s | 4.2 s | 80 MB |
+
+Rows 3.4.2, 3.4.4 and 3.4.5 are measured on the test machine (software drawing); 3.4.1 and 3.4.3 are read off between them. Data size follows the number of buildings (New York: about 28 KB a thousand buildings), time and memory follow the world's area (the real area plus the belt on every side with land).
+
+| # | Limit | Value | Why |
+|---|-------|-------|-----|
+| 3.4.6 | Longest side of the real area | 16 km | positions in the file are quarter metres in 16 bits |
+| 3.4.7 | Smallest area the plan test accepts | `minArea` in the city's module, default 15 km2 | a typing slip in `area` should fail |
+| 3.4.8 | Budget the owner set | build time and memory no worse than Miami's | holds up to about 110 km2 with a 1.8 km belt |
 
 ## 4.0 The city's module: every field
 
@@ -162,6 +180,37 @@ The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness foll
 | 4.6.2 | The builder | `export default { landmarks: { <build>(ctx) { ... } } }` in `web/src/world/cities/<id>/index.js` | Called once while the static content is made. `ctx = { G, x, z, y, yaw, def }`: `G` is the world's set of primitives (`G.box`, `G.plain`, `G.cyl`, `G.gable`, `G.tree`, `G.prop`, `G.ground`, `G.sign`, `G.mark`: see how `world/lots.js` and `world/districts/*.js` use them), `x, z, y` the place in the game. |
 | 4.6.3 | Rules | - | Build with the shared primitives so it is drawn in the same instanced batches (no new materials or shaders: the 16-texture limit of Windows stays safe). A builder that throws is skipped with a warning; the city still loads. Real landmarks are fine; nothing from another game. |
 
+### 4.6a More landmark options, and the city's own hooks (from the city rounds)
+
+| # | Field or hook | Where | Meaning |
+|---|---------------|-------|---------|
+| 4.6a.1 | `clear: true` or `clear: <metres>` on a landmark hook | city module | The map's own buildings there are left out: by the converter (the building the hook stands in, or every building whose middle is within that distance) and again when chunks are built. Convert again after changing it. |
+| 4.6a.2 | `flat: <radius>`, `flatEdge`, `dig` on a landmark hook | city module | The ground is made level within the radius (sloping back over `flatEdge` metres, default 60); `dig` sinks a basin that deep inside it (a lake's bed). |
+| 4.6a.3 | Landmark ids | - | A city's landmarks are stored as `content.cityLandmarks[id]`, and as `content.landmarks['city_' + id]` for rules that ask for a landmark. They never collide with Miami's own names (tower, clock, wheel ...). |
+| 4.6a.4 | `style(kind, dkind, dname, h, area, r, FAC)` | `web/src/world/cities/<id>/index.js` | The facade of a building of the map; return `undefined` for the shared rule. |
+| 4.6a.5 | `chunk({ G, M, ch, offRoad, hsh })` | same | Called after each chunk of the map is built: the city's own trees, roof furniture, street furniture. |
+| 4.6a.6 | `web/src/world/cities/<id>/runtime.js` exporting `default { install(game) }` | listed in `web/src/world/cities/runtime.js` (one import line and one entry: the only shared file a city edits) | The city's own running pieces that need three.js or the game (meshes, moving parts, walk-in venues such as Las Vegas's casino floors). What `install` returns is added to the game's systems. `index.js` must stay loadable in node.js for the tests, so nothing there may import three.js. |
+
+### 4.6b The city's people, lines, radio and colours (shapes as wired)
+
+| # | Field | Shape | Read by |
+|---|-------|-------|---------|
+| 4.6b.1 | `people.where` | `{ <district kind>: <class of place> }` | `game/people.js` |
+| 4.6b.2 | `people.places` | `{ <class>: { <job>: weight } }` (jobs: office, street, student, tourist, shop, nightlife, chef, pensioner, jogger, builder, mechanic, biker, farmer) | `game/humanroster.js` pickLook |
+| 4.6b.3 | `people.dress` | `[{ jobs: [...], where: [...], p: 0..1, shirt: [hex ...], pants: [hex ...] }]` | pickLook, at spawn only |
+| 4.6b.4 | `CITY_PEOPLE.vary` (exported by `game/humanroster.js`) | a function `(look, entry, role, where, rnd)` a city's own code may set; runs after `dress` | pickLook |
+| 4.6b.5 | `lines` | `{ 'ped.greet': [...], 'ped.weather': [...], 'ped.bumped', 'ped.speeding', 'driver.honk', 'driver.cutoff', 'driver.crash', 'taxi.chat', 'shop.thanks' ... }`; an entry is a string or `{ t, p, d, w, h }` (kind of person, of district, weather, part of the day) | `game/dialogue.js`, added to the table |
+| 4.6b.6 | `radio` | `{ <station id or name>: [lines], all: [lines] }` | `audio/radio.js`. Miami's own "Live from Miami" lines are said in Miami only. |
+| 4.6b.7 | `colors.sign` | hex string | street-name signs |
+| 4.6b.8 | `colors.taxis` | `[hex, ...]`: the colours taxis are painted (repeat one to make it commoner) | `vehicles/carinst.js` |
+| 4.6b.9 | `colors.police` | `[body, stripe, stripe2]` (three entries are needed for it to take effect) | `vehicles/carbody.js`, `carfit.js` |
+| 4.6b.10 | `weather` switches | `tornado`, `flood`, `snow` (no blizzards when false), `wildfire`, `hurricanes`: `false` rules that kind out; `rain: 0..1` sets how damp the air is (0 a desert, 1 wet) in place of `climate` | `game/disasters`, `world/weather/sim.js`. `hotWind`, `dust`, `cloudburst` are not read (Needs Discussion). |
+| 4.6b.11 | `biome.groundColors`, `biome.grounds`, `biome.scree` | `{ <district kind or ground type>: [r, g, b] }`; `[from, to]` metres where high ground turns to rock | `world/terrain.js`, `world/pbr/terrain.js` |
+| 4.6b.12 | `belt.<side>.depth`, `belt.<side>.parts`, `belt.roll` | a side's own depth; several named districts on a side, each `{ name, kind, color, landmark, at: [along, out], county, countyName }`; how much the belt's land rolls | `world/plan.js`, `world/miami/region.js` |
+| 4.6b.13 | `heights` | `'above-water'` (heights above the local water, for an inland city: lakes and rivers lie at level 0, hills keep their rise), `{ base: 'min' or metres }`, or `false` | converter |
+
+No real person's name or likeness anywhere in people, lines or cast.
+
 ### 4.7 `cast`
 
 Four people, the same shape as `CAST` in `web/src/game/roster.js`: `{ id, name, short, story, face, look: {...}, own: { name }, skills: { driving, shooting, stealth, strength }, money, car: { kind, paint, ... }, kit: [[gunId, boxes], ...], home: <number>, haunt: 'taxi' | 'chop' | 'gunshop' | 'hardware', doing }`.
@@ -176,6 +225,8 @@ Four people, the same shape as `CAST` in `web/src/game/roster.js`: `{ id, name, 
 | # | How the game uses it |
 |---|------|
 | 4.7.5 | The order matters: 1 the driver, 2 the strong one, 3 the shot, 4 the quiet hand. The first and third are women, the second and fourth men (each takes the voice and the place of the Miami character in that position; inside the game the id stays that character's, the city's own id is kept as `cityId`). |
+| 4.7.5a | `person` on a cast entry makes the character a person of their own: `{ height, body: { age 0..1, muscle, weight, race: [european, asian, african] }, tone: [r, g, b], hairStyle ('short', 'long', 'ponytail', 'bob', 'fringe', 'bald'), hairColor, browColor, brow, beard ('none', 'moustache', 'shortbeard'), stubble, scar, tattoo, voice (pitch, 1 = the place's own), wear: { top, legs, shoes, hat, glasses } }` (clothing ids of `game/styledata.js`). `game/citycast.js` applies it before any figure is made. A cast entry without `person` is left alone, so a city that makes its four over in its own folder keeps working. New York's four are the worked example. |
+| 4.7.5b | A new game's first car is `cast[0].car`. |
 | 4.7.6 | In every written line (jobs, heists, phone) the Miami names are replaced by the city's: the city, its police, its first water, the state, each of the four by position, and every Miami district by the city district that stands for it. |
 
 ## 5.0 Business rules (what the shared code guarantees)
@@ -224,6 +275,8 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 8.3 | No per-frame allocations. No new shader that reads more than 16 textures. |
 | 8.4 | Original content only; real place names and real brands as the map has them are fine. |
 | 8.5 | No AI assistant or model name in commits, code comments or reports. |
+| 8.6 | Never import the same name twice in one file. The game's bundler puts every module in one scope: a doubled import stops the game at start ("Identifier has already been declared"). `export ... from` is not understood either: import, then export. |
+| 8.7 | `web/test/shots/` is ignored by git. Pictures that should be in the repository need `git add -f`. |
 
 ## 9.0 Error handling
 
