@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
 import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
+import { GuideScreen } from '../ui/guide.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { Car, flushDents } from '../vehicles/car.js';
@@ -197,6 +198,7 @@ export class Game {
             if (note) { if (!this.saveOk) note.textContent = failed; else if (note.textContent === failed) note.textContent = ''; }
         });
         ui.onPauseShown = () => this.drawPauseMap();
+        new GuideScreen(ui, this);      // the Guide: help on the title screen and in the pause menu (ui/guide.js)
         ui.audio = () => this.audio;
         this.saves = new SavesScreen(ui, {
             inGame: () => this.state === 'paused',
