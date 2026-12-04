@@ -20,6 +20,14 @@
     if (!info.available[ed]) { c.disabled = true; size.textContent = 'Not included in this download'; }
     else size.textContent = mb(info.sizes[ed]);
   }
+  // (round 21) A download with one edition in it is one game: no choice to make, a Play button.
+  const have = cards.filter((c) => info.available[c.dataset.ed]);
+  if (have.length === 1) {
+    document.body.classList.add('one');
+    $('sub').textContent = 'It opens in this window.';
+    $('autoText').textContent = 'Start straight into the game next time';
+    $('savesNote').textContent = 'Saves are kept on this computer.';
+  }
   const select = (ed) => {
     if (!info.available[ed]) return;
     selected = ed;
@@ -98,12 +106,12 @@
   if (info.autoStart && !manual && info.available[selected]) {
     let n = info.test ? 1 : 3;
     const name = { hd: 'HD', full: 'Full', light: 'Light', mini: 'Mini' }[selected];
-    $('cdText').textContent = `Starting the ${name} edition in ${n}…`;
+    $('cdText').textContent = have.length === 1 ? `Starting in ${n}…` : `Starting the ${name} edition in ${n}…`;
     $('countdown').hidden = false;
     timer = setInterval(() => {
       n -= 1;
       if (n <= 0) { start(selected); return; }
-      $('cdText').textContent = `Starting the ${name} edition in ${n}…`;
+      $('cdText').textContent = have.length === 1 ? `Starting in ${n}…` : `Starting the ${name} edition in ${n}…`;
     }, 1000);
   }
 })();

@@ -61,3 +61,8 @@ kbd { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2
 .perfrow button { background: transparent; color: var(--ink); border: 1px solid var(--sky); border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
 .perfrow button.restart { background: var(--yellow); color: var(--navy); border-color: var(--yellow); font-weight: 700; }
 .perfrow button:disabled { opacity: .5; cursor: default; }
+
+/* (round 21) a download with one edition: no cards, a larger Play button */
+body.one .editions { display: none; }
+body.one .row { margin-top: 28px; }
+body.one .play { font-size: 1.35rem; padding: 16px 56px; }

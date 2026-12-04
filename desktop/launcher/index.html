@@ -13,7 +13,7 @@
     <img src="logo.svg" alt="" width="88" height="88">
     <div>
       <h1>SBS - Sandbox Simulator</h1>
-      <p class="sub">Choose an edition. It opens in this window.</p>
+      <p class="sub" id="sub">Choose an edition. It opens in this window.</p>
     </div>
   </header>
 
@@ -41,7 +41,7 @@
   </section>
 
   <div class="row">
-    <label class="check"><input type="checkbox" id="auto"> Start straight into this edition next time</label>
+    <label class="check" id="autoLabel"><input type="checkbox" id="auto"> <span id="autoText">Start straight into this edition next time</span></label>
     <button class="play" id="play" type="button">Play</button>
   </div>
 
@@ -67,7 +67,7 @@
   <footer>
     <span><kbd>F11</kbd> full screen</span>
     <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> back to this launcher</span>
-    <span>Saves are kept on this computer, separately for each edition.</span>
+    <span id="savesNote">Saves are kept on this computer, separately for each edition.</span>
     <span class="ver" id="ver"></span>
   </footer>
 </main>

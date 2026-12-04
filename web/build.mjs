@@ -292,6 +292,31 @@ function assetBlocks(lite, size, hd = false) {
 }
 // The HD pack (web/assets/hd/index.json): linked or copied to web/dist/hd/assets/hd/, listed in the page.
 // Occlusion + roughness maps under 1024 px are left out (the game's HD slots for them are 1024 px).
+// Which texture sets of the HD pack go into the build as real 2048 px files:
+//   --hd                      all of them (about 620 MB)
+//   --hd --hd-ai              none: the AI enhancer makes them on the player's computer (round 20)
+//   --hd --hd-ai --hd-real N  the most-seen ones up to N MB (by class: hero, hero2, std, minor, x; then by their place
+//                             in the list; a set that does not fit is passed over for a smaller one), the rest by the AI
+// Returns the set of ids, or null for all.
+let hdRealCache;
+function hdRealIds(index) {
+    if (hdRealCache !== undefined) return hdRealCache;
+    if (!process.argv.includes('--hd-ai')) return (hdRealCache = null);
+    const at = process.argv.indexOf('--hd-real'), budget = at > 0 ? Number(process.argv[at + 1]) * 1e6 : 0;
+    const ids = new Set();
+    if (budget > 0) {
+        const rank = { hero: 0, hero2: 1, std: 2, minor: 3, x: 4 };
+        const sizeOf = (t) => [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]].reduce((n, [k, res]) => {
+            const f = path.join(WEB, 'assets', 'hd', 'tex', `${t.id}_${k}.ktx2`);
+            return n < 0 || !res ? n : fs.existsSync(f) ? n + fs.statSync(f).size : -1;
+        }, 0);
+        let used = 0;
+        const order = index.textures.map((t, i) => ({ t, i, r: rank[t.cls] ?? 5, b: sizeOf(t) })).filter((o) => o.b > 0).sort((a, b) => a.r - b.r || a.i - b.i);
+        for (const o of order) if (used + o.b <= budget) { ids.add(o.t.id); used += o.b; }
+        console.log(`HD: ${ids.size} of ${index.textures.length} texture sets as real 2048 px files (${(used / 1e6).toFixed(1)} MB of the ${(budget / 1e6).toFixed(0)} MB asked for), the others by the AI enhancer`);
+    }
+    return (hdRealCache = ids);
+}
 function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
     if (!fs.existsSync(indexFile)) { console.warn('warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack'); return { html: '', bytes: 0, count: 0 }; }
@@ -300,8 +325,11 @@ function hdPack() {
     fs.rmSync(out, { recursive: true, force: true });
     let bytes = 0, count = 0;
     const textures = [];
-    // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer)
-    for (const t of process.argv.includes('--hd-ai') ? [] : index.textures) {
+    // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer.
+    // --hd-real N with it, round 21: the most-seen sets stay in as real files, see hdRealIds)
+    const real = hdRealIds(index);
+    for (const t of index.textures) {
+        if (real && !real.has(t.id)) continue;
         const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
         let ok = true;
         for (const [k, res] of maps) {
@@ -345,9 +373,13 @@ function aiBlocks(edition, hasAssets) {
     if (edition === 'hd' && process.argv.includes('--hd-ai') && fs.existsSync(sdir)) {
         const out = path.join(DIST, 'hd', 'assets', 'aisrc');
         fs.rmSync(out, { recursive: true, force: true });
+        // (a set the pack has as real files needs no source for the AI)
+        const hdIndex = path.join(WEB, 'assets', 'hd', 'index.json');
+        const real = fs.existsSync(hdIndex) ? hdRealIds(JSON.parse(fs.readFileSync(hdIndex, 'utf8'))) : null;
         for (const f of fs.readdirSync(sdir).sort()) {
             const m = f.match(/^(.+)_col\.webp$/);
             if (!m) continue;
+            if (real && real.has(m[1])) continue;
             const b = fs.readFileSync(path.join(sdir, f));
             linkOrCopy(path.join(sdir, f), path.join(out, f));
             meta.sources[m[1]] = { name: f, url: `assets/aisrc/${encodeURIComponent(f)}`, h: sha10(b) };
