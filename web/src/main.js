@@ -25,6 +25,7 @@ import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
 import { installCsm } from './render/csm.js';
 import { installGpuMem } from './render/gpumem.js';
+import { installGlLimits } from './render/gllimits.js';
 
 async function main() {
     await storageReady();      // before the first read of settings or a save (see settings.js)
@@ -64,6 +65,7 @@ async function main() {
     if (window.__NH_EDITION === 'mini') { const cap = renderer.capabilities, max = cap.getMaxAnisotropy(); cap.getMaxAnisotropy = () => Math.min(2, max); }
     installGpuMem(renderer);    // the ledger of everything put on the graphics card (render/gpumem.js)
     installCsm();               // cascaded shadows: two shader chunks, before any material is compiled (render/csm.js)
+    installGlLimits(renderer);  // this chip's texture limits, and a refused shader said out loud (render/gllimits.js)
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;

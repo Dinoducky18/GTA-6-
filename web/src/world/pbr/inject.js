@@ -22,10 +22,21 @@ export const SURF_GLSL = /* glsl */`
         #define SURF_CH rg
     #endif
     uniform vec4 uSI[NSETS];
-    uniform sampler2D uPN;
-    #ifdef HAS_DET
-        // round 10: detail masks (red leaks, green grime, blue cracks), world/pbr/pbr.js
-        uniform sampler2D uDet;
+    #ifdef NH_ND
+        // (Direct3D lets a material read 16 textures and no more, and the ground, the roads and the walls read more:
+        // the noise, the detail masks and the near detail's normals are the layers of ONE array here, world/pbr/pbr.js
+        // makeNd: layer 0 the noise, tiled; 1 the detail masks; 2 to 5 the detail normals, tiled. uNDK: x the share of
+        // the array's width one tile of the noise takes, y one tile of the detail normals. pbrInject() turns every
+        // texture2D(uPN, uv) of a material into nhPN(uv) and every texture2D(uDet, uv) into nhDT(uv))
+        uniform highp sampler2DArray uND; uniform vec2 uNDK;
+        vec4 nhPN(vec2 uv) { return texture(uND, vec3(uv * uNDK.x, 0.0)); }
+        vec4 nhDT(vec2 uv) { return texture(uND, vec3(uv, 1.0)); }
+    #else
+        uniform sampler2D uPN;
+        #ifdef HAS_DET
+            // round 10: detail masks (red leaks, green grime, blue cracks), world/pbr/pbr.js
+            uniform sampler2D uDet;
+        #endif
     #endif
     #ifdef HD_SURF
         // the HD edition (assets/hdstream.js): sets streamed into slots of these arrays; uSI[layer].w says
@@ -153,6 +164,11 @@ export const SURF_GLSL = /* glsl */`
 
 let serial = 0;
 
+// Every read of the noise and of the detail masks as a read of the shared array (SURF_GLSL, NH_ND).
+export function ndRewrite(src) {
+    return src.replace(/texture(?:2D)?\(\s*uPN\s*,/g, 'nhPN(').replace(/texture(?:2D)?\(\s*uDet\s*,/g, 'nhDT(');
+}
+
 // Where what stands on the land ends: between these two distances from the camera
 // (metres) everything drawn with these materials thins out by dither instead of ending
 // at an edge. world/city.js sets it from the streaming radius.
@@ -163,12 +179,15 @@ export const LOD_BIAS = { value: 0 };
 // The uniforms every material that calls surf() needs.
 export function surfUniforms(P) {
     const u = { uSCol: { value: P.surf.col }, uSHero: { value: P.surf.hero }, uSNor: { value: P.surf.nor }, uSAr: { value: P.surf.ar }, uSI: { value: P.surf.info }, uPN: { value: P.noise }, uDet: { value: P.detail || P.noise }, uAntiRep: SURFQ.uniforms.uAntiRep };
+    // (the noise, the detail masks and the detail normals in one array where the build has it: see SURF_GLSL NH_ND;
+    // a shader made with NH_ND reads only the array, one made without it only the two above)
+    if (P.nd) Object.assign(u, { uND: { value: P.nd.tex }, uNDK: { value: P.nd.k } });
     // (HD edition: the slot arrays of assets/hdstream.js)
     if (P.hd) { const A = P.hd.arrays; Object.assign(u, { uHCol: { value: A.col }, uHNor: { value: A.nor || null }, uHAr: { value: A.ar || null }, uHHero: { value: A.hero || null } }); }
     return u;
 }
 export function surfDefines(P) {
-    const d = { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail };
+    const d = { NSETS: P.surf.info.length, NHERO: P.surf.heroCount, PBR_NOR: !!P.surf.nor, SURF_CH: P.surf.channels || 'rg', HAS_DET: !!P.detail, NH_ND: !!P.nd };
     if (P.hd) Object.assign(d, { HD_SURF: true, HD_NOR: !!(P.hd.arrays.nor && P.surf.nor), HD_AR: !!(P.hd.arrays.ar && P.surf.nor), HD_HERO: !!P.hd.arrays.hero, HD_CH: P.hd.channels || 'rg' });
     return d;
 }
@@ -234,6 +253,8 @@ export function pbrInject(mat, opts) {
             adoptPbr(sh, opts.lighting);
         }
         if (opts.patch) opts.patch(sh);
+        // (NH_ND: the one array in place of the noise and the detail masks, see SURF_GLSL)
+        if (opts.defines && opts.defines.NH_ND) sh.fragmentShader = ndRewrite(sh.fragmentShader);
     };
     return mat;
 }

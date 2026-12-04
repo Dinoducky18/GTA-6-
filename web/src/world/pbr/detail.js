@@ -47,7 +47,10 @@ function pebbles(N, count, rmin, rmax, seed) {
     return h;
 }
 
-export function makeDetailArray(N = 128) {
+// The four layers' pixels (N x N x 4 bytes each, one after the other), made once.
+let detailCache = null;
+export function detailData(N = 128) {
+    if (detailCache && detailCache.N === N) return detailCache;
     const layers = [];
     // 0 asphalt: aggregate pebbles in a binder, fine grain
     { const p = pebbles(N, 900, 1.2, 3.2, 7), n = tileNoise(N, 32, 11); layers.push(p.map((v, i) => v * 0.8 + n[i] * 0.2)); }
@@ -70,7 +73,13 @@ export function makeDetailArray(N = 128) {
             data[i + 2] = Math.round(v * 255); data[i + 3] = Math.round(cav * 255);
         }
     });
-    const tex = new THREE.DataArrayTexture(data, N, N, layers.length);
+    detailCache = { N, data, layers: layers.length };
+    return detailCache;
+}
+
+export function makeDetailArray(N = 128) {
+    const D = detailData(N);
+    const tex = new THREE.DataArrayTexture(D.data, N, N, D.layers);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
     tex.generateMipmaps = true;
@@ -93,7 +102,12 @@ export function setDetailQuality(level, on = true) {
 }
 
 export const DETAIL_GLSL = /* glsl */`
-uniform highp sampler2DArray uDetTex; uniform vec4 uDetK;
+// (NH_ND: the detail's four layers are layers 2 to 5 of the one array the noise and the detail masks share, world/pbr/inject.js:
+// Direct3D lets a material read 16 textures and no more)
+#ifndef NH_ND
+uniform highp sampler2DArray uDetTex;
+#endif
+uniform vec4 uDetK;
 // the detail's weight at a world position (0 beyond the range)
 float nhDetW(vec3 pw) { return uDetK.z * (1.0 - smoothstep(uDetK.x, uDetK.y, distance(cameraPosition, pw))); }
 // a tangent-space normal n with the detail of layer at uv (uv in detail tiles; metres: the tile's size) blended in;
@@ -103,7 +117,11 @@ vec3 nhDetailN(vec3 n, vec2 uv, float layer, float metres, float w, vec3 pw, out
     if (w < 0.01) return n;
     float d = distance(cameraPosition, pw);
     float lod = clamp(log2(max(1.0, d * 0.0012 * 128.0 / metres)), 0.0, 7.0);
-    vec4 t = textureLod(uDetTex, vec3(uv, layer), lod);
+    #ifdef NH_ND
+        vec4 t = textureLod(uND, vec3(uv * uNDK.y, layer + 2.0), lod);
+    #else
+        vec4 t = textureLod(uDetTex, vec3(uv, layer), lod);
+    #endif
     vec2 dn = (t.xy * 2.0 - 1.0) * w;
     cav = mix(1.0, 0.82 + 0.18 * t.w, w);
     return normalize(vec3(n.xy + dn, n.z));

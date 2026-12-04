@@ -11,6 +11,7 @@ import { loadModels } from '../../assets/models.js';
 import { pixelTexture, assetPixels } from '../../assets/textures.js';
 import { streamInit } from './stream.js';
 import { buildZones } from './zones.js';
+import { detailData } from './detail.js';
 import { isStreamedBuild, prefetchAssets } from '../../assets/store.js';
 import { hdInit, hdWantOrder } from '../../assets/hdstream.js';
 import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js';
@@ -31,7 +32,8 @@ export async function loadPbr(renderer, settings, progress) {
     } catch (e) {
         console.warn('Neon Harbor: the embedded textures and models could not be read, so the painted look is used instead.', e);
         for (const t of [PBR.noise, PBR.pano, PBR.detail, ...Object.values(PBR.surf || {})]) if (t && t.isTexture) t.dispose();
-        PBR.detail = null; PBR.stream = null;
+        if (PBR.nd) PBR.nd.tex.dispose();
+        PBR.detail = null; PBR.nd = null; PBR.stream = null;
         PBR.surf = null; PBR.noise = null; PBR.pano = null; PBR.atlas = {}; PBR.models = {}; PBR.tier = -1; PBR.ready = false;
         textureStats.bytes = 0; textureStats.count = 0;
         releaseAssets();
@@ -96,6 +98,8 @@ async function readPbr(renderer, settings, progress) {
         const sz = Math.min(ix.detail.res, tier >= 2 ? 1024 : 512);
         PBR.detail = pixelTexture(new Uint8Array(await assetPixels(`${ix.detail.id}.webp`, sz)), sz, sz, { linear: true, repeat: true, aniso: 4 });
     }
+    // (Direct3D's limit of 16 textures a material: the noise, the detail masks and the near detail's normals as ONE array)
+    if (PBR.detail) { PBR.nd = makeNd(PBR.noise, PBR.detail); if (PBR.nd) PBR.detail.image.data = null; }      // (the masks' own copy is not read by any material then)
     // the props of round 10 come after the start (world/pbr/stream.js): their blocks stay in the page until then
     streamInit(PBR);
     releaseAssets(new Set(ix.models.filter((m) => m.lazy).map((m) => `${m.id}.glb`)));
@@ -109,6 +113,40 @@ async function readPbr(renderer, settings, progress) {
     if (typeof window !== 'undefined') window.__NH_PBR = PBR;   // for the automated tests, like window.__NH
     progress(1, 'Unpacking done');
     return PBR;
+}
+
+// The noise (256 px, tiling), the detail masks (512 or 1024 px, tiling) and the four layers of near-detail normals
+// (128 px, tiling) as the layers of one array of the masks' size: the smaller ones are laid out as whole tiles, so
+// that a read at a scaled coordinate gives exactly the texels it gave before, at every mip level (the tile counts
+// are powers of two). world/pbr/inject.js SURF_GLSL reads it (NH_ND). Returns { tex, k: Vector2(noise's share of the
+// width, the detail normals' share) }, or null when the pixels are not to hand.
+function makeNd(noise, detail) {
+    const nd = noise && noise.image && noise.image.data, dd = detail && detail.image && detail.image.data;
+    if (!nd || !dd) return null;
+    const S = detail.image.width, NS = noise.image.width, D = detailData(128), DS = D.N;
+    if (detail.image.height !== S || S % NS !== 0 || S % DS !== 0) return null;
+    const layers = 2 + D.layers, row = S * 4, data = new Uint8Array(S * S * 4 * layers);
+    // a tile of side T (its pixels at src, from byte s0) repeated over layer l
+    const tile = (l, src, s0, T) => {
+        const o = l * S * S * 4;
+        for (let y = 0; y < T; y++) {
+            const line = src.subarray(s0 + y * T * 4, s0 + (y + 1) * T * 4);
+            for (let x = 0; x < S; x += T) data.set(line, o + y * row + x * 4);
+        }
+        for (let y = T; y < S; y += T) data.copyWithin(o + y * row, o, o + T * row);
+    };
+    tile(0, nd, 0, NS);
+    data.set(dd.subarray(0, S * S * 4), S * S * 4);
+    for (let l = 0; l < D.layers; l++) tile(2 + l, D.data, l * DS * DS * 4, DS);
+    const tex = new THREE.DataArrayTexture(data, S, S, layers);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true; tex.anisotropy = 4;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    tex.onUpdate = () => { tex.image.data = null; };      // (the bytes go once the card has them)
+    noteTexture(S, S, layers);
+    return { tex, k: new THREE.Vector2(NS / S, DS / S) };
 }
 
 function aiWhenTitle(fn) {

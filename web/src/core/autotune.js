@@ -40,6 +40,9 @@ const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10, TIGHT = 0.85, ROOM = 
 
 const media = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
 
+// The build whose frame-floor steps are kept between sessions (see attach).
+const FLOOR_EPOCH = 21;
+
 // What the browser will say about the device. Nothing here can throw.
 export function probe() {
     const nav = typeof navigator !== 'undefined' ? navigator : {};
@@ -163,6 +166,10 @@ export class AutoTune {
         ui.extras = this;
         // the floor's state from the last session, on the same device only (a new device starts from nothing)
         const d = this.settings.device;
+        // (round 21: the steps kept from before were taken while the ground, the roads and the walls were not drawn at
+        // all on Windows, render/gllimits.js, and the chip reported an error for each of them every frame: they say
+        // nothing about this build, and are not carried over, once)
+        if (d && d.floorEpoch !== FLOOR_EPOCH) { if (d.floor) d.floor = null; d.floorEpoch = FLOOR_EPOCH; saveSettings(this.settings); }
         if (d && d.floor && !this.firstRun && !this.changedDevice && this.floor.load(d.floor)) game.applyFloor(this.floor.knobs, this.floor.level);
         this.applyEffects(game);
         ui.buildSettings();

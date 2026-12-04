@@ -20,6 +20,7 @@ const SHAFT_FRAG = /* glsl */`
 uniform highp sampler2D tDepth; uniform vec4 uD;
 uniform sampler2D tShadow;                     // the first cascade's map (depth packed in RGBA)
 uniform mat4 uShadowM;                         // world -> its texture coordinates and depth
+uniform vec4 uShadowR;                         // where the cascade lies in the map it shares with the others (render/csm.js): start, size, as shares of the map
 uniform mat4 uInvVP;                           // clip -> world (this frame)
 uniform vec3 uCam;                             // the camera's position
 uniform vec3 uSunDir;                          // towards the sun (world)
@@ -37,7 +38,7 @@ float shadowAt(vec3 wp) {
     vec4 sc = uShadowM * vec4(wp, 1.0);
     vec3 c = sc.xyz / sc.w;
     if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
-    float d = dot(texture(tShadow, c.xy), UF4);
+    float d = dot(texture(tShadow, uShadowR.xy + c.xy * uShadowR.zw), UF4);
     return step(c.z - 0.002, d);
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -103,7 +104,7 @@ export class Shafts {
         this.steps = 12;
         this.frame = 0;
         this.mShaft = fs.material('light shafts', SHAFT_FRAG, {
-            tDepth: { value: null }, uD: { value: null }, tShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() },
+            tDepth: { value: null }, uD: { value: null }, tShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowR: { value: new THREE.Vector4(0, 0, 1, 1) },
             uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
             uK: { value: new THREE.Vector4(12, 90, 0, 0) }, uF: { value: new THREE.Vector4(0.01, 0.02, 0, 0.6) },
             uSunCol: { value: new THREE.Vector3() }, uH: { value: new THREE.Vector4() }, uAmb: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector4() },
@@ -128,7 +129,12 @@ export class Shafts {
         a.use(Math.ceil(w / 4), Math.ceil(h / 4)); b.use(a.w, a.h);
         u.tDepth.value = scene.depth; u.uD.value = scene.st;
         const sh = sunLight && sunLight.castShadow && sunLight.shadow && sunLight.shadow.map ? sunLight.shadow : null;
-        if (sh) { u.tShadow.value = sh.map.texture; u.uShadowM.value.copy(sh.matrix); }
+        if (sh) {
+            u.tShadow.value = sh.map.texture; u.uShadowM.value.copy(sh.matrix);
+            // (the cascades share one map: this one's square in it; a map of its own is the whole of it)
+            const vp = sh.getViewport(0), ex = sh.getFrameExtents();
+            u.uShadowR.value.set(vp.x / ex.x, vp.y / ex.y, vp.z / ex.x, vp.w / ex.y);
+        }
         u.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
         u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
         const s = f.shaft;

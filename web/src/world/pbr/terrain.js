@@ -117,7 +117,10 @@ export function paintSplat(plan, content, zones, size = 2048) {
             imgs[2].data[k] = conc * 255; imgs[2].data[k + 1] = pave * 255; imgs[2].data[k + 2] = cob * 255; imgs[2].data[k + 3] = 255;
         }
     }
-    const out = [];
+    // (the three full-size maps are the layers of ONE array texture: Direct3D lets a material read 16 textures and no
+    // more, and the ground read 21. The pixels are copied out of each canvas as it is finished and the canvas let go)
+    const out = { arr: null, region: null };
+    const data = new Uint8Array(W * H * 4 * 3);
     const toPx = (x, z) => [(x - WORLD.x0) / (WORLD.x1 - WORLD.x0) * W, (z - WORLD.z0) / (WORLD.z1 - WORLD.z0) * H];
     for (let m = 0; m < 4; m++) {
         sctx[m].putImageData(imgs[m], 0, 0);
@@ -127,7 +130,7 @@ export function paintSplat(plan, content, zones, size = 2048) {
             t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false;
             t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
             noteTexture(w, h, 1, false);
-            out.push(t);
+            out.region = t;
             continue;
         }
         const c = document.createElement('canvas');
@@ -145,15 +148,18 @@ export function paintSplat(plan, content, zones, size = 2048) {
             else ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
         }
         shoulders(ctx, m, plan, W, H);
-        const tex = new THREE.CanvasTexture(c);
-        tex.flipY = false;
-        tex.colorSpace = THREE.NoColorSpace;
-        tex.generateMipmaps = false;
-        tex.minFilter = tex.magFilter = THREE.LinearFilter;
-        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-        noteTexture(W, H, 1, false);
-        out.push(tex);
+        data.set(ctx.getImageData(0, 0, W, H).data, m * W * H * 4);
+        c.width = c.height = 0;
+        small[m].width = small[m].height = 0;
     }
+    const arr = new THREE.DataArrayTexture(data, W, H, 3);
+    arr.format = THREE.RGBAFormat; arr.type = THREE.UnsignedByteType;
+    arr.flipY = false; arr.colorSpace = THREE.NoColorSpace; arr.generateMipmaps = false;
+    arr.minFilter = arr.magFilter = THREE.LinearFilter; arr.wrapS = arr.wrapT = THREE.ClampToEdgeWrapping;
+    arr.needsUpdate = true;
+    arr.onUpdate = () => { arr.image.data = null; };      // (the bytes go once the card has them)
+    noteTexture(W, H, 3, false);
+    out.arr = arr;
     return out;
 }
 
@@ -167,7 +173,7 @@ export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
     mat.userData.uWet = opts.wet || { value: 0 };
     if (opts.plain) return plainTerrain(P, mat, albedo, splat);
     // round 10 (the full build): more grounds mixed in by rule (R10 below)
-    const r10 = hasR10(P) && splat[3] ? {
+    const r10 = hasR10(P) && splat.region ? {
         R10: true, L_SANDW: lay(P, 'sandWet', 'sand'), L_SANDC: lay(P, 'sandCoast', 'sand'), L_MUD: lay(P, 'mud', 'dirt'), L_SWMUD: lay(P, 'swampMud', 'dirt'),
         L_SWLEAF: lay(P, 'swampLeaves', 'forestLeaves'), L_GRASS2: lay(P, 'grassLeafy', 'grass'), L_FOREST2: lay(P, 'forestFloor', 'forest'), L_CORAL: lay(P, 'coralGround', 'sand'),
         L_CORALG: lay(P, 'coralGravel', 'gravel'), L_ROCKC: lay(P, 'rockCoast', 'rock'), L_ROCKD: lay(P, 'rockDark', 'rock'), L_HEX: lay(P, 'hexPaving', 'plazaStone'),
@@ -176,13 +182,13 @@ export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
         key: 'terrain', fade: false,
         defines: { ...surfDefines(P), L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_LEAVES: L.forestLeaves, L_DRY: L.dryGrass, L_DESERT: L.desert, ...r10 },
         uniforms: {
-            ...surfUniforms(P), ...detailUniforms(), uAlbedo: { value: albedo }, uRegion: { value: splat[3] || splat[0] },
-            uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
+            ...surfUniforms(P), ...detailUniforms(), uAlbedo: { value: albedo }, uRegion: { value: splat.region },
+            uSplat: { value: splat.arr },
             uWet: mat.userData.uWet,
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
         },
         fragDecl: /* glsl */`
-            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC; uniform sampler2D uRegion;
+            uniform sampler2D uAlbedo; uniform highp sampler2DArray uSplat; uniform sampler2D uRegion;
             uniform float uWet; uniform vec4 uWorld;
             ${DETAIL_GLSL}
             vec3 tC; vec3 tN; float tR; float tA; float tSum;
@@ -200,7 +206,7 @@ export function pbrTerrainMaterial(P, albedo, splat, opts = {}) {
         fragCode: /* glsl */`
             vec2 auv = (vPW.xz - uWorld.xy) / uWorld.zw;
             vec3 alb = texture2D(uAlbedo, auv).rgb;
-            vec3 sa = texture2D(uSplatA, auv).rgb, sb = texture2D(uSplatB, auv).rgb, sc = texture2D(uSplatC, auv).rgb;
+            vec3 sa = texture(uSplat, vec3(auv, 0.0)).rgb, sb = texture(uSplat, vec3(auv, 1.0)).rgb, sc = texture(uSplat, vec3(auv, 2.0)).rgb;
             vec3 N = normalize(vNW);
             float slope = 1.0 - clamp(N.y, 0.0, 1.0);
             vec4 slow = texture2D(uPN, vPW.xz / 173.0);
@@ -307,12 +313,12 @@ function plainTerrain(P, mat, albedo, splat) {
         defines: { ...surfDefines(P), PBR_NOR: false, HAS_DET: false, L_GRASS: L.grass, L_FOREST: L.forest, L_SAND: L.sand, L_GRAVEL: L.gravel, L_DIRT: L.dirt, L_ROCK: L.rock, L_CONC: L.concreteFloor, L_PAVE: L.plazaStone, L_COBBLE: L.cobble, L_DRY: L.dryGrass, L_DESERT: L.desert },
         uniforms: {
             ...surfUniforms(P), uAlbedo: { value: albedo },
-            uSplatA: { value: splat[0] }, uSplatB: { value: splat[1] }, uSplatC: { value: splat[2] },
+            uSplat: { value: splat.arr },
             uWet: mat.userData.uWet,
             uWorld: { value: new THREE.Vector4(WORLD.x0, WORLD.z0, WORLD.x1 - WORLD.x0, WORLD.z1 - WORLD.z0) },
         },
         fragDecl: /* glsl */`
-            uniform sampler2D uAlbedo; uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uSplatC;
+            uniform sampler2D uAlbedo; uniform highp sampler2DArray uSplat;
             uniform float uWet; uniform vec4 uWorld;
             int pL1; int pL2; float pW1; float pW2; vec3 pT1; vec3 pT2;
             // keeps the two strongest grounds
@@ -323,7 +329,7 @@ function plainTerrain(P, mat, albedo, splat) {
         fragCode: /* glsl */`
             vec2 auv = (vPW.xz - uWorld.xy) / uWorld.zw;
             vec3 alb = texture2D(uAlbedo, auv).rgb;
-            vec3 sa = texture2D(uSplatA, auv).rgb, sb = texture2D(uSplatB, auv).rgb, sc = texture2D(uSplatC, auv).rgb;
+            vec3 sa = texture(uSplat, vec3(auv, 0.0)).rgb, sb = texture(uSplat, vec3(auv, 1.0)).rgb, sc = texture(uSplat, vec3(auv, 2.0)).rgb;
             vec3 N = normalize(vNW);
             float slope = 1.0 - clamp(N.y, 0.0, 1.0);
             float wRock = smoothstep(0.3, 0.5, slope);
