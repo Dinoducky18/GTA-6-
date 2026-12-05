@@ -18,6 +18,7 @@ import { addPiece, KIT_EXTRA } from '../../kit/names.js';
 import { KIT_CITY } from '../../kit/rules.js';
 import { FAC, FAC_INFO, SHOP_H } from '../../styles.js';
 import { frontFace } from '../../interiors/layout.js';
+import { CITY } from '../../../core/city.js';
 
 // ---------------------------------------------------------------- the pieces (kit space: x along the wall, y up, z out)
 // A mesh made of eight-cornered blocks: each block's corners in the order of a box
@@ -221,7 +222,8 @@ function nyKit(b, front, s, out, put) {
         }
     }
 }
-KIT_CITY.after = nyKit;
+// (every city's module is loaded whichever city is played: the rule is New York's only when New York is played)
+if (CITY === 'newyork') KIT_CITY.after = nyKit;
 
 // ---------------------------------------------------------------- the rules, per chunk of the map
 // the district kinds of each thing (the belt's Uptown and Brooklyn are 'blocks': Harlem, the Upper West and East Side,
@@ -289,7 +291,10 @@ export function fabricChunk({ G, ch, hsh }) {
         const na = Math.max(2, Math.ceil((a1 - a0) / 1.2));
         for (let ia = 0; ia <= na; ia++) for (const o of [0.05, out * 0.5, out]) {
             const a = a0 + (a1 - a0) * ia / na, [x, z] = facePt(b, f, a, o);
-            if (inRoad(x, z, 0.4) || hitBox(x, z, 0.15, b) || (tidy && tidy.inMapBuilding(x, z, foot, -0.15) && !inBox(b, x, z, 0.3))) return false;
+            // (the roadway is looked for at the outer edge, every second sample, and at the two wall corners: a road nearer the
+            // wall than the outer edge would cross one of them)
+            const road = (o === out && (ia & 1) === 0) || (o === out && ia === na) || (o === 0.05 && (ia === 0 || ia === na));
+            if ((road && inRoad(x, z, 0.4)) || hitBox(x, z, 0.15, b) || (tidy && tidy.inMapBuilding(x, z, foot, -0.15) && !inBox(b, x, z, 0.3))) return false;
             if (Math.abs(G.H(x, z) - foot) > 0.2) return false;
         }
         for (const a of [a0, a1]) { const [x, z] = facePt(b, f, a, out); if (nearPost(x, z, 0.4)) return false; }
@@ -300,18 +305,24 @@ export function fabricChunk({ G, ch, hsh }) {
         const Hh = b.h - (b.bury || 0);
         if (Hh < 6 || b.w < 5 || b.d < 5 || b.ruin) continue;
         const kind = plan.kind(b.x, b.z), k = (b.id !== undefined ? b.id : Math.floor(b.x * 7 + b.z * 13)) & 0xffff;
-        const front = frontFace(plan, b), W = front === 0 || front === 2 ? b.w : b.d, foot = b.y0 + (b.bury || 0);
         const shop = (b.flags & 1) === 1, brick = BRICK.has(b.style);
+        // (the cheap tests first: the kind of building and district and the building's own number; the street and the
+        // buildings round it are looked at only for what passes them)
+        const wStoop = brick && !shop && STOOP_KINDS.has(kind) && Hh <= 20 && hsh(k, 61) < 0.7;
+        const wFire = brick && FIRE_KINDS.has(kind) && Hh >= 11 && Hh <= 26 && hsh(k, 62) < 0.6;
+        const wShed = SHED_KINDS.has(kind) && Hh >= 9 && hsh(k, 63) < 0.07;
+        if (!wStoop && !wFire && !wShed) { delete b.ny; continue; }
+        const front = frontFace(plan, b), W = front === 0 || front === 2 ? b.w : b.d, foot = b.y0 + (b.bury || 0);
         const ny = {};
         // the stoop: a low brick house or walk-up (two to five storeys) of the brownstone quarters, no shop below
-        if (brick && !shop && STOOP_KINDS.has(kind) && Hh <= 20 && W >= 5 && W <= 30 && hsh(k, 61) < 0.7) {
+        if (wStoop && W >= 5 && W <= 30) {
             const a = stoopAt(W, FAC_INFO[b.style].bayW) - W / 2;
             if (roomy(b, front, a - STOOP.w / 2 - 0.3, a + STOOP.w / 2 + 0.3, STOOP.out + 0.3, foot)) ny.stoop = true;
         }
         // the fire escape: a brick walk-up of four to seven storeys
-        if (brick && FIRE_KINDS.has(kind) && Hh >= 11 && Hh <= 26 && W >= 7 && hsh(k, 62) < 0.6) ny.fire = true;
+        if (wFire && W >= 7) ny.fire = true;
         // the sidewalk shed (and a scaffold on some): about one building in fourteen
-        if (!ny.stoop && SHED_KINDS.has(kind) && Hh >= 9 && W >= 8 && W <= 70 && hsh(k, 63) < 0.07 && roomy(b, front, shedSpan(W)[0] - W / 2 - 0.1, shedSpan(W)[1] - W / 2 + 0.1, SHED.out + 0.4, foot)) {
+        if (wShed && !ny.stoop && W >= 8 && W <= 70 && roomy(b, front, shedSpan(W)[0] - W / 2 - 0.1, shedSpan(W)[1] - W / 2 + 0.1, SHED.out + 0.4, foot)) {
             ny.shed = true;
             if (hsh(k, 64) < 0.5 && Hh > 14) ny.scaf = 2 + Math.floor(hsh(k, 65) * 3);
         }

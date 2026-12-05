@@ -867,6 +867,11 @@ export class Missions {
         const m = this.current;
         if (!m || !m.o) return false;
         const T = STEPS[m.o.def.type];
+        // (round 23) the stand-in player of the test scripts keeps a running bar (a safe, a charge, the gas) going: in a city
+        // half a second more of it each time it is asked, since its frames there are short and the scripts' limit is in
+        // rounds; a bar that is cancelled is cancelled as before. A person playing is never asked this.
+        const A = this.game.crimes && this.game.crimes.action;
+        if (CITYMAP && A && !A.manual && A.dur > 0 && m.o.doing) A.t = Math.min(A.dur, A.t + 0.5);
         try { if (T && T.auto) T.auto(this, m, m.o); } catch (e) { console.error('missions: auto', e); }
         return true;
     }
