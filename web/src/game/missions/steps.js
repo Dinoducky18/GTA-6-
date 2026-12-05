@@ -66,7 +66,8 @@ export const STEPS = {
             M.cinemaCam(o.focus, o.t);
         },
         end(M) { M.cinema(false); M.game.ui.subtitle(''); if (M.hush) M.hush(); },
-        auto(M) { M.game.input.edges.add('start'); },
+        // (round 23f: the next line at once, as well as the key: another system's prompt by the player in a city could take E first)
+        auto(M, m, o) { M.game.input.edges.add('start'); if (o) { o.lt = Math.min(o.lt, -3.5); if (M.hush) M.hush(); } },
     },
 
     // Go to a place (on foot or in a car, or as the objective says).
