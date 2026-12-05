@@ -45,7 +45,7 @@
 | 3.2.1 | The airports at their true distance from the city (8 to 12 km of empty belt to drive through). Brought near instead (4.1). | (Needs Discussion) |
 | 3.2.2 | Bridges over the creeks with the map's own deck code: the map files were not reconverted, so the crossings are the road on its own ground over a culvert with low concrete walls each side (no deck). | (Needs Discussion) |
 | 3.2.3 | Atlanta's Plane Train runs underground in life and is not drawn; the visible people mover is the elevated line to the rental car centre, with its train. | - |
-| 3.2.4 | Air traffic on the airport's roads: they are drawn and can be driven, but the city's cars do not drive on them (they are not part of the street network). | (Needs Discussion) |
+| 3.2.4 | Road traffic on the airport's roads: they are drawn and can be driven, but the city's cars do not drive on them (they are not part of the street network). | (Needs Discussion) |
 | 3.2.5 | The Light and Mini editions (Miami only) were not rebuilt. | - |
 
 ## 4.0 Assumptions
@@ -191,7 +191,43 @@
 
 ## 10.0 Test results
 
-RESULTS_TABLE
+Built files: `node web/build.mjs --lite` for the browser tests, and the Full file for the shader limits. One browser at a time.
+
+### 10.1 New tests
+
+| # | Test | City | Result | What it showed |
+|---|------|------|--------|----------------|
+| 10.1.1 | `airports.test.mjs` (node) | Atlanta | Passed | 5 runways, level within 0.00 m; no street inside the fence; nothing on a runway or its strip; 77 stands, 8 parking decks, 120 m tower, kerb on an airport road, links to the belt's streets |
+| 10.1.2 | `airports.test.mjs` (node) | Los Angeles | Passed | 4 runways, level; nothing on a runway; 58 stands, 24 parking decks, 76 m tower |
+| 10.1.3 | `airports.mjs` (browser) | Atlanta | Passed | First flight point is the kerb with its runway; 3 landings and 3 take-offs in 6 minutes, never on the ground off a runway; departure scene 6.9 s and arrival 5.2 s, the airliner on the runway in every sample, Enter skips; on a runway two stars, at the kerb none; small plane and helicopter on the apron |
+| 10.1.4 | `airports.mjs` (browser) | Los Angeles | Passed | Same; 3 landings and 4 take-offs; departure 7.0 s, arrival 5.2 s; the landmark is there |
+| 10.1.5 | `creeks.mjs` (browser) | Atlanta | Passed | 13 creeks, 49 km of water; every water point over its channel's floor and under both banks; none on a road; 150 road crossings with no dip; 244 bridge walls; the river is open water, 4.5 m deep, the speedboat runs at 20.8 m/s and floats |
+
+### 10.2 Tests that pass on main
+
+| # | Test | Result here |
+|---|------|-------------|
+| 10.2.1 | `freeways.test.mjs` (all four cities) | Passed |
+| 10.2.2 | `cities.test.mjs` (all four cities) | Passed (Atlanta's river named and water at its four points) |
+| 10.2.3 | `city_sweep.test.mjs` (New York, Atlanta, Los Angeles, Las Vegas, Miami) | Passed: nothing wrong on any map |
+| 10.2.4 | `miami_land.test.mjs` | Passed (the same hash as main) |
+| 10.2.5 | `city_boot.mjs` Atlanta / Los Angeles | Passed / Passed (Atlanta: height map 74 MB, 595 MB of heap) |
+| 10.2.6 | `city_tour.mjs` Atlanta / Los Angeles | Passed / Passed (3 km, never thrown out of the car) |
+| 10.2.7 | `city_places.mjs` Atlanta / Los Angeles | Passed / Passed |
+| 10.2.8 | `city_travel.mjs` Atlanta / Los Angeles | Passed / Passed |
+| 10.2.9 | `city_story.mjs` Atlanta / Los Angeles | 5 of 5 / 5 of 5 |
+| 10.2.10 | `travel22.mjs` Atlanta / Los Angeles | Passed / Passed (the arrival puts the character at the airport's kerb) |
+| 10.2.11 | `citygames.mjs` Atlanta | 2 of 2 (after the album lines of the new sights were added) |
+| 10.2.12 | `boot.mjs` (Miami) | Passed |
+| 10.2.13 | `plane.mjs`, `heli_fly.mjs` (Miami's airport and airfield) | All checks passed |
+
+### 10.3 Tests that fail here and on main alike
+
+| # | Test | What it says | On main |
+|---|------|--------------|---------|
+| 10.3.1 | `citygames.mjs` Los Angeles | Two sights not reachable: a roof in a district (`roof:d45`) and the third bridge (`bridge:e2`). The new airport's sight is fine. | The same two, word for word (run on main's lite file) |
+| 10.3.2 | `gl_limits.mjs` (Atlanta, Los Angeles, Miami; lite and Full) | "the normal maps were not read: the game did not start at the quality asked for": the normal-map textures are not on this machine. Every count is inside the limits: at most 8 textures in one pixel shader (Windows allows 16), all 156 to 160 programs link with 3 more varyings, uniforms far under. On the Full file in Atlanta the test also stood at the airport and by a creek. | The same message on main's lite file in Miami, with the same counts (most 8 textures) |
+
 
 ## 11.0 Costs
 
