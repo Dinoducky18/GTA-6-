@@ -870,7 +870,7 @@ export class Missions {
         // the figure put by a vault wall was nudged a metre by the physics, which called the job off ("moved away") again
         // and again until the test's time ran out (the heists that "stopped at the safe")
         const C = this.game.crimes;
-        if (C && C.action && !C.action.manual && C.stopAction) { try { C.stopAction(true); } catch (e) { console.error('missions: auto bar', e); } return true; }
+        if (C && C.action && !C.action.manual && C.stopAction && !(this.four && this.four.on && this.four.on())) { try { C.stopAction(true); } catch (e) { console.error('missions: auto bar', e); } return true; }
         const T = STEPS[m.o.def.type];
         // (round 23) the stand-in player of the test scripts keeps a running bar (a safe, a charge, the gas) going: in a city
         // half a second more of it each time it is asked, since its frames there are short and the scripts' limit is in
