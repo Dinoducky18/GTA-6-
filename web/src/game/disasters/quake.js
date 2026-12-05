@@ -35,6 +35,7 @@ export class Earthquake {
     announce() {
         const f = this.mgr.wx.forecast;
         f.warn('EARTHQUAKE EARLY WARNING: strong shaking in seconds. Stop the car. Keep away from buildings.', 6);
+        f.say('Earthquake early warning. Strong shaking is seconds away. Stop, and keep clear of glass and building fronts.', 6);      // (round 22: on the radio line too)
         if (this.game.audio) this.game.audio.alert();
     }
     line() { return this.phase === 'aftermath' ? 'Earthquake: aftershocks likely, roads damaged' : 'EARTHQUAKE'; }

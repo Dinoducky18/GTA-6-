@@ -110,7 +110,7 @@ try {
             const alerts = g.wx.forecast.alerts.map((a) => a.text), look = D.outlook();
             // the phone's weather page
             let phone = '';
-            try { const ph = g.phone; if (ph && ph.openApp) { ph.open && ph.open(); ph.openApp('weather'); phone = [...document.querySelectorAll('.ph-wxevent')].map((e) => e.textContent).join(' | '); } } catch (e) { phone = 'ERR ' + e.message; }
+            try { const ph = g.phone; if (ph.isOpen) ph.openApp('weather'); else ph.show('weather'); phone = [...document.querySelectorAll('.ph-wxevent')].map((e) => e.textContent).join(' | '); } catch (e) { phone = 'ERR ' + e.message; }
             return { ok: !!q, text: q && q.text, radio: g.wx.forecast.said[g.wx.forecast.said.length - 1] || '', alerts, look, phone, bulletin: g.wx.forecast.bulletin(), active: D.active.length };
         }, kind);
         log(`forecast: "${f.text}"; phone: "${String(f.phone).slice(0, 160)}"`);
@@ -118,7 +118,7 @@ try {
         check(f.look.some((q) => q.kind === kind && q.level === 1 && q.advice.length > 10), `the outlook does not list the forecast ${kind} (${JSON.stringify(f.look)})`);
         check(typeof f.phone === 'string' && f.phone.includes(f.text), `the phone's weather page does not show the forecast (${JSON.stringify(f.phone)})`);
         // its hour comes
-        const began = await page.evaluate((kind) => { const g = window.__NH, D = g.disasters; try { if (g.phone && g.phone.close) g.phone.close(); } catch (e) { /* stays open */ } for (const q of D.pending) q.at = g.world.weather.sim.t - 0.01; D.update(0.016, g); const d = D.find(kind); return { on: !!d, phase: d && d.phase, pending: D.pending.length }; }, kind);
+        const began = await page.evaluate((kind) => { const g = window.__NH, D = g.disasters; try { if (g.phone && g.phone.isOpen && g.phone.hide) g.phone.hide(); } catch (e) { /* stays open */ } for (const q of D.pending) q.at = g.world.weather.sim.t - 0.01; D.update(0.016, g); const d = D.find(kind); return { on: !!d, phase: d && d.phase, pending: D.pending.length }; }, kind);
         check(began.on && began.phase === 'warning' && began.pending === 0, `the forecast ${kind} did not begin at its hour (${JSON.stringify(began)})`);
         await page.evaluate(() => { const D = window.__NH.disasters; for (const d of D.active.slice()) D.finish(d); });
     }
