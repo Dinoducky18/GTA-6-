@@ -3,7 +3,7 @@
 // to the sand in front of the tower before the time runs out.
 //
 // Where: the lifeguard towers of the beach (world/cities/losangeles/beach.js, LA_SITES.BEACH.towers): the marker is
-// on the sand in front of the first one. The swimmer is put by rule, out beyond the breakers off a tower: 45 to 65 m
+// on the boardwalk opposite the second one. The swimmer is put by rule, out beyond the breakers off a tower: 45 to 65 m
 // from the water's edge and up to 60 m along the beach. The medals follow the distance there and back.
 import * as THREE from 'three';
 import { box, part, merge, hintedMaterial } from '../../../core/geom.js';
@@ -18,7 +18,8 @@ export function rescue(CG, game) {
     let mesh = null, k = 0;
     const B = () => LA_SITES.BEACH;
     const tower = () => { const L = B(); return L && L.towers.length ? L.towers[Math.min(1, L.towers.length - 1)] : null; };
-    const at = () => { const t = tower(); return t ? { x: t.x + 7, z: t.z, yaw: -Math.PI / 2 } : null; };
+    // (the marker is on the boardwalk opposite the tower, the lifeguards' hut a run down the sand: within reach of the streets)
+    const at = () => { const t = tower(); return t ? { x: t.x + 74, z: t.z, yaw: -Math.PI / 2 } : null; };
     // the swimmer: a head and a waving arm by an orange float
     const make = () => {
         if (mesh) return mesh;
