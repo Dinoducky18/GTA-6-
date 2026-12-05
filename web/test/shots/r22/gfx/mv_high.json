@@ -1,5 +1,5 @@
 {
- "html": "D.html",
+ "html": "F.html",
  "quality": "high",
  "width": 960,
  "height": 540,
@@ -40,70 +40,70 @@
    },
    "picture": {
     "psnrMoving": {
-     "on": 32.6,
-     "off": 30.96
+     "on": 32.52,
+     "off": 30.94
     },
     "psnrAll": {
-     "on": 29.44,
-     "off": 28.7
+     "on": 29.43,
+     "off": 28.69
     },
     "sharp": {
-     "ref": 5.84,
+     "ref": 5.86,
      "on": 2.32,
-     "off": 2.63
+     "off": 2.6
     }
    },
    "cost": {
     "gale": {
      "wind": 20,
-     "frameOn": 484.9,
-     "frameOff": 521.4,
-     "passOn": 8.5,
-     "passOff": 2.7,
+     "frameOn": 515.5,
+     "frameOff": 494.6,
+     "passOn": 8.7,
+     "passOff": 2.4,
      "draws": 4,
      "reach": 53.6,
      "triangles": 15836,
-     "frameTriangles": 820560,
-     "frameCalls": 228,
+     "frameTriangles": 555519,
+     "frameCalls": 176,
      "drawn": "480x270"
     },
     "breeze": {
      "wind": 4,
-     "frameOn": 501.3,
-     "frameOff": 520,
-     "passOn": 5.7,
-     "passOff": 2.6,
+     "frameOn": 530.5,
+     "frameOff": 511.8,
+     "passOn": 5.8,
+     "passOff": 2.4,
      "draws": 4,
      "reach": 18.1,
      "triangles": 14716,
-     "frameTriangles": 805440,
-     "frameCalls": 202,
+     "frameTriangles": 554399,
+     "frameCalls": 176,
      "drawn": "480x270"
     },
     "galeQ": {
      "wind": 20,
-     "frameOn": 680.8,
-     "frameOff": 680,
-     "passOn": 13.9,
-     "passOff": 3,
+     "frameOn": 683.8,
+     "frameOff": 687,
+     "passOn": 13.4,
+     "passOff": 2.8,
      "draws": 4,
      "reach": 82.6,
      "triangles": 16508,
-     "frameTriangles": 557053,
-     "frameCalls": 176,
+     "frameTriangles": 820114,
+     "frameCalls": 230,
      "drawn": "739x416"
     },
     "breezeQ": {
      "wind": 4,
-     "frameOn": 673.6,
-     "frameOff": 682.7,
-     "passOn": 9.7,
-     "passOff": 3,
+     "frameOn": 638.8,
+     "frameOff": 688.5,
+     "passOn": 9.9,
+     "passOff": 2.9,
      "draws": 4,
      "reach": 27.9,
      "triangles": 15164,
-     "frameTriangles": 555709,
-     "frameCalls": 176,
+     "frameTriangles": 555167,
+     "frameCalls": 177,
      "drawn": "739x416"
     }
    }
@@ -142,12 +142,12 @@
    },
    "picture": {
     "psnrMoving": {
-     "on": 29.42,
+     "on": 29.41,
      "off": 28.48
     },
     "psnrAll": {
-     "on": 29.08,
-     "off": 28.58
+     "on": 29.07,
+     "off": 28.57
     },
     "sharp": {
      "ref": 4.81,
@@ -158,36 +158,36 @@
    "cost": {
     "gale": {
      "wind": 20,
-     "frameOn": 337.2,
-     "frameOff": 324.4,
-     "passOn": 5.1,
+     "frameOn": 329,
+     "frameOff": 328,
+     "passOn": 4.8,
      "passOff": 2.5,
      "draws": 1,
      "reach": 45.7,
      "triangles": 6384,
-     "frameTriangles": 422594,
-     "frameCalls": 87,
+     "frameTriangles": 238081,
+     "frameCalls": 61,
      "drawn": "480x270"
     },
     "breeze": {
      "wind": 4,
-     "frameOn": 268.3,
-     "frameOff": 279.3,
-     "passOn": 4.7,
-     "passOff": 2.7,
+     "frameOn": 261.6,
+     "frameOff": 270.2,
+     "passOn": 4.5,
+     "passOff": 2.4,
      "draws": 1,
      "reach": 18.1,
      "triangles": 5264,
-     "frameTriangles": 421474,
-     "frameCalls": 87,
+     "frameTriangles": 236961,
+     "frameCalls": 61,
      "drawn": "480x270"
     },
     "galeQ": {
      "wind": 20,
-     "frameOn": 523.2,
-     "frameOff": 520,
-     "passOn": 7,
-     "passOff": 3,
+     "frameOn": 544.2,
+     "frameOff": 524.4,
+     "passOn": 6.9,
+     "passOff": 2.7,
      "draws": 1,
      "reach": 70.4,
      "triangles": 7056,
@@ -197,118 +197,15 @@
     },
     "breezeQ": {
      "wind": 4,
-     "frameOn": 416.4,
-     "frameOff": 413.2,
-     "passOn": 6.4,
-     "passOff": 2.9,
+     "frameOn": 447.2,
+     "frameOff": 428.1,
+     "passOn": 6.8,
+     "passOff": 2.8,
      "draws": 1,
      "reach": 27.9,
      "triangles": 5712,
-     "frameTriangles": 237409,
-     "frameCalls": 61,
-     "drawn": "739x416"
-    }
-   }
-  },
-  "sawgrass": {
-   "cam": {
-    "x": 3200,
-    "y": 1.5,
-    "z": -4700,
-    "yaw": 0.8,
-    "pitch": -0.22,
-    "n": 24
-   },
-   "still": {
-    "share": 0,
-    "draws": 0,
-    "rigid": 0
-   },
-   "on": {
-    "draws": 2,
-    "reach": 150,
-    "share": 0.21124228395061728,
-    "meanPx": 0.026,
-    "maxPx": 0.19,
-    "back": {
-     "n": 0,
-     "median": null,
-     "p80": null
-    }
-   },
-   "off": {
-    "draws": 0,
-    "reach": 53.6,
-    "share": 0,
-    "meanPx": 0,
-    "maxPx": 0
-   },
-   "picture": {
-    "psnrMoving": {
-     "on": 28.25,
-     "off": 28.22
-    },
-    "psnrAll": {
-     "on": 24.85,
-     "off": 24.84
-    },
-    "sharp": {
-     "ref": 8.76,
-     "on": 4.75,
-     "off": 4.81
-    }
-   },
-   "cost": {
-    "gale": {
-     "wind": 20,
-     "frameOn": 277,
-     "frameOff": 283.2,
-     "passOn": 5.7,
-     "passOff": 2.6,
-     "draws": 2,
-     "reach": 53.6,
-     "triangles": 6784,
-     "frameTriangles": 490364,
-     "frameCalls": 115,
-     "drawn": "480x270"
-    },
-    "breeze": {
-     "wind": 4,
-     "frameOn": 291.3,
-     "frameOff": 277.2,
-     "passOn": 5.5,
-     "passOff": 2.5,
-     "draws": 2,
-     "reach": 18.1,
-     "triangles": 5664,
-     "frameTriangles": 489244,
-     "frameCalls": 115,
-     "drawn": "480x270"
-    },
-    "galeQ": {
-     "wind": 20,
-     "frameOn": 375.3,
-     "frameOff": 370,
-     "passOn": 7.6,
-     "passOff": 2.9,
-     "draws": 2,
-     "reach": 82.6,
-     "triangles": 7456,
-     "frameTriangles": 491036,
-     "frameCalls": 115,
-     "drawn": "739x416"
-    },
-    "breezeQ": {
-     "wind": 4,
-     "frameOn": 378.6,
-     "frameOff": 369.6,
-     "passOn": 7.2,
-     "passOff": 3.1,
-     "draws": 2,
-     "reach": 27.9,
-     "triangles": 6112,
-     "frameTriangles": 489692,
-     "frameCalls": 115,
+     "frameTriangles": 419570,
+     "frameCalls": 81,
      "drawn": "739x416"
     }
    }
