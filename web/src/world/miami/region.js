@@ -226,6 +226,28 @@ export class MiamiRegion {
         const shaped = sideDepth.some((v) => v !== depth), ROLL = B.roll || 1;
         const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
             : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
+        // (round 23) a coast the map does not reach: data/cities/<id>.js belt.w.coast = { out, from, to, beach, top, keep }.
+        // On the belt's west side, `out` metres beyond the map's edge, the land ends in a sandy beach `beach` metres deep
+        // (rising from the water's edge to `top` metres) and the sea beyond it, along the part of the side from `from` to
+        // `to` (0 the map's north edge, 1 its south edge); past those ends the shore bends out to sea in a headland, so the
+        // belt's other sides keep their land. `keep` metres of shore are left to the city's own builder: no lattice street
+        // and no lot there (metres inland counts from `keep` in). coastE(x, z): metres inland from the water's edge
+        // (negative at sea), Infinity where there is no coast. Every city without the field: as it was.
+        const CO = B.w && B.w.coast;
+        const coastE = this.coastE = !CO ? () => Infinity : (x, z) => {
+            if (x >= X0) return Infinity;
+            const zA = Z0 + CO.from * this.h, zB = Z0 + CO.to * this.h, past = Math.max(zA - z, z - zB, 0);
+            const c = CO.out + past * past / 480 + 14 * fbm2(z / 900, 3.7, 2, seed + 331);
+            return c - (X0 - x);
+        };
+        const CB = (CO && CO.beach) || 120, CT = (CO && CO.top) || 3.2;
+        this.coastLine = !CO ? null : (z) => X0 - (CO.out + 14 * fbm2(z / 900, 3.7, 2, seed + 331));      // (where the water's edge is, inside the span)
+        this.coastSpan = !CO ? null : [Z0 + CO.from * this.h, Z0 + CO.to * this.h];
+        const coastH = (e, h) => {
+            if (e < 0) return Math.max(-16, -0.45 + e * 0.035);                 // the sea floor, shelving out
+            const top = 0.35 + (CT - 0.35) * Math.pow(Math.min(1, e / CB), 0.85);
+            return e < CB ? top : top + (h - top) * sstep(CB, CB + 450, e);    // (the beach meets the land behind it)
+        };
         // the height of the belt at a point outside the rectangle
         const beltH = this.beltHeight = (x, z) => {
             edge(x, z, o);
@@ -236,7 +258,9 @@ export class MiamiRegion {
             const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d) * ROLL;
             const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
             const rim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
-            return h0 + (roll + rim) * land;
+            const h = h0 + (roll + rim) * land;
+            if (CO) { const e = coastE(x, z); if (e < CB + 460) return coastH(e, h); }
+            return h;
         };
         // (a side with several districts: the nearest of their seeds)
         const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
@@ -265,6 +289,8 @@ export class MiamiRegion {
                     const s = this.sdf(o[0] - X0, o[1] - Z0), side = this.beltSide(x, z);
                     plan.smap[k] = s;
                     plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : partAt(side, x, z);
+                    // (round 23: the coast of belt.w.coast: the sea beyond the water's edge; the shore strip kept for the city)
+                    if (CO) { const e = coastE(x, z); if (e < Infinity) { if (e < 0) plan.dmap[k] = D.SEA; plan.smap[k] = Math.min(s, e - (CO.keep || 0)); } }
                     // (a side with no belt district: the map's own district carried out a little, then nothing)
                     if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
                 }

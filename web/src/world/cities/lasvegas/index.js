@@ -8,6 +8,7 @@
 import { WORLD } from '../../plan.js';
 import { SITES, staticBuilder } from './kit.js';
 import { LANDMARKS } from './defs.js';
+import { fremontSite, fremontLayout, fremontStreet } from './fremont.js';
 
 const hsh = (i, k = 0) => { let h = (Math.imul(i + 1, 374761393) ^ Math.imul(k + 7, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -32,8 +33,41 @@ const builder = (build) => ({ G, x, z, def }) => {
     SITES.set(site.id, site);
     LANDMARKS[build](staticBuilder(G, site), def);
 };
+// (round 23) Fremont Street's description joins the others (scene.js draws every site's description with the mesh pass)
+LANDMARKS.fremont = fremontStreet;
 const landmarks = {};
 for (const k of Object.keys(LANDMARKS)) landmarks[k] = builder(k);
+
+// ---- (round 23) Fremont Street (./fremont.js): downtown is north of the map, so the street goes on the level open ground
+// of the belt nearest the real one with no road across it; its layout is worked out here, where the ground is known;
+// the street, the alleys and the plazas at its ends are paved; the car park at its east end has a drive to the nearest
+// street. Nothing of it stands in a road.
+landmarks.fremont = ({ G, x, z, def }) => {
+    const p = fremontSite(G, x, z, WORLD);
+    if (!p) throw new Error('no open level ground for Fremont Street');
+    const site = { id: def.id || 'fremont', build: 'fremont', x: p.x, y: G.H(p.x, p.z), z: p.z, yaw: 0, def };
+    site.layout = fremontLayout(G, site);
+    SITES.set(site.id, site);
+    const L = site.layout, HL = L.HL, HW = L.HW;
+    for (let x0 = -HL - 26; x0 < HL + 26; x0 += 24) G.pad(p.x + x0, p.z - HW, p.x + Math.min(HL + 26, x0 + 24), p.z + HW, 'walk');
+    for (const gp of L.gaps) G.pad(p.x + gp.x0, p.z + (gp.side < 0 ? -HW - 36 : HW), p.x + gp.x1, p.z + (gp.side < 0 ? -HW : HW + 36), 'walk');
+    // the car park beyond the east plaza, and its drive
+    const cx0 = p.x + HL + 34, cx1 = cx0 + 60, cz0 = p.z - 28, cz1 = p.z + 28;
+    G.pad(cx0, cz0, cx1, cz1, 'parking', true); G.mark(cx0, cz0, cx1, cz1, 2);
+    const nr = G.plan.nearestRoad(cx1, p.z, 400);
+    if (nr) {
+        const dx = nr.x - cx1, dz = nr.z - p.z;
+        if (Math.abs(dz) < Math.abs(dx) && dx > 6) { G.pad(cx1, p.z - 4.5, nr.x - 6, p.z + 4.5, 'asphalt', true); L.drive = { x0: cx1, x1: nr.x - 6, z: p.z }; }
+        else if (Math.abs(dz) > 6) { const zA = dz > 0 ? cz1 : nr.z + 6, zB = dz > 0 ? nr.z - 6 : cz0; if (zB > zA) { G.pad(cx1 - 18, zA, cx1 - 9, zB, 'asphalt', false); L.drive = { x: cx1 - 13.5, z0: zA, z1: zB }; } }
+    }
+    L.park = { x0: cx0, x1: cx1, z0: cz0, z1: cz1 };
+    LANDMARKS.fremont(staticBuilder(G, site), def);
+    // (the collectable sights here: game/citygames/sights.js reads content.citySights)
+    const S = G.C.citySights || (G.C.citySights = []);
+    S.push({ key: 'lv_canopy', x: p.x - 40, z: p.z + 4, name: 'Under the Fremont canopy', text: 'Four hundred metres of screen over your head, and a different picture every few minutes after dark.' },
+        { key: 'lv_zipline', x: p.x + L.zip.tower.x - 8, z: p.z + 7, name: 'The Skyline Zip Line', text: 'Twenty-four metres up, then the whole length of the street under the canopy, flying.' });
+    return { x: p.x, z: p.z };
+};
 
 // ---- the sign towers of the Strip, by rule: along Las Vegas Boulevard, one about every 230 m, on alternate sides,
 // each with the name of the nearest hotel or casino of the map on its head and a tall moving screen under it

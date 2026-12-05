@@ -191,6 +191,9 @@ export class Sights {
             const p = this.pavement(x, z, 900);
             if (p) add('landmark', h.id, p.x, p.z, h.name.replace(/\s*\(.*\)$/, ''), lines[h.id] || '', { gap: 40 });
         }
+        // 1b. (round 23) the city's own sights that are not landmark hooks (the world's content `citySights`, laid by the
+        // city's builders: a pier's end, a big wheel, a canopy): { key, x, z, name, text } each, where it stands
+        for (const q of C.citySights || []) add('landmark', q.key, q.x, q.z, q.name, q.text || '', { gap: 30 });
         // 2. roofs: the tallest building of each district that has tall ones
         const M = plan.miami, B = M && M.data && M.data.bld;
         if (B) {

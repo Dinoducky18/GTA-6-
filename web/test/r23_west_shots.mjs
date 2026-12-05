@@ -64,7 +64,8 @@ try {
             if (!S || !C) return { err: `no place for ${JSON.stringify(sub)} / ${JSON.stringify(cam)}` };
             g.hour = hour;
             if (g.mode === 'drive') g.exitVehicle();
-            const nr = w.plan.nearestRoad(C.x, C.z, 900), px = nr ? nr.x : C.x, pz = nr ? nr.z : C.z;
+            // (a place of the beach or of Fremont Street: the player stands there, so that its people are out; else at the street)
+            const nr = typeof cam === 'string' ? null : w.plan.nearestRoad(C.x, C.z, 900), px = nr ? nr.x : C.x, pz = nr ? nr.z : C.z;
             g.player.place(px, w.groundAt(px, pz, 1e9), pz, 0);
             g.player.health = 100;
             const cy = Math.max(w.groundAt(C.x, C.z, 1e9) + 1.6, C.y);

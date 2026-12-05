@@ -7,6 +7,7 @@ import { SITES } from './kit.js';
 import { VegasScene } from './scene.js';
 import { Casino } from './casino.js';
 import { installPeople } from './people.js';
+import { FremontScene } from './fremont_rt.js';
 
 const HERE = CITY === 'lasvegas';
 // ---- the desert's ground: where the game's rules lay grass, lawn or forest floor, this city has sand, gravel
@@ -23,7 +24,10 @@ export default {
         const scene = new VegasScene(game);
         const casino = game.casino = new Casino(game, [...SITES.values()]);
         try { installPeople(game); } catch (e) { console.warn('Las Vegas people:', e && e.message); }
-        game.lasvegas = { scene, casino, sites: SITES };
-        return { perfName: 'lasvegas', modal: true, update(dt) { scene.update(dt); casino.update(dt); } };
+        // (round 23) Fremont Street's canopy, zip line and crowd (./fremont_rt.js)
+        let fremont = null;
+        try { const fs = SITES.get('lv_fremont'); if (fs && fs.layout) fremont = new FremontScene(game, fs); } catch (e) { console.warn('Fremont Street:', e && e.message); }
+        game.lasvegas = { scene, casino, sites: SITES, fremont };
+        return { perfName: 'lasvegas', modal: true, update(dt) { scene.update(dt); casino.update(dt); if (fremont) fremont.update(dt, game.world.sky ? game.world.sky.night : 0); } };
     },
 };

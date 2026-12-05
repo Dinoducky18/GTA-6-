@@ -929,7 +929,12 @@ export class SideLife {
             const V = g.venues, club = this.map.sites.find((q) => q.kind === 'club');
             if (!V || !club) return { ok: true, note: 'no club' };
             const r0 = this.data.respect; this.data.respect = 50; const h0 = g.hour; g.hour = 22;
-            const free = !V.feeDue(club); this.data.respect = 0; const due = V.feeDue(club);
+            // (round 23: "unknown" is nobody at all, whatever followers the game has given the player by now: the long scripted
+            // play-through earns some before it gets here; and no place the player owns next door)
+            const free = !V.feeDue(club); this.data.respect = 0;
+            const fame = this.fame, own = V.owned; this.fame = () => 0; V.owned = () => false;
+            const due = V.feeDue(club);
+            this.fame = fame; V.owned = own;
             this.data.respect = r0; this.vip(club); await frames(4); g.hour = h0;
             return { ok: free && due && this.data.vip > 0, note: `known: in free ${free}; unknown: fee ${due}; VIP visits ${this.data.vip}` };
         }

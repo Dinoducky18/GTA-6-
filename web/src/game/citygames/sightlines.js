@@ -39,6 +39,7 @@ export const SIGHT_LINES = {
         atl_gwinnett: 'The old mall of the east county, a quarter of a mile of car park under the open sky.',
     },
     losangeles: {
+        la_beach: 'Sand, a boardwalk and a pier with a big wheel: the city\'s own stretch of the Pacific.',
         la_sign: 'Nine white letters on the hill. They were put up to sell houses, and never taken down.',
         la_observatory: 'Three copper domes on the shoulder of the hill: the whole basin at your feet, and the sign behind you.',
         la_tower: 'The round-shouldered tower of downtown, with a crown that is lit for every holiday.',
@@ -74,6 +75,7 @@ export const SIGHT_LINES = {
         lv_chapel3: 'The small chapel near the sign, where the limousines wait in a row.',
         lv_pawn1: 'A pawn shop by the old gateway: guitars, watches and wedding rings, in that order.',
         lv_pawn2: 'A pawn shop on the boulevard, open when the luck runs out.',
+        lv_fremont: 'The old downtown: casino fronts in neon and a street with a roof of screens.',
         lv_stripsigns: 'The boulevard itself, four miles of signs, best seen from the middle after dark.',
         lv_desert: 'Where the last street ends and the desert begins: creosote, gravel, and the mountains all round.',
     },

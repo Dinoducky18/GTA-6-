@@ -74,7 +74,21 @@ export default {
         n: { name: 'Cahuenga Pass', kind: 'woods', color: '#b0a060', landmark: 'the dry ridges', rim: 'mountains' },
         e: { name: 'East Los Angeles', kind: 'suburb', color: '#b0a880', landmark: 'the long boulevards' },
         s: { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets' },
-        w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea' },
+        w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea',
+            // (round 23) the coast: the real beach is 15 km further west than this map reaches, so the game lays one of its
+            // own in the west belt, 1,150 m beyond La Brea: sand 120 m deep, the sea beyond to the world's edge, from a
+            // little south of the Hollywood Hills (0.36 of the way down the map) to the map's south edge (0.93); the shore
+            // bends out to sea past both ends. The 200 m of shore is the beach's own (world/cities/losangeles/beach.js):
+            // no belt street or lot there. (shared code: world/miami/region.js applyCity)
+            coast: { out: 1150, from: 0.36, to: 0.93, beach: 120, top: 3.2, keep: 200 },
+            parts: [
+                { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea', at: [0.3, 0.3] },
+                { name: 'Mid-City', kind: 'suburb', color: '#b0a878', landmark: 'the long streets down to the coast', at: [0.88, 0.28] },
+                // (midtown: the shore's own cells are left to the beach's builder; a 'deco' district would lay the Miami land's
+                // beach on them as well)
+                { name: 'Sunset Shores', kind: 'midtown', color: '#e8c87a', landmark: 'the beach, the boardwalk and Starlight Pier', at: [0.55, 0.62] },
+            ],
+        },
         // mountains to the north (the side's own rim, above); the flat basin fading into haze on the other three
         rim: 'plain',
     },
@@ -145,6 +159,9 @@ export default {
         // scenery that stood for its upper levels is no longer built; its builder, `stack`, stays in world/cities/losangeles/landmarks.js)
         { id: 'la_river', name: 'Los Angeles River channel', lat: 34.04900, lon: -118.22870, build: 'riverChannel' },
         { id: 'la_helipad', name: 'Downtown Heliport', lat: 34.05270, lon: -118.25200, build: 'heliport' },
+        // (round 23) the beach on the game's own coast in the west belt (belt.w.coast): only the latitude counts, the pier's
+        // root stands on the shore level with it (world/cities/losangeles/beach.js). An original beach and pier.
+        { id: 'la_beach', name: 'Sunset Shores and Starlight Pier', lat: 34.0870, lon: -118.3585, build: 'beach' },
     ],
     // the four people of Los Angeles (the shape of game/roster.js CAST; the game's order: a driver, a strong man, a
     // shot, a quiet hand; the first and third are women, the second and fourth men: the voices follow)

@@ -10,7 +10,7 @@ const hsh = (i, k = 0) => { let h = (Math.imul(i + 1, 374761393) ^ Math.imul(k +
 const palms = (B, list, s = 1.2) => { for (const [x, z] of list) B.tree(x, z, TREE.PALM, s); };
 
 // the furniture of a casino floor: rows of slot machines, roulette and blackjack tables (index.js makes them playable)
-function casinoFloor(B, x0, z0, x1, z1, y = 0.08) {
+export function casinoFloor(B, x0, z0, x1, z1, y = 0.08) {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     B.box(w, 0.08, d, 0x7a1626, cx, y - 0.08, cz, { mat: M.DIM });
     // a pattern in the carpet

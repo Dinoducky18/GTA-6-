@@ -392,6 +392,13 @@ export class StreetLife {
         const r = p.scene;
         if (!r) return;
         const s = r.sc.site, peds = this.game.peds;
+        // (round 23: a site off the street, a city's own pedestrian place such as Las Vegas's Fremont Street, has no pavement
+        // to walk on along: whoever leaves its scene stays standing where they are, and goes when the player is far)
+        if (s.offStreet) {
+            p.scene = undefined; p.wave = 0;
+            if (!p.gone && p.mode === 'idle' && !p.cower) { p.idle = 1e7; (this.loiter || (this.loiter = [])).push(p); }
+            return;
+        }
         if (r.deck && !p.gone) { r.drop = p.y; r.dv = 0; r.up = null; r.body = null; r.held = null; (this.falling || (this.falling = [])).push(p); } else p.scene = undefined;
         if (p.gone) { p.scene = undefined; return; }
         p.wave = 0;
@@ -473,6 +480,13 @@ export class StreetLife {
         const P = game.playerPos(), A = this.active, hour = game.hour, w = game.world.weather || {}, rain = w.rain || 0;
         if (!this.sites) { this.plan(); this.makeProps(); }
         this.tick++;
+        // (round 23) the ones left standing at an off-street site go once the player is far
+        const LO = this.loiter;
+        if (LO && LO.length) for (let i = LO.length - 1; i >= 0; i--) {
+            const p = LO[i];
+            if (p.gone || p.scene || p.mode !== 'idle') { LO.splice(i, 1); continue; }
+            if ((p.x - P.x) ** 2 + (p.z - P.z) ** 2 > FAR * FAR) { const k = game.peds.list.indexOf(p); if (k >= 0) game.peds.remove(k); LO.splice(i, 1); }
+        }
         for (let i = A.length - 1; i >= 0; i--) {
             const sc = A[i], s = sc.site, d2 = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
             if (d2 > FAR * FAR) { this.drop(sc, true); s.cool = this.time + 20; continue; }

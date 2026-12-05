@@ -451,7 +451,9 @@ export function populate(plan, seed, opts = {}) {
         // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
         const nb0 = C.boxes.length, np0 = C.plain.length, nc0 = C.cyl.length, lid = L.id || L.build, onRoad = !!L.onRoad || ON_ROAD.test(`${L.id || ''} ${L.build || ''}`);
         const len0 = {}; for (const k of Object.keys(C)) if (Array.isArray(C[k])) len0[k] = C[k].length;
-        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L });
+        try { const at = fn({ G, x, z, y, yaw: L.yaw || 0, def: L });
+            // (round 23: a builder that chose its own place by rule, away from the hook's point, returns { x, z }: the landmark is recorded there)
+            if (at && Number.isFinite(at.x) && Number.isFinite(at.z)) { x = at.x; z = at.z; }
             // (round 22: what this landmark built is marked as its own, for the sweep and for clearing the map's buildings from under it)
             for (let k = nb0; k < C.boxes.length; k++) { C.boxes[k].lm = lid; if (onRoad) C.boxes[k].onRoad = true; }
             for (let k = np0; k < C.plain.length; k++) { C.plain[k].lm = lid; if (onRoad) C.plain[k].onRoad = true; }
