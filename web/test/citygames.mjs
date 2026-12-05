@@ -39,7 +39,8 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
             const inB = S.buildingAt(c.x, c.z, 0);
             if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || !Number.isFinite(c.y)) { bad.push(`${c.id}: no place`); continue; }
             if (c.kind === 'roof') { if (inB < 0) bad.push(`${c.id}: not over a building`); else if (Math.abs((plan.heightAt(c.x, c.z) + c.roof + 1.3) - c.y) > 26) bad.push(`${c.id}: not at its roof's height`); }
-            else if (c.kind === 'bridge') { if (!nr || !nr.edge.bridge || nr.dist > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
+            // (round 23: a river bridge is a carried road, which the street lookup leaves out since round 22: any road, for a bridge card)
+            else if (c.kind === 'bridge') { const nb = plan.nearestRoad(c.x, c.z, 120, () => false); if (!nb || !nb.edge.bridge || nb.dist > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
             else {
                 if (inB >= 0) bad.push(`${c.id}: inside a building`);
                 if (h < 0.3) bad.push(`${c.id}: in the water (${h.toFixed(1)})`);
@@ -47,7 +48,7 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
                 if (!w.onLand(c.x, c.z)) bad.push(`${c.id}: not on land`);
                 if (Math.abs(c.y - 1.3 - w.groundAt(c.x, c.z)) > 1.5) bad.push(`${c.id}: not at the ground`);
             }
-            if (!nr) bad.push(`${c.id}: outside the map`);
+            if (!nr && c.kind !== 'bridge') bad.push(`${c.id}: outside the map`);
             if (!c.text || !c.name) bad.push(`${c.id}: no name or no line`);
         }
         // each ground card once more with the place built round the player: not inside anything solid
