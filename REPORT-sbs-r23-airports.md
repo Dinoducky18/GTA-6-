@@ -247,7 +247,7 @@ Built files: `node web/build.mjs --lite` for the browser tests, and the Full fil
 |---|----------|------|
 | 12.1 | The airports are brought near (1:1, real layout, 600 to 700 m outside each city) rather than at their true distance. Is that the right trade? Putting them at their real place would need a second map patch and 8 to 12 km of belt to drive through. | (Needs Discussion) |
 | 12.2 | Atlanta's world grew to hold the airport and the river (height map 74 MB, near Miami's 80 MB; the plan about 40 % slower than before). The owner's budget (no worse than Miami) holds for memory; build time is close. | (Needs Discussion) |
-| 12.3 | The river's shores: the sand now reaches only 0.9 m over the water in Atlanta (`biome.beach`), but the water still draws a line of surf along the bank, as the sea does. | (Needs Discussion) |
+| 12.3 | The river's shores: the sand now reaches only 0.9 m over the water in Atlanta (`biome.beach`), so the creek valleys are grass, but along the river a narrow strip of sand and a line of surf remain at the water's edge (the water is drawn as the sea is). A muddy riverbank would need the water's and the ground's shaders to know about rivers. | (Needs Discussion) |
 | 12.4 | The creek crossings are walls on a road over a culvert, not decks (the map files were not reconverted). | (Needs Discussion) |
 | 12.5 | Creek water is drawn at its own level and cannot be swum or sailed in; only the river is the game's water. | (Needs Discussion) |
 | 12.6 | The city's own cars do not use the airport's roads; the timetable's aircraft are on rails and do not taxi to the gates. | (Needs Discussion) |
