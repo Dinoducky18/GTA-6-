@@ -51,6 +51,7 @@ const url = `http://127.0.0.1:${server.address().port}/` + (process.env.NH_CITY 
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--max-old-space-size=4096'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.setDefaultNavigationTimeout(600000);      // (round 23: the Full edition in a city can take longer than 30 s to load again on a busy machine)
 const problems = [];
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text().slice(0, 300)}`); });
