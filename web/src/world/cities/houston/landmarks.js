@@ -22,7 +22,7 @@ export const landmarks = {
         const T = tools(ctx), y = T.Y;
         T.ground(-40, -40, 40, 40, 'plaza');
         T.fbox(0, 0, 50, 50, y, 12, FAC.CONCRETE, { flags: 1, name: 'Pentad Tower', tint: 0.8 });
-        T.fbox(-2.5, -2.5, 40, 40, y + 12, 289, FAC.OFFICE, { tint: 0.5, collide: false });
+        T.fbox(-2.5, -2.5, 40, 40, y + 12, 289, FAC.OFFICE, { tint: 0.5 });
         // (the cut corner: a slab turned on the diagonal closes the fifth face)
         T.fbox(9, 9, 30, 8, y + 12, 289, FAC.OFFICE, { tint: 0.46, collide: false, turn: Math.PI / 4 });
         T.pbox(-1, y + 301, -1, 41, 1.6, 41, hcol.granite);
@@ -41,7 +41,7 @@ export const landmarks = {
         T.fbox(0, 0, 52, 40, y, 14, FAC.BRICK_BROWN, { flags: 1, name: 'Gable Crown Center', tint: 0.9 });
         const tiers = [[0, 46, 34, 14, 108], [0, 38, 28, 122, 54], [0, 30, 22, 176, 44]];
         for (const [, w, d, y0, h] of tiers) {
-            T.fbox(0, 0, w, d, y + y0, h, FAC.DARK_GOLD, { tint: 0.74, collide: false });
+            T.fbox(0, 0, w, d, y + y0, h, FAC.DARK_GOLD, { tint: 0.74 });
             T.pbox(0, y + y0 + h, 0, w + 0.6, 0.8, d + 0.6, hcol.redGranite);
             gables(T, 0, 0, w, d, y + y0 + h + 0.8, 7, Math.max(3, Math.round(w / 9)), hcol.redGranite);
             for (const e of [-1, 1]) T.cyl(e * (w / 2 - 0.6), y + y0 + h + 0.8, d / 2 - 0.6, 0.5, 9, hcol.redGranite);
@@ -58,7 +58,7 @@ export const landmarks = {
         T.ground(-38, -38, 38, 38, 'plaza');
         T.fbox(0, 0, 60, 46, y, 10, FAC.CONCRETE, { flags: 1, name: 'Bluewater Plaza', tint: 0.95 });
         const stage = (w, d, y0, h) => {
-            T.fbox(0, 0, w - d, d, y + y0, h, FAC.GLASS_BLUE, { tint: 0.86, collide: false });
+            T.fbox(0, 0, w - d, d, y + y0, h, FAC.GLASS_BLUE, { tint: 0.86 });
             for (const e of [-1, 1]) T.round(e * (w - d) / 2, 0, d / 2, y + y0, h, FAC.GLASS_BLUE, 5, { tint: 0.86 });
         };
         stage(52, 34, 10, 200); stage(46, 30, 210, 50); stage(38, 24, 260, 30); stage(28, 18, 290, 10);
@@ -90,7 +90,7 @@ export const landmarks = {
         const T = tools(ctx), y = T.Y;
         T.ground(-40, -40, 40, 40, 'lawn');
         T.fbox(0, -24, 50, 26, y, 18, FAC.MODERN, { tint: 0.92, name: 'City Hall' });
-        T.fbox(0, -24, 26, 22, y + 18, 18, FAC.MODERN, { tint: 0.95, collide: false });
+        T.fbox(0, -24, 26, 22, y + 18, 18, FAC.MODERN, { tint: 0.95 });
         T.fbox(0, -24, 18, 16, y + 36, 14, FAC.MODERN, { tint: 0.97, collide: false });
         T.pbox(0, y + 50, -24, 12, 3, 10, hcol.limestone);
         T.cyl(0, y + 53, -24, 0.3, 6, COL.white, { kind: 3 });
@@ -220,7 +220,7 @@ export const landmarks = {
         const T = tools(ctx), y = T.Y;
         T.ground(-46, -46, 46, 46, 'plaza');
         T.fbox(0, 0, 72, 52, y, 16, FAC.MODERN, { tint: 1.0, flags: 1, name: 'Medical Center Tower' });
-        T.fbox(0, 0, 52, 30, y + 16, 124, FAC.MODERN, { tint: 1.02, collide: false });
+        T.fbox(0, 0, 52, 30, y + 16, 124, FAC.MODERN, { tint: 1.02 });
         T.fbox(0, 0, 54, 12, y + 16, 118, FAC.GLASS_TEAL, { tint: 0.9, collide: false });
         T.cyl(0, y + 140, 0, 11, 1.2, COL.concrete);
         T.cyl(0, y + 141.2, 0, 8, 0.06, 0xd03030);
@@ -235,7 +235,7 @@ export const landmarks = {
         const T = tools(ctx), y = T.Y;
         T.ground(-40, -40, 40, 40, 'plaza');
         T.fbox(0, 0, 60, 44, y, 14, FAC.MODERN, { tint: 1.0, flags: 1, name: 'Bayou Children\'s Hospital' });
-        T.fbox(0, 0, 44, 30, y + 14, 80, FAC.GLASS_BLUE, { tint: 1.05, collide: false });
+        T.fbox(0, 0, 44, 30, y + 14, 80, FAC.GLASS_BLUE, { tint: 1.05 });
         for (let k = 0; k < 5; k++) T.pbox(-22.3, y + 18 + k * 15, 0, 0.5, 9, 26, [0xe8442c, 0xe8b830, 0x2ab0c0, 0x7a3ac0, 0x3a9a5a][k]);
         T.cyl(0, y + 94, 0, 9, 1, COL.concrete); T.cyl(0, y + 95, 0, 6.5, 0.06, 0xd03030);
         T.light(0, y + 96, 0, 'beacon');
