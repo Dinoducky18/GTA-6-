@@ -67,11 +67,13 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
         }
         const ids = new Set(S.cards.map((c) => c.id));
         // collect: walk onto the first, by the game's own frames
-        const money0 = g.money, c0 = S.cards.find((c) => c.kind !== 'roof' && c.kind !== 'bridge');
+        const c0 = S.cards.find((c) => c.kind !== 'roof' && c.kind !== 'bridge' && !c.got), n0 = S.count();
+        g.player.place(c0.x + 30, w.groundAt(c0.x + 30, c0.z, 300), c0.z, 0); for (let i = 0; i < 3; i++) g.frame();
+        const money0 = g.money;
         if (g.mode === 'drive') g.exitVehicle();
         g.player.place(c0.x, w.groundAt(c0.x, c0.z, 300), c0.z, 0);
         for (let i = 0; i < 20; i++) g.frame();
-        const one = { got: S.has(c0.id), paid: g.money - money0, n: S.count() };
+        const one = { got: S.has(c0.id), paid: g.money - money0, n: S.count() - n0 };
         // a roof card: stand on the roof (as the stairs or a helicopter would leave you)
         const rf = S.cards.find((c) => c.kind === 'roof');
         let roof = null;
