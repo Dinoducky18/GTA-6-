@@ -145,7 +145,7 @@ export class CityNight {
         try { this.build(); } catch (e) { console.warn('city night:', e && e.message); }
     }
 
-    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; this.most = Math.max(2, Math.min(8, (fx.xLights | 0) >> 1)); }
+    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; this.most = Math.max(2, Math.min(4, (fx.xLights | 0) >> 2));      // (High 2, Ultra 3: each is a wide light, and a pixel pays for every light that reaches it) }
 
     glow(x, y, z, w, h, col, k, mode, rot = 0, until = -1) {
         if (this.n >= MAX_GLOW) return;

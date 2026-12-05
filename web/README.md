@@ -8253,7 +8253,7 @@ hours)` forecasts one ahead (radio line, the forecast's alerts, the phone's weat
 
 **The city at night** (`render/citynight.js`, High and Ultra, cities only). Screens: lights of the
 world with a `screen` field, the points of the city's `night.screens` table and big neon signs are
-offered to the extra lights (`render/xlights.js`), at most half of the level's list, each moving
+offered to the extra lights (`render/xlights.js`), the nearest two at High and three at Ultra, each moving
 through its palette. Glows: one instanced mesh of quads (halo, wash, beam, board) from the city's
 `night.glows` table and the screens' boards, one program compiled with the game. Windows: the share
 lit follows the hour, the kind of district round the camera and the building's height through

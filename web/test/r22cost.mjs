@@ -15,10 +15,10 @@ import { CITY } from './lib/city.mjs';
 import { openAt } from './lib/r22.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
-const quality = arg("quality", "high"), secs = Number(arg("secs", 6)), rounds = Number(arg("rounds", 5)), limit = Number(arg('limit', 5));
+const quality = arg("quality", "high"), secs = Number(arg("secs", 8)), rounds = Number(arg("rounds", 6)), limit = Number(arg('limit', 5));
 let code = 0, o = null;
 try {
-    o = await openAt(CITY, { quality, width: 960, height: 540, resScale: 0.6, doy: arg('doy', '20') });
+    o = await openAt(CITY, { quality, width: 640, height: 360, resScale: 0.5, doy: arg('doy', '20') });
     const page = o.page;
     const measure = () => page.evaluate((ms) => new Promise((res) => { const g = window.__NH, f0 = g.stats.frames, t0 = performance.now(); setTimeout(() => res((performance.now() - t0) / Math.max(1, g.stats.frames - f0)), ms); }), secs * 1000);
     const views = await page.evaluate(() => {
