@@ -31,8 +31,9 @@ import NEWYORK from './newyork.js';
 import ATLANTA from './atlanta.js';
 import LOSANGELES from './losangeles.js';
 import LASVEGAS from './lasvegas.js';
+import HOUSTON from './houston.js';
 
-export const CITY_STORIES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS };
+export const CITY_STORIES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS, houston: HOUSTON };
 
 const BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M9 7h6M9 11h5"/></svg>';
 const compact = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, y: Number.isFinite(p.y) ? Math.round(p.y * 10) / 10 : undefined, yaw: Number.isFinite(p.yaw) ? +p.yaw.toFixed(3) : 0, water: p.water || undefined } : null);
