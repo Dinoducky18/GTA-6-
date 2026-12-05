@@ -545,11 +545,30 @@ export class MiamiRegion {
             const EH = (e, t) => { const A = nodes[e.a - base], B = nodes[e.b - base], s = t * t * (3 - 2 * t); return A.y + (B.y - A.y) * (t + (s - t) * 0.5); };
             // (a ramp's strip lies over its carriageway's for a way before it leaves it and after it joins it: there the ramp
             // is brought to the carriageway's height, or the two would be one piece of road on two levels)
+            // A change of height at some points (delta, metres) runs out along the roads that pass `pick` at 7 % and is
+            // then made: no point is moved alone, which would leave a step no car could climb.
+            const spreadApply = (delta, pick) => {
+                for (let pass = 0; pass < 12; pass++) {
+                    let n = 0;
+                    for (const e of edges) {
+                        if (!pick(e)) continue;
+                        const ia = e.a - base, ib = e.b - base, da = delta[ia], db = delta[ib], dec = 0.07 * e.len;
+                        if (da > 0.05 && da - dec > db && db >= 0) { delta[ib] = da - dec; n++; } else if (db > 0.05 && db - dec > da && da >= 0) { delta[ia] = db - dec; n++; }
+                        if (da < -0.05 && da + dec < db && db <= 0) { delta[ib] = da + dec; n++; } else if (db < -0.05 && db + dec < da && da <= 0) { delta[ia] = db + dec; n++; }
+                    }
+                    if (!n) break;
+                }
+                for (let i = 0; i < nodes.length; i++) { const d = delta[i]; if (!d) continue; const n = nodes[i]; if (d < 0) { if (n.gy === undefined) n.gy = n.y; n.lift = Math.min(n.lift || 0, 0) + d; } n.y += d; }
+                for (const e of edges) if (!e.span && !e.tube && pick(e) && Math.min(delta[e.a - base], delta[e.b - base]) < -0.25) e.cut = true;
+            };
             level = () => {
-                for (let pass = 0; pass < 2; pass++) for (const n of nodes) {
+                const delta = new Float32Array(nodes.length), rampOnly = new Uint8Array(nodes.length);
+                for (let i = 0; i < nodes.length; i++) {
+                    const n = nodes[i];
                     if (!n.edges.length) continue;
                     let ramp = true; for (const id of n.edges) { const g = edges[id - ebase]; if (!g.fw || !g.ramp) { ramp = false; break; } }
                     if (!ramp) continue;
+                    rampOnly[i] = 1;
                     const l = grid.get(key(Math.floor(n.x / GS), Math.floor(n.z / GS))); if (!l) continue;
                     let best = null, bl = 9, by = 0;
                     for (const f of l) {
@@ -561,12 +580,13 @@ export class MiamiRegion {
                         const y = EH(f, s / f.len); if (Math.abs(y - n.y) > 3) continue;
                         best = f; bl = lat; by = y;
                     }
-                    if (best) n.y += (by - n.y) * (1 - sstep(4, 9, bl));
+                    if (best) delta[i] = (by - n.y) * (1 - sstep(4, 9, bl));
                 }
+                spreadApply(delta, (e) => e.fw && e.ramp && rampOnly[e.a - base] && rampOnly[e.b - base]);
             };
             enforce = (last) => {
             for (let pass = 0; pass < 3; pass++) {
-                let fixed = 0;
+                let fixed = 0, dips = 0; const dip = new Float32Array(nodes.length);
                 for (const e of edges) {
                     if (!e.span && !e.fw && !e.cut) continue;
                     const [ax, az, bx, bz] = P2(e), rx = bx - ax, rz = bz - az;
@@ -584,22 +604,31 @@ export class MiamiRegion {
                             const U = ye > yf ? e : f, Dn = U === e ? f : e, need = 5 - gap;
                             const carry = (g) => { if (!g.span && !g.tube) { g.span = g.bridge = true; g.cut = false; g.deckW = g.fw ? FW_W(g) + 1.2 : ROAD_BY_ID[g.cls].width + 2 * ROAD_BY_ID[g.cls].walk + 0.8; } };
                             if (last ? Dn.span : (U.span || (U.fw && !Dn.cut) || !(Dn.cut || Dn.fw))) { nodes[U.a - base].y += need; nodes[U.b - base].y += need; carry(U); fixed++; }
-                            else { for (const v of [Dn.a, Dn.b]) { const n = nodes[v - base]; if (n.gy === undefined) n.gy = n.y; n.y -= need; n.lift = Math.min(n.lift || 0, -0.6) - need; } if (!Dn.span) Dn.cut = true; carry(U); fixed++; }
+                            else { for (const v of [Dn.a, Dn.b]) dip[v - base] = Math.min(dip[v - base], -need); dips++; carry(U); fixed++; }
                         }
                     }
                 }
+                // (a lower road sunk under a crossing: its dip runs out along it, and along the roads that meet it on the ground)
+                if (dips) spreadApply(dip, (e) => !e.span);
                 if (!fixed) break;
             }
-                    };
+            };
         }
         const limit = () => { for (let pass = 0; pass < 40; pass++) {
             let n = 0;
             for (const e of edges) {
-                if (!e.span) continue;
+                if (!e.span && !(e.fw && e.cut)) continue;
                 const A = nodes[e.a - base], B = nodes[e.b - base], m = 0.15 * e.len, d = Math.abs(A.y - B.y);
                 if (d <= m) continue;
                 const lo = A.y < B.y ? A : B, hi = lo === A ? B : A;
-                lo.y += d - m;
+                if (e.span) lo.y += d - m;
+                else {
+                    // (a freeway in a cutting or a tunnel: the upper end goes deeper, unless a deck stands on it)
+                    let deck = false; for (const id of hi.edges) if (edges[id - ebase].span) { deck = true; break; }
+                    if (deck) continue;
+                    if (hi.gy === undefined) hi.gy = hi.y;
+                    hi.y -= d - m; hi.lift = Math.min(hi.lift || 0, 0) - (d - m);
+                }
                 n++;
             }
             if (!n) break;

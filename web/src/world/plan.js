@@ -1508,7 +1508,7 @@ export class Plan {
             // (the cuttings and tunnels in 64 m buckets, for lowAt)
             const idx = new Map();
             for (const e of this.edges) {
-                if (!e.cut) continue;
+                if (!e.cut && !e.sunk && !e.tubeOver) continue;      // (and a deck that lies below the ground's level, over a cutting)
                 const A = this.nodes[e.a], Bn = this.nodes[e.b];
                 for (let t = 0; t <= e.len + 1; t += 16) {
                     const u = Math.min(1, t / e.len), x = lerp(A.x, Bn.x, u), z = lerp(A.z, Bn.z, u);

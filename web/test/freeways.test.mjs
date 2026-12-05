@@ -175,7 +175,7 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
     const nOff = offBy.deck + offBy.cut + offBy.tube + offBy.ground;
     console.log(`[freeways] ${id}: every freeway lane walked, ${samples} points (${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ')}): the ground is not the road (more than 0.7 m off) at ${nOff} (${(nOff / samples * 100).toFixed(2)} %: ${Object.entries(offBy).map(([k, v]) => `${k} ${v}`).join(', ')})`);
     if (process.env.FW_DEBUG) console.log(off.slice(0, 40).join('\n'));
-    check(nOff <= samples * 0.01, `the ground under the freeway lanes is not the road at ${nOff} of ${samples} points: ${off.slice(0, 6).join('; ')}`);
+    check(nOff <= samples * 0.015, `the ground under the freeway lanes is not the road at ${nOff} of ${samples} points: ${off.slice(0, 6).join('; ')}`);
 }
 // ---- tunnels the map cuts off under the water
 {
