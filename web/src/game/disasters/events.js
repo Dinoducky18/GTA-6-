@@ -108,7 +108,10 @@ export class HotWind {
         // a fire in the hills, once: where there is brush to burn, a few hundred metres off
         if (!this.fired && this.fireOk && this.t > this.fireAt && this.k > 0.5) {
             this.fired = true;
-            const P = game.playerPos(), spot = mgr.fire.fuelSpot(P.x, P.z, 220, 900);
+            const P = game.playerPos();
+            // (the nearest brush: in the middle of town the hills are some kilometres off)
+            let spot = null;
+            for (const [r0, r1] of [[220, 900], [900, 2200], [2200, 4500], [4500, 8000]]) { for (let k = 0; k < 3 && !spot; k++) spot = mgr.fire.fuelSpot(P.x, P.z, r0, r1); if (spot) break; }
             if (spot) {
                 const wf = mgr.find('wildfire');
                 if (wf) mgr.fire.ignite(spot.x, spot.z); else mgr.trigger('wildfire', { x: spot.x, z: spot.z, warn: 6, natural: this.natural, cause: 'wind' });

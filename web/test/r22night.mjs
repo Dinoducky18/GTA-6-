@@ -40,7 +40,7 @@ try {
         const g = window.__NH, w = g.world, cn = g.cityNight, P = g.playerPos(), V = {};
         const gy = (x, z) => w.groundAt(x, z);
         const e = cn && cn.emitters[0];
-        if (e) { const nr = w.plan.nearestRoad(e.x, e.z, 120) || { x: e.x, z: e.z }; const dx = e.x - nr.x, dz = e.z - nr.z, l = Math.hypot(dx, dz) || 1; V.screen = { x: nr.x - dx / l * 16 + dz / l * 10, y: gy(nr.x, nr.z) + 2.2, z: nr.z - dz / l * 16 - dx / l * 10, tx: e.x, ty: e.y, tz: e.z }; }
+        if (e) { const nr = w.plan.nearestRoad(e.x, e.z, 120); let ax = 0, az = 1, rx = e.x, rz = e.z; if (nr) { const A = w.plan.nodes[nr.edge.a], B = w.plan.nodes[nr.edge.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; ax = (B.x - A.x) / l; az = (B.z - A.z) / l; rx = nr.x; rz = nr.z; } V.screen = { x: rx - ax * 34 + az * 2.5, y: gy(rx - ax * 34, rz - az * 34) + 1.9, z: rz - az * 34 - ax * 2.5, tx: rx + ax * 30, ty: gy(rx, rz) + 9, tz: rz + az * 30 }; }
         else V.screen = { x: P.x, y: gy(P.x, P.z) + 2.2, z: P.z, tx: P.x + 30, ty: gy(P.x, P.z) + 8, tz: P.z + 30 };
         if (cn && cn.n) { const a = cn.aPos.array; const gx = a[0], gyy = a[1], gz = a[2]; V.far = { x: gx - 520, y: Math.max(gy(gx - 520, gz + 640) + 60, 90), z: gz + 640, tx: gx, ty: gyy * 0.8, tz: gz }; }
         return V;

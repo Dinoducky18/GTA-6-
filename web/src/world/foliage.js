@@ -66,7 +66,8 @@ export const TREE_TINT_VERT = /* glsl */`
         vec3 auc = th2 < 0.35 ? vec3(0.98, 0.66, 0.1) : th2 < 0.7 ? vec3(0.95, 0.4, 0.07) : vec3(0.74, 0.15, 0.07);
         vec4 sc = vec4(auc, smoothstep(th * 0.55, th * 0.55 + 0.45, uLeafSeason.y) * step(0.12, th) * 0.92 * dcd);
         float blo = uLeafSeason2.y * step(0.45, fract(th2 * 3.7 + th)) * dcd;
-        if (blo > 0.0) sc = vec4(fract(th * 5.3) < 0.5 ? vec3(1.0, 0.74, 0.84) : vec3(0.99, 0.96, 0.93), blo * 0.88);
+        // (blossom is told from the other colours by an alpha above 1: it is laid on brighter, see the fragment's lines)
+        if (blo > 0.0) sc = vec4(fract(th * 5.3) < 0.5 ? vec3(1.0, 0.6, 0.78) : vec3(1.0, 0.97, 0.94), 1.0 + blo * 0.9);
         float bare = uLeafSeason2.x * dcd;
         // (each tree drops its leaves at its own time: the early ones are bare when the late ones have just turned)
         float mine = smoothstep(th2 * 0.5, th2 * 0.5 + 0.5, bare);
@@ -89,5 +90,7 @@ export const TREE_TINT_FRAG = /* glsl */`
             if (fract(sin(dot(floor(vMapUv * vBare.z) + vBare.y, vec2(12.9898, 78.233))) * 43758.5453) < vBare.x) discard;
         }
         float lm = min(max(diffuseColor.g, diffuseColor.r) * 2.4, 1.25);
-        diffuseColor.rgb = mix(diffuseColor.rgb * vTreeTint, vSeason.rgb * lm, vSeason.a * leafy);
+        float blo = step(1.0, vSeason.a);
+        // (petals are light even in the crown's shade: blossom keeps a floor of brightness the leaves' colours do not)
+        diffuseColor.rgb = mix(diffuseColor.rgb * vTreeTint, vSeason.rgb * mix(lm, 0.62 + 0.5 * lm, blo), (vSeason.a - blo) * leafy);
     }`;

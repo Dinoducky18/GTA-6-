@@ -27,7 +27,7 @@ export class Earthquake {
         this.clock = 0;
         this.toHit = [];
         // (round 22) in a city the quake breaks glass and throws loose things about but brings no building down:
-        // what each wall takes stays under what a shop front stands (game/destruction.js: a pane 4, a shop front 45)
+        // what each wall takes stays under a quarter of what the weakest wall stands (game/destruction.js: a pane breaks at 4, a glass wall or a shop front falls from about 11)
         this.gentle = o.gentle ?? CITYMAP;
         this.alarms = [];                 // cars whose alarm is going: { v, t, honk }
         this.glassT = 0;
@@ -64,7 +64,7 @@ export class Earthquake {
         if (this.bldT <= 0) {
             this.bldT = 1;
             const a = Math.random() * 6.283, r = Math.random() * 150, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
-            mgr.damageBuildings(x, game.world.groundAt(x, z) + 6, z, 45, (this.gentle ? 3e5 : 5e6) * s, 'quake', this);
+            mgr.damageBuildings(x, game.world.groundAt(x, z) + 6, z, 45, (this.gentle ? 8e4 : 5e6) * s, 'quake', this);
             // (round 22) glass coming down off the fronts near the player: shards from a few storeys up, at the
             // building line of the nearest street (the destruction system's own shards, where it is there)
             const D = game.destruction;

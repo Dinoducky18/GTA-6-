@@ -25,7 +25,7 @@ try {
         const g = window.__NH, w = g.world, cn = g.cityNight, P = g.playerPos(), gy = (x, z) => w.groundAt(x, z), V = {};
         const look = (x, y, z, tx, ty, tz) => ({ x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)), px: tx, pz: tz });
         const e = cn && cn.emitters[0];
-        if (e) { const nr = w.plan.nearestRoad(e.x, e.z, 120) || { x: e.x, z: e.z }; const dx = e.x - nr.x, dz = e.z - nr.z, l = Math.hypot(dx, dz) || 1; V.night = look(nr.x - dx / l * 16 + dz / l * 10, gy(nr.x, nr.z) + 2.2, nr.z - dz / l * 16 - dx / l * 10, e.x, e.y, e.z); }
+        if (e) { const nr = w.plan.nearestRoad(e.x, e.z, 120); let ax = 0, az = 1, rx = e.x, rz = e.z; if (nr) { const A = w.plan.nodes[nr.edge.a], B = w.plan.nodes[nr.edge.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; ax = (B.x - A.x) / l; az = (B.z - A.z) / l; rx = nr.x; rz = nr.z; } V.night = look(rx - ax * 34 + az * 2.5, gy(rx - ax * 34, rz - az * 34) + 1.9, rz - az * 34 - ax * 2.5, rx + ax * 30, gy(rx, rz) + 9, rz + az * 30); }
         else V.night = look(P.x, gy(P.x, P.z) + 2.2, P.z, P.x + 30, gy(P.x, P.z) + 8, P.z + 30);
         const T = w.content.trees || []; let best = null, bn = 0;
         for (let i = 0; i < T.length; i += 37) { const t = T[i]; if (Math.hypot(t.x - P.x, t.z - P.z) > 2500) continue; let n = 0; for (let k = Math.max(0, i - 60); k < Math.min(T.length, i + 60); k++) if (Math.hypot(T[k].x - t.x, T[k].z - t.z) < 60) n++; if (n > bn) { bn = n; best = t; } }
