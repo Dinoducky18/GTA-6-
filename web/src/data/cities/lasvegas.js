@@ -69,7 +69,7 @@ export default {
             { at: 'lv_wheel', off: [0, 88, 0], w: 200, h: 200, color: '#ff60d0', k: 0.2 },
             { at: 'lv_irontower', off: [0, 84, 0], w: 60, h: 180, color: '#ffd890', k: 0.4 },
             { at: 'lv_fountains', off: [0, 10, 0], w: 240, h: 50, color: '#ffe8c0', k: 0.3 },
-            { at: 'lv_welcome', off: [0, 6, 0], w: 22, h: 14, color: '#fff0c8', k: 0.8 },
+            { at: 'lv_welcome', off: [0, 6, 0], w: 22, h: 14, color: '#fff0c8', k: 0.3 },
         ],
         screens: [
             { at: 'lv_welcome', off: [0, 6, 6], reach: 30, colors: ['#fff0c0', '#ff4040', '#fff0c0', '#40a0ff'], pace: 1.6 },

@@ -55,6 +55,10 @@ try {
                     if (v === 'under') look('under', mx - dx * 30 - dz * 3, base, mz - dz * 30 + dx * 3, mx + dx * 60, base + 2.5, mz + dz * 60);
                     else look('deck', mx - dx * 40, dy + 3.2, mz - dz * 40, mx + dx * 200, dy + 6, mz + dz * 200);
                 }
+            } else if (v.startsWith('at_')) {
+                // from the street beside a landmark, at head height, looking at it
+                const L = (w.content.cityLandmarks || {})[v.slice(3)];
+                if (L) { const nr = plan.nearestRoad(L.x + 40, L.z + 40, 300) || { x: L.x + 50, z: L.z + 50 }; look(v, nr.x, gy(nr.x, nr.z) + 1.9, nr.z, L.x, L.y + 14, L.z); }
             } else if (v.startsWith('lm_')) {
                 const L = (w.content.cityLandmarks || {})[v.slice(3)];
                 if (L) look(v, L.x - 190, Math.max(30, L.y + 70), L.z + 180, L.x, L.y + 90, L.z);

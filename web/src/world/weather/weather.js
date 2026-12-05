@@ -315,7 +315,7 @@ export class DynamicWeather {
                     const st = this.readSeason();
                     setCitySeason(st);
                     if (city.decidCrown) city.decidCrown.castShadow = st.bare < 0.5;
-                } else setLeafSeason(this.sim.syn.doy || 135, this.season);
+                } else { setLeafSeason(this.sim.syn.doy || 135, this.season); this.readSeason(); }      // (Miami: its own tint; game.season still names the season)
             }
         }
     }

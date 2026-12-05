@@ -103,7 +103,7 @@ export default {
     // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
     night: {
         glows: [
-            { at: 'la_sign', off: [0, 8.5, 3], w: 128, h: 21, color: '#fff7e6', k: 1.0, mode: 'wash' },
+            { at: 'la_sign', off: [0, 8.5, 3], w: 128, h: 21, color: '#fff7e6', k: 0.34, mode: 'wash' },
             { at: 'la_sign', off: [0, 12, 6], w: 190, h: 64, color: '#ffeccc', k: 0.28 },
             { at: 'la_cityhall', off: [0, 118, 0], w: 42, h: 64, color: '#fff0d0', k: 1.0 },
             { at: 'la_tower', off: [0, 300, 0], w: 50, h: 44, color: '#e2f0ff', k: 1.15 },

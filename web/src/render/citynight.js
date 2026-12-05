@@ -104,7 +104,7 @@ const FRAG = /* glsl */`
         } else {
             // a halo: a soft round glow with a brighter heart
             float r = length(p);
-            a = pow(max(0.0, 1.0 - r), 2.4) * 0.8 + pow(max(0.0, 1.0 - r * 2.6), 2.0) * 0.6;
+            a = pow(max(0.0, 1.0 - r), 2.4) * 0.55 + pow(max(0.0, 1.0 - r * 2.6), 2.0) * 0.3;
         }
         gl_FragColor = vec4(col * a * vCol.a, 1.0);
     }`;
@@ -232,7 +232,7 @@ export class CityNight {
         for (let i = 0; i < E.length && n < cap; i++) {
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
             if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
-            const o = n * 13, I = 9.0 * night * e.k;
+            const o = n * 13, I = 22.0 * night * e.k;
             C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = e.reach;
             C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;
             C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
