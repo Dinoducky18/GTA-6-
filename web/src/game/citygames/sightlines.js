@@ -37,9 +37,12 @@ export const SIGHT_LINES = {
         atl_woodstock: 'A railway depot in the woods to the north, where the trains still do not stop.',
         atl_allatoona: 'The big lake in the hills: red clay banks, pine woods, and boats pulled up on the shore.',
         atl_gwinnett: 'The old mall of the east county, a quarter of a mile of car park under the open sky.',
+        atl_airport: 'The busiest airport in the world: five runways side by side, and a plane landing every minute or so.',
+        atl_creeks: 'Peachtree Creek in its green valley, where the city\'s smaller creeks come together on their way to the river.',
     },
     losangeles: {
         la_sign: 'Nine white letters on the hill. They were put up to sell houses, and never taken down.',
+        la_airport: 'Four runways by the sea and a horseshoe of terminals, with two white crossed arches and a glass restaurant hung under them in the middle.',
         la_observatory: 'Three copper domes on the shoulder of the hill: the whole basin at your feet, and the sign behind you.',
         la_tower: 'The round-shouldered tower of downtown, with a crown that is lit for every holiday.',
         la_sail: 'The newest and tallest: a glass sail at its top and a spire that makes the difference.',

@@ -116,7 +116,8 @@ export default {
     creeks: { data: 'atlanta' },
     police: 'Atlanta Police Department',
     // trees and ground: oaks and pines, no palms; red clay where the ground is bare
-    biome: { trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.62,
+    // (round 23: beach: the sand of a shore reaches only 0.9 m over the water: the river and the creeks have grassy banks)
+    biome: { beach: 0.9, trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.62,
         // red clay where the ground is bare: the yards, the rail land, the dirt roads and paths; deep green under the trees
         groundColors: { industry: [152, 98, 68], foundry: [148, 104, 78], blocks: [126, 132, 96], old: [140, 122, 104], woods: [76, 108, 58], forest: [68, 98, 54], civic: [98, 148, 70], villas: [100, 146, 70] },
         grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
