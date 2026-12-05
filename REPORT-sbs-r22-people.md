@@ -218,7 +218,7 @@ Run as `NH_HTML=<built file> node web/test/<test>.mjs`, one browser at a time, o
 | 9.12 | `boot.mjs` | lite, Full, Light, Mini | **passed** | title screen in 23.5 / 35.1 / 28.2 / 11.8 s |
 | 9.13 | `city_boot.mjs` | lite; New York, Atlanta, Los Angeles, Las Vegas | **passed** | all four start and play |
 | 9.14 | `cities.test.mjs` | node | **passed** | 4 cities |
-| 9.15 | `gl_limits.mjs` | Full; Miami, New York, Las Vegas | GL_LIMITS_RESULT | no people shader gained a texture; the most textures read by one shader: 11 of 16 |
+| 9.15 | `gl_limits.mjs` | Full; Miami, New York, Las Vegas | **passed** | no people shader gained a texture; the most textures read by one shader: 11 of 16 |
 | 9.16 | `peopledev.mjs` | Full | used throughout for the close-up pictures | |
 
 Two things found by the tests and fixed: (a) a page served over http without the voice files asked for them and the browser logged a "not found" error, which failed `gl_limits.mjs`: a page built without the files no longer asks, and that test's little server now serves the files beside the page; (b) on one New York pavement a building stands on the pavement, so no scene could be placed there: the test's "make a scene here" now tries the next pavements, and joggers and dog walkers are not started on a blocked pavement.
