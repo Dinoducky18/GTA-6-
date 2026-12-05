@@ -23,6 +23,7 @@ import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami, toGame } from './co
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
 import { FIELDS as AIR_FIELDS, fieldLevel } from '../cities/airfield.js';
+import { CREEKS_ON, prepareCreeks, creekLevel, riverAt } from '../cities/creeks.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -242,6 +243,8 @@ export class MiamiRegion {
         // (a side with several districts: the nearest of their seeds)
         const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
         const rawAt = (x, z) => (x > X0 && x < X1 && z > Z0 && z < Z1 ? this.heightAt(x, z) : beltH(x, z));
+        // (round 23: the city's creeks and rivers, world/cities/creeks.js: their levels from the ground as it will be laid, level places included)
+        if (CREEKS_ON) prepareCreeks(WORLD, (x, z) => { let v = rawAt(x, z); if (this.flats) v = this.level(x, z, v, rawAt); if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt); return v; }, this);
         for (let j = 0; j < HM_NZ; j++) {
             const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
             for (let i = 0; i < HM_NX; i++) {
@@ -249,6 +252,7 @@ export class MiamiRegion {
                 let v = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
                 if (this.flats) v = this.level(x, z, v, rawAt);
                 if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt);      // (round 23: a city's airport field, level)
+                if (CREEKS_ON) v = creekLevel(x, z, v);      // (round 23: the creeks' channels and a river's bed)
                 hm[row + i] = v;
             }
         }
@@ -270,6 +274,8 @@ export class MiamiRegion {
                     // (a side with no belt district: the map's own district carried out a little, then nothing)
                     if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
                 }
+                // (round 23) a river of the city's creeks (world/cities/creeks.js) is water
+                if (CREEKS_ON) { const r = riverAt(x, z); if (r > 0) { plan.dmap[k] = D.SEA; plan.smap[k] = -r; } }
             }
         }
     }

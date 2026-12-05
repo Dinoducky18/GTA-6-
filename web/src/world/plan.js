@@ -31,6 +31,7 @@ import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp
 import * as KP from './keys/keysplan.js';
 import { MINI, MINI_ISLE, HD } from '../core/edition.js';
 import { inField as inCityField, FIELD_BOXES } from './cities/airfield.js';
+import { CREEKS_ON, riverAt, creekWet, fillCreekRoads } from './cities/creeks.js';
 import { HDZ, HD_GRID_NZ, HD_DISTRICTS, HD_AIRPORT, HD_HIGHWAYS, HD_LINKS, hdInland, hdHeight, hdDistrictAt, hdGridWeight, hdHwy } from './hd/hdplan.js';
 
 export const D = {
@@ -264,7 +265,9 @@ for (const b of FIELD_BOXES) KEEP_CLEAR.push(b);      // (round 23: a city's air
 if (HD) KEEP_CLEAR.push({ x0: HD_AIRPORT.x - HD_AIRPORT.len / 2 - 160, x1: HD_AIRPORT.x + HD_AIRPORT.len / 2 + 160, z0: HD_AIRPORT.z - HD_AIRPORT.b, z1: HD_AIRPORT.z + HD_AIRPORT.b });
 // Where no tree is planted (rectangles): the off-road parks' and the raceway's fields (game/sidesites.js adds them before the land there is built).
 export const NO_TREES = [];
-export const inNoTrees = (x, z) => { if (FIELD_BOXES.length && inCityField(x, z, 6)) return true; for (let i = 0; i < NO_TREES.length; i++) { const r = NO_TREES[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
+// (round 23: a city with creeks asks inNoTrees for every tree, which keeps them out of the water: a rectangle far away makes the list not empty)
+if (CREEKS_ON || FIELD_BOXES.length) NO_TREES.push({ x0: 1e7, x1: 1e7 + 1, z0: 1e7, z1: 1e7 + 1 });
+export const inNoTrees = (x, z) => { if (FIELD_BOXES.length && inCityField(x, z, 6)) return true; if (CREEKS_ON && creekWet(x, z, 1.8)) return true; for (let i = 0; i < NO_TREES.length; i++) { const r = NO_TREES[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
 export const inKeepClear = (x, z) => { for (let i = 0; i < KEEP_CLEAR.length; i++) { const r = KEEP_CLEAR[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; };
 // The Cedar River (at sea level, from the north coast) and the lake at its head.
 export const RIVER = { pts: [[450, -10600], [330, -9000], [-90, -7800], [-460, -6600], [-170, -5700], [420, -5200], [1250, -4950]], w: 40 };
@@ -665,6 +668,7 @@ export class Plan {
         this.buildRoads();
         progress && progress('streets');
         this.carveRoads();
+        if (CREEKS_ON) fillCreekRoads(this, WORLD, HM_NX, HM_NZ, ROAD_BY_ID, ANY_ROAD);      // (round 23: no road dips where a creek runs under it)
         this.swampCanals = []; this.culverts = []; this.locks = [];
         this.measureCity();
         return this;
@@ -1082,6 +1086,8 @@ export class Plan {
                 land[k] = this.landOK(x, z) ? 1 : 0;
                 // a lattice point of US-1 out over the water in the Keys: the bridge's deck
                 if (!MINI && !CITYMAP && !land[k] && KP.onUS1Node(i, j)) nh[k] = KP.deckY(x, z);
+                // (round 23) a lattice point over a city's river (world/cities/creeks.js): a bridge's deck, high enough for a boat
+                if (CREEKS_ON && !land[k] && riverAt(x, z) > 0) nh[k] = 6.5;
             }
         }
         const edges = [];
@@ -1113,9 +1119,19 @@ export class Plan {
             if (us1) { bridge = wet; for (let t = 0.25; t < 1 && !bridge; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) bridge = true; }
             // (Route 27 on the mainland's own land stays Route 27)
             if (us1 && !bridge && !eastWest && this.shoreNew(mx, mz) > -5) us1 = false;
+            // (round 23) a main line of a city's belt crosses its river (world/cities/creeks.js) on a bridge, where the water it
+            // crosses is no more than four lattice steps wide and land on both sides
+            let cityBridge = false;
+            if (CREEKS_ON && wet && !hwy && idx % 16 === 4 && (riverAt(mx, mz) > 0 || riverAt(x0, z0) > 0 || riverAt(x1, z1) > 0)) {
+                const di = eastWest ? 1 : 0, dj = eastWest ? 0 : 1;
+                let n0 = 0, n1 = 0, ia = i0, ja = j0, ib = i1, jb = j1;
+                while (ia >= 0 && ja >= 0 && !land[ja * nx + ia] && n0 < 6) { ia -= di; ja -= dj; n0++; }
+                while (ib < nx && jb < nz && !land[jb * nx + ib] && n1 < 6) { ib += di; jb += dj; n1++; }
+                if (n0 + n1 <= 4 && ia >= 0 && ja >= 0 && ib < nx && jb < nz && land[ja * nx + ia] && land[jb * nx + ib]) { bridge = true; cityBridge = true; }
+            }
             if (wet && !cause && !bridge && !swampRoad) return -1;
             if (d === D.SEA && !cause && !bridge && !swampRoad) return -1;
-            const ds = DISTRICTS[d === D.SEA ? (bridge ? KEYS_D0 + KP.districtAlong(mx, mz) : this.districtNear(mx, mz)) : d];
+            const ds = DISTRICTS[d === D.SEA ? (bridge && !cityBridge ? KEYS_D0 + KP.districtAlong(mx, mz) : this.districtNear(mx, mz)) : d];
             if (!ds || ds.miami) return -1;        // (the Miami quarter has its own streets: appendRoads below)
             const kind = ds.kind;
             if (!hwy) {
@@ -1154,6 +1170,7 @@ export class Plan {
             if (us1) e.us1 = true;
             if (hdE) { e.hd = true; if (cause && wet) e.causeway = true; }
             if (bridge) e.bridge = true;
+            if (cityBridge) { e.river = true; e.deckW = cls.width + 2.6; }
             edges.push(e);
             return e.id;
         };
@@ -1232,6 +1249,7 @@ export class Plan {
             if (e.us1) ne.us1 = true;
             if (e.hd) { ne.hd = true; nodes[a].hd = nodes[b].hd = true; if (e.causeway) ne.causeway = true; }
             if (e.bridge) { ne.bridge = true; if (!land[e.a]) nodes[a].bridge = true; if (!land[e.b]) nodes[b].bridge = true; }
+            if (e.river) { ne.river = true; ne.deckW = e.deckW; }
             finalEdges.push(ne);
             nodes[a].edges.push(ne.id); nodes[b].edges.push(ne.id);
             // arms: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x)
