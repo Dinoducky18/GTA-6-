@@ -20,10 +20,10 @@ Branch `sbs-r22-gfx` (started from main at `aab46d4`). No pull request was opene
 | 2.1 | Seasons | Built and tested. Passing in New York, Atlanta, Los Angeles and Miami. |
 | 2.2 | City weather events | Built and tested. Passing in Las Vegas, Los Angeles, New York and Atlanta. |
 | 2.3 | City night: lit landmarks and windows | Built and tested in all four cities. |
-| 2.4 | City night: screens lighting the street | Only partly achieved. In the test build cars take the screens' colour; roads, pavements and walls do not. (Needs Discussion: 10.1) |
+| 2.4 | City night: screens lighting the street | Only partly achieved. Cars (test build) and trees and some walls (Full edition) take the screens' colour; the road and pavement do not visibly. (Needs Discussion: 10.1) |
 | 2.5 | Motion vectors for leaves and water | Built and tested. Sawgrass was left out: too dear. |
 | 2.6 | HD texture pack | Built and tested, including in the packaged Linux desktop app. Not tried on Windows. |
-| 2.7 | Cost limit (5 % of a frame at High for 2.1 to 2.5 together) | Not shown to be met. The measurement on this machine is too noisy to settle it. (Needs Discussion: 10.2) |
+| 2.7 | Cost limit (5 % of a frame at High for 2.1 to 2.5 together) | The last run reads under the limit, but single readings swing more than the limit itself, so it is not proven. (Needs Discussion: 10.2) |
 | 2.8 | Windows shader limit on Full and HD, every city, day and night | Not fully run. See 7.3 for exactly which combinations ran. |
 | 2.9 | Day, dusk and night check of every city | Street and air views looked at. Light leaks under bridges and decks were NOT checked. |
 | 2.10 | Hurricane test | Two problems reported; one is also on main, one only on this branch. See 7.4. |
@@ -116,7 +116,7 @@ Branch `sbs-r22-gfx` (started from main at `aab46d4`). No pull request was opene
 |---|------|------|
 | 6.1.1 | Full edition page | 125.42 MB |
 | 6.1.2 | HD edition page (with `--hd-ai --hd-real 140`) | 53.66 MB, plus 217 MB of files beside it |
-| 6.1.3 | Light, Mini pages | 30.29 MB, 15.45 MB (about 0.1 MB more each than on main) |
+| 6.1.3 | Light, Mini pages | 30.29 MB, 15.45 MB (about 0.1 MB more each than on main); rebuilt and copied to `play/` |
 | 6.1.4 | HD texture pack file | 462.7 MB (outside the app) |
 | 6.1.5 | The .exe | Not built here. The round adds about 30 KB of code to it (calculated, not measured). |
 
@@ -128,7 +128,8 @@ Branch `sbs-r22-gfx` (started from main at `aab46d4`). No pull request was opene
 | 6.2.2 | Winter trees, after the fix (whole leaf cards dropped before any pixel) | About 16 % cheaper than in leaf | Clear |
 | 6.2.3 | Autumn colour against plain green (same leaves) | 1.4 % and 2.7 % in two runs | Inside the noise |
 | 6.2.4 | City night at High, with two to four screen lights | 1.8 %, 6.5 %, 12.7 %, 13.4 % in four runs | Not settled |
-| 6.2.5 | City night at High, with one screen light (final) | PENDING | - |
+| 6.2.5 | City night at High, with one screen light (final) | -0.8 % (six readings from -202 ms to +156 ms on a 377 ms frame) | Not distinguishable from nothing |
+| 6.2.5a | Autumn colour, same run | 0.1 % | Not distinguishable from nothing |
 | 6.2.6 | City night at Medium (off by rule) | -5.1 % and 5.6 % | Shows the size of the noise |
 | 6.2.7 | Leaf motion vectors | 0.6 % in a breeze, 1.2 to 1.6 % in a gale | The pass timed alone |
 | 6.2.8 | Sea motion vectors | 0.7 to 0.8 % | The pass timed alone |
@@ -151,7 +152,7 @@ Reading: single readings swing by about plus or minus 10 % of a frame on this ma
 |---|------|--------|-------------|
 | 7.1.1 | `r22seasons.mjs` | Arithmetic; in each city the season state, the leaf numbers, snow in winter and none in summer, sun height, no program compiled | Passed: New York, Atlanta, Los Angeles, Miami |
 | 7.1.2 | `r22events.mjs` | Each event from warning to end, what it does, nothing left behind, no program compiled; the forecast on radio, alerts and phone | Passed: Las Vegas (all), Los Angeles (hot wind, earthquake, forecast), New York (snowstorm, forecast), Atlanta (forecast) |
-| 7.1.3 | `r22night.mjs` | Glows and screens present, drawn at night, windows by hour, off at Medium and in Miami, no program compiled | Passed: four cities at High; New York at Medium; Miami |
+| 7.1.3 | `r22night.mjs` | Glows and screens present, drawn at night, windows by hour, off at Medium and in Miami, no program compiled | Passed: four cities at High; New York at Medium; Miami. New York re-run on the final code: passed |
 | 7.1.4 | `r22mv.mjs`, `r22mv.test.mjs` | Motion on leaves and water, none when still, picture not worse, off at Medium | Passed |
 | 7.1.5 | `hdpack.test.mjs`, `hdpack.mjs`, desktop step `hdpack:hd` | Build, install, verify, tamper, path tricks, remove | Passed (the browser and desktop parts were run by the pack's own work before the merge) |
 | 7.1.6 | `r22cost.mjs` | Frame time with each feature off and on | Does not pass: see 6.2 |
@@ -229,7 +230,7 @@ New files: `web/src/world/season.js`, `web/src/world/nightlit.js`, `web/src/rend
 
 | # | Question |
 |---|----------|
-| 10.1 | Screens do not visibly light the road, pavement or walls in the test build; only cars take the colour. Is that enough for now, or should the road and wall materials be made to respond? (Needs Discussion) |
+| 10.1 | Screens do not visibly light the road or pavement. Cars take the colour in the test build; in the Full edition trees and some walls do. The street lamps' white pools on the road are drawn another way and drown it. Should the road material be made to respond? (Needs Discussion) |
 | 10.2 | The 5 % cost limit could not be confirmed here. It needs a measurement on the owner's PC. Switches: `__NH.cityNight.disabled = true` and `__NH.post.pipeline.motion.sway.enabled = false`. (Needs Discussion) |
 | 10.3 | A city's season follows today's real date, so a player in December sees New York in winter from the first minute. The alternative is the game's own calendar, which starts in May. (Needs Discussion) |
 | 10.4 | Lying snow in a New York winter costs about a quarter of the grip on roads. Keep, or leave the roads clear? (Needs Discussion) |
