@@ -96,7 +96,7 @@ edition) and `screenlight_lasvegas_*.jpg` (test build).
 
 | # | Change | File |
 |---|--------|------|
-| 7.1.1 | A second voice worker, started once the first is ready, where the computer has four or more cores: a new line no longer waits behind another line's longer piece | `audio/neuralvoice/index.js` (nvPoolSize) |
+| 7.1.1 | A second voice worker where the computer has six or more cores, started once the first has been idle for two seconds (loading it slowed the first lines when it started at once): a new line no longer waits behind another line's longer piece | `audio/neuralvoice/index.js` (nvPoolSize) |
 | 7.1.2 | The first piece of a long line is cut short where it can be (at a comma, ? or !, else after four words) so that its first words are made sooner | `audio/speech.js` (nvFirstCut) |
 
 {{VOICES_TABLE}}
@@ -110,7 +110,7 @@ edition) and `screenlight_lasvegas_*.jpg` (test build).
 | 7.2.3 | Making a pack | `node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file --hd-pack-voices` |
 | 7.2.4 | A smaller .exe | `node desktop/build-app.mjs --voices-in-pack` leaves the four data files out of `resources/voices/` (the worker, the runtime and `LICENSES.md` stay) |
 | 7.2.5 | Loading | The app serves an installed pack's voice file in place of its own (`desktop/main.js`, `hdpack.resolveVoice`); the browser HD build reads them from the unpacked pack when it has them (`audio/neuralvoice/index.js`) |
-| 7.2.6 | Tests | `web/test/hdpack_voices.test.mjs` (new, 56 checks): passed. `web/test/hdpack.test.mjs`: passed |
+| 7.2.6 | Tests | `web/test/hdpack_voices.test.mjs` (new, 45 checks): passed. `web/test/hdpack.test.mjs`: passed |
 
 ## 8.0 Homes to buy in the four cities
 
