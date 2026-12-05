@@ -597,7 +597,8 @@ export const STEPS = {
 function padDir(input) {
     const gp = input.gp;
     if (!gp || !gp.buttons) return null;
-    const b = (i) => gp.buttons[i] && gp.buttons[i].pressed;
+    // (as the input read them: a button the player has moved in Settings is where it now is)
+    const R = input.padRaw, b = (i) => (R ? R.buttons[i] > 0.5 : gp.buttons[i] && gp.buttons[i].pressed);
     if (b(12)) return 'up'; if (b(15)) return 'right'; if (b(13)) return 'down'; if (b(14)) return 'left';
     const ax = gp.axes || [];
     if (Math.abs(ax[0] || 0) > 0.7) return ax[0] > 0 ? 'right' : 'left';

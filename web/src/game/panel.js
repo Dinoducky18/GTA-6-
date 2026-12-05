@@ -41,6 +41,8 @@ export class Panel {
         g.ui.show('ipanel');
         g.ui.showHud(false);
         this.render();
+        // (with the controller the first of the window's own buttons has the focus, not Close: A is the way to play)
+        if (g.input.lastDevice === 'gamepad') { const first = Array.from(this.body.querySelectorAll('button, select, input')).find((x) => !x.disabled); if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* not essential */ } } }
         return true;
     }
 
