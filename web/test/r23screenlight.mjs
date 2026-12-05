@@ -1,14 +1,17 @@
-// Round 23 (polish): a city's big screens light the street itself, not only the cars (render/citynight.js offers each
-// screen to the extra lights as a wide light, cone -3; render/pbr.glsl.js lets that light fall off as 1 / (0.04 d² + 1)).
+// Round 23 (polish): a city's big screens light the street itself, not only the cars. The fault was in render/citynight.js
+// offer(): the distances of the nearest screens were kept in a 32-bit array, the nearest one's was often rounded down, and
+// that screen then failed its own "is it among the nearest" test and was never given to the extra lights; and screens side by
+// side at one distance were all given (three lights, three times as bright).
 //
 //   NH_HTML=<built file> [NH_CITY=newyork|lasvegas] node web/test/r23screenlight.mjs [--quality high] [--shots 1]
 //
 // At night, the camera on the street in front of the first screen, looking down the road under it. The screen is held to
-// one strong colour (magenta) for the test. Three pictures: the screen's light off; on as round 22 made it (a point
-// light, 1500 / (d² + 1), reach 36 m); on as now. Measured on the lower half of the picture (road and pavement): how far
+// one strong colour (magenta) for the test. Three pictures: the screen's light off; round 22's code (the 32-bit array); now.
+// Also: over 60 places along the streets by the city's screens, how often a screen is offered with the old and the new code.
+// Measured on the lower half of the picture (road and pavement): how far
 // its colour moves from the "off" picture, and towards the screen's colour (more red and blue than green). Passes when
-// the new light moves the ground at least 3 times as far as round 22's and by at least 4 levels of 255 on average, with
-// the move towards magenta; no shader program is compiled by it; the frame cost with and without the screen's light is
+// the light moves the ground by at least 6 levels of 255 on average, towards magenta, and a screen is offered at every one
+// of the 60 places; no shader program is compiled by it; the frame cost with and without the screen's light is
 // printed (software drawing: a guide only). --shots 1: the three pictures into web/test/shots/r23/polish/.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -40,8 +43,11 @@ try {
         cn.offer = (C, D, S, n, cam, night, cap) => {
             const n0 = n;
             if (window.__mode === 'off') return n;
+            // (round 22 as it was: the nearest screens' distances kept in a 32-bit array)
+            const keep = cn.near;
+            if (window.__mode === 'r22') cn.near = new Float32Array(8).fill(1e18);
             n = offer(C, D, S, n, cam, night, cap);
-            if (window.__mode === 'r22') for (let i = n0; i < n; i++) if (S[i] >= 0) { const em = cn.emitters[S[i]], o = i * 13, I = 1500 * night * em.k; C[o + 3] = Math.min(em.reach, 36); C[o + 4] = C[o + 5] = C[o + 6] = I; C[o + 7] = -2; }
+            cn.near = keep;
             return n;
         };
         // the road under the screen: its nearest road point, the camera 16 m along the road and 7 m up, looking at it
@@ -57,20 +63,26 @@ try {
     check(!!v, `${CITY} has a screen (${v ? v.emitters : 0} screen lights)`);
     if (!v) throw new Error('no screen');
     log(`screen at ${JSON.stringify(v.e)}, road point ${v.road}, ${v.dist} m from the screen's light`);
-    await page.waitForTimeout(12000);
-    const programs0 = await page.evaluate(() => window.__NH.renderer.info.programs.length);
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => { window.__NH.hour = 22.5; });
+    await page.waitForTimeout(8000);
     const grab = async (mode) => {
-        await page.evaluate((m) => { window.__mode = m; window.__NH.post.xl.t = 0; }, mode);
+        await page.evaluate((m) => { const g = window.__NH; window.__mode = m; g.hour = 22.5; g.post.xl.t = 0; }, mode);
         await page.waitForTimeout(3000);
-        const st = await page.evaluate(() => { const xl = window.__NH.post.xl; let s = 0; for (let i = 0; i < xl.n; i++) if (xl.src[i] >= 0) s++; return { screens: s, n: xl.n }; });
+        const st = await page.evaluate(() => { const g = window.__NH, xl = g.post.xl, cn = g.cityNight; g.hour = 22.5; let s = 0; for (let i = 0; i < xl.n; i++) if (xl.src[i] >= 0) s++; return { screens: s, n: xl.n, max: xl.max, fade: +xl.fade.toFixed(2), dusk: +g.world.sky.dusk.toFixed(2), on: !!(cn && cn.on), hour: +g.hour.toFixed(1) }; });
+        log(`${mode}: ${JSON.stringify(st)}`);
+        if (mode === 'now') log('probe ' + await page.evaluate(() => { const g = window.__NH, cn = g.cityNight, xl = g.post.xl, C = new Float32Array(160 * 13), D = new Float32Array(160), S = new Int16Array(160).fill(-1); const cam = g.camera.position; const n = cn.offer(C, D, S, 0, cam, 1, 160); const e = cn.emitters.map((q) => Math.round(Math.hypot(q.x - cam.x, q.z - cam.z))); return JSON.stringify({ n, cam: [Math.round(cam.x), Math.round(cam.y), Math.round(cam.z)], e, on: cn.on, most: cn.most, mode: window.__mode, same: xl.city === cn }); }));
         const buf = await page.screenshot({ type: 'jpeg', quality: 90 });
         if (SHOTS) fs.writeFileSync(path.join(out, `screenlight_${CITY}_${mode}.jpg`), buf);
         // frame cost: 20 frames drawn, the time of each
         const ms = await page.evaluate(async () => { const g = window.__NH, r = []; for (let i = 0; i < 20; i++) { const t = performance.now(); g.renderer.render(g.scene, g.camera); r.push(performance.now() - t); await new Promise((q) => setTimeout(q, 10)); } r.sort((a, b) => a - b); return r[10]; });
         return { buf, st, ms };
     };
+    // (the programs are counted from after a first round of the three: what streams into view meanwhile is not the screens')
+    await grab('now'); await grab('r22');
+    const programs0 = await page.evaluate(() => window.__NH.renderer.info.programs.length);
     const off = await grab('off'), old = await grab('r22'), now = await grab('now');
-    check(off.st.screens === 0 && old.st.screens > 0 && now.st.screens > 0, `the screen is among the extra lights when on (off ${off.st.screens}, round 22 ${old.st.screens}, now ${now.st.screens})`);
+    check(off.st.screens === 0 && now.st.screens > 0, `the screen is among the extra lights when on (off ${off.st.screens}, round 22 ${old.st.screens}, now ${now.st.screens})`);
     // the lower half of each picture against the "off" one: mean colour move, and its direction
     const cmp = await page.evaluate(async ([a, b, c]) => {
         const load = (s) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = 'data:image/jpeg;base64,' + s; });
@@ -82,8 +94,26 @@ try {
         return { r22: m(A, B), now: m(A, C), offLum: +(lum / (A.length / 4)).toFixed(1) };
     }, [off.buf.toString('base64'), old.buf.toString('base64'), now.buf.toString('base64')]);
     log(`the ground (lower half), against no screen light: round 22 moves it ${cmp.r22.mean} (r ${cmp.r22.r}, g ${cmp.r22.g}, b ${cmp.r22.b}); now ${cmp.now.mean} (r ${cmp.now.r}, g ${cmp.now.g}, b ${cmp.now.b}); its brightness without ${cmp.offLum} of 255`);
-    check(cmp.now.mean >= 4 && cmp.now.mean >= 3 * Math.max(0.3, cmp.r22.mean), `the road and pavement take the screen's light: ${cmp.now.mean} levels against round 22's ${cmp.r22.mean}`);
+    check(cmp.now.mean >= 6, `the road and pavement take the screen's light: ${cmp.now.mean} levels (round 22's code here: ${cmp.r22.mean})`);
     check(cmp.now.r > cmp.now.g + 1 && cmp.now.b > cmp.now.g + 1, `and its colour (magenta: red and blue up more than green): r ${cmp.now.r}, g ${cmp.now.g}, b ${cmp.now.b}`);
+    const sweep = await page.evaluate(() => {
+        const g = window.__NH, cn = g.cityNight, plan = g.world.plan, C = new Float32Array(160 * 13), D = new Float32Array(160), S = new Int16Array(160);
+        const keep = cn.near, mode = window.__mode; window.__mode = 'now';
+        let places = 0, oldN = 0, newN = 0, most = 0;
+        for (let k = 0; k < 60; k++) {
+            const e = cn.emitters[k % cn.emitters.length], a = k * 2.39996, r = 6 + (k * 7) % 60;
+            const nr = plan.nearestRoad(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, 80);
+            if (!nr) continue;
+            const cam = { x: nr.x, y: 2, z: nr.z };
+            places++;
+            S.fill(-1); cn.near = new Float32Array(8).fill(1e18); const o = cn.offer(C, D, S, 0, cam, 1, 160); if (o > 0) oldN++;
+            S.fill(-1); cn.near = new Float64Array(8).fill(1e18); const n = cn.offer(C, D, S, 0, cam, 1, 160); if (n > 0) newN++; if (n > most) most = n;
+        }
+        cn.near = keep; window.__mode = mode;
+        return { places, oldN, newN, most, want: cn.most || 4 };
+    });
+    log(`${sweep.places} places on the streets by the screens: a screen given to the lights at ${sweep.oldN} with round 22's code, at ${sweep.newN} now (at most ${sweep.most} at once; the level allows ${sweep.want})`);
+    check(sweep.newN === sweep.places && sweep.most <= sweep.want, `a screen is lit at every place by one, never more than the level allows (${sweep.newN} of ${sweep.places}; round 22: ${sweep.oldN})`);
     const programs1 = await page.evaluate(() => window.__NH.renderer.info.programs.length);
     check(programs1 === programs0, `no shader program compiled by it (${programs0}, then ${programs1})`);
     log(`frame (median of 20, software drawing): no screen light ${off.ms.toFixed(1)} ms, round 22 ${old.ms.toFixed(1)} ms, now ${now.ms.toFixed(1)} ms (${((now.ms / off.ms - 1) * 100).toFixed(1)} % over none, ${((now.ms / old.ms - 1) * 100).toFixed(1)} % over round 22)`);

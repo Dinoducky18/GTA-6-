@@ -297,9 +297,7 @@ for ( int nhI = 0; nhI < ${XLIGHTS_MAX}; nhI ++ ) {
     IncidentLight nhIL;
     nhIL.direction = nhL / max( nhDist, 1e-4 );
     float nhR = nhDist / nhP.w, nhR2 = nhR * nhR;
-    // (round 23: a city's screen, cone -3, is a board metres across, not a point: its light falls off far more slowly, so the
-    // road and the pavement in front of it take its colour and not only a car's shiny paint)
-    float nhAtt = ( 1.0 - nhR2 * nhR2 ) * ( 1.0 - nhR2 * nhR2 ) / ( nhDist * nhDist * ( nhC.w < -2.5 ? 0.04 : 1.0 ) + 1.0 );
+    float nhAtt = ( 1.0 - nhR2 * nhR2 ) * ( 1.0 - nhR2 * nhR2 ) / ( nhDist * nhDist + 1.0 );
     if ( nhC.w > -1.5 ) nhAtt *= smoothstep( nhC.w, nhD.w, dot( -nhIL.direction, nhD.xyz ) );
     nhIL.color = nhC.rgb * nhAtt;
     nhIL.visible = true;
