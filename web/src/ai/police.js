@@ -472,6 +472,8 @@ export class Police {
             if (u.slotB === undefined) u.slotB = u.foreign ? -1 : this.slot();
             if ((this.tick + u.id) % AI.tiers.policeProbeEvery === 0) { const v = ai.sightAsk(u.slotB, c.x, c.y + 0.6, c.z, sx, c.y + 0.6, sz, 0.5); if (u.slotB < 0) u.boxClear = v; }
             const clear = (u.slotB >= 0 ? ai.sightVal(u.slotB) : u.boxClear === undefined ? 1 : u.boxClear) >= 0.999;
+            // (a way of its own round the block ends once it is close with a clear line, or when its last junction is reached)
+            if (u.ownWay > 0 && ((dist < 30 && clear && u.sees) || (u.pathLen > 0 && u.wp >= u.pathLen))) { u.ownWay = 0; u.boxBlock = 0; }
             if ((u.sees && clear && !(u.boxBlock > 0) && !(u.ownWay > 0)) || dSlot < 5 || dist < 8) {
                 gx = sx; gz = sz; direct = true; u.boxWay = 'straight';
                 vCap = dSlot < 3.5 ? pSpeed : Math.min(30, pSpeed + 3 + dSlot * 0.9);
