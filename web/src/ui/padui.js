@@ -365,7 +365,9 @@ export function installPadUi(game) {
         });
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.act = 'padactions'; b.textContent = 'More actions';
-        const after = pm.querySelector('button[data-act="controls"]');
+        // (the Controls button may sit in a row of two with Guide: then after that row)
+        let after = pm.querySelector('button[data-act="controls"]');
+        while (after && after.parentNode !== pm) after = after.parentNode;
         pm.insertBefore(b, after ? after.nextSibling : null);
         ui.on('padactions', () => ui.push('padactions'));
     }());
