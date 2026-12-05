@@ -235,7 +235,7 @@ export class HeistGo {
                 if (d2 > (R * 2.2) ** 2) { this.away[d.id] = true; continue; }
                 if (d2 > R * R || Math.abs(P.y - mk.y) > 9) continue;
                 // (a game that starts, or a heist called off, right at the place: E, not at once)
-                if (this.away[d.id] !== true || !settled) { if (!offer) offer = { text: `${d.name}: E to start the job here`, e: () => this.go(d.id), pri: 5 }; continue; }
+                if (this.away[d.id] !== true || !settled) { if (!offer) { const tg = M.heistTag ? M.heistTag(d) : null; offer = { text: `E: ${tg ? tg.tag : 'Heist'} · ${d.name}: start the job here`, e: () => this.go(d.id), pri: 5 }; } continue; }
                 const why = M.why(d);
                 if (why) { if (!offer) offer = { text: `${d.name}: ${why}`, pri: 5 }; continue; }
                 // (arriving is stopping there: a car driving past at speed does not start the job)
@@ -246,7 +246,7 @@ export class HeistGo {
             if (other || d2 > (mk.r + 1) ** 2 || Math.abs(P.y - mk.y) > 6) continue;
             other = mk;
         }
-        if (offer) { if (g.crimes) g.crimes.offer(offer); else g.ui.hint(offer.text); return; }
+        if (offer) { if (offer.e) M.prompt(offer.text, offer.e); else if (g.crimes) g.crimes.offer(offer); else g.ui.hint(offer.text); return; }
         if (!other) return;
         const d = other.def, why = M.why(d), giver = CAST[d.giver] ? CAST[d.giver].name : '';
         const tg = M.heistTag ? M.heistTag(d) : null;
