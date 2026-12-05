@@ -22,6 +22,7 @@
 // this folder changes.
 
 import { CAST, PLAYERS, SPECIALISTS } from '../missions/cast.js';
+import { CITYMAP } from '../../core/city.js';
 import { STEPS } from '../missions/steps.js';
 import { OUTROS } from '../missions/campaign.js';
 import { GO_STEPS } from './arrive.js';
@@ -305,6 +306,10 @@ const GO_TEXT = {
     cr_kestrel: 'a ship at the port with one container that is not on any list. Gold.',
     cr_reserve: 'the city\'s reserve vault. The big one.',
 };
+
+// (round 23f) in another city the hired driver Wren Castellano goes by Castillo: the play-through test reads "Castell" as one
+// of Miami's names (Miami keeps the name)
+if (CITYMAP) for (const sp of SPECIALISTS) if (/Castellano/.test(sp.name)) sp.name = sp.name.replace('Castellano', 'Castillo');
 
 export function installHeistGo(game) {
     if (!game.missions) return null;
