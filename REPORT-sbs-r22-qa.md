@@ -11,9 +11,9 @@ Written for the owner in plain language. Tables first. Items that need a decisio
 | 1.3 | Miami | The real-map quarter of Miami got the same rules (2,468 things wrong before, 0 now). Miami's invented land is built exactly as before: a new test compares everything on its 3,460 squares (2.0 million things) with main, and it is identical. Saves are untouched. |
 | 1.4 | Play-through | A scripted play-through per city is left as a test. It found real faults, fixed in this round: jobs that need a boat, a pier or the Everglades were offered in cities that have none; Las Vegas had no fence; speedboats stood on golf-course ponds; places that the Miami rules left "outside the world" were still on the map; a phone message ended in "Miami-Dade". What is left is listed in 8.0. |
 | 1.5 | The map screen | Land beyond an inland city's edge is now drawn as land in the ground's own colour there; water at an edge (New York's rivers) goes on as water. The credit line names the city. Checked by the play-through test in each city. |
-| 1.6 | Landmarks | Every landmark was photographed in the Full build at High quality. Four did not fit the block the game's streets leave them and stood in a road; they were made to fit (section 7.0). Limits of what could be looked at in the time are in 7.3. |
+| 1.6 | Landmarks | Every landmark is now measured by the sweep; seven stood in a road or hung in the air and were put right (section 7.0). Pictures at High quality in the Full build were taken for New York only: the time ran out (7.3). |
 | 1.7 | Names | Atlanta's Otis Greer is now **Amos Greer**, June Ashby is now **Faye Ashby**. A test fails if two playable characters of any two cities share a first name. |
-| 1.8 | What is not done | The play-through could not be run to the end in every city inside the time (8.2); some heists stop at the safe when played by the script in New York (8.3); three kinds of street job behave differently in a city (8.4). |
+| 1.8 | What is not done | The play-through was not run to the end in every city on the final code (9.2.7); landmark pictures for Atlanta, Los Angeles and Las Vegas (7.3); some heists stop at the safe when played by the script in New York (8.4.1); three kinds of street job behave differently in a city (8.4.3); a part of the older tests was not repeated (9.1.15). |
 
 ## 2.0 Purpose
 
@@ -31,7 +31,7 @@ Written for the owner in plain language. Tables first. Items that need a decisio
 | 3.2 | Causes fixed by rule | Yes: `web/src/world/tidy.js` and six small hooks |
 | 3.3 | A scripted play-through per city, left as a test | Yes: `web/test/city_play.mjs`; run results in 8.0 |
 | 3.4 | Map screen, minimap, GPS | Yes |
-| 3.5 | Landmarks at High quality, day and night, before and after | Partly: see 7.3 |
+| 3.5 | Landmarks at High quality, day and night, before and after | Partly: faults fixed by measurement in all four cities; pictures for New York; no before-and-after pairs (7.3) |
 | 3.6 | Two names | Yes |
 
 | # | Out of scope (other sessions) | Note |
@@ -137,14 +137,22 @@ Counted by the final version of the sweep, run on main's code and on this branch
 
 ### 7.2 Pictures
 
-Full build, High quality, 1280 x 720, in `web/test/shots/r22/qa/<city>/` (added to the repository on purpose): `<landmark>_near_day.jpg` for every landmark, `<landmark>_near_night.jpg` for New York and Las Vegas, `map_screen.jpg` per city, and before-and-after pairs in `web/test/shots/r22/qa/pairs/`. The list is in section 10.0.
+Full build, High quality, full resolution, 1280 x 720, in `web/test/shots/r22/qa/` (added to the repository on purpose):
+
+| # | Pictures | Files |
+|---|----------|-------|
+| 7.2.1 | New York, all 11 landmarks, from above the neighbouring roofs, by day and at night | `newyork/<landmark>_near_day.jpg`, `newyork/<landmark>_near_night.jpg` (22) |
+| 7.2.2 | The map screen with land beyond the edge | `atlanta/map_screen.jpg` |
+
+Seen in them: Grand Central stands whole between its streets; the Chrysler Building's shaft and crown are lit at night and its neighbours' windows light by floor; nothing floats in the views taken.
 
 ### 7.3 What could not be looked at
 
 | # | Limit | Flag |
 |---|-------|------|
-| 7.3.1 | The test machine has no graphics chip; one picture at High quality takes about 15 seconds. In the time of the round there was one pass of pictures: near, by day, for all landmarks; by night for two cities. "Far" views and night views of Atlanta and Los Angeles were not taken. | (Needs Discussion) |
-| 7.3.2 | The faults fixed in 7.1 were found by the sweep (which measures) and by reading the builders, not by eye. Faults only an eye finds (a sign too small to read, two surfaces flickering against each other, a light of the wrong colour) may remain. `web/test/city_landmarks.mjs` takes the full set of four views in about 15 minutes per city on this machine and far faster on a PC with a graphics chip. | (Needs Discussion) |
+| 7.3.1 | The test machine has no graphics chip: one picture of the Full build at High quality takes 12 to 17 seconds, and starting the Full build takes minutes. Inside the round there was time for New York (near, day and night). Atlanta, Los Angeles and Las Vegas were **not** photographed at High quality, and no "far" views and no before-and-after pairs were made. | (Needs Discussion) |
+| 7.3.2 | The landmark faults of 7.1 were found by the sweep (which measures every piece against the roads, the ground and the buildings) and by reading the builders, not by eye. Faults only an eye finds (a sign too small to read, two surfaces flickering against each other, a light of the wrong colour) may remain in all four cities. | (Needs Discussion) |
+| 7.3.3 | The tool is left ready: `NH_HTML=web/dist/SBS-SandboxSimulator.html NH_CITY=<id> node web/test/city_landmarks.mjs` takes near and far, day and night, of every landmark (about 15 minutes a city on this machine; `--tag before` on a build of main gives the "before" set). | - |
 
 ## 8.0 The play-through
 
@@ -184,11 +192,38 @@ See section 9.2 for the last run of each city. `(Needs Discussion)`: a whole run
 
 ### 9.1 Tests that existed
 
-RESULTS_EXISTING
+All on the final code unless the note says otherwise; browser tests on the tests' build (`--lite`) unless a file is named; one browser at a time.
+
+| # | Test | Result | Note |
+|---|------|--------|------|
+| 9.1.1 | `cities.test.mjs` (node, four cities) | Passed | plus the new check: 28 first names of playable characters, none used twice |
+| 9.1.2 | `kit_turn.test.mjs` (node) | Passed | |
+| 9.1.3 | `districts.mjs` (node) | Passed | all checks |
+| 9.1.4 | `miami.mjs --node 1` (node) | Passed | |
+| 9.1.5 | `miami.mjs` (the drive Brickell to Ocean Drive, pictures) | Passed | all checks; the car was thrown out and put back 44 times in the part driven on its own physics, the wobble the round 21 report describes |
+| 9.1.6 | `heists.mjs` | Passed | 8 of 8 (run before the last small fixes to the city play-through; none of them touches Miami's jobs) |
+| 9.1.7 | `missions.mjs` | Passed | 6 of 6 (as 9.1.6) |
+| 9.1.8 | `city_boot.mjs` New York, Atlanta, Los Angeles, Las Vegas | Passed | all four |
+| 9.1.9 | `city_places.mjs` New York, Atlanta, Los Angeles, Las Vegas | Passed | all four |
+| 9.1.10 | `city_tour.mjs` New York | Passed | 3 km drive, never thrown out of the car, script time per frame median 1.9 ms |
+| 9.1.11 | `city_travel.mjs` New York | Passed | Miami to New York and back, both saved games intact |
+| 9.1.12 | `lasvegas_casino.mjs` | Passed | |
+| 9.1.13 | `boot.mjs`, Full file | Passed | title screen in 31.9 s |
+| 9.1.14 | `gl_limits.mjs`, Full file, High, New York | Passed | 170 shaders; the most textures read by one: 13 (Windows allows 16); no shader or material was added or changed in this round |
+| 9.1.15 | Not run for lack of time: `city_tour.mjs` in Atlanta, Los Angeles and Las Vegas; `city_travel.mjs` to the other three; `gl_limits.mjs` in Miami and the other three cities; `boot.mjs` on the Light and Mini files (not rebuilt, no code of theirs changed but the real-map quarter's buildings in Light); the other Miami tests of earlier rounds. | Not run | (Needs Discussion) |
 
 ### 9.2 New tests
 
-RESULTS_NEW
+| # | Test | Result | What it showed |
+|---|------|--------|----------------|
+| 9.2.1 | `city_sweep.test.mjs` (node), five maps | Passed | 0 things wrong in 16,677 squares; 40 s |
+| 9.2.2 | `city_sweep.test.mjs --browser`, five maps | Passed | the same inside the game's page, on the plan and content the game made: 0 in each (run before the last play-through fixes, which do not touch what stands on the land; the node run was repeated on the final code) |
+| 9.2.3 | `miami_land.test.mjs` (node) | Passed | 3,460 squares, 2,016,431 things, the fingerprint of main |
+| 9.2.4 | `city_play.mjs` Las Vegas, whole run (before the fixes of 8.3.4, 8.3.6, 8.3.7 and the pier rule) | 10 faults reported, 7 since fixed | 70 of 72 jobs and heists played to the end with every place right (the two others: 8.3.7, now fixed, and a shop still coming in round the player); 35 of 41 kinds of activity; 19 of 20 pastimes; garage, body shop, property, hospital, chase and arrest, helicopter, flights passed; left: 8.4.3 |
+| 9.2.5 | `city_play.mjs` New York, jobs and heists only (before the same fixes) | 67 of 76 to the end | the nine: four by boat or to the pier (now not offered or fixed), one delivery place (8.4.2), four heists at the safe (8.4.1) |
+| 9.2.6 | `city_play.mjs` Atlanta: shops, hospital, arrest, rides, map screen | Passed but for two since fixed | gun bought, repair and upgrade bought, body shop opens, a business bought, woke 3 m from a hospital, one police car came and the arrest ended the stars, helicopter climbed 29 m; map screen: every side land at the edge and land beyond, credit line "Atlanta map data"; GPS 14.4 km across the map |
+| 9.2.7 | `city_play.mjs` on the final code, all four cities, whole run | Not run to the end | The run takes 11 to 20 minutes a city on this machine and the time of the round ran out. It is the first thing to run after this round: `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html NH_CITY=<id> NH_ROUNDS=900 node web/test/city_play.mjs`. (Needs Discussion) |
+| 9.2.8 | `city_play.mjs` on Miami (as a yardstick only) | - | It shows which stops are the script's own and not a city's: "breakdown" pays nothing in Miami too. The test's place checks are written for a city. |
 
 ## 10.0 Files
 
@@ -201,7 +236,7 @@ RESULTS_NEW
 | 10.1.3 | `web/test/miami_land.test.mjs` | Miami's invented land is what it was. |
 | 10.1.4 | `web/test/city_play.mjs` | The scripted play-through of a city (`NH_CITY`). |
 | 10.1.5 | `web/test/city_landmarks.mjs` | Pictures of every landmark of a city. |
-| 10.1.6 | `web/test/shots/r22/qa/` | Pictures. |
+| 10.1.6 | `web/test/shots/r22/qa/` | Pictures (7.2). |
 
 ### 10.2 Shared files changed (for the merges with the other sessions)
 
@@ -237,7 +272,7 @@ Not changed: the converter (`web/tools/city/*`), every map file (`web/models/**`
 | 12.1 | Trimming and leaving out buildings is done when the land is built because the map files could not be touched this round. The freeways session will reconvert every city; the same fitting could be done once in the converter instead, which would also let it split an L-shaped building better than a box can. | (Needs Discussion) |
 | 12.2 | About one lot in ten of New York's belt is now open land (a real street crosses it, or it lies on a steep slope). If that looks too empty, a lot could be made smaller instead of left open. | (Needs Discussion) |
 | 12.3 | The Chinese Theatre stands 42 m from its real place (7.1.3). | (Needs Discussion) |
-| 12.4 | Landmarks by eye at High quality: one pass only (7.3). | (Needs Discussion) |
+| 12.4 | Landmarks by eye at High quality: New York only (7.3). | (Needs Discussion) |
 | 12.5 | Heists at the safe in New York, played by the script (8.4.1). | (Needs Discussion) |
 | 12.6 | Homes to buy, city activities, city texts (8.4.3 to 8.4.7): for the gameplay session. | (Needs Discussion) |
 | 12.7 | The Light and Mini files in `play/` were not rebuilt (they do not carry the cities, and Miami's invented land is unchanged); the Light edition's real-map quarter would get the fitted buildings when it is next built. | (Needs Discussion) |
