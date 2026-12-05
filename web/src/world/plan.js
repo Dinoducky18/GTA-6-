@@ -1468,10 +1468,11 @@ export class Plan {
         for (let pass = 0; pass < (CITYMAP ? 3 : 1); pass++) {
         if (pass === 1) this.carveNodes();
         for (const e of this.edges) {
-            if (CITYMAP && (e.span ? !(e.sunk && pass === 1) : !!e.cut !== (pass >= 1))) continue;
+            // (a carried piece: the ground is only ever taken down to just under its deck, never raised to it, so that no ground shows through a deck that lies at the ground's level)
+            if (CITYMAP && (e.span ? pass !== 1 : !!e.cut !== (pass >= 1))) continue;
             const A = this.nodes[e.a], B = this.nodes[e.b];
             const cls = ROAD_BY_ID[e.cls];
-            const core = e.cut || e.sunk ? this.tubeHalf(e) + (pass === 2 ? 0.2 : 1.6) : e.fw ? this.tubeHalf(e) + 1.6 : cls.width / 2 + cls.walk + 1.5, margin = e.cut || e.sunk ? 5 : e.cls === ROAD.HIGHWAY.id ? 12 : 7;
+            const core = e.cut || e.span ? this.tubeHalf(e) + (pass === 2 ? 0.2 : 1.6) : e.fw ? this.tubeHalf(e) + 1.6 : cls.width / 2 + cls.walk + 1.5, margin = e.cut || e.span ? 5 : e.cls === ROAD.HIGHWAY.id ? 12 : 7;
             const r = core + margin;
             const dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz;
             const sx = e.off ? -dz / e.len * e.off : 0, sz = e.off ? dx / e.len * e.off : 0, Ax = A.x + sx, Az = A.z + sz;
@@ -1492,7 +1493,7 @@ export class Plan {
                     if (e.bridge && hm[k] < 0.8) continue;
                     // (HD map: the bridge and the causeway to the new land raise the water under them and leave the land as it was)
                     if (e.hdLink) { if (hm[k] >= 0.9) continue; hm[k] = Math.max(hm[k], lerp(hm[k], this.edgeHeight(e, t) - 0.06, w)); continue; }
-                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; } continue; }
+                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - (e.span ? 0.35 : 0.06), w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; } continue; }
                     // (where two floors overlap, a ramp beside its carriageway, the cell is the floor of the road whose middle is nearer)
                     if (pass === 2) { const q = across / core; if (!(lowNear.get(k) <= q)) { lowNear.set(k, q); hm[k] = this.edgeHeight(e, t) - 0.06; } continue; }
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
