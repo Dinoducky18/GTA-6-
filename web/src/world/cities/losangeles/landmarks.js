@@ -7,6 +7,8 @@
 // A builder gets ctx = { G, x, z, y, yaw, def }. Everything is laid out in the landmark's own frame: u to its
 // right, v towards its front, turned by `yaw` (three.js's turn about the vertical) into the world.
 
+import { LA_SITES } from './sites.js';
+
 const FAC = { GLASS_BLUE: 0, GLASS_TEAL: 1, OFFICE: 2, DARK_GOLD: 3, BRICK_RED: 4, BRICK_BROWN: 5, STUCCO: 6, HOTEL: 7, METAL_SHED: 8, FACTORY: 9, MODERN: 11, CONCRETE: 18, DECO: 27 };
 const WHITE = 0xf2eee4, STEEL = 0xc4c9ce, TILE = 0xb0502e, DARK = 0x2a3038, CONC = 0xb8b4aa, SAND = 0xd8c090;
 // Downtown's street grid is turned 38 degrees from the compass
@@ -83,6 +85,7 @@ function hollywoodSign(ctx) {
     const F = frame(ctx), PX = 1.55, PY = 1.95, PITCH = 12.9, word = 'HOLLYWOOD';
     F.clear(0, 0, 130, 24);
     const u0 = -(word.length - 1) * PITCH / 2;
+    LA_SITES.SIGN.length = 0;
     for (let n = 0; n < word.length; n++) {
         const rows = FONT[word[n]], cu = u0 + n * PITCH;
         // (the letters step in and out a little, as on the hill)
@@ -96,7 +99,10 @@ function hollywoodSign(ctx) {
             while (c0 < NC) {
                 if (row[c0] !== '1') { c0++; continue; }
                 let c1 = c0; while (c1 + 1 < NC && row[c1 + 1] === '1') c1++;
-                F.box(cu + ((c0 + c1 + 1) / 2 - NC / 2) * PX, y, cv, (c1 - c0 + 1) * PX, hh + 0.01, 0.5, 0xf6f6f2, { collide: true });
+                const su = cu + ((c0 + c1 + 1) / 2 - NC / 2) * PX, sw = (c1 - c0 + 1) * PX;
+                F.box(su, y, cv, sw, hh + 0.01, 0.5, 0xf6f6f2, { collide: true });
+                // (round 23: the stroke's front face, for the lit letters at night: world/cities/losangeles/runtime.js)
+                LA_SITES.SIGN.push({ x: F.px(su, cv + 0.29), y: y + hh / 2, z: F.pz(su, cv + 0.29), w: sw, h: hh, yaw: F.yaw });
                 c0 = c1 + 1;
             }
             r0 = r1 + 1;
