@@ -1399,7 +1399,8 @@ export class Plan {
             const hw = e.tube ? this.tubeHalf(e) + (e.cut ? 5.8 : 1.2) : e.deckW ? e.deckW / 2 + 0.1 : 5.6;
             if (ox * ox + oz * oz > hw * hw) continue;
             const tc = clamp(t, 0, 1), h = e.tube ? this.lidTop(e, tc) : this.edgeHeight(e, tc);
-            if (h >= y + 1.2) continue;
+            // (a tunnel's lid is ground only for what is on top of it: a camera high in the tube is still in the tube)
+            if (h >= y + (e.tube ? 0.3 : 1.2)) continue;
             // (of two decks at nearly one height, two pieces of one bridge that overlap at a bend, the one whose middle is nearer; else the higher)
             const lr = (ox * ox + oz * oz) / (hw * hw);
             if (h > best + 2.5 || (h > best - 2.5 && lr < bestLat)) { best = h; bestLat = lr; }

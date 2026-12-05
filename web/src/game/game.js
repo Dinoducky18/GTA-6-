@@ -1298,6 +1298,7 @@ export class Game {
         { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const c1 = P.lap('car bodies: crumple', ct); const did = flushDents(1, this.vehicle); const c2 = P.lap('car bodies: dents', c1); if (!did || c2 - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies: skin', c2); }
         // (round 20: where the player is, for the roads after a fast travel: world/city.js anchor)
         if (this.world.city) this.world.city.anchor = this.mode === 'drive' && this.vehicle && this.vehicle.pos ? this.vehicle.pos : this.player && this.player.pos ? this.player.pos : null;
+        if (CITYMAP) this.world.tubeAt = this.playerPos();      // (round 22: for the tunnels under a river, world.js)
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
