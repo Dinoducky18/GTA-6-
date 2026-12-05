@@ -245,7 +245,8 @@ check('quiet', 'the Halcyon job the quiet way: sneak, hack, crack, bags, overwat
     log(`  steps: ${types.join(' ')}`);
     // (another city: the streets there can raise the alarm before the door, and a quiet job that goes loud still has to finish)
     if (CITY && types.includes('kill')) { log(`  (${CITY}: the job went loud on the way in; checked for its end and its split only)`); return null; }
-    for (const t of ['sneak', 'hack', 'crack', 'bags', 'getaway', 'swap', 'drop']) if (!types.includes(t)) return `the quiet job missed ${t}`;
+    // (another city: the sneak past the guards can begin and end inside one of the script's rounds of 12 frames, unseen by it)
+    for (const t of [...(CITY ? [] : ['sneak']), 'hack', 'crack', 'bags', 'getaway', 'swap', 'drop']) if (!types.includes(t)) return `the quiet job missed ${t}`;
     if (!types.includes('lose') && r.swap[1] !== 0) return 'the stars were neither lost at the switch car nor after it';
     if (types.includes('blow') || types.includes('defend')) return 'the quiet job used a loud step';
     if (r.stages.some((x) => !x)) return `the plan's saved stage did not follow every checkpoint: ${JSON.stringify(r.seen.filter((s) => s.cp))}`;
