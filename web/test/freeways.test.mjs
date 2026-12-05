@@ -134,8 +134,8 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
     for (const c of cols) { const r = c[0] === 'obb' ? Math.hypot(c[3], c[4]) : c[3]; for (let i = Math.floor((c[1] - r - 1) / GS); i <= Math.floor((c[1] + r + 1) / GS); i++) for (let j = Math.floor((c[2] - r - 1) / GS); j <= Math.floor((c[2] + r + 1) / GS); j++) { const k = key(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(c); } }
     const hitAt = (x, z, y, m) => {
         for (const c of grid.get(key(Math.floor(x / GS), Math.floor(z / GS))) || []) {
-            if (c[0] === 'obb') { if (c[7] < y + 0.25 || c[6] > y + 1.3) continue; const dx = x - c[1], dz = z - c[2], cs = Math.cos(c[5]), sn = Math.sin(c[5]); if (Math.abs(dx * cs - dz * sn) <= c[3] && Math.abs(dx * sn + dz * cs) <= c[4] + m) return c; }
-            else { if (c[5] < y + 0.25 || c[4] > y + 1.3) continue; if (Math.hypot(x - c[1], z - c[2]) <= c[3] + m) return c; }
+            if (c[0] === 'obb') { if (c[7] < y + 0.25 || c[6] > y + 1.7) continue; const dx = x - c[1], dz = z - c[2], cs = Math.cos(c[5]), sn = Math.sin(c[5]); if (Math.abs(dx * cs - dz * sn) <= c[3] && Math.abs(dx * sn + dz * cs) <= c[4] + m) return c; }
+            else { if (c[5] < y + 0.25 || c[4] > y + 1.7) continue; if (Math.hypot(x - c[1], z - c[2]) <= c[3] + m) return c; }
         }
         return null;
     };

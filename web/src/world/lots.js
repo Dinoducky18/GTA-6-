@@ -548,6 +548,18 @@ export function populate(plan, seed, opts = {}) {
         if (plan.miami && plan.miami.chunks) plan.miami.survey(plan, ch, isBulb);
     };
     const MCTX = { crane: (x, z, g, out) => dist.M.crane(x, z, g, out), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), portId: DISTRICTS.findIndex((d) => d.miami && d.kind === 'port') };
+    const fwMark = (e) => {
+        const A = plan.nodes[e.a], B = plan.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, off = e.off || 0;
+        const hw = e.fw ? e.hw + 0.6 : e.tube ? plan.tubeHalf(e) + 5 : (e.deckW || 11) / 2, n = Math.max(1, Math.ceil(e.len / 3)), m = Math.max(1, Math.ceil(hw / 1.5));
+        for (let k = 0; k <= n; k++) for (let q = -m; q <= m; q++) { const x = A.x + dx * e.len * k / n - dz * (off + hw * q / m), z = A.z + dz * e.len * k / n + dx * (off + hw * q / m); mark(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1); }
+    };
+    const fwClear = (ch) => {
+        const M = plan.miami, on = (o) => M.fwAt(plan, o.x, o.z, o.y ?? o.y0 ?? H(o.x, o.z));
+        const keep = (list) => { let any = false; for (let k = 0; k < list.length; k++) if (on(list[k])) { any = true; break; } return any ? list.filter((o) => !on(o)) : list; };
+        ch.props = keep(ch.props); ch.trees = keep(ch.trees); ch.parked = keep(ch.parked);
+        { let any = false; for (const l of ch.lights) if (l.kind === 'lamp' && M.fwAt(plan, l.x, l.z, l.gy ?? H(l.x, l.z))) { any = true; break; } if (any) ch.lights = ch.lights.filter((l) => !(l.kind === 'lamp' && M.fwAt(plan, l.x, l.z, l.gy ?? H(l.x, l.z)))); }
+        { let any = false; for (const c of ch.cols) if (c.t === 'circle' && c.r < 1 && M.fwAt(plan, c.x, c.z, c.y0 + 0.5)) { any = true; break; } if (any) ch.cols = ch.cols.filter((c) => !(c.t === 'circle' && c.r < 1 && M.fwAt(plan, c.x, c.z, c.y0 + 0.5))); }
+    };
     // One piece of stage 1; true when the stage is done.
     const stepChunk = (ch) => {
         C = ch;
@@ -559,8 +571,12 @@ export function populate(plan, seed, opts = {}) {
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
+            // (round 22, a city) a freeway's strip, a deck and a tunnel's lid are taken ground: no tree is planted there afterwards
+            if (CITYMAP) for (const e of ch.edges) if (e.fw || e.span || e.tube) fwMark(e);
             for (const e of ch.edges) { if (e.bridge || e.fw || e.tube) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
+            // (round 22, a city) what a street beside a freeway's strip stood on it (a lamp post, a tree, a parked car) is taken off again
+            if (CITYMAP && plan.miami && plan.miami.fwCells) fwClear(ch);
             ch.stage = 1;
         }
         setLot(-1);

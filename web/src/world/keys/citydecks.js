@@ -40,7 +40,7 @@ export class CityDecks extends DeckPlan {
             this.pieces(e, NOP, col, e.bridge && !e.tube ? (d) => far.push(geom(d)) : null);
         }
         for (const c of cols) {
-            if (c[0] === 'obb') colliders.addOBB(c[1], c[2], c[3], c[4], c[5], c[6], c[7], { bridge: true });
+            if (c[0] === 'obb') colliders.addOBB(c[1], c[2], c[3], c[4], -c[5], c[6], c[7], { bridge: true });      // (the collider's angle turns the other way than a mesh's)
             else colliders.addCircle(c[1], c[2], c[3], c[4], c[5], { bridge: true });
         }
         this.stats.colliders = cols.length;

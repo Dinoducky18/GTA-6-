@@ -24,7 +24,7 @@ import { CITY, openCity, play } from './lib/city.mjs';
 import { DRIVE } from './lib/drive.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
-const SPEED = +arg('speed', 40), DRAW = +arg('draw', 8), KM = +arg('km', 0);
+const SPEED = +arg('speed', 40), DRAW = +arg('draw', 8), KM = +arg('km', 0), ONLY = arg('only', ''), VERBOSE = process.argv.includes('--verbose');
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shots', 'r22', 'freeways');
 fs.mkdirSync(dir, { recursive: true });
 let code = 0, o = null;
@@ -110,6 +110,7 @@ try {
     let shot = 0, fwCars = 0, stCars = 0;
     for (let k = 0; k < plan.drives.length; k++) {
         const d = plan.drives[k];
+        if (ONLY && d.kind !== ONLY) continue;
         await page.evaluate(([k, SPEED, DRAW]) => {
             const D = window.__D, g = window.__NH, FD = window.__FD, dr = FD.drives[k], plan = g.world.plan;
             D.car();
@@ -132,7 +133,8 @@ try {
         let lastS = -1e9;
         for (let q = 0; q < (d.kind === 'driven' ? 700 : 2400); q++) {
             await page.waitForTimeout(1500);
-            const st = await page.evaluate(() => ({ done: window.__D.done, s: Math.round(window.__D.railS), state: window.__NH.state }));
+            const st = await page.evaluate(() => { const g = window.__NH, D = window.__D, v = g.vehicle; return { done: D.done, s: Math.round(D.railS), state: g.state, x: v ? Math.round(v.pos.x) : 0, z: v ? Math.round(v.pos.z) : 0, y: v ? +v.pos.y.toFixed(1) : 0, sp: v ? +(v.speed || 0).toFixed(1) : 0, stuck: D.unstuck || 0, rep: D.replaced || 0, why: (D.why || '').slice(-80), near: v && (v.speed || 0) < 0.5 ? [...g.world.colliders.query(v.pos.x, v.pos.z, 4.5)].filter((c) => c.alive && c.y1 > v.pos.y - 0.3 && c.y0 < v.pos.y + 1.6).map((c) => `${['box', 'obb', 'circle'][c.type] ?? c.type} ${Math.round(c.x - v.pos.x)},${Math.round(c.z - v.pos.z)} ${c.hx.toFixed(1)}x${c.hz.toFixed(1)} y ${c.y0.toFixed(1)}..${c.y1.toFixed(1)}${c.bridge ? ' deck' : ''}${c.tree ? ' tree' : ''}${c.prop !== undefined ? ' prop' : ''}`).join(' | ') : '', gnd: v ? [g.world.groundAt(v.pos.x, v.pos.z, v.pos.y + 1).toFixed(2), g.world.plan.heightAt(v.pos.x, v.pos.z).toFixed(2)].join('/') : '' }; });
+            if (VERBOSE && q % 8 === 0) { console.log(`   ${d.kind} at ${st.s} m: car ${st.x}, ${st.z}, y ${st.y}, ${st.sp} m/s, backed out ${st.stuck}, put back ${st.rep} ${st.why} ground ${st.gnd} ${st.near ? 'colliders: ' + st.near : ''}`); if (q % 40 === 8) await page.screenshot({ path: path.join(dir, `${CITY}_debug_${q}.jpg`), type: 'jpeg', quality: 70 }); }
             if (st.s - lastS > Math.max(140, d.len / 3.2)) { lastS = st.s; await page.screenshot({ path: path.join(dir, `${CITY}_drive_${++shot}.jpg`), type: 'jpeg', quality: 80 }); }
             if (st.done || st.state !== 'playing') break;
         }

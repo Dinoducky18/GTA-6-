@@ -570,17 +570,20 @@ export class MiamiRegion {
                     if (!ramp) continue;
                     rampOnly[i] = 1;
                     const l = grid.get(key(Math.floor(n.x / GS), Math.floor(n.z / GS))); if (!l) continue;
-                    let best = null, bl = 9, by = 0;
+                    // (how much of the ramp's strip, 7.2 m wide and 1.75 m to the right of its line, lies on the other piece's strip:
+                    // from 1.5 m of overlap on they are one piece of road and must be level; the piece with the most overlap, a carriageway first)
+                    let bo = 0, by = 0;
                     for (const f of l) {
                         if (!f.fw || f.a === n.id || f.b === n.id) continue;
                         const A = nodes[f.a - base], B = nodes[f.b - base], ex = (B.x - A.x) / f.len, ez = (B.z - A.z) / f.len;
                         const s = (n.x - A.x) * ex + (n.z - A.z) * ez; if (s < 0 || s > f.len) continue;
-                        const lat = Math.abs(-(n.x - A.x) * ez + (n.z - A.z) * ex) + (f.ramp ? 2.5 : 0);      // (a carriageway before another ramp)
-                        if (lat >= bl) continue;
-                        const y = EH(f, s / f.len); if (Math.abs(y - n.y) > 3) continue;
-                        best = f; bl = lat; by = y;
+                        const L = -(n.x - A.x) * ez + (n.z - A.z) * ex;
+                        const ov = Math.min(f.off + f.hw, L + 5.35) - Math.max(f.off - f.hw, L - 1.85) + (f.ramp ? 0 : 0.5);
+                        if (ov <= bo) continue;
+                        const y = EH(f, s / f.len); if (Math.abs(y - n.y) > 4) continue;
+                        bo = ov; by = y;
                     }
-                    if (best) delta[i] = (by - n.y) * (1 - sstep(4, 9, bl));
+                    if (bo > 0) delta[i] = (by - n.y) * sstep(0, 1.5, bo);
                 }
                 spreadApply(delta, (e) => e.fw && e.ramp && rampOnly[e.a - base] && rampOnly[e.b - base]);
             };
@@ -749,6 +752,7 @@ export class MiamiRegion {
                 const kk = key(Math.floor(x / G), Math.floor(z / G));
                 if (seen.has(kk)) continue; seen.add(kk);
                 (grid.get(kk) || grid.set(kk, []).get(kk)).push(k);
+                if (e.fw) (this.fwCells || (this.fwCells = new Set())).add(kk);      // (round 22: the cells with a freeway piece, for fwAt)
             }
         }
         // what each chunk of 200 m holds
@@ -778,6 +782,28 @@ export class MiamiRegion {
             put((A.x + B.x) / 2, (A.z + B.z) / 2, 'edges', k);
         }
         for (const k of nodeIds) { const n = plan.nodes[k]; put(n.x, n.z, 'nodes', k); }
+    }
+
+    // (round 22, a city) Is (x, z), at height y, on the paved strip of a freeway piece (within `m` metres of it)? Nothing of a
+    // street beside it (a lamp post, a tree, a parked car) may stand there.
+    fwAt(plan, x, z, y, m = 0.9) {
+        if (!this.fwCells) return false;
+        const G = this.G, ci = Math.floor(x / G), cj = Math.floor(z / G);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const k = this.gkey(ci + di, cj + dj);
+            if (!this.fwCells.has(k)) continue;
+            const list = this.grid.get(k);
+            for (let q = 0; q < list.length; q++) {
+                const o = plan.edges[list[q]];
+                if (!o.fw) continue;
+                const A = plan.nodes[o.a], B = plan.nodes[o.b], ex = (B.x - A.x) / o.len, ez = (B.z - A.z) / o.len;
+                const s = (x - A.x) * ex + (z - A.z) * ez;
+                if (s < -1 || s > o.len + 1) continue;
+                if (Math.abs(-(x - A.x) * ez + (z - A.z) * ex - o.off) > o.hw + m) continue;
+                if (Math.abs(plan.edgeHeight(o, Math.max(0, Math.min(1, s / o.len))) - y) < 3) return true;
+            }
+        }
+        return false;
     }
 
     // The nearest point on the quarter's streets: { edge, x, z, t, dist } or null.

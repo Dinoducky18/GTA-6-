@@ -952,7 +952,9 @@ const blds = [];
     for (const p of parts) { const c = G.centroid(p.outer[0]); p.c = c; const k = Math.floor(c[0] / GS) * 100000 + Math.floor(c[1] / GS); (pgrid.get(k) || pgrid.set(k, []).get(k)).push(p); }
     // road corridors, for cutting buildings back from the street
     const RG = 60, rgrid = new Map();
-    ED.forEach((e) => { const a = ND[e.a], b = ND[e.b], r = RW_HALF[e.cls] + 1; for (let i = Math.floor((Math.min(a.x, b.x) - r) / RG); i <= Math.floor((Math.max(a.x, b.x) + r) / RG); i++) for (let j = Math.floor((Math.min(a.z, b.z) - r) / RG); j <= Math.floor((Math.max(a.z, b.z) + r) / RG); j++) { const k = i * 100000 + j; (rgrid.get(k) || rgrid.set(k, []).get(k)).push(e); } });
+    // (round 22: a freeway's paved strip lies to the right of its line: up to 10.2 m from it on a carriageway)
+    const HWB = (e) => (e.r.fw ? (e.cls === R.HIGHWAY ? 10.6 : 5.8) : RW_HALF[e.cls]);
+    ED.forEach((e) => { const a = ND[e.a], b = ND[e.b], r = HWB(e) + 1; for (let i = Math.floor((Math.min(a.x, b.x) - r) / RG); i <= Math.floor((Math.max(a.x, b.x) + r) / RG); i++) for (let j = Math.floor((Math.min(a.z, b.z) - r) / RG); j <= Math.floor((Math.max(a.z, b.z) + r) / RG); j++) { const k = i * 100000 + j; (rgrid.get(k) || rgrid.set(k, []).get(k)).push(e); } });
     const cutBack = (poly) => {
         let c = G.centroid(poly);
         const near = new Set();
@@ -961,7 +963,7 @@ const blds = [];
         for (const e of near) {
             const a = ND[e.a], b = ND[e.b], l = Math.hypot(b.x - a.x, b.z - a.z); if (l < 1) continue;
             const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, nx = -uz, nz = ux;
-            const hw = RW_HALF[e.cls] + 0.5;
+            const hw = HWB(e) + 0.5;
             // only where the building is beside this stretch of road
             let t0 = Infinity, t1 = -Infinity; for (const p of poly) { const t = (p[0] - a.x) * ux + (p[1] - a.z) * uz; t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
             if (t1 < -2 || t0 > l + 2) continue;
