@@ -29,8 +29,12 @@ export function setCitySeason(st) {
 // read by the tint below. Call it on every geometry drawn with the leaves' or the far cards' material. `scale`: how
 // many times finer the clumps of leaves are cut (a far card's picture is a small part of its texture).
 export function markDeciduous(geo, on, scale = 1) {
-    const n = geo.attributes.position.count;
-    geo.setAttribute('aDecid', new THREE.BufferAttribute(new Float32Array(n).fill(on ? Math.max(1, scale) : 0), 1));
+    const n = geo.attributes.position.count, a = new Float32Array(n).fill(on ? Math.max(1, scale) : 0);
+    // (a near crown is leaf cards of six vertices each, not indexed: each card gets a number of its own, 1 to 1.49, so that
+    // a bare tree can drop whole cards in the vertex stage and their pixels are never drawn; a far card's value is its
+    // clump scale, 2 and more)
+    if (on && scale === 1 && !geo.index && n % 6 === 0) for (let i = 0; i < n; i++) { const c = Math.floor(i / 6), h = Math.sin(c * 127.1 + 3.7) * 43758.5453; a[i] = 1 + (h - Math.floor(h)) * 0.49; }
+    geo.setAttribute('aDecid', new THREE.BufferAttribute(a, 1));
     return geo;
 }
 export const FOLIAGE_ON = !MINI;
@@ -73,7 +77,11 @@ export const TREE_TINT_VERT = /* glsl */`
         float mine = smoothstep(th2 * 0.5, th2 * 0.5 + 0.5, bare);
         if (bare > 0.0) sc = mix(sc, vec4(0.46, 0.3, 0.15, 0.92), mine);
         vSeason = sc;
-        vBare = vec3(mine * (0.9 + 0.06 * th), th * 17.0, 4.0 * max(aDecid, 1.0));
+        // (a near crown drops whole cards: collapsed to a point here, they cost no pixel; the cards that stay lose a few
+        // clumps. A far card, three quads a tree, is thinned by clumps alone)
+        float near = step(aDecid, 1.5);
+        if (near > 0.5 && dcd > 0.5 && (aDecid - 1.0) * 2.04 < mine * 0.88) transformed = vec3(0.0);
+        vBare = vec3(mine * mix(0.9 + 0.06 * th, 0.3, near), th * 17.0, 4.0 * max(aDecid, 1.0));
     }`;
 export const LEAF_FLUTTER_VERT = /* glsl */`
     {

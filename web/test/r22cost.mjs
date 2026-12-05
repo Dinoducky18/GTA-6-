@@ -15,7 +15,7 @@ import { CITY } from './lib/city.mjs';
 import { openAt } from './lib/r22.mjs';
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
-const quality = arg('quality', 'high'), secs = Number(arg('secs', 6)), rounds = Number(arg('rounds', 3)), limit = Number(arg('limit', 5));
+const quality = arg("quality", "high"), secs = Number(arg("secs", 6)), rounds = Number(arg("rounds", 5)), limit = Number(arg('limit', 5));
 let code = 0, o = null;
 try {
     o = await openAt(CITY, { quality, width: 960, height: 540, resScale: 0.6, doy: arg('doy', '20') });

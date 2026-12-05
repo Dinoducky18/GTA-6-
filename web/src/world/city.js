@@ -403,7 +403,7 @@ export class City {
             delete tf.parts;
             const useImp = imp && imp.rects[type];
             const farGeo = useImp ? impostorGeometry(imp.rects[type]) : type === TREE.PALM || type === TREE.CACTUS || type === TREE.SABAL ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
-            if (useImp) markDeciduous(farGeo, type === TREE.BROAD, 1 / Math.max(0.02, imp.rects[type].side[0][2] - imp.rects[type].side[0][0]));      // (round 22: the far cards follow the season too)
+            if (useImp) markDeciduous(farGeo, type === TREE.BROAD, Math.max(2, 1 / Math.max(0.02, imp.rects[type].side[0][2] - imp.rects[type].side[0][0])));      // (round 22: the far cards follow the season too)
             const far = makeInstanced(farGeo, useImp ? this.impostorMat : farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
             const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });
