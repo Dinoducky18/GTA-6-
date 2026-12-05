@@ -60,8 +60,60 @@ export const KEY_ACTIONS = [
     ['act2', 'KeyG', 'Second action'], ['camera', 'KeyC', 'Camera'], ['lookBack', 'KeyB', 'Look back'], ['horn', 'KeyH', 'Horn'], ['lights', 'KeyL', 'Lights'],
     ['reset', 'KeyR', 'Reload, reset the car'], ['map', 'KeyM', 'Map'], ['phone', 'KeyT', 'Phone'], ['cancel', 'KeyX', 'Give up, clear the waypoint'],
     ['throw', 'KeyN', 'Grenade, minimap zoom'], ['wheel', 'Tab', 'Weapon wheel'], ['charWheel', 'KeyZ', 'Character wheel'], ['fireMode', 'KeyV', 'Fire mode'],
-    ['surrender', 'KeyU', 'Hands up'], ['missions', 'KeyO', 'Missions'], ['detonate', 'KeyI', 'Detonate'], ['record', 'KeyJ', 'Film (social)'], ['greet', 'KeyK', 'Greet'],
+    ['surrender', 'KeyU', 'Hands up'], ['missions', 'KeyO', 'Missions'], ['detonate', 'KeyI', 'Detonate'], ['record', 'KeyJ', 'Criminal record'], ['greet', 'KeyK', 'Greet'],
+    ['pause2', 'KeyP', 'Pause menu (second key)'], ['radioPrev', 'Comma', 'Previous radio station'], ['radioNext', 'Period', 'Next radio station'],
+    ['earlier', 'BracketLeft', 'An hour earlier'], ['later', 'BracketRight', 'An hour later'], ['swimDown', 'ControlLeft', 'Swim down'],
+    ['yawLeft', 'KeyQ', 'Rudder left (flying)'], ['fps', 'F1', 'Frame counter'], ['graph', 'F3', 'Frame-time graph'],
 ];
+// Keys that are never given to an action: Esc always pauses and goes back (so the menus can always be
+// reached and left), and the browser's own keys.
+export const KEYS_FIXED = ['Escape', 'F2', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', 'ContextMenu', 'PrintScreen'];
+// Every action of the game with its key and its pad button, in the four groups of the binding screen
+// (ui/padui.js) and of the Controls screen.
+//   key   the game's own key code (one of KEY_ACTIONS: can be moved); keyFix: a text for what cannot move
+//   btn   the game's own pad button (can be moved; hold 1: a long press, 0: a tap or a press); padFix: a text
+//   menu  1: with the pad it is in the pause menu's "More actions" list
+// Two actions on one button move together: the pad's buttons are swapped, never doubled.
+const ACT = (id, g, label, key, btn, o) => ({ id, g, label, key: key || null, btn: btn === undefined ? null : btn, hold: 0, ...(o || {}) });
+export const GROUPS = [['foot', 'On foot'], ['veh', 'Vehicles'], ['air', 'Aircraft and boats'], ['menu', 'Menus and phone']];
+export const ACTIONS = [
+    ACT('forward', 'foot', 'Walk forward', 'KeyW', null, { padFix: 'Left stick' }), ACT('back', 'foot', 'Walk back', 'KeyS', null, { padFix: 'Left stick' }),
+    ACT('left', 'foot', 'Walk left', 'KeyA', null, { padFix: 'Left stick' }), ACT('right', 'foot', 'Walk right', 'KeyD', null, { padFix: 'Left stick' }),
+    ACT('look', 'foot', 'Look round', null, null, { keyFix: 'Mouse', padFix: 'Right stick' }),
+    ACT('run', 'foot', 'Run', 'ShiftLeft', 10), ACT('jump', 'foot', 'Jump', 'Space', 0),
+    ACT('swimDown', 'foot', 'Swim under (hold; let go to come up)', 'ControlLeft', 1, { hold: 1 }),
+    ACT('aim', 'foot', 'Aim', null, null, { keyFix: 'Right mouse', padFix: 'LT' }), ACT('fire', 'foot', 'Fire; hit, shove', null, null, { keyFix: 'Left mouse', padFix: 'RT' }),
+    ACT('reload', 'foot', 'Reload', 'KeyR', 13), ACT('wheel', 'foot', 'Weapon wheel (hold)', 'Tab', 4, { hold: 1 }),
+    ACT('weaponNext', 'foot', 'Next weapon', null, 15, { keyFix: 'Mouse wheel' }), ACT('weaponPrev', 'foot', 'Previous weapon', null, 14, { keyFix: 'Mouse wheel' }),
+    ACT('slots', 'foot', 'Weapon class', null, null, { keyFix: '1 to 9, 0, -', padFix: 'Weapon wheel' }),
+    ACT('fireMode', 'foot', 'Fire mode', 'KeyV', 12), ACT('throw', 'foot', 'Grenade', 'KeyN', 14, { hold: 1 }), ACT('detonate', 'foot', 'Detonate', 'KeyI', 13, { hold: 1 }),
+    ACT('start', 'foot', 'Use, talk, buy', 'KeyE', 2), ACT('act2', 'foot', 'Second action', 'KeyG', 5), ACT('enter', 'foot', 'Get in or out', 'KeyF', 3),
+    ACT('surrender', 'foot', 'Hands up', 'KeyU', null, { padFix: 'LS + RS', menu: 1 }), ACT('greet', 'foot', 'Greet', 'KeyK', null, { menu: 1 }),
+    ACT('camera', 'foot', 'Camera', 'KeyC', 1), ACT('cancel', 'foot', 'Give up; clear the waypoint', 'KeyX', 1, { hold: 1 }),
+    ACT('charWheel', 'foot', 'Character wheel (hold)', 'KeyZ', 8, { hold: 1 }), ACT('orders', 'foot', 'Crew orders on a job (hold)', null, 11, { keyFix: '` (left of 1)', hold: 1 }),
+    ACT('zoom', 'foot', 'Minimap zoom', 'KeyN', 15, { hold: 1 }),
+    ACT('accel', 'veh', 'Accelerate', 'KeyW', null, { padFix: 'RT' }), ACT('brake', 'veh', 'Brake, reverse', 'KeyS', null, { padFix: 'LT' }),
+    ACT('steerL', 'veh', 'Steer left', 'KeyA', null, { padFix: 'Left stick' }), ACT('steerR', 'veh', 'Steer right', 'KeyD', null, { padFix: 'Left stick' }),
+    ACT('handbrake', 'veh', 'Handbrake', 'Space', 0), ACT('handbrake2', 'veh', 'Handbrake (second button)', null, 5, { keyFix: '' }),
+    ACT('horn', 'veh', 'Horn', 'KeyH', 11), ACT('lights', 'veh', 'Lights', 'KeyL', 12), ACT('lookBack', 'veh', 'Look back', 'KeyB', 10),
+    ACT('vcamera', 'veh', 'Camera', 'KeyC', 1), ACT('radioNext', 'veh', 'Next radio station', 'Period', 15), ACT('radioPrev', 'veh', 'Previous radio station', 'Comma', 14),
+    ACT('reset', 'veh', 'Back onto the road', 'KeyR', 13), ACT('exit', 'veh', 'Get out', 'KeyF', 3), ACT('vstart', 'veh', 'Start a race or a shift, open a garage', 'KeyE', 2),
+    ACT('thrUp', 'air', 'Throttle up; helicopter: climb', 'KeyW', null, { padFix: 'RT' }), ACT('thrDown', 'air', 'Throttle down; helicopter: sink', 'KeyS', null, { padFix: 'LT' }),
+    ACT('pitch', 'air', 'Nose down, nose up', null, null, { keyFix: 'Up, Down', padFix: 'Left stick' }), ACT('roll', 'air', 'Roll left, right', null, null, { keyFix: 'A D, Left Right', padFix: 'Left stick' }),
+    ACT('yawLeft', 'air', 'Rudder left', 'KeyQ', 4), ACT('yawRight', 'air', 'Rudder right', 'KeyE', 5),
+    ACT('boat', 'air', 'Boats, jet skis, quad bikes', null, null, { keyFix: 'as a car', padFix: 'as a car' }),
+    ACT('pause', 'menu', 'Pause menu; back', null, 9, { keyFix: 'Esc' }), ACT('pause2', 'menu', 'Pause menu (second key)', 'KeyP', null, { padFix: '' }),
+    ACT('map', 'menu', 'Map', 'KeyM', 8), ACT('phone', 'menu', 'Phone', 'KeyT', 12, { hold: 1 }),
+    ACT('missions', 'menu', 'Mission list', 'KeyO', null, { menu: 1 }), ACT('record', 'menu', 'Criminal record', 'KeyJ', null, { menu: 1 }),
+    ACT('earlier', 'menu', 'An hour earlier', 'BracketLeft', null, { menu: 1 }), ACT('later', 'menu', 'An hour later', 'BracketRight', null, { menu: 1 }),
+    ACT('photo', 'menu', 'Photo mode', null, null, { keyFix: 'F2', menu: 1 }), ACT('fps', 'menu', 'Frame counter', 'F1', null, { menu: 1 }), ACT('graph', 'menu', 'Frame-time graph', 'F3', null, { menu: 1 }),
+    ACT('mmove', 'menu', 'Menus, phone: move', null, null, { keyFix: 'Arrows', padFix: 'D-pad, left stick' }), ACT('mok', 'menu', 'Menus, phone: choose', null, null, { keyFix: 'Enter', padFix: 'A' }),
+    ACT('mback', 'menu', 'Menus: back', null, null, { keyFix: 'Esc', padFix: 'B' }), ACT('pback', 'menu', 'Phone: back', null, null, { keyFix: 'Backspace', padFix: 'B' }),
+    ACT('mtab', 'menu', 'Menus: next tab', null, null, { keyFix: 'Left, Right on a tab', padFix: 'LB, RB' }),
+    ACT('mapzoom', 'menu', 'Map: zoom', null, null, { keyFix: '+ and -, mouse wheel', padFix: 'RT, LT' }), ACT('mapset', 'menu', 'Map: set or clear a waypoint', null, null, { keyFix: 'Enter, click', padFix: 'A' }),
+];
+// The actions the pad reaches from the pause menu's "More actions" list (they have no button of their own).
+export const MENU_ACTIONS = ACTIONS.filter((a) => a.menu);
 // The photo mode's controls (game/photomode.js reads input.photo every frame):
 //   moveX, moveY        -1..1  fly sideways / forwards        (W A S D; left stick)
 //   moveUp              -1..1  up and down                     (E / Q; RT / LT)
@@ -262,9 +314,13 @@ export class Input {
     padButtonOf(i) { return this.padPerm[i] ?? i; }
     // the physical key that does what the game calls `code`
     keyOf(code) { return this.keyShown[code] || code; }
+    // An action asked for from a menu (the pad's "More actions"): acted on in the first frame of play.
+    inject(action) { (this.pending || (this.pending = [])).push(action); }
+    // (action: one of PAD_ACTIONS, one of ACTIONS that has a button, or the game's own button number;
+    // the triggers stay where they are: they are analogue)
     bindPad(action, phys) {
-        const A = PAD_ACTIONS.find((a) => a.id === action);
-        if (!A || !this.settings) return false;
+        const A = typeof action === 'number' ? { btn: action } : PAD_ACTIONS.find((a) => a.id === action) || ACTIONS.find((a) => a.id === action && a.btn !== null);
+        if (!A || !this.settings || !(phys >= 0 && phys < 16) || phys === 6 || phys === 7 || A.btn === 6 || A.btn === 7) return false;
         const perm = this.padPerm.slice(), L = A.btn, other = perm.indexOf(phys);
         if (other >= 0) perm[other] = perm[L];
         perm[L] = phys;
@@ -276,7 +332,7 @@ export class Input {
     }
     bindKey(action, phys) {
         const A = KEY_ACTIONS.find((a) => a[0] === action);
-        if (!A || !this.settings || typeof phys !== 'string') return false;
+        if (!A || !this.settings || typeof phys !== 'string' || !phys || KEYS_FIXED.includes(phys)) return false;
         const own = A[1];
         const kb = { ...(this.settings.keyBinds || {}) };
         // a key that already stands for another of the game's keys gives that one this one's old key
@@ -363,6 +419,7 @@ export class Input {
         s.click = this.buttons & 1 ? 1 : 0;
         this.rawDX = 0; this.rawDY = 0;
         this.pollGamepad(s);
+        if (this.pending && this.pending.length && (!this.playing || this.playing())) { for (const a of this.pending) this.edges.add(a); this.pending.length = 0; }
     }
 
     pollGamepad(s) {
@@ -387,7 +444,9 @@ export class Input {
         // the game's button i, wherever the player has put it (the triggers are never moved)
         const bt = (i) => raw(perm[i] ?? i);
         for (let i = 0; i < 17; i++) R.buttons[i] = bt(i);
-        const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
+        // (Settings, Controller: the sticks can change places, and the look can be turned round on either axis)
+        const sw = set.padSwap === true, invX = set.padInvertX ? -1 : 1;
+        const lx = ax(sw ? 2 : 0), ly = ax(sw ? 3 : 1), rx = ax(sw ? 0 : 2), ry = ax(sw ? 1 : 3);
         R.axes[0] = lx; R.axes[1] = ly; R.axes[2] = rx; R.axes[3] = ry;
         const rtv = bt(7), ltv = bt(6);
         let used = Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) + rtv + ltv > 0.1;
@@ -407,7 +466,7 @@ export class Input {
             // L3: run on foot; in a car it looks back (B on the keyboard)
             if (driving) { if (bt(10) > 0.5) this.padKeys.add('KeyB'); }
             else s.run = Math.max(s.run, bt(10) || (Math.hypot(lx, ly) > 0.9 ? 1 : 0));
-            s.lookX += rx * 0.045 * this.sensitivity * look;
+            s.lookX += rx * 0.045 * this.sensitivity * look * invX;
             s.lookY += ry * 0.035 * this.sensitivity * look * (this.invertY ? -1 : 1) * inv;
             s.up = Math.max(s.up, rtv); s.down = Math.max(s.down, ltv);
             s.yaw += bt(5) - bt(4);
@@ -430,7 +489,8 @@ export class Input {
         // d-pad up: a tap is the lights (in a car) and the fire mode (on foot), held it takes the phone out (game/phone.js)
         this.tapHold('up', bt(12) > 0.5, 350, () => { this.edges.add('lights'); this.edges.add('fireMode'); }, () => this.edges.add('phone'), now);
         // d-pad down held: the remote (C-4, sticky bombs: game/ordnance.js); a press still reloads (below)
-        this.tapHold('down', bt(13) > 0.5, 450, null, () => this.edges.add('detonate'), now);
+        // (in a vehicle the tap acts when let go, so that holding it for the remote does not also put the car back on the road)
+        this.tapHold('down', bt(13) > 0.5, 450, driving ? () => this.edges.add('reset') : null, () => this.edges.add('detonate'), now);
         // B: a tap is the camera; held, give up what is under way (X on the keyboard), and
         // under water it is Ctrl (swim down) while held
         if (this.tapHold('b', bt(1) > 0.5, 450, () => this.edges.add('camera'), () => this.edges.add('cancel'), now) || (bt(1) > 0.5 && now - this.hold.b.at > 200)) this.padKeys.add('ControlLeft');
@@ -439,11 +499,12 @@ export class Input {
         // (not while the phone is out: it reads the d-pad itself, and a let-go would be one more step of its list)
         const phone = this.phoneOpen && this.phoneOpen();
         if (this.tapHold('left', bt(14) > 0.5, 350, phone ? null : () => { this.edges.add('radioPrev'); this.edges.add('weaponPrev'); }, phone ? null : () => this.edges.add('throw'), now) && !phone) this.padKeys.add('KeyN');
-        this.tapHold('right', bt(15) > 0.5, 450, phone ? null : () => { this.edges.add('radioNext'); this.edges.add('weaponNext'); }, phone ? null : () => { this.padKeys.add('KeyN'); }, now);
-        const map = { 3: 'enter', 2: 'start', 9: 'pause', 13: 'reset', 5: 'act2' };
+        this.tapHold('right', bt(15) > 0.5, 450, phone ? null : () => { this.edges.add('radioNext'); this.edges.add('weaponNext'); }, phone ? null : () => this.edges.add('mapZoom'), now);
+        // (A is also Space where the game asks for a press of it: the venue games, a scene skipped)
+        const map = { 3: 'enter', 2: 'start', 9: 'pause', 13: 'reset', 5: 'act2', 0: 'space' };
         for (const [i, a] of Object.entries(map)) {
             const on = bt(Number(i)) > 0.5;
-            if (on && !this.gpPrev[i]) { this.edges.add(a); this.setDevice('gamepad'); }
+            if (on && !this.gpPrev[i] && !(driving && a === 'reset')) { this.edges.add(a); this.setDevice('gamepad'); }
             this.gpPrev[i] = on;
         }
         this.photoFrame(s, R);

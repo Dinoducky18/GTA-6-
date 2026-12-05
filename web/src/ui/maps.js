@@ -311,7 +311,7 @@ export class Maps {
         const el = $('mapdist'), st = this.state;
         if (!el || !st) return;
         const nav = st.nav, f = (m) => (this.fmt ? this.fmt(m) : Math.round(m) + ' m');
-        let t = 'No waypoint: click the map (or press A) to set one';
+        let t = document.body.classList.contains('pad-active') ? 'No waypoint: move the pointer with the left stick and press A to set one (LT, RT: zoom)' : 'No waypoint: click the map (or Enter with the arrows) to set one';
         if (nav && nav.target) {
             const straight = Math.hypot(nav.target.x - st.px, nav.target.z - st.pz);
             t = `${nav.target.label}: ${nav.distance > 0 ? f(nav.distance) + ' by road' : 'finding the route...'} \u00b7 ${f(straight)} straight`;

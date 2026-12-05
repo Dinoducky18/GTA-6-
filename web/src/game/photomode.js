@@ -24,6 +24,7 @@
 
 import * as THREE from 'three';
 
+import { keyLine } from '../ui/padui.js';
 export const RANGE = 40;                 // metres from the player the camera may go
 export const LOOKS = [
     // name, warm/cool gain (rgb), saturation, contrast, lift (blacks), split tone: shadows rgb, highlights rgb, mono
@@ -413,7 +414,7 @@ export class PhotoMode {
 <label class="pm-world"><span>Weather</span><select data-k="weather">${opt(WEATHER.map((w) => w[0].toUpperCase() + w.slice(1)))}</select></label>
 <label><span>Game HUD</span><input type="checkbox" data-k="hud"></label>
 <div class="pm-b"><button data-act="shot">Take picture</button><button data-act="post" class="pm-2">Post</button><button data-act="exit" class="pm-2">Exit</button></div>
-<div class="pm-keys">WASD move · E/Q up/down · drag or arrows look · Z/C roll, R level · wheel or +/- zoom · Shift fast · Enter take · H hide panel · F2/Esc exit</div>`;
+<div class="pm-keys">${keyLine(this.game, 'WASD move · E/Q up/down · drag or arrows look · Z/C roll, R level · wheel or +/- zoom · Shift fast · Enter take · H hide panel · F2/Esc exit', '{ls} move · {rt}/{lt} up/down · {rs} look · {b4}/{b5} roll, {b2} level · {b12}/{b13} zoom · {b14}/{b15} look of the picture · {b10} fast · {b0} take · {b3} hide panel · {b1} exit')}</div>`;
         document.body.appendChild(p);
         this.panel = p;
         p.addEventListener('input', (e) => this.onInput(e.target));

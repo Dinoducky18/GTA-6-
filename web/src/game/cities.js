@@ -70,6 +70,7 @@ export class Cities {
         menu.insertBefore(b, after ? after.nextSibling : null);
         const box = document.createElement('div');
         box.id = 'citybox'; box.className = 'hidden';
+        box.dataset.modal = '1';      // (the keys and the controller stay inside it while it is open: ui/ui.js)
         box.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,8,24,0.72);z-index:30;';
         const card = document.createElement('div');
         card.style.cssText = 'background:rgba(16,18,48,0.96);border:1px solid rgba(255,255,255,0.18);border-radius:0.8rem;padding:1.4rem 1.6rem;max-width:34rem;width:90%;color:#fff;';
@@ -86,11 +87,13 @@ export class Cities {
         }
         const close = document.createElement('button');
         close.textContent = 'Back'; close.style.cssText = 'margin-top:0.7rem;padding:0.5rem 1.2rem;border-radius:0.5rem;border:1px solid rgba(255,255,255,0.25);background:transparent;color:#fff;cursor:pointer;font:inherit;';
-        close.addEventListener('click', (e) => { e.stopPropagation(); box.classList.add('hidden'); });
+        close.dataset.close = '1';
+        close.addEventListener('click', (e) => { e.stopPropagation(); box.classList.add('hidden'); b.focus(); });
+        window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !box.classList.contains('hidden')) close.click(); });
         card.appendChild(close);
         box.appendChild(card);
         (document.getElementById('title') || document.body).appendChild(box);
-        b.addEventListener('click', (e) => { e.stopPropagation(); box.classList.remove('hidden'); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); box.classList.remove('hidden'); const first = card.querySelector('button:not(:disabled)'); if (first) first.focus(); });
     }
 
     // ---------------------------------------------------------------- the phone

@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 
+import { keyLine } from '../ui/padui.js';
 // The face of the dartboard (metres from the bull; venues.js draws it with the same numbers).
 export const BOARD = { order: [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], bull: 0.016, outer: 0.038, t0: 0.175, t1: 0.192, d0: 0.283, d1: 0.3, size: 0.8 };
 
@@ -146,7 +147,7 @@ export class Darts {
     }
     eye() { const e = this._e || (this._e = [0, 0, 0]); e[0] = this.sx - this.fx * 0.3; e[1] = this.it.y + 1.66; e[2] = this.sz - this.fz * 0.3; return e; }
     camera(cam) { const e = this.eye(); look(cam, e[0], e[1], e[2], this.bx, this.by - 0.03, this.bz); }
-    hud() { this.V.hud('Darts: 301 down', `To go <b>${this.rem}</b> &middot; turn ${this.turn} of 12, dart ${Math.min(3, this.k + 1)} of 3 &middot; ${this.last}`, 'Mouse (or WASD): aim   Click, E or Space: throw   X: stop'); }
+    hud() { this.V.hud('Darts: 301 down', `To go <b>${this.rem}</b> &middot; turn ${this.turn} of 12, dart ${Math.min(3, this.k + 1)} of 3 &middot; ${this.last}`, 'Mouse (or {KeyW} {KeyA} {KeyS} {KeyD}): aim   Click, {KeyE} or {Space}: throw   {KeyX}: stop', '{ls}: aim   {b2} or {b0}: throw   {b1h}: stop'); }
     exit() {}
 }
 
@@ -267,17 +268,19 @@ export class Pool {
         const it = this.it, top = Math.min(this.R.F.plan.ceil - 0.25, it.y + 2.45);
         look(cam, wx(it, 0, 2.05), top, wz(it, 0, 2.05), wx(it, 0, -0.15), it.y + 0.78, wz(it, 0, -0.15));
     }
-    hud() { this.V.hud('Pool', `Shots <b>${this.shots}</b> &middot; potted ${this.potted} of 6 &middot; ${this.last}`, 'Mouse (or A, D): aim   Hold the mouse button or Space, let go: shoot   X: stop'); }
+    hud() { this.V.hud('Pool', `Shots <b>${this.shots}</b> &middot; potted ${this.potted} of 6 &middot; ${this.last}`, 'Mouse (or {KeyA}, {KeyD}): aim   Hold the mouse button or {Space}, let go: shoot   {KeyX}: stop', '{ls}: aim   Hold {b0}, let go: shoot   {b1h}: stop'); }
     exit() { this.V.meter(null); }
 }
 
 // ====================================================================== in time with the beat
+// (the controller's buttons for a lane, by the lane's letter: the d-pad, and the face button on that side)
+const PAD_LANE = { A: [14, 2], W: [12, 3], S: [13, 0], D: [15, 1], Space: [0] };
 const L4 = [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
 export const RHYTHMS = {
-    dance: { title: 'On the dance floor', lanes: L4, n: 28, lead: 1.5, keys: 'A, W, S, D (or the arrows) as each note meets the line   X: stop' },
-    weights: { title: 'Bench press', offer: 'the bench press', cost: 10, field: 'b', unit: ' reps', what: 'reps', lanes: [['Space', 'Space']], n: 12, lead: 1.4, gap: (i) => 1.5 - i * 0.04, use: 9, miss: 14, keys: 'Space (or click) as each note meets the line: one rep   X: stop' },
-    treadmill: { title: 'Treadmill', offer: 'the treadmill', cost: 10, field: 'r', unit: ' steps', what: 'steps', lanes: [L4[0], L4[3]], n: 40, lead: 1.2, gap: (i) => 0.52 - i * 0.004, use: 3.2, miss: 7, keys: 'A and D in turn, as each note meets the line   X: stop' },
-    punchbag: { title: 'Punch bag', offer: 'the punch bag', cost: 10, field: 'h', unit: ' hits', what: 'hits', lanes: [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['D', 'KeyD', 'ArrowRight']], n: 24, lead: 1.3, gap: (i) => (i % 4 === 3 ? 0.95 : 0.56), use: 4.5, miss: 8, keys: 'A: left   W: straight   D: right, as each note meets the line   X: stop' },
+    dance: { title: 'On the dance floor', lanes: L4, n: 28, lead: 1.5, keys: 'A, W, S, D (or the arrows) as each note meets the line   {KeyX}: stop', pad: '{b14} {b12} {b13} {b15} (or {b2} {b3} {b0} {b1}) as each note meets the line   {b9}: stop' },
+    weights: { title: 'Bench press', offer: 'the bench press', cost: 10, field: 'b', unit: ' reps', what: 'reps', lanes: [['Space', 'Space']], n: 12, lead: 1.4, gap: (i) => 1.5 - i * 0.04, use: 9, miss: 14, keys: 'Space (or click) as each note meets the line: one rep   {KeyX}: stop', pad: '{b0} as each note meets the line: one rep   {b1h}: stop' },
+    treadmill: { title: 'Treadmill', offer: 'the treadmill', cost: 10, field: 'r', unit: ' steps', what: 'steps', lanes: [L4[0], L4[3]], n: 40, lead: 1.2, gap: (i) => 0.52 - i * 0.004, use: 3.2, miss: 7, keys: 'A and D in turn, as each note meets the line   {KeyX}: stop', pad: '{b14} and {b15} (or {b2} and {b1}) in turn, as each note meets the line   {b9}: stop' },
+    punchbag: { title: 'Punch bag', offer: 'the punch bag', cost: 10, field: 'h', unit: ' hits', what: 'hits', lanes: [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['D', 'KeyD', 'ArrowRight']], n: 24, lead: 1.3, gap: (i) => (i % 4 === 3 ? 0.95 : 0.56), use: 4.5, miss: 8, keys: 'A: left   W: straight   D: right, as each note meets the line   {KeyX}: stop', pad: '{b14} (or {b2}): left   {b12} (or {b3}): straight   {b15} (or {b1}): right, as each note meets the line   {b9}: stop' },
 };
 const WIN_GOOD = 0.17, WIN_PERFECT = 0.085, WIN_LATE = 0.22;
 export class Rhythm {
@@ -313,7 +316,7 @@ export class Rhythm {
         window.addEventListener('keydown', this.onKey);
         // the lanes at the foot of the screen
         const el = V.el.lanes;
-        if (el) { el.classList.remove('hidden'); el.innerHTML = c.lanes.map((l, i) => `<div class="vlane" data-k="${i}"><b>${l[0]}</b></div>`).join(''); this.cols = Array.from(el.children); }
+        if (el) { el.classList.remove('hidden'); el.innerHTML = c.lanes.map((l, i) => `<div class="vlane" data-k="${i}"><b>${keyLine(g, l[0], PAD_LANE[l[0]] ? `{b${PAD_LANE[l[0]][0]}}` : '')}</b></div>`).join(''); this.cols = Array.from(el.children); }
         if (!this.dance) V.meter(1);
         // where the player is, and what the body does
         this.px = it.x; this.pz = it.z; this.py = it.y; this.yaw = it.rot;
@@ -355,6 +358,15 @@ export class Rhythm {
         for (let q = 0; q < this.qn; q++) this.press(this.qk[q], now - Math.min(0.12, (tn - this.qt[q]) * ts));
         this.qn = 0;
         if (c.lanes[0][1] === 'Space' && inp.click) this.press(0, now);
+        // the controller: the d-pad (or the face buttons, placed as the lanes are) and A for Space, as they go down
+        const I = g.input;
+        if (I.lastDevice === 'gamepad' && I.padRaw.connected) {
+            let bits = 0;
+            for (let k = 0; k < c.lanes.length; k++) { const bs = PAD_LANE[c.lanes[k][0]]; if (bs) for (const b of bs) if (I.padRaw.buttons[b] > 0.5) bits |= 1 << k; }
+            const fresh = bits & ~(this.padWas || 0);
+            for (let k = 0; k < c.lanes.length; k++) if (fresh & (1 << k)) this.press(k, now);
+            this.padWas = bits;
+        } else this.padWas = 0;
         // notes that went by
         for (let i = this.done; i < this.next; i++) {
             if (this.ns[i] === 1 && now - this.nt[i] > WIN_LATE) this.judge(i, 0);
@@ -439,7 +451,7 @@ export class Rhythm {
     }
     hud() {
         const c = this.cfg;
-        this.V.hud(c.title, this.dance ? `Tips <b>$${this.score}</b> &middot; ${this.hits} in time, ${this.misses} missed &middot; ${this.last}` : `<b>${this.hits}</b> of ${c.n} ${c.what} &middot; ${this.misses} missed &middot; breath ${Math.max(0, Math.round(this.st / this.maxSt * 100))} % &middot; ${this.last}`, c.keys);
+        this.V.hud(c.title, this.dance ? `Tips <b>$${this.score}</b> &middot; ${this.hits} in time, ${this.misses} missed &middot; ${this.last}` : `<b>${this.hits}</b> of ${c.n} ${c.what} &middot; ${this.misses} missed &middot; breath ${Math.max(0, Math.round(this.st / this.maxSt * 100))} % &middot; ${this.last}`, c.keys, c.pad || '');
     }
     exit() {
         window.removeEventListener('keydown', this.onKey);
@@ -646,7 +658,7 @@ export class Bowling {
     }
     hud() {
         const f = Math.min(10, this.frame + 1);
-        this.V.hud('Bowling', `Frame <b>${f}</b> of 10, ball ${this.ball + 1} &middot; <b>${this.total()}</b> points &middot; ${this.sheet() || 'no balls yet'} &middot; ${this.last}`, this.state === 'roll' ? 'A, D: spin the ball left or right while it rolls   X: stop' : 'A, D: move   Mouse: the line   Hold the mouse button or Space, let go: bowl   X: stop');
+        this.V.hud('Bowling', `Frame <b>${f}</b> of 10, ball ${this.ball + 1} &middot; <b>${this.total()}</b> points &middot; ${this.sheet() || 'no balls yet'} &middot; ${this.last}`, this.state === 'roll' ? '{KeyA}, {KeyD}: spin the ball left or right while it rolls   {KeyX}: stop' : '{KeyA}, {KeyD}: move   Mouse: the line   Hold the mouse button or {Space}, let go: bowl   {KeyX}: stop', this.state === 'roll' ? '{ls}: spin the ball left or right while it rolls   {b1h}: stop' : '{ls}: move   {rs}: the line   Hold {b0}, let go: bowl   {b1h}: stop');
     }
     exit() { if (this.it.pins) { this.it.pins.hidden = false; this.V.I.propsDirty = true; } this.V.meter(null); }
 }
