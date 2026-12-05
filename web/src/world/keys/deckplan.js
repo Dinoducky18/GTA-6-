@@ -19,9 +19,9 @@ export class DeckPlan {
     // Is (x, z) at height y on the roadway of a piece of road other than e? (no barrier across a ramp's mouth or a side
     // street, no wall, pier or post in a lane)
     adjoins(e, x, z, y) {
-        const plan = this.plan, M = plan.miami, G = M.G, ci = Math.floor(x / G), cj = Math.floor(z / G);
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-            const list = M.grid.get(M.gkey(ci + di, cj + dj));
+        const plan = this.plan, M = plan.miami, G = M.G, i0 = Math.floor((x - 22) / G), i1 = Math.floor((x + 22) / G), j0 = Math.floor((z - 22) / G), j1 = Math.floor((z + 22) / G);      // (a road is in the grid at every 32 m of its line at most, and its strip lies within 12 m of the line: the cells within 22 m hold it)
+        for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) {
+            const list = M.grid.get(M.gkey(ci, cj));
             if (!list) continue;
             for (let q = 0; q < list.length; q++) {
                 const o = plan.edges[list[q]];
@@ -38,9 +38,9 @@ export class DeckPlan {
     }
     // Does a road pass at (x, z) lower than y - 2.5? (no pier there)
     roadBelow(e, x, z, y) {
-        const plan = this.plan, M = plan.miami, G = M.G, ci = Math.floor(x / G), cj = Math.floor(z / G);
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-            const list = M.grid.get(M.gkey(ci + di, cj + dj));
+        const plan = this.plan, M = plan.miami, G = M.G, i0 = Math.floor((x - 22) / G), i1 = Math.floor((x + 22) / G), j0 = Math.floor((z - 22) / G), j1 = Math.floor((z + 22) / G);      // (a road is in the grid at every 32 m of its line at most, and its strip lies within 12 m of the line: the cells within 22 m hold it)
+        for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) {
+            const list = M.grid.get(M.gkey(ci, cj));
             if (!list) continue;
             for (let q = 0; q < list.length; q++) {
                 const o = plan.edges[list[q]];

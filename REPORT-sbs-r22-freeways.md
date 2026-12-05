@@ -44,8 +44,8 @@ Branch: `sbs-r22-freeways`. No pull request was opened.
 | # | Constraint | Limit | Measured |
 |---|-----------|-------|----------|
 | 4.1 | Map file size per city | up to +20 % | +0.9 % to +2.5 % (section 8.1) |
-| 4.2 | World build time and memory per city | no worse by more than 15 % | section 8.2 |
-| 4.3 | Shader texture limit | 16 in the pixel stage | no shader or material was added; `gl_limits.mjs` in section 9.0 |
+| 4.2 | World build time and memory per city | no worse by more than 15 % | Memory met in all four. Build time met in Atlanta and Las Vegas; **about +19 % in New York and Los Angeles** on readings that scatter by 10 % (section 8.2). (Needs Discussion) |
+| 4.3 | Shader texture limit | 16 in the pixel stage | 6 at most; no shader or material was added (9.1.14) |
 | 4.4 | Per-frame allocations | none added | none added: the height lookups, the deck lookup and the per-frame deck update make no objects |
 | 4.5 | Miami | unchanged | map file identical; every change in shared code is switched on only in a city of the registry |
 
@@ -149,11 +149,62 @@ In every city each freeway piece can be reached from a street and leads back to 
 
 ### 8.2 Build time and memory
 
-TBD-TIME-TABLE
+Measured with `city_boot.mjs` on the test build in the browser of this machine, main and this branch one after the other with nothing else running. The readings scatter by about 10 % from one run to the next (Atlanta's reading on main is slower than the branch's).
+
+| # | City | World build on main | World build now (each reading) | Change (averages) | Limit +15 % | Script memory main / now | Graphics memory main / now |
+|---|------|---------------------|--------------------------------|-------------------|-------------|--------------------------|----------------------------|
+| 8.2.1 | New York | 2.87 s, 2.98 s | 3.39 s, 3.39 s, 3.64 s | +19 % | **not met** (Needs Discussion) | 441 / 441 MB | 187 / 197 MB (+5 %) |
+| 8.2.2 | Atlanta | 6.61 s | 6.08 s, 6.36 s | -6 % | met | 468 / 497 MB (+6 %; one reading 527) | 212 / 230 MB (+8 %) |
+| 8.2.3 | Los Angeles | 5.03 s | 6.13 s, 6.03 s, 5.80 s | +19 % | **not met** (Needs Discussion) | 561 / 561 MB | 208 / 226 MB (+9 %) |
+| 8.2.4 | Las Vegas | 3.42 s | 3.66 s, 3.54 s | +5 % | met | 441 / 441 MB | 234 / 241 MB (+3 %) |
+
+| # | Where the extra time goes | Notes |
+|---|---------------------------|-------|
+| 8.2.5 | Heights of the roads on hilly ground (clearance, slope, ramps level with their carriageway) | About 0.1 s in New York, 0.25 s in Los Angeles. |
+| 8.2.6 | Digging the cuttings and tunnels after the streets | About 0.1 to 0.25 s. |
+| 8.2.7 | Colliders of barriers, walls and piers, made once at the start | Was 0.6 s in Los Angeles; brought down to under 0.3 s on the last day by searching fewer map cells (same colliders, counted). |
+| 8.2.8 | Not yet done | The first two could be made faster (one pass over the crossings instead of three; only the cells of a road's own strip). Not attempted for lack of time. |
+| 8.2.9 | Miami | Not measured again in the browser; none of the new code runs outside a city of the registry. The node check `miami.mjs --node 1` passes. |
 
 ## 9.0 Test results
 
-TBD-TEST-TABLE
+All browser tests ran on the test build (`node web/build.mjs --lite`), one browser at a time.
+
+### 9.1 Tests that existed before this round
+
+| # | Test | Result | Notes |
+|---|------|--------|-------|
+| 9.1.1 | `cities.test.mjs` (node, 4 cities) | Passed | |
+| 9.1.2 | `kit_turn.test.mjs` (node) | Passed | 6,156 pieces, 0 wrong. |
+| 9.1.3 | `miami.mjs --node 1` and `miami.mjs` (browser) | Passed | |
+| 9.1.4 | `city_boot.mjs` x 4 cities | Passed | Run again on the last build. |
+| 9.1.5 | `city_tour.mjs` x 4 cities | Passed | Car at most 0.5 to 0.8 m off the ground; no ground ray hit nothing. |
+| 9.1.6 | `city_places.mjs` x 4 cities | Passed | |
+| 9.1.7 | `city_travel.mjs` x 4 cities | Passed | |
+| 9.1.8 | `map.mjs` | Passed | |
+| 9.1.9 | `firstdrive.mjs` | Passed | |
+| 9.1.10 | `ai_traffic.mjs` | Passed | |
+| 9.1.11 | `ai_chase.mjs` | Passed | |
+| 9.1.12 | `ground_holes.mjs` | Passed | 0 holes. |
+| 9.1.13 | `boot.mjs` | Passed on the test build | Full, Light and Mini could not be built here (no asset pack, 2.2.2). (Needs Discussion) |
+| 9.1.14 | `gl_limits.mjs` (default, and with `NH_CITY=atlanta`) | Texture limit met; the test itself ends "failed" | The most textures any one shader reads is 6 (limit 16). The test then fails with "the normal maps were not read", because the test build has no normal maps (no asset pack). Not compared on main; this round adds no shader, material or texture. Full and High could not be run. (Needs Discussion) |
+| 9.1.15 | `districts.mjs` | Could not run here | Stops with "Cannot find package 'three'" in `web/src/world/kit/pieces.js`; it stops the same way on main on this machine. Not a change of this round. (Needs Discussion) |
+
+### 9.2 New tests
+
+| # | Test | Result | Notes |
+|---|------|--------|-------|
+| 9.2.1 | `freeways.test.mjs` (node, 4 cities) | Passed | Every freeway lane of every city walked. The ground under a lane is not the road (more than 0.7 m off) at 0.13 % of points in Las Vegas, 0.28 % in Atlanta, 0.45 % in Los Angeles, 0.84 % in New York (the test allows 1 %). Lane points standing in a barrier, wall or pier: 4 to 30 a city on freeway lanes, 3 to 49 on street lanes, out of 87,000 to 620,000. |
+| 9.2.2 | `freeway_drive.mjs`, Las Vegas | Carried legs passed (8.1 km and 8.0 km, both directions, 0 samples off the road); street under the deck passed; self-driven leg passed when run on its own on the last build (3.5 km up a ramp, along and down a ramp: never put back, never thrown out) | In the full run before the last test fix the self-driven leg failed (car put back 17 times: it started the leg damaged by the fast carried legs). The test now mends the car at the start of each leg. The full run was not repeated after that. |
+| 9.2.3 | `freeway_drive.mjs`, New York (FDR Drive, 9.3 km each way) | **Failed** | The ground under the car is not the road at 6 of 289 samples one way and 4 of 289 the other (1.2 to 2.9 m off, all on decks, at three places: near 1300,1600; -1820,3600; -2200,3120; 1860,-1530). No sample over water. The self-driven leg (partly in tunnel) reached the end but was put back 15 times, before the test fix of 9.2.2. (Needs Discussion) |
+| 9.2.4 | `freeway_drive.mjs`, Atlanta and Los Angeles | Not run on the last build | In the rehearsal two builds earlier the carried legs passed: Atlanta's Downtown Connector 14.1 and 7.5 km, the Hollywood Freeway 14.5 and 11.6 km. The self-driven legs were never completed for these two cities. (Needs Discussion) |
+| 9.2.5 | `freeway_shots.mjs` x 4 cities | Ran | Pictures in `web/test/shots/r22/freeways/` (87 files): each city's deck from on top, the side and below, a cutting from the air and inside, a tunnel mouth and inside, an interchange, and pictures from the drives. |
+
+### 9.3 A fault found by the self-driven leg
+
+| # | Fault | Fix |
+|---|-------|-----|
+| 9.3.1 | The collision boxes of barriers and walls were turned the wrong way (mirrored) on every freeway that does not run east-west or north-south, so an invisible wall lay across the lanes about every 60 m. The carried drives could not notice it (the car is carried, not driven). | The city's deck builder passes the right angle. Found and fixed on the last day; `ai_traffic`, `ai_chase`, `city_tour`, `city_places` and `city_travel` ran after the fix. |
 
 ## 10.0 Open questions
 
@@ -170,5 +221,6 @@ TBD-TEST-TABLE
 | 10.9 | Miami's quarter (I-95, the causeways' ramps) needs its original map tiles to be converted again byte for byte (2.2.1). | (Needs Discussion) |
 | 10.10 | A freeway's end at the map's edge does not yet carry on into the belt as a highway (it turns round). Las Vegas keeps its three belt links of round 21. | (Needs Discussion) |
 | 10.11 | The Keys' bridge builder on main gives a parapet's collision box the picture's turning angle, which is mirrored for a bridge that runs at a slant. The city builder of this round uses the right angle; the Keys' own code path was left exactly as it is, so that Miami does not change. | (Needs Discussion) |
+| 10.12 | Build time in New York and Los Angeles is over the limit on the readings taken (8.2.1, 8.2.3), and the freeway drive fails in New York at three places on decks (9.2.3). Both need another working session. | (Needs Discussion) |
 
 Map data (c) OpenStreetMap contributors, Open Database Licence (ODbL). Ground heights: AWS Terrain Tiles.
