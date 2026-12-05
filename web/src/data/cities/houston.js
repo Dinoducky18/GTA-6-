@@ -4,7 +4,7 @@
 //
 // Two parts (the brief asked for about 60 square km; see the round's report, "Needs Discussion"):
 //   - the city itself at 1:1 from the map: the Medical Center and Hermann Park in the south to the Heights in the
-//     north, Montrose and Rice Military in the west to the East End in the east (about 8.9 km x 10.3 km, 92 square
+//     north, Montrose and Rice Military in the west to the East End in the east (about 8.7 km x 10.3 km, 89 square
 //     km: the Medical Center to the Heights is ten kilometres by itself, so no smaller box holds every
 //     neighbourhood the brief named)
 //   - three places too far out for 1:1, brought near in the belt as generated land with their real names
