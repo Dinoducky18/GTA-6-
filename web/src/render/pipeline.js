@@ -131,6 +131,7 @@ export class Pipeline {
         if (this.on.taa) this.on.fxaa = true;
         // (round 19) the new passes and the resolve's mode
         this.taa.hq = !!f.taaHQ;
+        this.motion.sway.enabled = !!f.swayMv;      // (round 22) motion vectors of leaves, grass and water: High and up (core/settings.js)
         this.on.ssr = f.ssr > 0; this.ssr.steps = Math.max(4, Math.min(32, f.ssr | 0 || 16)); this.ssr.wetOnly = !!f.ssrWet;
         this.on.volumetric = f.shafts > 0; this.shafts.steps = Math.max(4, Math.min(24, f.shafts | 0 || 12));
         this.on.probes = !!f.probes;
@@ -451,7 +452,8 @@ export class Pipeline {
             // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
             if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
             // (round 20) the motion vectors' three programs
-            this.motion.warm(r, camera, this.scene.depth, this.taa.prevVP);
+            this.motion.culler = this.culler;
+            this.motion.warm(r, camera, this.scene.depth, this.taa.prevVP, scene);
             // (round 19) the reflections and the shafts, also where this level has no target for them
             if (this.half) this.ssr.warm(this.scene, this.half, camera);
             if (f.shaft) this.shafts.warm(this.scene, camera, f, this.csm ? this.csm.sun : null);

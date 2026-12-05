@@ -93,6 +93,7 @@ function radialGrid(rings, segs, r0, r1) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
+    g.userData.rings = { rings, segs, r0, r1 };       // (round 22: the motion pass draws only the nearest rings, render/motionsway.js)
     return g;
 }
 
@@ -138,6 +139,9 @@ export class Water {
             depthWrite: true,
             extensions: {},
         });
+        // (round 22) the motion pass moves the surface with the same waves, now and a frame ago: render/motionsway.js takes
+        // the vertex shader below up to 'vWP = p;' as the surface's position by uTimeW (the lake's and a flood's copies too)
+        this.mat.userData.motionSway = { kind: 'water' };
         // (round 19) the sea's colour blends as before; its alpha in the scene target becomes 0, which the screen-space
         // reflections (render/ssr.js) read as "the sea": they work its Fresnel out from the depth and reflect the
         // buildings, boats and the shore in it

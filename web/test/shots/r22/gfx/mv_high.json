@@ -1,0 +1,348 @@
+{
+ "html": "lite-a.html",
+ "quality": "high",
+ "width": 960,
+ "height": 540,
+ "frames": 40,
+ "views": {
+  "trees": {
+   "cam": {
+    "x": -117.55148071496447,
+    "y": 7.558085281701486,
+    "z": 381.6424976057549,
+    "yaw": -0.48761101961531117,
+    "pitch": 0.22,
+    "n": 30
+   },
+   "still": {
+    "share": 0,
+    "draws": 0,
+    "rigid": 2
+   },
+   "on": {
+    "draws": 4,
+    "reach": 150,
+    "share": 0.40954475308641974,
+    "meanPx": 0.27,
+    "maxPx": 1.16,
+    "back": {
+     "n": 4882,
+     "median": 0.011,
+     "p80": 0.025
+    }
+   },
+   "off": {
+    "draws": 0,
+    "reach": 53.6,
+    "share": 0,
+    "meanPx": 0,
+    "maxPx": 0
+   },
+   "picture": {
+    "psnrMoving": {
+     "on": 32.65,
+     "off": 30.93
+    },
+    "psnrAll": {
+     "on": 29.45,
+     "off": 28.69
+    },
+    "sharp": {
+     "ref": 5.84,
+     "on": 2.31,
+     "off": 2.62
+    }
+   },
+   "cost": {
+    "gale": {
+     "wind": 20,
+     "frameOn": 501.6,
+     "frameOff": 509.1,
+     "passOn": 8.2,
+     "passOff": 2.1,
+     "draws": 4,
+     "reach": 53.6,
+     "triangles": 15836,
+     "frameTriangles": 556091,
+     "frameCalls": 176,
+     "drawn": "480x270"
+    },
+    "breeze": {
+     "wind": 4,
+     "frameOn": 476.3,
+     "frameOff": 506.3,
+     "passOn": 5.3,
+     "passOff": 2.2,
+     "draws": 4,
+     "reach": 18.1,
+     "triangles": 14716,
+     "frameTriangles": 554971,
+     "frameCalls": 176,
+     "drawn": "480x270"
+    },
+    "galeQ": {
+     "wind": 20,
+     "frameOn": 687.4,
+     "frameOff": 674.5,
+     "passOn": 13.4,
+     "passOff": 2.7,
+     "draws": 4,
+     "reach": 82.6,
+     "triangles": 16508,
+     "frameTriangles": 556763,
+     "frameCalls": 176,
+     "drawn": "739x416"
+    },
+    "breezeQ": {
+     "wind": 4,
+     "frameOn": 670.8,
+     "frameOff": 641.4,
+     "passOn": 9.8,
+     "passOff": 2.9,
+     "draws": 4,
+     "reach": 27.9,
+     "triangles": 15164,
+     "frameTriangles": 555419,
+     "frameCalls": 176,
+     "drawn": "739x416"
+    }
+   }
+  },
+  "water": {
+   "cam": {
+    "x": -117.55148071496447,
+    "y": 1.5,
+    "z": 1056.642497605755,
+    "yaw": 0.5,
+    "pitch": -0.1
+   },
+   "still": {
+    "share": 0,
+    "draws": 0,
+    "rigid": 0
+   },
+   "on": {
+    "draws": 1,
+    "reach": 150,
+    "share": 0.5056712962962963,
+    "meanPx": 0.929,
+    "maxPx": 2.03,
+    "back": {
+     "n": 14398,
+     "median": 0.002,
+     "p80": 0.007
+    }
+   },
+   "off": {
+    "draws": 0,
+    "reach": 45.7,
+    "share": 0,
+    "meanPx": 0,
+    "maxPx": 0
+   },
+   "picture": {
+    "psnrMoving": {
+     "on": 29.42,
+     "off": 28.47
+    },
+    "psnrAll": {
+     "on": 29.07,
+     "off": 28.57
+    },
+    "sharp": {
+     "ref": 4.81,
+     "on": 3.28,
+     "off": 3.91
+    }
+   },
+   "cost": {
+    "gale": {
+     "wind": 20,
+     "frameOn": 328.1,
+     "frameOff": 324.1,
+     "passOn": 4.8,
+     "passOff": 2.3,
+     "draws": 1,
+     "reach": 45.7,
+     "triangles": 6384,
+     "frameTriangles": 238081,
+     "frameCalls": 61,
+     "drawn": "480x270"
+    },
+    "breeze": {
+     "wind": 4,
+     "frameOn": 268.6,
+     "frameOff": 268.9,
+     "passOn": 4.4,
+     "passOff": 2.5,
+     "draws": 1,
+     "reach": 18.1,
+     "triangles": 5264,
+     "frameTriangles": 236961,
+     "frameCalls": 61,
+     "drawn": "480x270"
+    },
+    "galeQ": {
+     "wind": 20,
+     "frameOn": 538.8,
+     "frameOff": 551.8,
+     "passOn": 6.8,
+     "passOff": 2.9,
+     "draws": 1,
+     "reach": 70.4,
+     "triangles": 7056,
+     "frameTriangles": 238753,
+     "frameCalls": 61,
+     "drawn": "739x416"
+    },
+    "breezeQ": {
+     "wind": 4,
+     "frameOn": 438.6,
+     "frameOff": 423.8,
+     "passOn": 6.4,
+     "passOff": 2.9,
+     "draws": 1,
+     "reach": 27.9,
+     "triangles": 5712,
+     "frameTriangles": 237409,
+     "frameCalls": 61,
+     "drawn": "739x416"
+    }
+   }
+  },
+  "sawgrass": {
+   "cam": {
+    "x": 3200,
+    "y": 1.5,
+    "z": -4700,
+    "yaw": 0.8,
+    "pitch": -0.22,
+    "n": 24
+   },
+   "still": {
+    "share": 0,
+    "draws": 0,
+    "rigid": 0
+   },
+   "on": {
+    "draws": 3,
+    "reach": 150,
+    "share": 0.6578086419753086,
+    "meanPx": 0.224,
+    "maxPx": 2.65,
+    "back": {
+     "n": 5021,
+     "median": 0.002,
+     "p80": 0.008
+    }
+   },
+   "off": {
+    "draws": 0,
+    "reach": 53.6,
+    "share": 0,
+    "meanPx": 0,
+    "maxPx": 0
+   },
+   "picture": {
+    "psnrMoving": {
+     "on": 27.33,
+     "off": 25
+    },
+    "psnrAll": {
+     "on": 26.35,
+     "off": 24.83
+    },
+    "sharp": {
+     "ref": 12.99,
+     "on": 6.68,
+     "off": 7.75
+    }
+   },
+   "cost": {
+    "gale": {
+     "wind": 20,
+     "frameOn": 279.8,
+     "frameOff": 281.3,
+     "passOn": 13.8,
+     "passOff": 2.4,
+     "draws": 3,
+     "reach": 53.6,
+     "triangles": 77335,
+     "frameTriangles": 560915,
+     "frameCalls": 116,
+     "drawn": "480x270"
+    },
+    "breeze": {
+     "wind": 4,
+     "frameOn": 282.6,
+     "frameOff": 284.3,
+     "passOn": 12.3,
+     "passOff": 2.5,
+     "draws": 3,
+     "reach": 18.1,
+     "triangles": 76215,
+     "frameTriangles": 559795,
+     "frameCalls": 116,
+     "drawn": "480x270"
+    },
+    "galeQ": {
+     "wind": 20,
+     "frameOn": 381.6,
+     "frameOff": 369.5,
+     "passOn": 20.6,
+     "passOff": 2.7,
+     "draws": 4,
+     "reach": 82.6,
+     "triangles": 83812,
+     "frameTriangles": 567392,
+     "frameCalls": 117,
+     "drawn": "739x416"
+    },
+    "breezeQ": {
+     "wind": 4,
+     "frameOn": 388.3,
+     "frameOff": 370.4,
+     "passOn": 17.2,
+     "passOff": 2.9,
+     "draws": 3,
+     "reach": 27.9,
+     "triangles": 76663,
+     "frameTriangles": 560243,
+     "frameCalls": 116,
+     "drawn": "739x416"
+    }
+   }
+  }
+ },
+ "found": {
+  "enabled": true,
+  "kinds": {
+   "leaf": 8,
+   "card": 4,
+   "water": 3,
+   "grass": 2
+  },
+  "programs": 160,
+  "names": [
+   "motion vectors (people)",
+   "motion vectors (leaf)",
+   "motion vectors (card)",
+   "motion vectors (water)",
+   "motion vectors (water)",
+   "motion vectors (grass)",
+   "motion vectors (grass)"
+  ],
+  "lawn": false
+ },
+ "programs": [
+  160,
+  160
+ ],
+ "medium": {
+  "enabled": false,
+  "draws": 0,
+  "taa": true,
+  "motionTarget": true,
+  "items": 17
+ }
+}

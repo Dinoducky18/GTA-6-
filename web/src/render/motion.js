@@ -18,8 +18,10 @@
 //               eleven capsules between their joints (torso, neck and head, upper and lower arms and legs), now
 //               and in the last frame, so walking limbs and ragdolls carry their own motion; a little thinner
 //               than the limbs so the background round them keeps its own
-// Not here (they keep the depth reprojection and the resolve's colour checks): what moves inside a shader (the
-// wind in leaves and grass, the water's waves), and the block figures of the builds without the people pack.
+//   swaying     (round 22) what moves inside its own vertex shader: the wind in leaves, far tree cards and grass,
+//               the waves of the sea, the lake and a flood's sheet (render/motionsway.js), from High up
+// Not here (they keep the depth reprojection and the resolve's colour checks): the block figures of the builds
+// without the people pack.
 //
 // The hook for other code (the models and the look sessions): FRAME.motion
 //   track(object)        an Object3D (its meshes) always considered, also when the culler does not list it
@@ -29,12 +31,13 @@
 // Every mesh's last matrix is kept in its userData (_mvPrev, _mvFrame); nothing else needs to tell this pass
 // anything: a matrix that changed is a moving thing.
 //
-// Three programs (meshes, instanced meshes, capsules), compiled behind the loading screen (warm()). Nothing is
+// Three programs (meshes, instanced meshes, capsules) and the swaying kinds' (one each), compiled behind the loading screen (warm()). Nothing is
 // allocated per frame: the lists, matrices and buffers are reused; a mesh's 16-number record is made once.
 
 import * as THREE from 'three';
 import { FRAME } from './frame.js';
 import { Target } from './fsq.js';
+import { Sway } from './motionsway.js';
 
 const MAX_CAPS = 3200;          // capsules (eleven a person)
 const MAX_MESHES = 160;         // moving meshes drawn a frame at most (the first found: the culler's lists are by distance only roughly)
@@ -139,7 +142,7 @@ export class Motion {
         this.list = []; this.sets = []; this._stack = [];
         this.fr = new THREE.Frustum(); this._sph = new THREE.Sphere(); this._cam = new THREE.Vector3();
         this._pm = new THREE.Matrix4(); this._v1 = new THREE.Vector3(); this._v2 = new THREE.Vector3(); this.halfW = 480;
-        this.stats = { meshes: 0, sets: 0, people: 0, capsules: 0, ms: 0 };
+        this.stats = { meshes: 0, sets: 0, people: 0, capsules: 0, ms: 0, sway: 0 };
         this.blank = new THREE.DataTexture(new Float32Array(16), 4, 1, THREE.RGBAFormat, THREE.FloatType); this.blank.needsUpdate = true;
         this.uniforms.tPrevInst.value = this.blank;
         // the draws are made from inside a render() of a private scene (three.js keeps its render state only there):
@@ -152,11 +155,13 @@ export class Motion {
         this._disp.onBeforeRender = (r, sc, cam) => { if (this._job) this._job(r, cam); };
         this._scene.add(this._disp);
         this._job = null;
+        this.sway = new Sway(this);         // (round 22) leaves, grass and water: render/motionsway.js
         const self = this;
         FRAME.motion = {
             track(o) { if (o) self.tracked.add(o); },
             untrack(o) { self.tracked.delete(o); self.noAcc.delete(o); },
             noAccumulate(o) { if (o) self.noAcc.add(o); },
+            sway(o) { return !!self.sway.add(o); },         // (round 22) a mesh made in play whose material sways (userData.motionSway)
             get stats() { return self.stats; },
         };
     }
@@ -225,6 +230,8 @@ export class Motion {
         if (this.culler) for (const o of this.culler.sets) { if (this._set(renderer, camera, o, f)) ns++; }
         // the people
         const np = this.humans ? this._people(renderer, camera, f) : 0;
+        // (round 22) what sways in the wind and the water's waves
+        this.stats.sway = this.sway.draw(renderer, camera, f);
         // what must not keep history
         if (this.noAcc.size) {
             U.uPad.value = 0.5;
@@ -342,8 +349,9 @@ export class Motion {
         return np;
     }
 
-    // Behind the loading screen: the three programs (a mesh, an instanced mesh, the capsules) drawn once.
-    warm(renderer, camera, depth, prevVP) {
+    // Behind the loading screen: the three programs (a mesh, an instanced mesh, the capsules) drawn once, and every
+    // swaying mesh of the scene with its own.
+    warm(renderer, camera, depth, prevVP, scene = null) {
         // (a level without the upscaler has no target: a small one for the compile, so that switching it on in play compiles nothing)
         const tmp = this.target ? null : new Target('motion vectors (warm)', 4, 4, { depthBuffer: true });
         const T = this.target || tmp;
@@ -361,6 +369,7 @@ export class Motion {
             this.capGeo.instanceCount = 1;
             r.renderBufferDirect(cam, this._scene, this.capGeo, this.capMat, this.caps, null);
             this.capGeo.instanceCount = 0;
+            this.sway.warm(r, cam, scene);
         };
         renderer.render(this._scene, camera);
         this._job = null;

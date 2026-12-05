@@ -103,6 +103,8 @@ export const PASSES = {
     hd: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 3600000, cullPx: 1, fxaa: true, ssao: 16, bloom: 6, exposure: true, cascades: 3, shadowFar: 380, shadowSize: [4096, 4096, 4096], shadowEvery: [1, 1, 2], reflections: 'planar', reflScale: 0.5, reflEvery: 1, envSize: 512, motionFx: true, drops: true, refraction: true, lampLights: 6, moonShadows: true,
         aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.4, sunContact: 10, xLights: 12, heat: true },
 };
+// (round 22) motion vectors for what sways in the wind and for the water's waves (render/motionsway.js): High and up
+for (const k of ['high', 'ultra', 'hd']) PASSES[k].swayMv = true;
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 // (round 19) the desktop HD edition (window.__NH_EDITION 'hd', branch sbs-hd-assets) builds on the Full edition's code and
