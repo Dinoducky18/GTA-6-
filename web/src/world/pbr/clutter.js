@@ -239,6 +239,7 @@ export class Grass {
                 .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.15 - 0.6 * vMapUv.y;\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.35, 1.12, 0.62), vDry * 0.6);');
         };
         mat.customProgramCacheKey = () => 'nh-grass';
+        mat.userData.motionSway = { kind: 'grass' };        // (round 22) render/motionsway.js: the sway above as a function of uTime
         this.mesh = makeInstanced(geo, mat, this.cap, true);
         this.mesh.frustumCulled = false;
         this.mesh.receiveShadow = true;

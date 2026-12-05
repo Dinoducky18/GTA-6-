@@ -297,6 +297,9 @@ export class City {
             m.userData.uTime = { value: 0 };
             // the wind (world/weather/weather.js sets it): x, z the way it blows, y its strength (0 calm, 1 a gale)
             m.userData.uWindL = { value: new THREE.Vector3(1, 0.2, 0) };
+            // (round 22) the motion pass draws these with the same sway, now and a frame ago (render/motionsway.js reads the block
+            // put after begin_vertex below: it must stay a function of uTime and uWindL)
+            m.userData.motionSway = { kind: 'leaf' };
             m.onBeforeCompile = (sh) => {
                 sh.uniforms.uTime = m.userData.uTime;
                 sh.uniforms.uWindL = m.userData.uWindL;

@@ -96,6 +96,7 @@ export class SwampFlora {
                         }`);
             };
             m.customProgramCacheKey = () => 'nh-sawgrass' + (far ? '-far' : '');
+            m.userData.motionSway = { kind: 'grass', from: far ? () => this.uR.value.x * 0.7 : 0, speed: far ? 1.3 : 0.52 };      // (round 22) render/motionsway.js: the sway above as a function of uTime; the far tufts begin where the near ones end
             return m;
         };
         const mk = (geo, mat, cap) => {
