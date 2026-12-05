@@ -38,7 +38,9 @@ const server = http.createServer((req, res) => {
     let f = u === '/' ? html : path.join(assets, u.replace(/^\/(hd\/)?assets\//, '').replace(/^\//, ''));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) {
         const g = path.join(path.dirname(assets), u.replace(/^\//, ''));
-        if (fs.existsSync(g) && fs.statSync(g).isFile()) f = g; else { res.writeHead(404); res.end(); return; }
+        // (round 22: and the files beside the page itself, the neural voices' folder)
+        const h = path.join(path.dirname(html), u.replace(/^\//, ''));
+        if (fs.existsSync(g) && fs.statSync(g).isFile()) f = g; else if (fs.existsSync(h) && fs.statSync(h).isFile()) f = h; else { res.writeHead(404); res.end(); return; }
     }
     res.writeHead(200, { 'content-type': path.extname(f) === '.html' ? 'text/html' : 'application/octet-stream', 'access-control-allow-origin': '*' });
     fs.createReadStream(f).pipe(res);

@@ -40,6 +40,8 @@ export function nvEligible(settings) {
     if (ed !== 'full' && ed !== 'hd' && ed !== 'lite') return `not in the ${ed || 'this'} edition`;
     const p = typeof location !== 'undefined' ? location.protocol : '';
     if (p !== 'http:' && p !== 'https:' && p !== 'app:') return 'this page was opened from a file: the voice files beside it cannot be read (the desktop app can)';
+    // (a page built without the voice files does not go looking for them over http: a file that is not there is an error in the browser's console)
+    if (p !== 'app:' && window.__NH_VOICES === 0) return 'this page was built without the voice files';
     return '';
 }
 

@@ -200,7 +200,28 @@ Pictures: `web/test/shots/r22/people/street_<kind>.jpg`.
 
 ## 9.0 Test results
 
-TEST_RESULTS_PLACEHOLDER
+Run as `NH_HTML=<built file> node web/test/<test>.mjs`, one browser at a time, on software drawing.
+
+| # | Test | Build | Result | Numbers |
+| --- | --- | --- | --- | --- |
+| 9.1 | `faces.mjs` (new): words, twenty, street, blink, lips | Full | **passed** | 33 features; 16 descriptions, each its own; 363 points on the front of each head; nearest two of twenty 1.46 mm apart, mean 10.95 mm; New York loaded twice: identical; Miami's four identical to the fixture of `main`; six face directions move 410-1,530 points by up to 4.7-9.8 mm; 3-4 blinks in 10 s, spread 1.3-1.7 s, down 0.05 s, up 0.10 s; lips closed on m (0.02), open on a (0.78) |
+| 9.2 | The same test's `twenty` part on the build of `main` | Full of `main` | **fails there, as it should** | Booker Halloran / Otis Greer 0.26 mm apart; four city characters within 0.9 mm of the Miami face they took over |
+| 9.3 | `streetlife.mjs` (new): kinds, react, rules, far, auto | lite, Miami | **passed** | 7,531 sites of 37,468 pavements; every kind made; nobody on the carriageway or in a wall; at a shot everyone runs or ducks and the scene breaks up; deck workers reach the ground; far away 0.03 microseconds a frame; 14 scenes started by themselves on a walk |
+| 9.4 | `streetlife.mjs` kinds, react, rules | lite, New York and Las Vegas | **passed** | 4,142 and 870 sites; at 15:00 New York has 869 cab-hailing and 503 scaffolding sites, Las Vegas 57 wedding sites of 870 |
+| 9.5 | `streetlife.mjs shots` | Full, Miami | **passed** | pictures `street_<kind>.jpg` |
+| 9.6 | `people_close.mjs` (new) against `main` | Full | **passed** | 6.4-6.7 |
+| 9.7 | `people_perf.mjs` | Full | **passed** | 6.1-6.3 |
+| 9.8 | `neuralvoice.mjs` (new) | lite + voice files | **passed** | a new street line: first sound after 544 ms (present voice); made ahead 26 ms; after a reload 25 ms; 9 pieces made in 44 % of their length |
+| 9.9 | `voices.test.mjs` | node | **passed** | |
+| 9.10 | `dialogue.mjs` | lite | **passed** | 76 checks, 0 problems |
+| 9.11 | `anim.mjs` | Full | **passed** | exit, get in, steal, traffic, walk |
+| 9.12 | `boot.mjs` | lite, Full, Light, Mini | **passed** | title screen in 23.5 / 35.1 / 28.2 / 11.8 s |
+| 9.13 | `city_boot.mjs` | lite; New York, Atlanta, Los Angeles, Las Vegas | **passed** | all four start and play |
+| 9.14 | `cities.test.mjs` | node | **passed** | 4 cities |
+| 9.15 | `gl_limits.mjs` | Full; Miami, New York, Las Vegas | GL_LIMITS_RESULT | no people shader gained a texture; the most textures read by one shader: 11 of 16 |
+| 9.16 | `peopledev.mjs` | Full | used throughout for the close-up pictures | |
+
+Two things found by the tests and fixed: (a) a page served over http without the voice files asked for them and the browser logged a "not found" error, which failed `gl_limits.mjs`: a page built without the files no longer asks, and that test's little server now serves the files beside the page; (b) on one New York pavement a building stands on the pavement, so no scene could be placed there: the test's "make a scene here" now tries the next pavements, and joggers and dog walkers are not started on a blocked pavement.
 
 ## 10.0 Functions of `game/people.js` touched (for the session removing per-frame allocations)
 

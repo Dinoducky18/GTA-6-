@@ -536,16 +536,17 @@ export class StreetLife {
         if (!this.sites) { this.plan(); this.makeProps(); }
         const P = g.playerPos(); x = x ?? P.x; z = z ?? P.z;
         const r = RULE[kind];
-        let best = null, bd = 1e12;
+        // (the nearest pavements that are wide and long enough, nearest first: one may have something standing on it)
+        const cand = [];
         for (const e of peds.walkEdges) {
             const cls = ROAD_BY_ID[e.cls], L = peds.inset1(e) - peds.inset0(e);
             if (cls.walk < r.walk || L < r.len) continue;
             const A = plan.nodes[e.a], B = plan.nodes[e.b], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, d = (mx - x) ** 2 + (mz - z) ** 2;
-            if (d < bd) { bd = d; best = e; }
+            if (d < 250 * 250) cand.push([d, e]);
         }
-        if (!best) return null;
-        for (const side of [1, -1]) {
-            const s = this.siteAt(best, side, (peds.inset0(best) + peds.inset1(best)) / 2) || null;
+        cand.sort((p, q) => p[0] - q[0]);
+        for (let k = 0; k < Math.min(cand.length, 16); k++) for (const side of [1, -1]) {
+            const e = cand[k][1], s = this.siteAt(e, side, (peds.inset0(e) + peds.inset1(e)) / 2) || null;
             if (!s) continue;
             s.seed = this.rnd(); s.zone = s.zone === 'farm' ? 'res' : s.zone;
             const sc = this.start(s, kind);
@@ -708,6 +709,7 @@ StreetLife.prototype.build = {
         return true;
     },
     jog(sc, s) {
+        if (!this.free(s, 0, 0) || !this.free(s, -3, 0) || !this.free(s, 3, 0)) return false;
         const peds = this.game.peds, n = 1 + Math.floor(this.rnd() * 2.6), dir = this.rnd() < 0.5 ? 1 : -1, sp = 2.9 + this.rnd() * 0.5, humans = this.game.people && this.game.people.pool && this.game.people.pool.humans;
         for (let k = 0; k < n; k++) {
             const p = peds.spawnAt(s.e, s.side, Math.max(peds.inset0(s.e) + 0.2, Math.min(peds.inset1(s.e) - 0.2, s.t - dir * k * 1.5)), dir);
@@ -722,6 +724,7 @@ StreetLife.prototype.build = {
     dog(sc, s) {
         const g = this.game, peds = g.peds, A = g.animals;
         if (!A || !A.spawn || A.walked >= 14) return false;
+        if (!this.free(s, 0, 0)) return false;
         const dir = this.rnd() < 0.5 ? 1 : -1;
         const p = peds.spawnAt(s.e, s.side, s.t, dir);
         if (!p) return false;
