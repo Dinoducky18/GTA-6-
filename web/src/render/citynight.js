@@ -145,8 +145,8 @@ export class CityNight {
         try { this.build(); } catch (e) { console.warn('city night:', e && e.message); }
     }
 
-    // (High 2 screens' lights, Ultra 3: each is a wide light, and a pixel pays for every light that reaches it)
-    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; this.most = Math.max(2, Math.min(4, (fx.xLights | 0) >> 2)); }
+    // (one screen's light at High, two at Ultra: each is a wide light, and a pixel pays for every light that reaches it)
+    setQuality(fx) { this.level = (fx.xLights | 0) >= 8; this.most = (fx.xLights | 0) >= 12 ? 2 : 1; }
 
     glow(x, y, z, w, h, col, k, mode, rot = 0, until = -1) {
         if (this.n >= MAX_GLOW) return;
@@ -233,8 +233,8 @@ export class CityNight {
         for (let i = 0; i < E.length && n < cap; i++) {
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
             if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
-            const o = n * 13, I = 300.0 * night * e.k;      // (the lights fall off with the square of the distance: about 1.3 at 15 m, as a wall of screens gives)
-            C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = e.reach;
+            const o = n * 13, I = 1500.0 * night * e.k;      // (the lights fall off with the square of the distance: about 6 at 15 m; a car's paint and a person take it clearly, a matt road less)
+            C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = Math.min(e.reach, 36);
             C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;
             C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
             // (a screen counts as nearer than a small sign at the same distance: it is the light of the place)
