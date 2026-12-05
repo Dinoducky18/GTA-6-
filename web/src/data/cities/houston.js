@@ -78,7 +78,7 @@ export default {
             // (the side next to the map is houses and small blocks; the wharves and the refinery road lie further out, so no
             // yard of containers comes up against a street of the map where it crosses the edge)
             parts: [
-                { name: 'Ship Channel', kind: 'port', color: '#7c8a96', landmark: 'the turning basin, the cranes and the tank farms', at: [0.47, 0.75] },
+                { name: 'Ship Channel', kind: 'port', color: '#8c8a88', landmark: 'the turning basin, the cranes and the tank farms', at: [0.47, 0.75] },
                 { name: 'Magnolia Park', kind: 'blocks', color: '#b0a070', landmark: 'the little houses by the channel', at: [0.5, 0.12] },
                 { name: 'Denver Harbor', kind: 'blocks', color: '#a8986a', landmark: 'the rail yards and the porches', at: [0.18, 0.2] },
                 { name: 'Pecan Park', kind: 'suburb', color: '#a4b080', landmark: 'the ranch houses under the pecans', at: [0.82, 0.15] },
@@ -88,7 +88,7 @@ export default {
         s: {
             depth: 2400,
             parts: [
-                { name: 'Dome Park', kind: 'blocks', color: '#7fb0c8', landmark: 'the old dome and the big stadium', at: [0.21, 0.7] },
+                { name: 'Dome Park', kind: 'blocks', color: '#b8a088', landmark: 'the old dome and the big stadium', at: [0.21, 0.7] },
                 { name: 'South Union', kind: 'suburb', color: '#a89878', landmark: 'the brick ranch houses', at: [0.66, 0.45] },
                 { name: 'Braeswood', kind: 'suburb', color: '#9cc083', landmark: 'the houses on the bayou', at: [0.04, 0.3] },
             ],
@@ -96,7 +96,7 @@ export default {
         w: {
             depth: 2200,
             parts: [
-                { name: 'Uptown', kind: 'towers', color: '#5f86c4', landmark: 'the Galleria and its tower', at: [0.56, 0.72] },
+                { name: 'Uptown', kind: 'towers', color: '#a08ab8', landmark: 'the Galleria and its tower', at: [0.56, 0.72] },
                 { name: 'River Oaks', kind: 'villas', color: '#84b87c', landmark: 'the mansions on the boulevard', at: [0.48, 0.18] },
                 { name: 'Memorial Park', kind: 'woods', color: '#5f8a50', landmark: 'the pines and the running trail', at: [0.28, 0.5] },
                 { name: 'Bellaire', kind: 'suburb', color: '#a4c48c', landmark: 'the leafy town in the city', at: [0.85, 0.5] },
