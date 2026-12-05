@@ -215,6 +215,7 @@ export class Sights {
         let nb = 0;
         for (const e of br) {
             if (nb >= 3) break;
+            if (e.fw || e.span) continue;      // (round 23: a freeway's deck, or a street carried over one, is no place to stand: Houston's longest bridges are those)
             const A = plan.nodes[e.a], Bn = plan.nodes[e.b], x = (A.x + Bn.x) / 2, z = (A.z + Bn.z) / 2;
             if (!far(x, z, 500)) continue;
             const cls = ROAD_BY_ID[e.cls], dx = (Bn.x - A.x) / e.len, dz = (Bn.z - A.z) / e.len, off = Math.max(1.5, cls.width / 2 - 1.2);
