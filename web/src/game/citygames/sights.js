@@ -193,7 +193,8 @@ export class Sights {
         }
         // 1b. (round 23) the city's own sights that are not landmark hooks (the world's content `citySights`, laid by the
         // city's builders: a pier's end, a big wheel, a canopy): { key, x, z, name, text } each, where it stands
-        for (const q of C.citySights || []) add('landmark', q.key, q.x, q.z, q.name, q.text || '', { gap: 30 });
+        // (foot: reached on foot, on a pedestrian street or a pier, not from the kerb: the tests hold it to that)
+        for (const q of C.citySights || []) add('landmark', q.key, q.x, q.z, q.name, q.text || '', { gap: 30, foot: true });
         // 2. roofs: the tallest building of each district that has tall ones
         const M = plan.miami, B = M && M.data && M.data.bld;
         if (B) {
