@@ -105,7 +105,7 @@ Branch: `sbs-r22-freeways`. No pull request was opened.
 | 7.1.7 | `web/src/world/keys/bridges.js`, new `citydecks.js`, new `deckplan.js` | shared (bridge builder) | The Keys' bridge builder made general for a city. The Keys' own bridges are built by the old code path, unchanged. |
 | 7.1.8 | `web/src/world/world.js` | shared | `groundAt` passes the height to the deck lookup; no water in cuttings and tunnels. 9 lines. |
 | 7.1.9 | `web/src/world/water.js` | shared | The water's map of the ground ignores cuttings. 5 lines. |
-| 7.1.10 | `web/src/world/lots.js` | shared | One line: no street furniture on freeway pieces and tunnels. |
+| 7.1.10 | `web/src/world/lots.js` | shared | No street furniture on freeway pieces and tunnels: their strips count as taken, and lamp posts, trees, parked cars and small props that still fall on one are left out. In a city of the registry only. |
 | 7.1.11 | `web/src/ai/traffic.js`, `web/src/ai/peds.js` | shared (traffic) | Traffic spawns on every road and rejoins the road at its own height; leaves the map at a cut-off carriageway end; people are put on their own street's pavement under a deck. 14 lines. |
 | 7.1.12 | `web/src/game/nav.js`, `web/src/game/crew4/driver.js` | shared (navigation) | A route starts on the road at the player's height; the arrows on the road keep to the route's level. |
 | 7.1.13 | `web/src/game/game.js` | shared | A car is put on the street it was asked for, not on a deck over it; the tunnel under a river is dry for the player in it. 8 lines. |
@@ -118,7 +118,14 @@ Branch: `sbs-r22-freeways`. No pull request was opened.
 
 ### 7.2 What each city has now
 
-TBD-CITY-TABLE
+| # | City | Carriageway | Ramps | Carried on decks | In cuttings | In tunnels | Crossings on two levels (with a freeway) | Least room between two roads | Ramp ends at streets |
+|---|------|-------------|-------|------------------|-------------|------------|------------------------------------------|------------------------------|----------------------|
+| 7.2.1 | New York | 32.9 km | 14.9 km | 50.5 km (freeway 25.7 km) | 6.2 km | 22.6 km | 305 (220) | 5.0 m | 89 |
+| 7.2.2 | Atlanta | 66.8 km | 70.1 km | 87.8 km (freeway 68.8 km) | 36.9 km | 1.8 km | 434 (413) | 5.0 m | 140 |
+| 7.2.3 | Los Angeles | 71.3 km | 66.7 km | 111.0 km (freeway 88.0 km) | 33.0 km | 3.1 km | 457 (419) | 2.3 m (two tight crossings, 10.3) | 171 |
+| 7.2.4 | Las Vegas | 16.1 km | 16.7 km | 27.0 km (freeway 15.0 km) | 13.0 km | 4.9 km | 130 (84) | 5.0 m | 54 |
+
+In every city each freeway piece can be reached from a street and leads back to one (checked by `freeways.test.mjs`). Lengths count each direction of travel on its own.
 
 ### 7.3 New York's tunnels
 
@@ -132,7 +139,13 @@ TBD-CITY-TABLE
 
 ### 8.1 Map files
 
-TBD-SIZE-TABLE
+| # | City | Round 21 (bytes) | Now (bytes) | Growth | Limit |
+|---|------|------------------|-------------|--------|-------|
+| 8.1.1 | New York | 735,775 | 747,575 | +1.6 % | +20 % |
+| 8.1.2 | Atlanta | 853,808 | 868,863 | +1.8 % | +20 % |
+| 8.1.3 | Los Angeles | 1,604,374 | 1,619,210 | +0.9 % | +20 % |
+| 8.1.4 | Las Vegas | 157,524 | 161,406 | +2.5 % | +20 % |
+| 8.1.5 | Miami | unchanged | unchanged | 0 | untouched |
 
 ### 8.2 Build time and memory
 
@@ -156,5 +169,6 @@ TBD-TEST-TABLE
 | 10.8 | Streets carried on a deck (over a cutting, a viaduct) get no lamp posts, trees or parked cars from the street furniture rules, and people do not start their walks there. | (Needs Discussion) |
 | 10.9 | Miami's quarter (I-95, the causeways' ramps) needs its original map tiles to be converted again byte for byte (2.2.1). | (Needs Discussion) |
 | 10.10 | A freeway's end at the map's edge does not yet carry on into the belt as a highway (it turns round). Las Vegas keeps its three belt links of round 21. | (Needs Discussion) |
+| 10.11 | The Keys' bridge builder on main gives a parapet's collision box the picture's turning angle, which is mirrored for a bridge that runs at a slant. The city builder of this round uses the right angle; the Keys' own code path was left exactly as it is, so that Miami does not change. | (Needs Discussion) |
 
 Map data (c) OpenStreetMap contributors, Open Database Licence (ODbL). Ground heights: AWS Terrain Tiles.
