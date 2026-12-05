@@ -84,7 +84,12 @@ export class Activities {
         beam.scale.set(r * 0.55, 1, r * 0.55);
         beam.position.set(x, y, z);
         this.group.add(ring); this.group.add(beam);
-        const m = { type, x, y, z, r, ring, beam, ...data };
+        // (round 23) the place's numbers are first made `null` and then set: so they are kept as number objects made once, not as
+        // fractions held in place. The markers come in many shapes (whatever `data` adds), and update() reads x, z, y and r of
+        // every one of them every frame: a fraction held in place, read from an object of an unforeseen shape, is a new number
+        // object each time (hundreds a frame); a number object already made is not. They hardly ever change.
+        const m = { type, x: null, y: null, z: null, r: null, ring, beam, ...data };
+        m.x = 'x' in data ? data.x : x; m.y = 'y' in data ? data.y : y; m.z = 'z' in data ? data.z : z; m.r = 'r' in data ? data.r : r;
         this.markers.push(m);
         return m;
     }

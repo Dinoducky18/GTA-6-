@@ -31,6 +31,7 @@ import { installFourBoard } from './board.js';
 import { CrewSkills } from './skills.js';          // CREW AI (round 12): skills and loyalty
 import { inside } from './tactics.js';
 import { ROAD_BY_ID } from '../../world/plan.js';
+import { miamify } from '../../data/miami.js';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -711,7 +712,7 @@ export class Four {
             if (!def || M.locked(def)) continue;
             st.flags[k] = 1;
             const p = M.startOf(def);
-            const who = ['Lena Sorokin', 'Tomas Reyes', 'Dez Okafor', 'Mara Vance'][FOUR_IDS.indexOf(id) % 4];
+            const who = miamify(['Lena Sorokin', 'Tomas Reyes', 'Dez Okafor', 'Mara Vance'][FOUR_IDS.indexOf(id) % 4]);      // (round 23: in another city, its own four)
             const text = id === 'f4_branch' ? 'All four of us. The warehouse by the works, tonight. Bring nothing but yourself.' : `Next one: ${def.name.replace('The Four: ', '')}. The board is up at the warehouse.`;
             // (CREW HEIST LABELS, game/crewcall.js: the notification says what kind of job it is)
             if (g.phone && g.phone.notify) g.phone.notify({ from: who, text: `Crew heist · ${text}${g.crewCall ? ' Call the crew in from the phone (Crew).' : ''}`, wp: p ? { x: p.x, z: p.z, label: `Crew heist: ${def.name}` } : null });

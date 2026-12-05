@@ -21,6 +21,14 @@ export const PIECE_NAMES = [
 export const KIT2_FIRST = PIECE_NAMES.indexOf('decoEyebrow');
 export const P = Object.fromEntries(PIECE_NAMES.map((n, i) => [n, i]));
 export const MITRE = new Set([P.cornice, P.coping]);
+// (round 23) a city's own pieces, made in its folder (world/cities/<id>/): added after the files' pieces, by name; returns
+// the piece's number. Its geometry goes in KIT_EXTRA: name -> [L0, L1], each { n, pos, nrm, col, mat } as pieces.js
+// reads a model (pieces.js takes it for a name the files do not have). A name already there keeps its number.
+export const KIT_EXTRA = new Map();
+export function addPiece(name) {
+    if (P[name] === undefined) { P[name] = PIECE_NAMES.length; PIECE_NAMES.push(name); }
+    return P[name];
+}
 
 // A colour (0xrrggbb) as a kit tint for a part whose base colour is `base` (the tint multiplies the base, linear).
 export const kitTint = (hex, base = 0.83) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => { v /= 255; return (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) / base; });

@@ -33,7 +33,7 @@ try {
     log(`${CITY}: events ${stage.events.join(', ')}; the city's own: ${stage.own.join(', ') || 'none'}; ${stage.programs} shader programs`);
     check(stage.kinds.length === 6 && stage.six === 7, `the six disasters and their seven buttons changed (${JSON.stringify(stage)})`);
     check(stage.events.length === 4 && stage.buttons === 5, `the four city events and their five buttons are not in the settings (${JSON.stringify(stage)})`);
-    const EXPECT = { lasvegas: ['duststorm', 'cloudburst'], losangeles: ['hotwind', 'earthquake'], newyork: ['snowstorm'], atlanta: ['tornado'], miami: [] }[CITY] || [];
+    const EXPECT = { lasvegas: ['duststorm', 'cloudburst'], losangeles: ['hotwind', 'earthquake'], newyork: ['snowstorm'], atlanta: ['tornado'], houston: ['cloudburst'], miami: [] }[CITY] || [];
     check(EXPECT.every((k) => stage.own.includes(k)), `${CITY} should have ${EXPECT.join(', ')} by itself, has ${stage.own.join(', ')}`);
 
     const list = [...stage.events, 'earthquake'].filter((k) => !ONLY.length || ONLY.includes(k));

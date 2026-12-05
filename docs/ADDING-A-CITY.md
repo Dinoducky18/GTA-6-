@@ -98,6 +98,45 @@ What the converter does with the map's own tags (`highway=motorway`, `motorway_l
 | 3.5.13 | Two roads at two heights | `world.groundAt(x, z, y)` gives the highest ground not more than 1.2 m above `y` (decks one above another, a tunnel's floor under its lid). `plan.nearestRoad` returns streets only unless asked otherwise (`ANY_ROAD`); `plan.nearestRoadAt(x, z, y)` returns the road at a height. Traffic, the route finder and car placement use them. The map screen draws tunnels as a broken line and carried roads last, with a dark edge. |
 | 3.5.14 | Cost | The decks, walls and tubes are built in pieces of 450 m as the player comes near and dropped far away, so the world's build time does not grow with the length of the freeways. |
 
+### 3.6 An airport (round 23, `airport`)
+
+The airport is built from the map's own runways, taxiways, aprons, terminals, hangars, parking decks, control tower and parking positions. The same builder serves every city (Atlanta and Los Angeles use it; a new city adds its own data file and two lines).
+
+| # | Step | Command or file | Notes |
+|---|------|-----------------|-------|
+| 3.6.1 | Fetch the airport's box | `node web/tools/city/fetch.mjs --city <id> --box w,s,e,n --name airport` | A lat/lon box round the whole aerodrome (its fence, runways and parking decks). Main OpenStreetMap API, about 30 to 50 requests. Cached in `web/tools/city/cache/<id>/airport/`, never committed. |
+| 3.6.2 | Make its data | `node web/tools/city/airport.mjs --city <id>` | Writes `web/src/data/cities/airports/<id>.js` (60 to 90 KB): the fence, runways (ends, width, name), taxiways, aprons, terminals / hangars / parking decks / big sheds as boxes, the tower, the parking positions, the people mover, the airport's named roads. It prints what it found: look at it (four or five runways for a big airport). |
+| 3.6.3 | List the data file | `web/src/world/cities/airfield.js` `AIRPORT_DATA` | One import line and one entry (the only shared line a new airport needs). |
+| 3.6.4 | Place it | `airport: { data: '<id>', name, sign, at: { lat, lon }, district, hubLandmark }` in the city's module | `at` is where the data's reference point (the middle of the fence's box) stands in the game: the real place when the airport lies inside the area, else a place in the belt ("brought near", at 1:1 and with its real orientation). Give that belt side the depth it needs (`belt.<side>.depth`) and a part of kind `airport` named `district`, with the airport towns round it as other parts. `hubLandmark: true` puts an original landmark in the middle of a ring of terminals. |
+| 3.6.5 | The builder hook | a landmark hook `{ id: '<id>_airport', name, lat, lon, build: 'airport', onRoad: true }` in the module (its lat/lon: the landside, outside the fence) and `airport: buildAirport` in the city's `web/src/world/cities/<id>/index.js` (import it from `../airport/build.js`) | The hook's spot is where the sight card of the airport stands. |
+| 3.6.6 | The flight point | the first entry of `flights`: `{ name: <the airport's name>, lat, lon }` near the field | At start the running airport moves it to the departures kerb of the biggest terminal and gives it its nearest runway: the flight scenes take off from and land on that runway. |
+| 3.6.7 | Test | `node web/test/airports.test.mjs --city <id>`, `NH_CITY=<id> node web/test/airports.mjs` | Add the city to the list at the top of `airports.test.mjs`. |
+
+| # | Rule (what the shared code does) |
+|---|------|
+| 3.6.8 | The field is the aerodrome's fence (and the parking decks beside it). No lattice street is laid within 30 m of it, no lot is built in it, no tree grows in it; the ground is made level at the mean height round the fence and slopes back to the natural ground over 160 m outside it. (world/plan.js, world/miami/region.js, world/districts/index.js: a line each.) |
+| 3.6.9 | Nothing of the map stands on a runway or its strip: any building box of the airport's data within its half width and 40 m of a runway is left out; the stands are chosen 8 to 75 m from a terminal, clear of the runways, 58 m apart. |
+| 3.6.10 | The static part (`world/cities/airport/build.js`, shared primitives, no new material): terminals and concourses, hangars, cargo sheds, parking decks, the control tower (by rule between the terminals and the nearest runway when the map has none), runway edge lights, windsocks, parked police cars, and the solid parts of the fence (open at the gates where the airport's roads cross it) and of the parked airliners. |
+| 3.6.11 | The running part (`world/cities/airport/runtime.js`, installed by `game/travel/index.js`): runways, taxiways, aprons and roads as one mesh coloured on its vertices (no texture), with the markings painted on (threshold bars, number and letter, centre line, touchdown and aiming marks, taxiway centre lines); the fence's wire; the parked airliners (instanced); four airliners landing and taking off every 22 to 36 s on rails (the outer runways of each pair land, the inner take off, westbound); the people mover where it runs above ground; the landmark (`hubLandmark`); airside watch: three seconds on a runway, taxiway or apron without a pass brings two stars; a small plane and a helicopter on the general aviation apron. |
+| 3.6.12 | Cost | ATL: about 10 300 ground triangles, 77 airliners in 8 instanced draws, 7 700 fence posts in one draw; drawn only within 14 km of the camera. |
+
+### 3.7 Creeks and rivers as water (round 23, `creeks`)
+
+| # | Step | Command or file | Notes |
+|---|------|-----------------|-------|
+| 3.7.1 | Fetch | the city's own cache (3.1.2), and a box for a river beyond the area: `node web/tools/city/fetch.mjs --city <id> --box w,s,e,n --name river` | |
+| 3.7.2 | Make the lines | `node web/tools/city/creeks.mjs --city <id> --extra river` | Writes `web/src/data/cities/creeks/<id>.js`: every named waterway (stream, river, canal) joined by name, simplified to 4 m, with the culverts the map has. Lines shorter than 600 m (`--min`) are left out. |
+| 3.7.3 | List and switch on | `CREEK_DATA` in `web/src/world/cities/creeks.js` (one import, one entry); `creeks: { data: '<id>' }` in the city's module | A river beyond the area needs its belt side deep enough to hold it (Atlanta: `belt.w.depth: 4500`); the belt's parts are placed by fractions of the side, so recompute `at` when a side's depth changes. Name the river in `waters` with points on it. |
+| 3.7.4 | The banks | a landmark hook `{ id, name, lat, lon, build: 'creeks', onRoad: true }` and `creeks: buildCreeks` (from `../creekbanks.js`) in the city's index | Bridge walls and bank trees. |
+| 3.7.5 | Test | `NH_CITY=<id> node web/test/creeks.mjs` | |
+
+| # | Rule |
+|---|------|
+| 3.7.6 | A river (`waterway=river`): cut to 4.5 m below the game's water level, 110 m wide at least, with a valley sloping back over 450 m and a low bank at the water's edge; the game's own water fills it, so boats float and run on it. The plan counts it as water. A main street of the belt (every 720 m) crosses it on a bridge 6.5 m over the water (the deck builder of the map's river bridges) where the water is at most four lattice steps wide. A line stopping inside the world carries on straight to its edge. |
+| 3.7.7 | A creek: its water stands 0.8 m under the lowest ground met so far along its line (it only runs downhill), and comes down to a river within 260 m of it; its channel is cut 1.1 m under that, banks over 9 m. Never under a building of the map (it goes under, as in a culvert); the plan brings the ground back under every road that crosses it; no water is drawn on a road, under a building, in a culvert, or anywhere the finished ground does not hold it (floor under the water, a bank over it on both sides). |
+| 3.7.8 | No tree grows in a creek's water, and a lot a creek runs through is left as a green strip. |
+| 3.7.9 | The water (`world/cities/creekwater.js`): one opaque material (colour, the sea's ripple map sliding downstream, the sky's reflection), in pieces of 600 m drawn within 2.6 km of the camera. |
+
 ### 3.3 Licence
 
 | # | Rule |
@@ -148,6 +187,9 @@ Rows 3.4.2, 3.4.4 and 3.4.5 are measured on the test machine (software drawing);
 | 4.1.15 | `cast` | yes | The four people of the city (4.7). | roster, texts |
 | 4.1.17 | `heights` | optional | `false`: leave the real ground heights out even when the tiles are there. | converter |
 | 4.1.16 | `freeways` | optional | `true`: keep expressways and tunnels, each on its own level (3.2.6, 3.5). | converter |
+| 4.1.18 | `airport` | optional | The city's airport (3.6). | world, travel |
+| 4.1.19 | `creeks` | optional | `{ data }`: the creeks and rivers as water (3.7). | world |
+| 4.1.20 | `names` | optional | (round 23) `[[text, the city's text], ...]`: the city's own words for what the shared job texts say of Miami's invented places ("on the beachfront", "Palm Isles marina"). `{District}` in the city's text is the city district that stands for that Miami district, the one the missions' where-rules choose. | `world/plan.js` (with the other name pairs, data/miami.js) |
 
 ### 4.2 `districts`
 
@@ -213,6 +255,8 @@ The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness foll
 | 4.6a.3 | Landmark ids | - | A city's landmarks are stored as `content.cityLandmarks[id]`, and as `content.landmarks['city_' + id]` for rules that ask for a landmark. They never collide with Miami's own names (tower, clock, wheel ...). |
 | 4.6a.4 | `style(kind, dkind, dname, h, area, r, FAC)` | `web/src/world/cities/<id>/index.js` | The facade of a building of the map; return `undefined` for the shared rule. |
 | 4.6a.5 | `chunk({ G, M, ch, offRoad, hsh })` | same | Called after each chunk of the map is built: the city's own trees, roof furniture, street furniture. |
+| 4.6a.5a | `noTree(plan, x, z, y, s)` | `web/src/world/cities/<id>/index.js` | (round 23) Asked of every tree the shared rules plant in the city (`world/lots.js` tree()); `true` leaves it out. New York's keeps trees out from under decks and away from a deck's edge at its height. |
+| 4.6a.5b | Building-kit pieces of the city's own | `world/kit/names.js` `addPiece(name)` and `KIT_EXTRA`, `world/kit/rules.js` `KIT_CITY.after` | (round 23) A piece made in code (`KIT_EXTRA.set(name, [L0, L1])`, each `{ n, pos, nrm, col, mat }` as `pieces.js` reads a model), and a rule called for every building after the shared ones, `after(b, front, style, out, put, opts)`: `put` places a piece on a face and turns it with the building. Kit records the city pushes into `G.C.kit` from its `chunk()` hook stand on their own (`on: false`). One mesh, near the camera only, inside the kit's triangle budget. New York's street fabric (`newyork/fabric.js`) is the worked example. |
 | 4.6a.6 | `web/src/world/cities/<id>/runtime.js` exporting `default { install(game) }` | listed in `web/src/world/cities/runtime.js` (one import line and one entry: the only shared file a city edits) | The city's own running pieces that need three.js or the game (meshes, moving parts, walk-in venues such as Las Vegas's casino floors). What `install` returns is added to the game's systems. `index.js` must stay loadable in node.js for the tests, so nothing there may import three.js. |
 
 ### 4.6b The city's people, lines, radio and colours (shapes as wired)
@@ -232,8 +276,12 @@ The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness foll
 | 4.6b.10a | `weather` events (round 22) | `dust: true` (dust storms), `cloudburst: true` (cloudbursts with a flash flood in the lowest street near the player), `hotWind: true` (a hot dry gale that lights a hill fire where `wildfire` is not `false`), `snow: true` (winter snowstorms), `tornado: true` (a tornado watch some hours before a tornado), `quake: true` (earthquakes likelier; `false` rules them out). Each comes by itself only in its season and weather, and is forecast two to five game hours ahead | `game/disasters/disasters.js` `natural()`, `game/disasters/events.js` |
 | 4.6b.10b | `weather.seasons` (round 22) | optional `{ leaf: 0..1, snow: <cm lying in deep winter>, light: true/false }` in place of what the `climate` gives (temperate: leaf 1, snow 9; humid: leaf 1, snow 4.5; dry and desert: light only; tropical: nothing) | `world/season.js` |
 | 4.6b.10c | `night` (round 22) | `{ glows: [{ at: <landmark id>, off: [right, up, front], w, h, color, k, mode: 'halo' / 'wash' / 'beam', until: <hour> }], screens: [{ at, off, reach, colors: [...], pace }], windows: { tall: [evening, late, small hours], low: [...], nightlife } }`: lit landmarks seen from far, coloured changing light on the street, the share of lit windows. A light of the world may also carry `screen: { col, w, h, rot, off }` (a board that glows and lights the street in front of it) | `render/citynight.js` |
-| 4.6b.11 | `biome.groundColors`, `biome.grounds`, `biome.scree` | `{ <district kind or ground type>: [r, g, b] }`; `[from, to]` metres where high ground turns to rock | `world/terrain.js`, `world/pbr/terrain.js` |
+| 4.6b.11 | `biome.groundColors`, `biome.grounds`, `biome.scree`, `biome.beach` (round 23: metres over the water the shore's sand reaches, default 3.6) | `{ <district kind or ground type>: [r, g, b] }`; `[from, to]` metres where high ground turns to rock | `world/terrain.js`, `world/pbr/terrain.js` |
 | 4.6b.12 | `belt.<side>.depth`, `belt.<side>.parts`, `belt.roll` | a side's own depth; several named districts on a side, each `{ name, kind, color, landmark, at: [along, out], county, countyName }`; how much the belt's land rolls | `world/plan.js`, `world/miami/region.js` |
+| 4.6b.12a | `belt.w.coast` (round 23) | `{ out, from, to, beach, top, keep }`: a coast the map does not reach, on the belt's west side: the land ends `out` metres beyond the map's edge in a sandy beach `beach` metres deep rising to `top` m, the sea beyond to the world's edge, along the side from `from` to `to` (0 the map's north edge, 1 its south edge), bending out to sea past both ends; `keep` metres of shore are left to the city's own builder (no belt street or lot). The region gives `coastE(x, z)`, `coastLine(z)` and `coastSpan`. Los Angeles is the worked example. | `world/miami/region.js` applyCity |
+| 4.6b.12b | A landmark builder that returns `{ x, z }` (round 23) | The landmark is recorded there (`content.cityLandmarks[id]`) instead of at the hook's point: for a place laid by rule away from its hook (Las Vegas's Fremont Street) | `world/lots.js` |
+| 4.6b.12c | `content.citySights` (round 23) | `[{ key, x, z, name, text }]` pushed by a city's builders: collectable sights that are not landmark hooks (a pier's end, a big wheel, a canopy) | `game/citygames/sights.js` |
+| 4.6b.12d | A street-life site with `offStreet: true` (round 23) | A city's own site for a scene of street life on a pedestrian place with no pavement (Fremont Street): whoever leaves its scene stays standing and goes when the player is far | `game/streetlife.js` |
 | 4.6b.13 | `heights` | `'above-water'` (heights above the local water, for an inland city: lakes and rivers lie at level 0, hills keep their rise), `{ base: 'min' or metres }`, or `false` | converter |
 
 No real person's name or likeness anywhere in people, lines or cast.
@@ -305,6 +353,7 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 8.3 | No per-frame allocations. No new shader that reads more than 16 textures. |
 | 8.4 | Original content only; real place names and real brands as the map has them are fine. |
 | 8.5 | No AI assistant or model name in commits, code comments or reports. |
+| 8.6a | One name to an `export const` line. The bundler reads only the first name of `export const A = 1, B = 2;` (B is then undefined in the game, though node.js runs it fine). Found in round 23. |
 | 8.6 | Never import the same name twice in one file. The game's bundler puts every module in one scope: a doubled import stops the game at start ("Identifier has already been declared"). `export ... from` is not understood either: import, then export. |
 | 8.7 | `web/test/shots/` is ignored by git. Pictures that should be in the repository need `git add -f`. |
 
@@ -328,4 +377,5 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 10.1a | A freeway's carriageway has two lanes whatever the map says; sign gantries carry no text. | (Needs Discussion) |
 | 10.2 | Rivers mapped as open riverbanks (3.2.3). | (Needs Discussion) |
 | 10.3 | A short story per city. Out of scope of round 21. | (Needs Discussion) |
-| 10.4 | An airport inside the area: today it is a flight point and its ground is whatever the map says (paved land); runways are not built by rule. | (Needs Discussion) |
+| 10.4 | Airports: done in round 23 (3.6) for an airport brought near into the belt. An airport inside the area itself (the map's own buildings and streets inside its fence) is not handled yet: the converter would have to leave them out. | (Needs Discussion) |
+| 10.5 | A creek's water is drawn at its own level and is not swum or sailed in; only a river is the game's water. | (Needs Discussion) |

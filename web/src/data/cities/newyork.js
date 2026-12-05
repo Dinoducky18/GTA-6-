@@ -65,6 +65,14 @@ export default {
         { name: 'Upper New York Bay', lat: 40.6995, lon: -74.0170 }, { name: 'Wallabout Bay', lat: 40.7068, lon: -73.9745 },
     ],
     police: 'NYPD',
+    // (round 23) New York's words for the places the shared job texts name in Miami's invented terms (docs/ADDING-A-CITY.md
+    // 4.1.18): {District} is the New York district that stands for that Miami one, as the missions' where-rules choose it
+    names: [
+        ['Seaglass & Pearl on the beachfront', 'Seaglass & Pearl in {Coral Beach}'], ['the car on the beachfront', 'the car in {Coral Beach}'], ['on the beachfront', 'in {Coral Beach}'],
+        ['Club Sirocco on the strip', 'Club Sirocco in {Bayfront}'], ['on the strip', 'in {Bayfront}'],
+        ['Villa Brisa on the islands', 'Villa Brisa in {Palm Isles}'], ['on the islands', 'in {Palm Isles}'], ['Palm Isles marina', '{Palm Isles} piers'],
+        ['Boardwalk Drop', 'Waterfront Drop'], ['Glades Cookout', 'Rooftop Cookout'], ['the airport highway', 'the expressway'], ['past the airport', 'along the river'],
+    ],
     // trees and ground (world/cities/biome.js reads these): temperate, deciduous; no palms
     biome: { trees: 'temperate', ground: 'temperate', beyond: 'hills' },
     // the weather table (world/weather/): four real seasons, snow in winter, no hurricanes
@@ -176,7 +184,10 @@ export default {
         { id: 'manhattanbridge', name: 'Manhattan Bridge', lat: 40.70750, lon: -73.99080, build: 'bridgeTowers', bridge: 'Manhattan Bridge', stone: false, color: 0x4a6a8c, height: 98 },
         { id: 'williamsburgbridge', name: 'Williamsburg Bridge', lat: 40.71370, lon: -73.97240, build: 'bridgeTowers', bridge: 'Williamsburg Bridge', stone: false, color: 0x7c8084, height: 94 },
         // (she stands 2.6 km south-west of the Battery, outside this map; brought in to 1.1 km so that she is seen from it)
-        { id: 'liberty', name: 'Statue of Liberty', lat: 40.69350, lon: -74.02500, build: 'liberty', yaw: 0.9 },
+        // (round 23: the island is walkable, with a pier; `to`: the Battery, which the pier faces. The ferry runs between it and
+        // the terminal below: world/cities/newyork/runtime.js)
+        { id: 'liberty', name: 'Statue of Liberty', lat: 40.69350, lon: -74.02500, build: 'liberty', yaw: 0.785, to: [40.7030, -74.0170] },
+        { id: 'batteryferry', name: 'Battery Ferry Terminal', lat: 40.70300, lon: -74.01700, build: 'ferryTerminal', to: [40.6935, -74.0250], onRoad: true },
         { id: 'pond', name: 'The Pond, Central Park', lat: 40.76590, lon: -73.97420, build: 'pond', yaw: 2.636 },
     ],
     // the four people of New York (the shape of game/roster.js CAST; the order is the game's: a driver, a strong

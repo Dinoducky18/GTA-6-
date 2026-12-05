@@ -222,6 +222,12 @@ export function legacyMesh(entry, outfit) { const kind = WEAR_KIND[outfit]; retu
 export const SHAPES = ROSTER.concat(WARDROBE);
 const BY_ID = new Map(SHAPES.map((e) => [e.id, e]));
 export function rosterEntry(id) { return BY_ID.get(id) || null; }
+// (round 23f) The four playable people as they were made, before a city's cast (citycast.js) makes them over into its own:
+// the grand heists (game/grand/visitors.js) bring Miami's four and the other cities' fours to any city.
+export const PRISTINE = new Map(ROSTER.filter((e) => e.playable).map((e) => [e.id, structuredClone(e)]));
+// A person of another city's cast, added as a shape of its own (drawn like everyone else; never picked for the street).
+// Only while the game loads, before the people's meshes are built (figure.js builds them for SHAPES).
+export function addShape(e) { if (!e || !e.id) return null; if (BY_ID.has(e.id)) return BY_ID.get(e.id); SHAPES.push(e); BY_ID.set(e.id, e); return e; }
 
 const LEGACY_HAIR = { bald: 2, receding: 0, buzz: 0, short: 0, cropped: 0 };
 // An old-style look that is exactly this person (other code reads height, width, female ...).

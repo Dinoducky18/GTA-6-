@@ -22,7 +22,7 @@
 'use strict';
 
 const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'];
-const CITIES = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas'];
+const CITIES = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
 const MAX_BYTES = 4 * 1048576;
 const TIMEOUT_MS = 8000;
 const PAGE_PATH = '/_saves.html';
@@ -35,7 +35,7 @@ const READ = `(() => {
     const out = {};
     try {
         const ls = window.localStorage;
-        const cities = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas'];
+        const cities = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
         const slots = ['auto', 'slot1', 'slot2', 'slot3'];
         for (const c of cities) for (const s of slots) {
             const key = 'sbs.save.v1' + (c === 'miami' ? '' : '.' + c) + (s === 'auto' ? '' : '.' + s);

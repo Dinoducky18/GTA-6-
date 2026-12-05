@@ -233,7 +233,7 @@ export class AiDirector {
         snap.length = n;
         const inp = set.inp;
         inp[0] = P.x; inp[1] = P.z; inp[2] = pv.x; inp[3] = pv.z; inp[4] = police.wanted; inp[5] = police.seen ? 1 : 0;
-        inp[6] = police.lastSeen.x; inp[7] = police.lastSeen.z; inp[8] = police.lostFor ?? police.seenTimer; inp[9] = n; inp[10] = this.game.realTime;
+        inp[6] = police.lastSeen.x; inp[7] = police.lastSeen.z; inp[8] = police.pinT > 0 ? 0 : (police.lostFor ?? police.seenTimer); inp[9] = n; inp[10] = this.game.realTime;      // (round 23, inp[8]: a stopped car phoned in: they go to the spot, police.js pinT)
         inp[11] = police.lastVel ? police.lastVel.x : 0; inp[12] = police.lastVel ? police.lastVel.z : 0; inp[13] = police.gunCrime ? 1 : 0;
         // (no worker: at most two new ways a plan, so that a plan is never a long frame)
         const threaded = this.link.threaded && this.brain.useWorker && this.brain.run >= 2;

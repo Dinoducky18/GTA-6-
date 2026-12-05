@@ -34,20 +34,22 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
         const M = plan.miami, B = M.data.bld;
         for (const c of S.cards) {
             kinds[c.kind] = (kinds[c.kind] || 0) + 1;
-            const nr = plan.nearestRoad(c.x, c.z, 120);
+            // (round 23: a card reached on foot, on a pedestrian street or a pier that a city laid, c.foot, may be further from a street)
+            const nr = plan.nearestRoad(c.x, c.z, c.foot ? 700 : 120);
             const h = plan.heightAt(c.x, c.z);
             const inB = S.buildingAt(c.x, c.z, 0);
             if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || !Number.isFinite(c.y)) { bad.push(`${c.id}: no place`); continue; }
             if (c.kind === 'roof') { if (inB < 0) bad.push(`${c.id}: not over a building`); else if (Math.abs((plan.heightAt(c.x, c.z) + c.roof + 1.3) - c.y) > 26) bad.push(`${c.id}: not at its roof's height`); }
-            else if (c.kind === 'bridge') { if (!nr || !nr.edge.bridge || nr.dist > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
+            // (round 23: a river bridge is a carried road, which the street lookup leaves out since round 22: any road, for a bridge card)
+            else if (c.kind === 'bridge') { const nb = plan.nearestRoad(c.x, c.z, 120, () => false); if (!nb || !nb.edge.bridge || nb.dist > 12) bad.push(`${c.id}: not on a bridge deck`); if (c.y < 3) bad.push(`${c.id}: at the water`); }
             else {
                 if (inB >= 0) bad.push(`${c.id}: inside a building`);
-                if (h < 0.3) bad.push(`${c.id}: in the water (${h.toFixed(1)})`);
-                if (!nr || nr.dist > 40) bad.push(`${c.id}: no street within 40 m`);
-                if (!w.onLand(c.x, c.z)) bad.push(`${c.id}: not on land`);
+                if (h < 0.3 && !(c.foot && w.groundAt(c.x, c.z) > 0.7)) bad.push(`${c.id}: in the water (${h.toFixed(1)})`);      // (a foot card may stand on a pier's deck)
+                if (!nr || nr.dist > (c.foot ? 700 : 40)) bad.push(`${c.id}: no street within ${c.foot ? 700 : 40} m`);
+                if (c.foot ? !(w.groundAt(c.x, c.z) > w.waterLevelAt(c.x, c.z) + 0.4) : !w.onLand(c.x, c.z)) bad.push(`${c.id}: not on land`);
                 if (Math.abs(c.y - 1.3 - w.groundAt(c.x, c.z)) > 1.5) bad.push(`${c.id}: not at the ground`);
             }
-            if (!nr) bad.push(`${c.id}: outside the map`);
+            if (!nr && c.kind !== 'bridge') bad.push(`${c.id}: outside the map`);
             if (!c.text || !c.name) bad.push(`${c.id}: no name or no line`);
         }
         // each ground card once more with the place built round the player: not inside anything solid
@@ -62,7 +64,7 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
             if (c.moved) moved++;
             if (S.blocked(c.x, c.z, c.y)) bad.push(`${c.id}: inside something solid`);
             if (S.buildingAt(c.x, c.z, 0) >= 0) bad.push(`${c.id}: moved into a building`);
-            if (plan.heightAt(c.x, c.z) < 0.3) bad.push(`${c.id}: moved into the water`);
+            if (plan.heightAt(c.x, c.z) < 0.3 && !(c.foot && w.groundAt(c.x, c.z) > 0.7)) bad.push(`${c.id}: moved into the water`);
             if (Math.abs(c.y - 1.3 - w.groundAt(c.x, c.z)) > 1.5) bad.push(`${c.id}: not at the ground after the place was built`);
         }
         const ids = new Set(S.cards.map((c) => c.id));

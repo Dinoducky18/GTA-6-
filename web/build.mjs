@@ -18,7 +18,7 @@
 //                                 (web/assets/hd/, from web/tools/fetch_hd_assets.mjs) is listed in the page and
 //                                 streamed while the game runs (src/assets/hdstream.js). Served by the desktop app
 //                                 from app://hd/ (desktop/main.js); a page opened from a file cannot read them.
-//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path]
+//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path] [--hd-pack-voices]
 //                                 (round 22) also writes the optional HD texture pack: ONE file with the 2048 px
 //                                 texture sets that --hd-ai / --hd-real leave OUT of the build (default path
 //                                 web/dist/SBS-HD-Texture-Pack.sbshdpack; format and checks: desktop/hdpack.js,
@@ -164,6 +164,16 @@ function transformModule(file, code, idOf) {
     return { deps, body: `${out}\nreturn { ${ret} };` };
 }
 
+// (round 23) --light and --mini: the game's code without its whole-line comments and its indentation, so that the
+// Light edition fits an e-mail (under 25 MB). Only lines that are nothing but a // comment go (a comment at the end of
+// a line of code stays), and a line's leading spaces; nothing else changes. The Full and HD editions keep the code as it is.
+const SLIM = process.argv.includes('--light') || process.argv.includes('--mini');
+function slim(text) {
+    if (!SLIM) return text;
+    const out = [];
+    for (const line of text.split('\n')) { const t = line.trimStart(); if (t.startsWith('//')) continue; out.push(t); }
+    return out.join('\n');
+}
 function bundle(entry, threeWrapped) {
     const ids = new Map();
     const idOf = (abs) => {
@@ -181,7 +191,7 @@ function bundle(entry, threeWrapped) {
         if (visiting.has(abs)) throw new Error(`import cycle through ${idOf(abs)}`);
         visiting.add(abs);
         if (!fs.existsSync(abs)) throw new Error(`missing module ${abs}`);
-        const { deps, body } = transformModule(abs, fs.readFileSync(abs, 'utf8'), idOf);
+        const { deps, body } = transformModule(abs, slim(fs.readFileSync(abs, 'utf8')), idOf);
         bodies.set(abs, body);
         depsOf[idOf(abs)] = deps.map((d) => idOf(d));
         for (const d of deps) visit(d);
@@ -222,7 +232,7 @@ function vehicleModels() {
     const dir = path.join(WEB, 'models', 'cars');
     if (process.argv.includes('--no-vehicle-models') || !fs.existsSync(dir)) return { js: '', bytes: 0, ao: 0, glb: 0 };
     // (--mini: the modelled aircraft, boats and helicopter only, not the baked shading of the car bodies)
-    const noAo = process.argv.includes('--mini');
+    const noAo = process.argv.includes('--mini') || process.argv.includes('--light');      // (round 23: Light too, so that it fits an e-mail)
     const ao = {}, glb = {};
     let bytes = 0;
     const aoDir = path.join(dir, 'ao');
@@ -341,9 +351,13 @@ function hdPackFile(index, real) {
         if (['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
     }
     if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete 2048 px files here and are left out of the pack`);
-    if (!sets.length) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
-    const r = writeHdPack(out, sets, fileOf);
-    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+    // (round 23) --hd-pack-voices: the neural voices' data files go into the pack too (web/assets/voices/), so that the
+    // desktop build may leave them out of the .exe (desktop/build-app.mjs --voices-in-pack)
+    const vdir = process.argv.includes('--hd-pack-voices') ? path.join(WEB, 'assets', 'voices') : null;
+    if (vdir && !fs.existsSync(path.join(vdir, 'nv.json'))) console.warn('warning: --hd-pack-voices: web/assets/voices/ is not here (run node web/tools/voices/fetch_voices.mjs): the pack has no voices');
+    if (!sets.length && !vdir) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
+    const r = writeHdPack(out, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null);
+    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
 }
 function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');

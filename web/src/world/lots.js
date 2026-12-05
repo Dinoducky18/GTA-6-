@@ -153,6 +153,7 @@ export function populate(plan, seed, opts = {}) {
         type = treeHere(type);      // (round 21: another city's own trees, world/cities/biome.js; Miami: as asked)
         const y = H(x, z);
         if (y < (WET_TREES.has(type) ? -1.6 : 0.8) || (NO_TREES.length && inNoTrees(x, z))) return;      // (swamp trees stand in the water; none on the off-road parks and the raceway: plan.js NO_TREES)
+        if (CITYMAP && CITY_WORLD.noTree && CITY_WORLD.noTree(plan, x, z, y, s)) return;      // (round 23: a city's own rule, world/cities/<id>/index.js)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };
@@ -451,7 +452,7 @@ export function populate(plan, seed, opts = {}) {
         // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
         const nb0 = C.boxes.length, np0 = C.plain.length, nc0 = C.cyl.length, lid = L.id || L.build, onRoad = !!L.onRoad || ON_ROAD.test(`${L.id || ''} ${L.build || ''}`);
         const len0 = {}; for (const k of Object.keys(C)) if (Array.isArray(C[k])) len0[k] = C[k].length;
-        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L });
+        try { const back = fn({ G, x, z, y, yaw: L.yaw || 0, def: L });
             // (round 22: what this landmark built is marked as its own, for the sweep and for clearing the map's buildings from under it)
             for (let k = nb0; k < C.boxes.length; k++) { C.boxes[k].lm = lid; if (onRoad) C.boxes[k].onRoad = true; }
             for (let k = np0; k < C.plain.length; k++) { C.plain[k].lm = lid; if (onRoad) C.plain[k].onRoad = true; }
@@ -484,6 +485,8 @@ export function populate(plan, seed, opts = {}) {
                     if (b.y0 > gm - 0.4) { const d = b.y0 - (gm - 0.4); b.y0 -= d; b.h += d; b.bury = (b.bury || 0) + d; }
                 }
             }
+            // (round 23: a builder that chose its own place, a block of the belt's lots, returns it: { x, z }; the others return nothing)
+            if (back && Number.isFinite(back.x) && Number.isFinite(back.z)) { x = back.x; z = back.z; }
             const rec = { x, z, y: H(x, z), name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
         catch (e) { console.warn(`landmark ${L.name || L.build}: ${e && e.message}`); }
     }
@@ -591,6 +594,7 @@ export function populate(plan, seed, opts = {}) {
         if (plan.miami && plan.miami.chunks) plan.miami.survey(plan, ch, isBulb);
     };
     const MCTX = { crane: (x, z, g, out) => dist.M.crane(x, z, g, out), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), portId: DISTRICTS.findIndex((d) => d.miami && d.kind === 'port') };
+    const KERBS_DRY = CITYMAP && CITY_DEF.kerbsDry === true;
     const CELL_LISTS = ['boxes', 'plain', 'gables', 'cyl', 'trees', 'props', 'parked', 'signs', 'pools', 'cols', 'lights', 'tlights', 'containers', 'pads', 'kit'], cellN = {};
     const fwMark = (e) => {
         const A = plan.nodes[e.a], B = plan.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, off = e.off || 0;
@@ -600,7 +604,9 @@ export function populate(plan, seed, opts = {}) {
     const fwClear = (ch) => {
         const M = plan.miami, onFw = (o) => M.fwAt(plan, o.x, o.z, o.y ?? o.y0 ?? H(o.x, o.z));
         // (and what stood down in a freeway's cutting or a tunnel's approach, below the ground as it was: a street's lamp, bin or tree on the cutting's floor or side)
-        const low = (o) => { const g = H(o.x, o.z); return g < -0.2 && (o.y ?? o.y0 ?? g) < 0.2 && plan.lowAt(o.x, o.z) > 0; };
+        // (round 23: a city whose module says `kerbsDry: true` (Houston, its streets along the bayous' channels) also loses what
+        // would stand in the water at the edge of a kerb; every other city as before)
+        const low = (o) => { const g = H(o.x, o.z); return g < -0.2 && (o.y ?? o.y0 ?? g) < 0.2 && (KERBS_DRY || plan.lowAt(o.x, o.z) > 0); };
         const on = (o) => onFw(o) || low(o);
         const keep = (list) => { let any = false; for (let k = 0; k < list.length; k++) if (on(list[k])) { any = true; break; } return any ? list.filter((o) => !on(o)) : list; };
         ch.props = keep(ch.props); ch.trees = keep(ch.trees); ch.parked = keep(ch.parked);

@@ -22,6 +22,7 @@ import { fetchBytes, isStreamedBuild } from './store.js';
 const BASE = 'assets/hdpack/';
 const FORMAT = 'sbs-hd-pack', VERSION = 1;
 const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.ktx2$/;
+const VOICE_RE = /^voices\/(nv\.json|nv-model\.onnx|nv-voices\.bin|nv-lexicon\.json|LICENSES\.md)$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const MAX_FILE = 48 * 1048576, MAX_FILES = 600;
 
@@ -77,7 +78,9 @@ async function checkIndex(h) {
     let total = 0;
     for (const f of ix.files) {
         const m = f && typeof f.path === 'string' ? PATH_RE.exec(f.path) : null;
-        if (!m || !ids.has(m[1]) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
+        // (round 23: the neural voices' five data files may come in the pack too; their own loader reads them, audio/neuralvoice)
+        const voice = !m && f && typeof f.path === 'string' && VOICE_RE.test(f.path);
+        if ((!m && !voice) || (m && !ids.has(m[1])) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
         total += f.bytes;
     }
     if (total !== ix.bytes || ix.sets !== ix.textures.length) return 'the totals do not match the files';
@@ -90,7 +93,7 @@ export async function hdPackInit() {
     if (typeof window === 'undefined') return false;
     window.__NH_HDPACK = HDPACK;
     index = null; byPath.clear();
-    Object.assign(HDPACK, { on: false, id: '', sets: 0, files: 0, bytes: 0, verified: false, problem: '', where: bridge() ? 'this computer (app data folder)' : `the folder ${BASE} beside the page` });
+    Object.assign(HDPACK, { on: false, id: '', sets: 0, files: 0, bytes: 0, verified: false, problem: '', voices: false, where: bridge() ? 'this computer (app data folder)' : `the folder ${BASE} beside the page` });
     if (window.__NH_EDITION !== 'hd' || !isStreamedBuild()) return false;
     try {
         const d = bridge();
@@ -109,7 +112,7 @@ export async function hdPackInit() {
         if (why) { HDPACK.problem = why; console.warn(`HD texture pack not used: ${why}`); return false; }
         index = h.index;
         for (const f of index.files) byPath.set(f.path, f);
-        Object.assign(HDPACK, { on: true, id: h.id, sets: index.sets, files: index.files.length, bytes: index.bytes });
+        Object.assign(HDPACK, { on: true, id: h.id, sets: index.sets, files: index.files.length, bytes: index.bytes, voices: byPath.has('voices/nv.json') });      // (round 23: voices: the neural voices' data files are in it, audio/neuralvoice reads them from there first)
         return true;
     } catch (e) { HDPACK.problem = `could not be read: ${e.message || e}`; return false; }
 }

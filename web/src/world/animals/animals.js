@@ -39,6 +39,7 @@ import { hash3, wrapAngle, clamp } from '../../core/rng.js';
 import { circleVs } from '../collision.js';
 import { CRIME } from '../../crime/law.js';
 import { Florida } from './florida.js';
+const byD2 = (a, b) => (a.d2 < b.d2 ? -1 : a.d2 > b.d2 ? 1 : 0);
 
 // the offence (crime/law.js's table): one star, a small fine
 if (!CRIME.animal) CRIME.animal = { name: 'Harming an animal', stars: 1, fine: 250 };
@@ -578,7 +579,7 @@ export class Animals {
             this._candList = [];
             for (const l of this.cands.values()) if (l) for (const c of l) this._candList.push(c);
             for (const c of this._candList) c.d2 = (c.home.x - P.x) ** 2 + (c.home.z - P.z) ** 2;
-            this._candList.sort((a, b) => a.d2 - b.d2);
+            this._candList.sort(byD2);      // (round 23: an answer of -1, 0 or 1, not a fraction: no number object for each comparison)
             this.candIdx = 0;
         }
         const end = Math.min(this._candList.length, this.candIdx + 60);

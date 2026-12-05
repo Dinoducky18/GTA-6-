@@ -196,8 +196,11 @@ async function main() {
             fs.rmSync(voices, { recursive: true, force: true });
             fs.mkdirSync(voices, { recursive: true });
             let bytes = 0;
-            for (const n of fs.readdirSync(voicesFrom)) { const a = path.join(voicesFrom, n), b = path.join(voices, n); if (!fs.statSync(a).isFile()) continue; try { fs.linkSync(a, b); } catch (x) { fs.copyFileSync(a, b); } bytes += fs.statSync(b).size; }
-            log(`neural voices: ${mb(bytes)} in resources/voices/`);
+            // (round 23) --voices-in-pack: the voices' data files (the model, its voices, the dictionary, their list) are left to
+            // the optional HD pack (web/build.mjs --hd-pack-voices); the worker, the runtime and the licence records stay here
+            const inPack = flag('--voices-in-pack'), DATA = new Set(['nv.json', 'nv-model.onnx', 'nv-voices.bin', 'nv-lexicon.json']);
+            for (const n of fs.readdirSync(voicesFrom)) { const a = path.join(voicesFrom, n), b = path.join(voices, n); if (!fs.statSync(a).isFile() || (inPack && DATA.has(n))) continue; try { fs.linkSync(a, b); } catch (x) { fs.copyFileSync(a, b); } bytes += fs.statSync(b).size; }
+            log(`neural voices: ${mb(bytes)} in resources/voices/${inPack ? ' (their data files left to the HD pack: --voices-in-pack)' : ''}`);
         } else log('neural voices: not in this build (no web/dist/voices/: run node web/tools/voices/fetch_voices.mjs, then build again)');
         const extra = [hdAssets, voices].filter(Boolean);
         const [outPath] = await packager({

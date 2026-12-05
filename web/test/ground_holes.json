@@ -1,51 +1,51 @@
 {
  "html": "SBS-SandboxSimulator-lite.html",
  "quality": "medium",
- "speed": 90,
- "km": 3,
+ "speed": 70,
+ "km": 6,
  "fps": 30,
  "legs": {
   "out": {
-   "metres": 2970,
+   "metres": 5986,
    "from": [
     45,
     450
    ],
    "to": [
-    2430,
-    -135
+    -761,
+    -4726
    ],
-   "checks": 42,
-   "rays": 1176,
+   "checks": 111,
+   "rays": 3108,
    "holes": 0,
    "low": 0,
-   "worstGap": 0.27,
-   "roadChecks": 125,
+   "worstGap": 0.28,
+   "roadChecks": 330,
    "roadMissing": 0,
    "events": [],
-   "streamMax": 7.3,
-   "terrainMeshes": 144
+   "streamMax": 10.4,
+   "terrainMeshes": 164
   },
   "back": {
-   "metres": 2925,
+   "metres": 5986,
    "from": [
-    2385,
-    -135
+    -761,
+    -4726
    ],
    "to": [
     45,
     450
    ],
-   "checks": 43,
-   "rays": 1204,
+   "checks": 111,
+   "rays": 3108,
    "holes": 0,
    "low": 0,
-   "worstGap": 0.27,
-   "roadChecks": 126,
+   "worstGap": 0.28,
+   "roadChecks": 330,
    "roadMissing": 0,
    "events": [],
-   "streamMax": 10.5,
-   "terrainMeshes": 149
+   "streamMax": 10.4,
+   "terrainMeshes": 153
   }
  },
  "teleports": [

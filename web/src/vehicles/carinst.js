@@ -23,6 +23,9 @@ import { prebuild } from './carprebuild.js';
 import { merge, box } from '../core/geom.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 // (round 21) a city's own taxi paints (data/cities/<id>.js colors.taxis: ['#rrggbb', ...]); one after the other
+// (round 23) the slots' keys ('<kind>:<lod>') made once each: joining the two for every car, every frame, made new strings
+const KEYS = new Map();
+function slotKey(kind, lod) { let k = KEYS.get(kind); if (!k) KEYS.set(kind, k = [kind + ':0', kind + ':1', kind + ':2', kind + ':3']); return k[lod] || kind + ':' + lod; }
 const CITY_TAXIS = CITYMAP && CITY_DEF.colors && Array.isArray(CITY_DEF.colors.taxis) ? CITY_DEF.colors.taxis.map((c) => parseInt(String(c).replace('#', ''), 16)) : null;
 let taxiN = 0;
 
@@ -49,6 +52,7 @@ function impostor() {
 export class CarInstancer {
     // caps: instances per model at each level; dynamic: refilled every frame
     constructor(scene, { caps = [12, 96, 160], wheelCaps = [64, 480], impostors = 400, dynamic = true, shadows = true, wear = true, physical = true } = {}) {
+        this.A = new Float64Array(8);      // (round 23: addA()'s numbers: x, y, z, yaw, spin, steer, fade)
         this.scene = scene; this.caps = caps; this.dynamic = dynamic; this.shadows = shadows;
         this.slots = new Map();     // kind:lod -> { mesh, glass, n }
         this.list = [];
@@ -95,35 +99,46 @@ export class CarInstancer {
     }
     // Draws a car at its level and, inside a fade band, at the next level too. Returns the level it was drawn at.
     addFaded(f, kind, x, y, z, yaw, color, lights, brake, siren, ind, spin = 0, steer = 0, quat = null) {
+        const A = this.A; A[0] = x; A[1] = y; A[2] = z; A[3] = yaw; A[4] = spin; A[5] = steer;
+        return this.addFadedA(f, kind, color, lights, brake, siren, ind, quat);
+    }
+    // (round 23) addFaded() with the car's place, heading, wheel spin and steering in this.A[0..5] (the traffic writes them there):
+    // fractions handed to a function the engine does not compile into its caller are new objects, a dozen a car a frame
+    addFadedA(f, kind, color, lights, brake, siren, ind, quat = null) {
         let lod = f.lod;
+        const A = this.A;
+        A[6] = 0;
         if (f.p < 0) {
-            while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
+            while (!this.addA(kind, lod, color, lights, brake, siren, ind, quat) && lod < 3) lod++;
             return lod;
         }
         // outgoing at its own level (code 0.05 + 0.4 p), incoming one level down (0.55 + 0.4 p). The incoming copy only on a
         // level that is drawn anyway (this frame or the last): a fade never adds a draw call; without one the car stays solid
         // at its own level until the band's end. A level that is not ready or is full: drawn solid one level down, as before.
         const both = this.live(kind, lod + 1);
-        if (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, both ? 0.05 + 0.4 * f.p : 0)) {
+        A[6] = both ? 0.05 + 0.4 * f.p : 0;
+        if (!this.addA(kind, lod, color, lights, brake, siren, ind, quat)) {
             lod++;
-            while (!this.add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat) && lod < 3) lod++;
+            A[6] = 0;
+            while (!this.addA(kind, lod, color, lights, brake, siren, ind, quat) && lod < 3) lod++;
             return lod;
         }
-        if (both && !this.add(kind, lod + 1, x, y, z, yaw, color, lights, brake, siren, ind, spin, steer, quat, 0.55 + 0.4 * f.p)) {
+        A[6] = 0.55 + 0.4 * f.p;
+        if (both && !this.addA(kind, lod + 1, color, lights, brake, siren, ind, quat)) {
             // (the level below was full: the car is made solid again at its own level, never half there)
-            const sl = this.slots.get(kind + ':' + lod), a = sl.mesh.geometry.attributes.aWear;
+            const sl = this.slots.get(slotKey(kind, lod)), a = sl.mesh.geometry.attributes.aWear;
             a.setW(sl.n - 1, Math.floor(a.getW(sl.n - 1) + 0.001));
         }
         return lod;
     }
     live(kind, lod) {
         if (lod >= 3) return this.imp.n > 0 || this.imp.was > 0;
-        const s = this.slots.get(kind + ':' + lod);
+        const s = this.slots.get(slotKey(kind, lod));
         return !!s && (s.n > 0 || s.was > 0);
     }
 
     slot(kind, lod) {
-        const key = kind + ':' + lod;
+        const key = slotKey(kind, lod);
         let s = this.slots.get(key);
         if (s) { s.used = this.frame; return s; }
         const glb = glbBody(kind, lod);      // a model from a file, if this id has one
@@ -185,6 +200,12 @@ export class CarInstancer {
     // the wheels (lod 0 and 1). Returns false if that level is full or not ready.
     // fade: 0 drawn solid; in (0.05, 0.45) going out, in (0.55, 0.95) coming in (see lodFade)
     add(kind, lod, x, y, z, yaw, color, lights, brake, siren, ind, spin = 0, steer = 0, quat = null, fade = 0) {
+        const A = this.A; A[0] = x; A[1] = y; A[2] = z; A[3] = yaw; A[4] = spin; A[5] = steer; A[6] = fade;
+        return this.addA(kind, lod, color, lights, brake, siren, ind, quat);
+    }
+    // (round 23) add() with x, y, z, yaw, spin, steer and fade in this.A[0..6]
+    addA(kind, lod, color, lights, brake, siren, ind, quat = null) {
+        const A = this.A, x = A[0], y = A[1], z = A[2], yaw = A[3], spin = A[4], steer = A[5], fade = A[6];
         if (quat) _q.copy(quat); else _q.setFromAxisAngle(_y, yaw);
         if (lod >= 3) {
             const im = this.imp, P = PROFILES[kind];
@@ -193,8 +214,7 @@ export class CarInstancer {
             _m.compose(_p.set(x, y, z), _q, _s.set(P.W, P.box ? Math.max(P.H, P.box.y1) : P.H, P.L));
             im.mesh.setMatrixAt(i, _m);
             im.mesh.setColorAt(i, _col.setHex(color));
-            im.mesh.geometry.attributes.aState.setXYZW(i, lights, brake, 0, 0);
-            im.mesh.geometry.attributes.aWear.setXYZW(i, 0, 0, 0, fade);
+            { const st = im.mesh.geometry.attributes.aState.array, we = im.mesh.geometry.attributes.aWear.array, i4 = i * 4; st[i4] = lights; st[i4 + 1] = brake; st[i4 + 2] = 0; st[i4 + 3] = 0; we[i4] = 0; we[i4 + 1] = 0; we[i4 + 2] = 0; we[i4 + 3] = fade; }
             return true;
         }
         const s = this.slot(kind, lod);
@@ -207,16 +227,18 @@ export class CarInstancer {
         _col.setHex(color);
         s.mesh.setColorAt(i, _col);
         // (+4: daytime lamps, on every car that is being driven)
-        s.mesh.geometry.attributes.aState.setXYZW(i, lights + (this.dynamic ? 4 : 0), brake, siren, ind);
+        const st = s.mesh.geometry.attributes.aState.array, i4 = i * 4;
+        st[i4] = lights + (this.dynamic ? 4 : 0); st[i4 + 1] = brake; st[i4 + 2] = siren; st[i4 + 3] = ind;
         // every car its own plate and its own share of the dirt that is about (and rust, on the old ones)
         const h = Math.abs(Math.floor(color * 0.37 + kind.length * 131 + kind.charCodeAt(0) * 17 + (this.dynamic ? 0 : x * 3.1 + z * 7.3))) % 997;
-        s.mesh.geometry.attributes.aWear.setXYZW(i, this.dirt * (0.35 + (h % 13) / 12 * 0.65), this.dust * (0.4 + (h % 7) / 6 * 0.6), s.rust * (0.3 + (h % 5) / 4 * 0.7), h % 32 + fade);
+        const we = s.mesh.geometry.attributes.aWear.array;
+        we[i4] = this.dirt * (0.35 + (h % 13) / 12 * 0.65); we[i4 + 1] = this.dust * (0.4 + (h % 7) / 6 * 0.6); we[i4 + 2] = s.rust * (0.3 + (h % 5) / 4 * 0.7); we[i4 + 3] = h % 32 + fade;
         if (lod === 2 || s.noWheels) return true;
         // (in a fade band the wheels go with whichever of the two levels is the more visible: never two sets at once)
         if (fade > 0 && (fade < 0.5 ? fade >= 0.25 : fade < 0.75)) return true;
         const model = s.model, P = model.profile;
         const ws = this.wheelSlot(P.rim || 'five', lod);
-        const wheels = model.extraWheels && model.extraWheels.length ? model.wheels.concat(model.extraWheels) : model.wheels;
+        const wheels = model.extraWheels && model.extraWheels.length ? (model.allWheels || (model.allWheels = model.wheels.concat(model.extraWheels))) : model.wheels;      // (round 23: joined once, not every frame)
         for (const w of wheels) {
             if (ws.n >= ws.cap) break;
             _p.set(w.x, w.y, w.z).applyQuaternion(_q); _p.x += x; _p.y += y; _p.z += z;

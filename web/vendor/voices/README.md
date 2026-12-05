@@ -29,3 +29,8 @@ Notes
   not match is not used.
 - Licence texts: `LICENSE-Apache-2.0.txt` (items 1 to 6), `LICENSE-CMUdict.txt` (item 4), `LICENSE-onnxruntime.txt`
   (item 7). The fetch tool writes them all into `LICENSES.md` in the voices folder, so they ship with the files.
+- (round 23) The voices' data files (`nv.json`, `nv-model.onnx`, `nv-voices.bin`, `nv-lexicon.json`) may instead come in
+  the optional HD pack (`node web/build.mjs --hd ... --hd-pack-file --hd-pack-voices`), so that a desktop build can
+  leave them out (`node desktop/build-app.mjs --voices-in-pack`). A pack that carries them must carry `LICENSES.md`
+  with them (the pack's reader refuses it otherwise, `desktop/hdpack.js`), and the build keeps its own `LICENSES.md`
+  beside the runtime in either case, so the licence records always ship with whatever is shipped.

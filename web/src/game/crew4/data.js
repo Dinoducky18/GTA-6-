@@ -184,3 +184,19 @@ export const FOUR_NEWS = {
     f4_vault: 'Time-locked vault at Halvard & Crane Mercantile opened by a crew of four',
     f4_central: 'Port Meridian Central Bank robbed: four thieves, six bags and no arrests',
 };
+
+// (round 23f) In another city the four's jobs do not name Miami's places: the Old Quarter is the old town there, and
+// the central bank is the city's own (city_play.mjs read "Old Quarter" and "Meridian" in the news in New York and Houston).
+import { CITYMAP, CITY_NAME } from '../../data/cities/index.js';
+export function cityWords(s) {
+    if (!CITYMAP || typeof s !== 'string') return s;
+    return s.replace(/Port Meridian Central Bank/g, `${CITY_NAME} Central Bank`).replace(/the Old Quarter/g, 'the old town').replace(/Old Quarter/g, 'Old town').replace(/Meridian/g, CITY_NAME);
+}
+if (CITYMAP) {
+    for (const h of FOUR_HEISTS) {
+        for (const k of ['bank', 'blurb', 'name']) h[k] = cityWords(h[k]);
+        for (const p of h.paths || []) { p.name = cityWords(p.name); p.note = cityWords(p.note); }
+        for (const s of h.setups || []) { s.blurb = cityWords(s.blurb); s.name = cityWords(s.name); }
+    }
+    for (const k of Object.keys(FOUR_NEWS)) FOUR_NEWS[k] = cityWords(FOUR_NEWS[k]);
+}

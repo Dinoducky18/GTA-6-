@@ -15,9 +15,16 @@
 //
 // The page gets no file access: four calls (status, choose, verify, remove), none of which takes a path or a name
 // from the page. Everything read from a pack is checked before a byte is written: the header's size and shape, the
-// index hash, every path (only tex/<id>_<col|nor|ar>.ktx2: no folders of its own, no "..", no absolute path, no
-// other extension), every size (caps per file, for the whole pack and for the number of files), that the file is as
+// index hash, every path (only tex/<id>_<col|nor|ar>.ktx2, and since round 23 the five named files of voices/ below: no
+// folders of its own, no "..", no absolute path, no other name or extension), every size (caps per file, for the whole pack and for the number of files), that the file is as
 // long as its index says, and every file's SHA-256 and KTX2 signature. A pack that fails any check leaves no trace.
+//
+// (round 23) VOICES. A pack may also carry the neural voices' data files, so that a later .exe can leave them out when space
+// is short: voices/nv.json (their list), voices/nv-model.onnx (the speech model), voices/nv-voices.bin (its voices),
+// voices/nv-lexicon.json (the dictionary, optional) and voices/LICENSES.md (the licence records: required with them). Only
+// these five names; data only (the worker and the WebAssembly runtime, which are code, always stay in the .exe). Each is
+// checked by its kind (JSON that reads, a model file that starts as one, text with no NUL) and, where nv.json lists it,
+// against nv.json's own SHA-256. The app serves them in place of resources/voices/'s (desktop/main.js, resolveVoice()).
 //
 // This file has no Electron in it except install() at the end, so the tests run it as a plain node module.
 'use strict';
@@ -36,12 +43,23 @@ const MAX_TOTAL = 2048 * 1048576;        // the whole pack: about 0.45 GB in pra
 const MAX_FILES = 600;
 const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.ktx2$/;
 const NAME_RE = /^[A-Za-z0-9_-]{1,80}_(col|nor|ar)\.ktx2$/;
+const VOICE_PATH_RE = /^voices\/(nv\.json|nv-model\.onnx|nv-voices\.bin|nv-lexicon\.json|LICENSES\.md)$/;
+const VOICE_NAME_RE = /^(nv\.json|nv-model\.onnx|nv-voices\.bin|nv-lexicon\.json|LICENSES\.md)$/;
+const VOICE_NEEDED = ['nv.json', 'nv-model.onnx', 'nv-voices.bin', 'LICENSES.md'];
+// where a checked path of the index lives under the pack's folder (tex/ or voices/), or null
+const subOf = (p) => (PATH_RE.test(p) ? 'tex' : VOICE_PATH_RE.test(p) ? 'voices' : null);
+const fileIn = (dir, p) => path.join(dir, subOf(p) || 'tex', path.posix.basename(p));
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const USE_RE = /^[A-Za-z0-9]{1,40}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const SIZES = new Set([0, 512, 1024, 2048, 4096]);
 const KTX2_MAGIC = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A];
 
+// every voice file the pack's nv.json names must be the one it names (checked after the whole pack is read)
+function crossCheck(ix, listed) {
+    if (!listed) return;
+    for (const f of ix.files) { const n = VOICE_PATH_RE.exec(f.path); if (n && listed[n[1]] && listed[n[1]] !== f.sha256) throw fail(`file ${f.path} is not the one its list (voices/nv.json) names`); }
+}
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const fail = (msg) => { const e = new Error(msg); e.hdpack = true; return e; };
@@ -67,25 +85,29 @@ function checkHeader(h) {
         sets.set(t.id, { t, got: new Set() });
     }
     if (ix.sets !== sets.size) throw fail('the number of sets does not match the list');
-    const seen = new Set();
+    const seen = new Set(), voices = new Set();
     let total = 0;
     for (const f of ix.files) {
         if (!f || typeof f.path !== 'string') throw fail('a file has no path');
-        const m = PATH_RE.exec(f.path);
-        // (PATH_RE alone refuses "..", "/", "\", drive letters and other extensions; the message names the usual tricks)
-        if (!m) throw fail(`file path refused: ${JSON.stringify(f.path.slice(0, 120))} (only tex/<name>_col|nor|ar.ktx2 is allowed)`);
+        const m = PATH_RE.exec(f.path), vm = m ? null : VOICE_PATH_RE.exec(f.path);
+        // (PATH_RE and VOICE_PATH_RE alone refuse "..", "/", "\", drive letters and other names; the message names the usual tricks)
+        if (!m && !vm) throw fail(`file path refused: ${JSON.stringify(f.path.slice(0, 120))} (only tex/<name>_col|nor|ar.ktx2 and the voices' five files are allowed)`);
         const key = f.path.toLowerCase();                 // (Windows: names differing only in case are one file)
         if (seen.has(key)) throw fail(`file ${f.path} is listed twice`);
         seen.add(key);
-        if (!isInt(f.bytes, MIN_FILE, MAX_FILE)) throw fail(`file ${f.path}: size ${String(f.bytes).slice(0, 20)} is outside ${MIN_FILE} bytes to ${MAX_FILE / 1048576} MB`);
+        if (!isInt(f.bytes, vm ? 2 : MIN_FILE, MAX_FILE)) throw fail(`file ${f.path}: size ${String(f.bytes).slice(0, 20)} is outside ${vm ? 2 : MIN_FILE} bytes to ${MAX_FILE / 1048576} MB`);
         if (typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) throw fail(`file ${f.path}: no SHA-256`);
-        const s = sets.get(m[1]);
-        if (!s || !s.t[m[2]]) throw fail(`file ${f.path} belongs to no listed texture set`);
-        s.got.add(m[2]);
+        if (vm) voices.add(vm[1]);
+        else {
+            const s = sets.get(m[1]);
+            if (!s || !s.t[m[2]]) throw fail(`file ${f.path} belongs to no listed texture set`);
+            s.got.add(m[2]);
+        }
         total += f.bytes;
         if (total > MAX_TOTAL) throw fail(`the pack is larger than ${MAX_TOTAL / 1048576} MB`);
     }
     for (const { t, got } of sets.values()) for (const k of ['col', 'nor', 'ar']) if (t[k] && !got.has(k)) throw fail(`texture set ${t.id}: its ${k} file is missing`);
+    if (voices.size) for (const n of VOICE_NEEDED) if (!voices.has(n)) throw fail(`the voices are incomplete: voices/${n} is missing${n === 'LICENSES.md' ? ' (their licence records must come with them)' : ''}`);
     if (ix.bytes !== total) throw fail('the total size does not match the files');
     return { id: h.id, indexHash: h.indexHash, index: ix };
 }
@@ -107,6 +129,27 @@ function readHeader(fd, size) {
     return { header, dataStart: 12 + n, size };
 }
 function isKtx2(buf) { for (let i = 0; i < KTX2_MAGIC.length; i++) if (buf[i] !== KTX2_MAGIC[i]) return false; return true; }
+// A file's contents by its kind: a texture is KTX2; a voice file is what its name says. Throws with the reason.
+// Returns nv.json's own list { name: sha256 } when the file is nv.json, else null.
+function checkContent(f, b) {
+    if (PATH_RE.test(f.path)) { if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`); return null; }
+    const name = path.posix.basename(f.path);
+    if (b.includes(0) && /\.(json|md)$/.test(name)) throw fail(`file ${f.path} is not text`);
+    if (name.endsWith('.json')) {
+        let j;
+        try { j = JSON.parse(b.toString('utf8')); } catch (e) { throw fail(`file ${f.path} is not JSON that reads`); }
+        if (!j || typeof j !== 'object' || Array.isArray(j)) throw fail(`file ${f.path} is not a JSON object`);
+        if (name === 'nv.json') {
+            const out = {};
+            for (const x of Array.isArray(j.files) ? j.files : []) if (x && typeof x.name === 'string' && typeof x.sha256 === 'string' && SHA_RE.test(x.sha256)) out[x.name] = x.sha256;
+            return out;
+        }
+    }
+    if (name === 'nv-model.onnx' && b[0] !== 0x08) throw fail(`file ${f.path} is not an ONNX model`);       // (a model file begins with its IR version, field 1)
+    return null;
+}
+// (nv.json may come after the files it lists: the pack is in name order. Its list is compared with them once all are read:
+// crossCheck below)
 
 // The checked header of a pack file (no file of the pack is read).
 function packInfo(file) {
@@ -119,14 +162,15 @@ function verifyPackFile(file) {
     try {
         fd = fs.openSync(file, 'r');
         const { header, dataStart } = readHeader(fd, fs.fstatSync(fd).size);
-        let at = dataStart;
+        let at = dataStart, listed = null;
         for (const f of header.index.files) {
             const b = Buffer.alloc(f.bytes);
             if (fs.readSync(fd, b, 0, f.bytes, at) !== f.bytes) throw fail(`file ${f.path}: cut short`);
             at += f.bytes;
-            if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`);
             if (sha256(b) !== f.sha256) throw fail(`file ${f.path} does not match its hash (the pack is damaged or was changed)`);
+            const l = checkContent(f, b); if (l) listed = l;
         }
+        crossCheck(header.index, listed);
         return { ok: true, id: header.id, sets: header.index.sets, files: header.index.files.length, bytes: header.index.bytes };
     } catch (e) { return { ok: false, error: String(e.message || e) }; } finally { if (fd >= 0) fs.closeSync(fd); }
 }
@@ -144,19 +188,21 @@ async function installPack(file, dir, tick) {
         const { header, dataStart } = readHeader(fd, fs.fstatSync(fd).size);
         fs.rmSync(part, { recursive: true, force: true });
         fs.mkdirSync(path.join(part, 'tex'), { recursive: true });
-        let at = dataStart;
+        let at = dataStart, listed = null;
         for (const f of header.index.files) {
             const b = Buffer.alloc(f.bytes);
             if (fs.readSync(fd, b, 0, f.bytes, at) !== f.bytes) throw fail(`file ${f.path}: cut short`);
             at += f.bytes;
-            if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`);
             if (sha256(b) !== f.sha256) throw fail(`file ${f.path} does not match its hash (the pack is damaged or was changed)`);
-            // (the path passed PATH_RE; the destination is rebuilt from its checked name and checked once more)
-            const out = path.join(part, 'tex', path.posix.basename(f.path));
-            if (path.dirname(out) !== path.join(part, 'tex') || !NAME_RE.test(path.basename(out))) throw fail(`file path refused: ${f.path}`);
+            const l = checkContent(f, b); if (l) listed = l;
+            // (the path passed PATH_RE or VOICE_PATH_RE; the destination is rebuilt from its checked name and checked once more)
+            const sub = subOf(f.path), out = path.join(part, sub, path.posix.basename(f.path));
+            if (path.dirname(out) !== path.join(part, sub) || !(sub === 'tex' ? NAME_RE : VOICE_NAME_RE).test(path.basename(out))) throw fail(`file path refused: ${f.path}`);
+            if (sub === 'voices') fs.mkdirSync(path.join(part, 'voices'), { recursive: true });
             fs.writeFileSync(out, b, { flag: 'wx' });
             if (tick) await tick();
         }
+        crossCheck(header.index, listed);
         fs.writeFileSync(path.join(part, 'index.json'), JSON.stringify({ format: FORMAT, version: VERSION, id: header.id, indexHash: header.indexHash, index: header.index }));
         fs.writeFileSync(path.join(part, 'installed.json'), JSON.stringify({ id: header.id, indexHash: header.indexHash, verified: true }));
         fs.rmSync(dir, { recursive: true, force: true });
@@ -184,10 +230,10 @@ function packStatus(dir) {
     let h;
     try { h = readInstalled(dir); } catch (e) { return { ...NOT_INSTALLED, installed: true, problem: String(e.message || e) }; }
     if (!h) return { ...NOT_INSTALLED };
-    const st = { installed: true, id: h.id, sets: h.index.sets, files: h.index.files.length, bytes: h.index.bytes, verified: false, problem: '' };
+    const st = { installed: true, id: h.id, sets: h.index.sets, files: h.index.files.length, bytes: h.index.bytes, verified: false, problem: '', voices: h.index.files.some((f) => VOICE_PATH_RE.test(f.path)) };
     for (const f of h.index.files) {
         let size = -1;
-        try { size = fs.statSync(path.join(dir, 'tex', path.posix.basename(f.path))).size; } catch (e) { size = -1; }
+        try { size = fs.statSync(fileIn(dir, f.path)).size; } catch (e) { size = -1; }
         if (size !== f.bytes) { st.problem = size < 0 ? `${f.path} is missing` : `${f.path} has the wrong size`; return st; }
     }
     try { const m = JSON.parse(fs.readFileSync(path.join(dir, 'installed.json'), 'utf8')); st.verified = m.verified === true && m.indexHash === h.indexHash; } catch (e) { st.verified = false; }
@@ -201,7 +247,7 @@ async function verifyInstalled(dir, tick) {
     let problem = '';
     for (const f of h.index.files) {
         let b;
-        try { b = fs.readFileSync(path.join(dir, 'tex', path.posix.basename(f.path))); } catch (e) { problem = `${f.path} cannot be read`; break; }
+        try { b = fs.readFileSync(fileIn(dir, f.path)); } catch (e) { problem = `${f.path} cannot be read`; break; }
         if (b.length !== f.bytes || sha256(b) !== f.sha256) { problem = `${f.path} does not match its hash`; break; }
         if (tick) await tick();
     }
@@ -223,6 +269,20 @@ function resolve(dir, rel) {
     if (okFor !== dir || !m[2]) { okFor = ''; const st = packStatus(dir); if (!st.installed || st.problem) return null; okFor = dir; }
     const file = path.join(dir, m[2] ? path.join('tex', m[2]) : 'index.json');
     if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
+    return file;
+}
+
+// (round 23) app://<edition>/voices/<name> -> the installed pack's copy of a voice data file, or null (then resources/voices/
+// answers: desktop/main.js). Only the five names; only from a pack whose quick check passes and whose index lists the file.
+function resolveVoice(dir, name) {
+    if (typeof name !== 'string' || !VOICE_NAME_RE.test(name)) return null;
+    let h;
+    try { h = readInstalled(dir); } catch (e) { return null; }
+    if (!h || !h.index.files.some((f) => f.path === `voices/${name}`)) return null;
+    const st = packStatus(dir);
+    if (!st.installed || st.problem) return null;
+    const file = path.join(dir, 'voices', name);
+    if (!file.startsWith(path.join(dir, 'voices') + path.sep) || !fs.existsSync(file)) return null;
     return file;
 }
 
@@ -253,4 +313,4 @@ function install(ipcMain, app, fromApp, dialog, getWindow, pick) {
     ipcMain.handle('sbs:hd-pack-remove', guard(async () => ({ ok: true, ...removePack(root()) })));
 }
 
-module.exports = { install, resolve, checkHeader, packInfo, verifyPackFile, installPack, packStatus, verifyInstalled, removePack, MAGIC, FORMAT, VERSION, EXT, PATH_RE, MAX_FILE, MAX_TOTAL, MAX_FILES, MAX_HEADER };
+module.exports = { install, resolve, resolveVoice, checkHeader, packInfo, verifyPackFile, installPack, packStatus, verifyInstalled, removePack, MAGIC, FORMAT, VERSION, EXT, PATH_RE, VOICE_PATH_RE, MAX_FILE, MAX_TOTAL, MAX_FILES, MAX_HEADER };

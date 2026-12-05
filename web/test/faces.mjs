@@ -31,7 +31,9 @@ const FIX = path.join(here, 'fixtures', 'faces_miami_r21.json');
 const ALL = ['words', 'twenty', 'street', 'blink', 'lips', 'shots'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => !parts.length || parts.includes(p);
-const CITIES = ['', 'newyork', 'atlanta', 'losangeles', 'lasvegas'];
+const CITIES = ['', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
+// (round 23: Houston's four make the count 20 described and 24 in all; the counts follow the list)
+const NDESC = (CITIES.length - 1) * 4, NALL = CITIES.length * 4;
 const SLOTS = ['mara', 'dez', 'lena', 'tomas'];
 
 const problems = [];
@@ -50,11 +52,11 @@ if (run('words')) {
         check(cast.length === 4 && cast.every((m) => m.person && m.person.face), `${c}: each of the four has person.face`);
         cast.forEach((m, i) => { const o = { female: i % 2 === 0, age: (m.person.body && m.person.body.age) ?? 0.2, seed: (i + 1) * 0.173 + c.length * 0.031 }; all.push({ id: m.id, a: faceFrom(m.person.face, o), b: faceFrom(m.person.face, o) }); });
     }
-    check(all.length === 16, `sixteen descriptions (${all.length})`);
+    check(all.length === NDESC, `${NDESC} descriptions (${all.length})`);
     check(all.every((f) => JSON.stringify(f.a) === JSON.stringify(f.b)), 'a description gives the same face every time');
     let min = 9, pair = '';
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const d = faceDistance(all[i].a.sliders, all[j].a.sliders); if (d < min) { min = d; pair = `${all[i].id} / ${all[j].id}`; } }
-    check(min > 0.1, `no two of the sixteen have the same shape controls (nearest pair ${pair}: ${min.toFixed(3)}, limit 0.1)`);
+    check(min > 0.1, `no two of the ${NDESC} have the same shape controls (nearest pair ${pair}: ${min.toFixed(3)}, limit 0.1)`);
     const s1 = faceFrom(faceFromSeed(0.123), { seed: 0.123 }), s2 = faceFrom(faceFromSeed(0.456), { seed: 0.456 }), s3 = faceFrom(faceFromSeed(0.123), { seed: 0.123 });
     check(faceDistance(s1.sliders, s2.sliders) > 0.1 && JSON.stringify(s1) === JSON.stringify(s3), 'a face drawn from a number: different by number, the same for the same number');
     // every control named is one the people pack has (when the pack has been made here)
@@ -148,15 +150,15 @@ if (needBrowser) {
                 }
                 await page.close();
             }
-            if (sigs.length === 20) {
+            if (sigs.length === NALL) {
                 // every pair of heads: how far apart, in millimetres on a head of average size
                 const K = sigs.reduce((s, g) => s + g.k, 0) / sigs.length * 1000;
                 let min = 1e9, pair = '', sum = 0, n = 0;
-                for (let i = 0; i < 20; i++) for (let j = i + 1; j < 20; j++) { const d = rms(sigs[i].v, sigs[j].v) * K; sum += d; n++; if (d < min) { min = d; pair = `${sigs[i].name} / ${sigs[j].name}`; } }
+                for (let i = 0; i < NALL; i++) for (let j = i + 1; j < NALL; j++) { const d = rms(sigs[i].v, sigs[j].v) * K; sum += d; n++; if (d < min) { min = d; pair = `${sigs[i].name} / ${sigs[j].name}`; } }
                 log(`  ${sigs[0].n} points on the front of each head; mean distance between two heads ${(sum / n).toFixed(2)} mm, nearest pair ${pair}: ${min.toFixed(2)} mm`);
-                check(min > 1.0, `all twenty heads differ (nearest pair ${min.toFixed(2)} mm apart, point by point; limit 1.0 mm)`);
+                check(min > 1.0, `all ${NALL} heads differ (nearest pair ${min.toFixed(2)} mm apart, point by point; limit 1.0 mm)`);
                 // each city character against the Miami character whose place they take: no longer that face
-                for (let c = 1; c < 5; c++) for (let i = 0; i < 4; i++) { const d = rms(sigs[c * 4 + i].v, sigs[i].v) * K; if (d < 1.0) check(false, `${sigs[c * 4 + i].name} still has ${sigs[i].name}'s face (${d.toFixed(2)} mm)`); }
+                for (let c = 1; c < CITIES.length; c++) for (let i = 0; i < 4; i++) { const d = rms(sigs[c * 4 + i].v, sigs[i].v) * K; if (d < 1.0) check(false, `${sigs[c * 4 + i].name} still has ${sigs[i].name}'s face (${d.toFixed(2)} mm)`); }
                 // Miami's four against the round before
                 const miami = sigs.slice(0, 4).map((g) => ({ id: g.id, v: g.v }));
                 if (process.env.NH_FIXTURE === 'write') { fs.mkdirSync(path.dirname(FIX), { recursive: true }); fs.writeFileSync(FIX, JSON.stringify(miami)); log(`  fixture written: ${FIX}`); }

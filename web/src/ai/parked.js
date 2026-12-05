@@ -139,7 +139,8 @@ export class Parked {
                 let fit = c.fit;
                 if (!fit) { const f = footprintOf(c.kind); fit = c.fit = newFit(); fitGround(game.world, f.hl, f.hw, c.x, c.z, c.rot, c.y, fit, 1, f.clear); }
                 _fq.set(fit.qx, fit.qy, fit.qz, fit.qw);
-                lod = inst.addFaded(lf, c.kind, c.x, fit.y, c.z, c.rot, c.color, 0, 0, 0, 0, 0, 0, _fq);
+                { const A = inst.A; A[0] = c.x; A[1] = fit.y; A[2] = c.z; A[3] = c.rot; A[4] = 0; A[5] = 0; }      // (round 23: carinst.js addFadedA reads them there)
+                lod = inst.addFadedA(lf, c.kind, c.color, 0, 0, 0, 0, _fq);
                 if (lod !== want) this.waiting++;
             }
         }

@@ -218,7 +218,7 @@ export class CityNight {
         const most = this.most || 4;
         let cut = 1e18;
         if (E.length > most) {
-            const near = this.near || (this.near = new Float32Array(8)).fill(1e18);
+            const near = this.near || (this.near = new Float64Array(8)).fill(1e18);      // (round 23: 64-bit: in a 32-bit array the nearest screen's distance was rounded, often down, and the screen itself then failed `d2 > cut` below and was never offered)
             for (let k = 0; k < most; k++) near[k] = 1e18;
             for (let i = 0; i < E.length; i++) {
                 const d2 = (E[i].x - cam.x) ** 2 + (E[i].z - cam.z) ** 2;
@@ -230,9 +230,11 @@ export class CityNight {
             }
             cut = near[most - 1];
         }
-        for (let i = 0; i < E.length && n < cap; i++) {
+        let offered = 0;
+        for (let i = 0; i < E.length && n < cap && offered < most; i++) {      // (round 23: `most` and no more, also when screens stand side by side at one distance: three boards of one wall were three lights, three times as bright and three slots)
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
             if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
+            offered++;
             const o = n * 13, I = 1500.0 * night * e.k;      // (the lights fall off with the square of the distance: about 6 at 15 m; a car's paint and a person take it clearly, a matt road less)
             C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = Math.min(e.reach, 36);
             C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;

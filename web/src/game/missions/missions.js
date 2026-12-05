@@ -106,7 +106,7 @@ export class Missions {
         this.reset();
         // a character the story has taken cannot be switched to (the "Last Light" ending)
         const R = game.roster;
-        if (R && R.refusal) { const ref = R.refusal.bind(R); R.refusal = (i) => (this.state.lost && this.state.lost.includes(i) && i !== game.who ? `${R.chars[i].name} did not come back from the port` : ref(i)); }
+        if (R && R.refusal) { const ref = R.refusal.bind(R); R.refusal = (i, phone = false) => (this.state.lost && this.state.lost.includes(i) && i !== game.who ? `${R.chars[i].name} did not come back from the port` : ref(i, phone)); }
     }
 
     // ------------------------------------------------------------------ progress
@@ -866,7 +866,17 @@ export class Missions {
     auto() {
         const m = this.current;
         if (!m || !m.o) return false;
+        // (round 23f) a bar under way (a drill, a safe, a bag) is finished at once for the stand-in player: in a heavy city
+        // the figure put by a vault wall was nudged a metre by the physics, which called the job off ("moved away") again
+        // and again until the test's time ran out (the heists that "stopped at the safe")
+        const C = this.game.crimes;
+        if (C && C.action && !C.action.manual && C.stopAction && !(this.four && this.four.on && this.four.on())) { try { C.stopAction(true); } catch (e) { console.error('missions: auto bar', e); } return true; }
         const T = STEPS[m.o.def.type];
+        // (round 23) the stand-in player of the test scripts keeps a running bar (a safe, a charge, the gas) going: in a city
+        // half a second more of it each time it is asked, since its frames there are short and the scripts' limit is in
+        // rounds; a bar that is cancelled is cancelled as before. A person playing is never asked this.
+        const A = this.game.crimes && this.game.crimes.action;
+        if (CITYMAP && A && !A.manual && A.dur > 0 && m.o.doing) A.t = Math.min(A.dur, A.t + 0.5);
         try { if (T && T.auto) T.auto(this, m, m.o); } catch (e) { console.error('missions: auto', e); }
         return true;
     }

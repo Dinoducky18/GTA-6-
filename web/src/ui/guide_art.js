@@ -53,7 +53,7 @@ const hex = (n) => (typeof n === 'number' ? `#${n.toString(16).padStart(6, '0')}
 
 // ---------------------------------------------------------------- 1: the cities
 // Where each city is (degrees east and north): the picture is a plain map of the country.
-const WHERE = { miami: [-80.19, 25.77], newyork: [-74.0, 40.71], atlanta: [-84.39, 33.75], losangeles: [-118.25, 34.05], lasvegas: [-115.17, 36.11] };
+const WHERE = { miami: [-80.19, 25.77], newyork: [-74.0, 40.71], atlanta: [-84.39, 33.75], losangeles: [-118.25, 34.05], lasvegas: [-115.17, 36.11], houston: [-95.37, 29.76] };
 const LAND = [[-124.7, 48.4], [-124, 43], [-124.3, 40.3], [-122.4, 37.2], [-120.6, 34.5], [-117.1, 32.5], [-114.7, 32.7], [-111, 31.3], [-108.2, 31.3], [-106.5, 31.8], [-104.5, 29.6], [-103, 29], [-101.4, 29.8],
     [-99.5, 27.5], [-97.4, 25.9], [-97.2, 27.8], [-95, 29.3], [-93.8, 29.7], [-91.5, 29.3], [-89.4, 29.1], [-89.6, 30.2], [-87.5, 30.3], [-85.5, 29.8], [-84, 30.1], [-82.8, 29], [-82.7, 27.5], [-81.8, 26.1],
     [-81.1, 25.1], [-80.4, 25.2], [-80.1, 26.8], [-80.6, 28.5], [-81.4, 30.7], [-81, 32], [-79, 33.2], [-77.9, 34], [-75.6, 35.2], [-76, 36.9], [-75.2, 38.3], [-74, 39.7], [-74, 40.6], [-72, 41], [-70, 41.6],
@@ -61,7 +61,7 @@ const LAND = [[-124.7, 48.4], [-124, 43], [-124.3, 40.3], [-122.4, 37.2], [-120.
     [-84.5, 46.4], [-88.2, 48], [-89.6, 48], [-95.2, 49], [-123, 49]];
 const proj = (lon, lat) => [20 + (lon + 125) / 58 * 360, 26 + (50 - lat) / 26 * 200];
 // where each name is written, from its dot: [dx, dy, anchor]
-const NAME_AT = { miami: [-14, 5, 'end'], newyork: [-9, -5, 'end'], atlanta: [-9, -6, 'end'], losangeles: [-16, 22, 'start'], lasvegas: [9, -6, 'start'] };
+const NAME_AT = { miami: [-14, 5, 'end'], newyork: [-9, -5, 'end'], atlanta: [-9, -6, 'end'], losangeles: [-16, 22, 'start'], lasvegas: [9, -6, 'start'], houston: [-9, 12, 'end'] };
 
 export function cityArt({ cities, flights }) {
     const here = cities.find((c) => c.here), others = cities.filter((c) => !c.here && c.ok);

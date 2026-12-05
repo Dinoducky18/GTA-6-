@@ -179,7 +179,7 @@ export class Traffic {
             lod: -1, spinShown: 0, steerShown: 0, fit: null, fp: null, gy: 0, gyx: 1e9, gyz: 1e9, went: 0,
             // other systems' own: the animation schedule (core/animlod.js), the driver's look (game/people.js), a siren, fire
             // (crime/fire.js), storms and floods (game/disasters/), the radio (audio/)
-            lodLag: 0, lodDue: -1e9, driverLook: null, copLook: null, siren: false, scorch: 0,
+            lodLag: 0, lodDue: -1e9, lodI: undefined, driverLook: null, copLook: null, siren: false, scorch: 0,
             evacV: undefined, floodV: undefined, evac: false, queue: false, nhRadio: undefined, nhEngine: undefined, nhPanner: undefined, nhKey: undefined, nhStep: undefined,
             // the objects used again and again: the turn, and the three choices of a next street (two in turn, one for turning round)
             T: { p0x: 0, p0z: 0, p1x: 0, p1z: 0, p2x: 0, p2z: 0, len: 1, t: 0, nx: null, node: NO_NODE, arm: -1, s0: -1, avoid: -1, ignore: null },
@@ -908,7 +908,8 @@ export class Traffic {
             }
             // ---- end round 12 block
             // a level that is not ready (or is full) falls to the next one down
-            lod = inst.addFaded(lf, a.kind, a.x, ay, a.z, a.yaw, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, spin, steer, fit && fit.ready ? _fq : null);
+            { const A = inst.A; A[0] = a.x; A[1] = ay; A[2] = a.z; A[3] = a.yaw; A[4] = spin; A[5] = steer; }      // (round 23: addFadedA reads them there)
+            lod = inst.addFadedA(lf, a.kind, a.color, night ? 1 : 0, a.brake || (a.reversing ? 1 : 0), siren, ind, fit && fit.ready ? _fq : null);
             a.lod = lod;
         }
         inst.end(game.realTime, game.world.sky.dusk);

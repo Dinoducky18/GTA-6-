@@ -7,11 +7,13 @@
 //   chunk       the canopy: oaks and pines over the gardens and the bare lots of every chunk of the map, red clay
 //               where the ground is bare
 // Everything is built with the shared primitives (world/lots.js G), so it is drawn in the same instanced batches.
-import { DISTRICTS } from '../../plan.js';
+import { DISTRICTS, NO_TREES } from '../../plan.js';
 import { LC } from '../../miami/region.js';
 import { CITY_DEF } from '../../../data/cities/index.js';
 import { landmarks } from './landmarks.js';
 import { counties } from './counties.js';
+import { buildAirport } from '../airport/build.js';
+import { buildCreeks } from '../creekbanks.js';
 
 const K = { GENERIC: 0, HOUSE: 1, FLATS: 2, SHOPS: 3, OFFICE: 4, HOTEL: 5, SHED: 6, CIVIC: 7, GARAGE: 8, CHURCH: 9 };
 const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -58,8 +60,20 @@ function chunk({ G, M, ch, offRoad, hsh }) {
     }
 }
 
+// (round 23) no tree of the lots round a landmark grows into one of its buildings (the belt's lots moved a little when the
+// belt grew round the airport and the river): each builder's boxes are kept clear of trees, 1.5 m round
+const clearOfTrees = (table) => {
+    const out = {};
+    for (const [k, fn] of Object.entries(table)) out[k] = (ctx) => {
+        const B = ctx.G.C.boxes, n0 = B.length;
+        fn(ctx);
+        for (let i = n0; i < B.length; i++) { const b = B[i], r = b.rot || 0, ex = (Math.abs(Math.cos(r)) * b.w + Math.abs(Math.sin(r)) * b.d) / 2 + 1.5, ez = (Math.abs(Math.sin(r)) * b.w + Math.abs(Math.cos(r)) * b.d) / 2 + 1.5; NO_TREES.push({ x0: b.x - ex, x1: b.x + ex, z0: b.z - ez, z1: b.z + ez }); }
+    };
+    return out;
+};
+
 export default {
-    landmarks: { ...landmarks, ...counties },
+    landmarks: { ...clearOfTrees({ ...landmarks, ...counties }), airport: buildAirport, creeks: buildCreeks },
     style,
     chunk,
 };

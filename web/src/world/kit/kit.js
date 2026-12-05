@@ -193,7 +193,7 @@ export class BuildingKit {
         const cell = (x, z) => ((Math.floor(z / 24) + 4096) << 13) + Math.floor(x / 24) + 4096;
         for (const b of ch.boxes) {
             if (b.h - b.bury < 2.5) continue;
-            const u = { key: b, b, ch, x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2, recs: [], list: null, lod: -1, want: -1, range: null, n: 0, dead: false };
+            const u = mkUnit(b, b, ch, b.x, b.z, Math.hypot(b.w, b.d) / 2, [], false, false);
             list.push(u);
             this.units.set(b, u);
             if (b.id !== undefined) this.byId.set(b.id, u);
@@ -215,18 +215,18 @@ export class BuildingKit {
             if (r.top && host) host.skipTop = true;
             if (r.always) {
                 // (a landmark's top: drawn at every distance and quality, the detailed model)
-                const u = { key: r, b: null, ch, x: r.x, z: r.z, r: 30, recs: [r], list: null, lod: -1, want: -1, range: null, n: 0, dead: false, far: true, always: true };
+                const u = mkUnit(r, null, ch, r.x, r.z, 30, [r], true, true);
                 list.push(u); this.units.set(r, u); this.always.push(u);
                 continue;
             }
             if (!host && r.group) {
                 // records that go together (a stadium's girders, a pier's rails): one unit
                 host = this.units.get(r.group);
-                if (!host) { host = { key: r.group, b: null, ch, x: r.group.x, z: r.group.z, r: r.group.rad || 20, recs: [], list: null, lod: -1, want: -1, range: null, n: 0, dead: false }; list.push(host); this.units.set(r.group, host); }
+                if (!host) { host = mkUnit(r.group, null, ch, r.group.x, r.group.z, r.group.rad || 20, [], false, false); list.push(host); this.units.set(r.group, host); }
             }
             if (host) host.recs.push(r);
             else {
-                const u = { key: r, b: null, ch, x: r.x, z: r.z, r: r.rad || 6, recs: [r], list: null, lod: -1, want: -1, range: null, n: 0, dead: false };
+                const u = mkUnit(r, null, ch, r.x, r.z, r.rad || 6, [r], false, false);
                 list.push(u);
                 this.units.set(r, u);
             }
@@ -234,7 +234,7 @@ export class BuildingKit {
         // the chunk's garden pools: one unit, drawn as far out as the old pools field drew them, at every quality
         if (ch.pools && ch.pools.length) {
             const recs = ch.pools.map((b) => ({ p: P.poolWater, x: b.x, y: b.y, z: b.z, yaw: 0, sx: b.round ? b.w * 0.9 : b.w, sy: 1, sz: b.round ? b.d * 0.9 : b.d, tint: null, w: 0, near: false }));
-            const u = { key: ch.pools, b: null, ch, x: ch.cx, z: ch.cz, r: ch.rad, recs, list: null, lod: -1, want: -1, range: null, n: 0, dead: false, far: true };
+            const u = mkUnit(ch.pools, null, ch, ch.cx, ch.cz, ch.rad, recs, true, false);
             list.push(u);
             this.units.set(ch.pools, u);
         }
@@ -308,7 +308,10 @@ export class BuildingKit {
         const t0 = performance.now();
         let late = false;
         // (round 9) the rings by the size the pieces have on the screen and the frame floor (world/lod.js)
-        const q = this.q, S = lodK() * LOD.veg, R0 = q.r0 * S, R1 = q.r1 * S, near = [], change = [];
+        // (round 23: the two lists are kept from plan to plan, and sorted with a comparison that answers -1, 0 or 1: a difference of
+        // two distances is a fresh number object each time the sort asks, thousands of times a plan)
+        const q = this.q, S = lodK() * LOD.veg, R0 = q.r0 * S, R1 = q.r1 * S, near = this._near || (this._near = []), change = this._change2 === this.queue ? (this._change2 = []) : (this._change2 || (this._change2 = []));
+        near.length = 0; change.length = 0;
         this.R1 = R1;
         const w1 = Math.max(6, R1 * FADE), wn = Math.max(6, R1 * NEAR_ONLY * FADE);
         KIT_BAND.value.set(R1 - w1, R1, R1 * NEAR_ONLY - wn, R1 * NEAR_ONLY);
@@ -326,7 +329,7 @@ export class BuildingKit {
                 if (!this.on || d > R1 || u.dead) { u.want = -1; if (u.lod >= 0) change.push(u); } else near.push(u);
             }
         }
-        near.sort((a, b) => a.lastD - b.lastD);
+        near.sort(byLastD);
         let budget = q.tris;
         for (const u of near) {
             // (a big tower's placements take a few milliseconds to work out: what is left waits for the next frame)
@@ -342,8 +345,8 @@ export class BuildingKit {
             if (u.want !== u.lod) change.push(u);
         }
         // the nearest first
-        change.sort((a, b) => a.lastD - b.lastD);
-        this.queue = change;
+        change.sort(byLastD);
+        if (this.queue !== change) { const old = this.queue; this.queue = change; this._change2 = old; }
         if (late) { this.lastX = 1e9; }        // (planned again next frame)
     }
 
@@ -366,7 +369,9 @@ export class BuildingKit {
             buildingKit(u.b, this.frontOf(u.b), this.styles, { windows: this.windows, skipTop: !!u.skipTop, height }, list);
             if (height != null && height < u.b.h - u.b.bury - 0.01) { u.list = list; u.dropRecs = true; } else u.dropRecs = false;
         }
-        if (!u.dropRecs) for (const r of u.recs) list.push(r);
+        // (round 23: the records as placements of the one shape the building's own have, world/kit/rules.js put(): records of the
+        // map come in several (lots.js, landmarks.js), and writePieces() read their numbers as new objects every time)
+        if (!u.dropRecs) for (const r of u.recs) list.push({ p: r.p, x: r.x, y: r.y, z: r.z, yaw: r.yaw || 0, sx: r.sx ?? 1, sy: r.sy ?? 1, sz: r.sz ?? 1, tint: r.tint || null, w: r.w || 0, near: !!r.near });
         u.list = list;
         const tris = KIT.tris;
         u.y0lim = u.b ? u.b.y0 + u.b.bury + L0_H : 1e9;
@@ -477,9 +482,16 @@ export class BuildingKit {
 // Copies the pieces of a list of placements, placed, into the arrays from vertex v (gi: the level of detail; skipNear: leave
 // out the pieces marked near). Normals, colours and material numbers are scaled by ns, cs, ms (the integer formats).
 // tagNear (round 9): aMat.x = 1 on the pieces marked near (the kit's fade, kitMaterial); 0 otherwise, as before
+// (round 23) every unit of the kit has one shape, all its fields made at once: units of five shapes made plan() and its sort
+// read their distance from an object of a kind the engine could not tell in advance, a new number object each read
+function mkUnit(key, b, ch, x, z, r, recs, far, always) {
+    return { key, b, ch, x, z, r, recs, list: null, lod: -1, want: -1, range: null, n: 0, dead: false, far, always, lastD: 0.5, c0: 0, c1: 0, c2: 0, y0lim: 0.5, dropRecs: false, skipTop: false };
+}
+const byLastD = (a, b) => (a.lastD < b.lastD ? -1 : a.lastD > b.lastD ? 1 : 0);
+
 export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9, from = 0, end = Infinity, tagNear = false) {
     const pieces = KIT.pieces;
-    const round = ns > 1 ? Math.round : (x) => x;
+    const rnd = ns > 1;      // (round 23: no function in a variable: a number passed to one that is not inlined is a new object)
     let i = from;
     for (; i < list.length; i++) {
         if ((i & 7) === 7 && end !== Infinity && performance.now() > end) break;
@@ -507,9 +519,10 @@ export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, l
             let nx = gn[k3] * ix, ny = gn[k3 + 1] * iy, nz = gn[k3 + 2] * iz;
             const l = ns / (Math.hypot(nx, ny, nz) || 1);
             nx *= l; ny *= l; nz *= l;
-            na[v * 3] = round(nx * cy + nz * sy);
-            na[v * 3 + 1] = round(ny);
-            na[v * 3 + 2] = round(-nx * sy + nz * cy);
+            const ex = nx * cy + nz * sy, ez = -nx * sy + nz * cy;
+            na[v * 3] = rnd ? Math.round(ex) : ex;
+            na[v * 3 + 1] = rnd ? Math.round(ny) : ny;
+            na[v * 3 + 2] = rnd ? Math.round(ez) : ez;
             const m = gm[k4 + 3];
             ca[v * 3] = Math.min(cs, gc[k3] * (1 + (tr - 1) * m) * cs);
             ca[v * 3 + 1] = Math.min(cs, gc[k3 + 1] * (1 + (tg - 1) * m) * cs);

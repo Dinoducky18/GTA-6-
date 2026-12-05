@@ -7,8 +7,9 @@ import newyork from './newyork.js';
 import atlanta from './atlanta.js';
 import losangeles from './losangeles.js';
 import lasvegas from './lasvegas.js';
+import houston from './houston.js';
 
-export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas };
+export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas, houston };
 export const cityList = () => CITY_IDS.map((id) => CITIES[id]);
 // the city this page plays
 export const CITY_DEF = CITIES[CITY];

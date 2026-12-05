@@ -87,6 +87,8 @@ import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
 import { installSlowMo } from './slowmo.js';     // SLOW-MOTION MOMENTS (round 9)
 import { installCrewCall } from './crewcall.js'; // CREW HEIST CALLS and labels (round 9)
+import { installHeistGo } from './heistgo/index.js'; // (round 23f) heists without planning: go there, the crew comes
+import { installGrand } from './grand/index.js'; // (round 23f) the five grand heists with all twenty-four
 import { installAchieve } from './achieve.js';
 import { installHdActivities } from './hdact/index.js';   // sbs-hd-activities: side jobs, customs, property income (hdact/)    // SBS r14 ACHIEVEMENTS: statistics and achievements (achieve.js)
 import { Background } from '../core/background.js';
@@ -384,6 +386,8 @@ export class Game {
         if (!miniOff('sidelife')) installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
+        installHeistGo(this);     // (round 23f) every heist starts by going to its place; the crew turns up (heistgo/)
+        if (!MINI) installGrand(this);       // (round 23f) the five grand heists with all twenty-four characters (grand/; not in Mini)
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
         if (!miniOff('story') && !CITYMAP) installStory(this);      // (round 21: Miami's story stays in Miami)
         // ---- end WAVE C STORY
@@ -990,8 +994,9 @@ export class Game {
     // contents do (the minimap is drawn again only then, or when the player moves).
     blips() {
         const now = this.realTime;
-        // (round 20: six times a second, was ten: every system makes its blips as new objects each time, 17 KB a frame)
-        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.16 && now >= this._blipT) return this._blips;
+        // (round 20: six times a second, was ten: every system makes its blips as new objects each time, 17 KB a frame;
+        // round 23: four times a second)
+        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.25 && now >= this._blipT) return this._blips;
         this._blipT = now;
         const out = this._blips || (this._blips = []);
         out.length = 0;

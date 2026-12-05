@@ -38,7 +38,7 @@ try {
     await page.goto(pathToFileURL(html).href + (city !== 'miami' ? `?city=${city}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.evaluate(() => { window.__NH.noDraw = true; });
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());     // (the title screen is taller than this small window)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     await page.evaluate(DRIVE);
     await page.evaluate(() => {

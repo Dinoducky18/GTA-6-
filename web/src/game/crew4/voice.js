@@ -68,3 +68,8 @@ export const BRIEF = {
     f4_vault: [[3, 'Halvard and Crane keep the vault in the basement with a time lock. I need longer this time.'], [1, 'Then we give you longer.'], [2, 'They will send the tactical team. Watch the roofs.']],
     f4_central: [[0, 'The Central Bank. No one has ever done it.'], [3, 'No one had the four of us.'], [1, 'Six bags. I will need a bigger back.'], [2, 'Everyone comes home. That is the only number that matters.']],
 };
+
+// (round 23f) another city's four do not name Miami's places in their lines (crew4/data.js cityWords)
+import { cityWords } from './data.js';
+for (const l of MEETING) l[1] = cityWords(l[1]);
+for (const k of Object.keys(BRIEF)) for (const l of BRIEF[k]) if (Array.isArray(l)) l[1] = cityWords(l[1]);
