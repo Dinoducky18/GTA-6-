@@ -24,7 +24,7 @@ export const landmarks = {
         T.fbox(0, 0, 50, 50, y, 12, FAC.CONCRETE, { flags: 1, name: 'Pentad Tower', tint: 0.8 });
         T.fbox(-2.5, -2.5, 40, 40, y + 12, 289, FAC.OFFICE, { tint: 0.5 });
         // (the cut corner: a slab turned on the diagonal closes the fifth face)
-        T.fbox(9, 9, 30, 8, y + 12, 289, FAC.OFFICE, { tint: 0.46, collide: false, turn: Math.PI / 4 });
+        T.fbox(9, 9, 30, 8, y + 12, 289, FAC.OFFICE, { tint: 0.46, turn: Math.PI / 4 });
         T.pbox(-1, y + 301, -1, 41, 1.6, 41, hcol.granite);
         T.cyl(-6, y + 302.6, -6, 0.5, 9, COL.white, { kind: 3 });
         T.light(-6, y + 312, -6, 'beacon');
@@ -77,7 +77,7 @@ export const landmarks = {
             const cx = e * 13.5;
             T.fbox(cx, 0, 24, 44, y, 128, FAC.DARK_GOLD, { tint: 0.55, name: e < 0 ? 'Twin Wedges' : undefined, flags: e < 0 ? 1 : 0, collide: true });
             // (the wedge: each tower's roof falls away from the gap in eight steps)
-            for (let k = 0; k < 8; k++) { const w = 24 - k * 3, h = 2.9; T.fbox(cx + e * (k * 1.5) - e * 0, 0, w, 44, y + 128 + k * h, h, FAC.DARK_GOLD, { tint: 0.52, collide: false }); }
+            for (let k = 0; k < 8; k++) { const w = 24 - k * 3, h = 2.9; T.fbox(cx + e * (k * 1.5) - e * 0, 0, w, 44, y + 128 + k * h, h, FAC.DARK_GOLD, { tint: 0.52 }); }
         }
         // the atriums: glass roofs sloping down off the towers
         for (const s of [-1, 1]) T.pbox(0, y, s * 27, 50, 14, 10, 0x6a8aa8);
@@ -91,7 +91,7 @@ export const landmarks = {
         T.ground(-40, -40, 40, 40, 'lawn');
         T.fbox(0, -24, 50, 26, y, 18, FAC.MODERN, { tint: 0.92, name: 'City Hall' });
         T.fbox(0, -24, 26, 22, y + 18, 18, FAC.MODERN, { tint: 0.95 });
-        T.fbox(0, -24, 18, 16, y + 36, 14, FAC.MODERN, { tint: 0.97, collide: false });
+        T.fbox(0, -24, 18, 16, y + 36, 14, FAC.MODERN, { tint: 0.97 });
         T.pbox(0, y + 50, -24, 12, 3, 10, hcol.limestone);
         T.cyl(0, y + 53, -24, 0.3, 6, COL.white, { kind: 3 });
         for (let k = 0; k < 6; k++) T.cyl(-10 + k * 4, y, -10.4, 0.7, 12, hcol.limestone, { kind: 1, collide: true });
@@ -221,7 +221,7 @@ export const landmarks = {
         T.ground(-46, -46, 46, 46, 'plaza');
         T.fbox(0, 0, 72, 52, y, 16, FAC.MODERN, { tint: 1.0, flags: 1, name: 'Medical Center Tower' });
         T.fbox(0, 0, 52, 30, y + 16, 124, FAC.MODERN, { tint: 1.02 });
-        T.fbox(0, 0, 54, 12, y + 16, 118, FAC.GLASS_TEAL, { tint: 0.9, collide: false });
+        T.fbox(0, 0, 54, 12, y + 16, 118, FAC.GLASS_TEAL, { tint: 0.9 });
         T.cyl(0, y + 140, 0, 11, 1.2, COL.concrete);
         T.cyl(0, y + 141.2, 0, 8, 0.06, 0xd03030);
         T.pbox(0, y + 141.3, 0, 1.2, 0.04, 6, COL.white); T.pbox(-2, y + 141.3, 0, 0.6, 0.04, 6, COL.white); T.pbox(2, y + 141.3, 0, 0.6, 0.04, 6, COL.white);

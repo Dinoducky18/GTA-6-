@@ -59,8 +59,8 @@ export const belt = {
         T.ground(-b.w / 2, -b.d / 2, b.w / 2, b.d / 2, 'plaza');
         T.fbox(0, 0, 46 * s, 46 * s, y, 12, FAC.CONCRETE, { flags: 1, name: 'Galleria Tower', tint: 0.9 });
         T.fbox(0, 0, 40 * s, 40 * s, y + 12, 196, FAC.GLASS_BLUE, { tint: 0.7 });
-        T.fbox(0, 0, 34 * s, 34 * s, y + 208, 34, FAC.GLASS_BLUE, { tint: 0.72, collide: false });
-        T.fbox(0, 0, 27 * s, 27 * s, y + 242, 18, FAC.GLASS_BLUE, { tint: 0.75, collide: false });
+        T.fbox(0, 0, 34 * s, 34 * s, y + 208, 34, FAC.GLASS_BLUE, { tint: 0.72 });
+        T.fbox(0, 0, 27 * s, 27 * s, y + 242, 18, FAC.GLASS_BLUE, { tint: 0.75 });
         T.pyramid(0, y + 260, 0, 24 * s, 6 * s, 12, 6, 0x7a8a9a);
         T.cyl(0, y + 272, 0, 0.6, 3, COL.white, { kind: 3 });
         T.light(0, y + 275.5, 0, 'beacon');
