@@ -35,6 +35,10 @@ export class Field {
         this.fence = D.fence.map(([x, z]) => [ox + x, oz + z]);
         this.x0 = ox + D.box.x0; this.x1 = ox + D.box.x1; this.z0 = oz + D.box.z0; this.z1 = oz + D.box.z1;
         this.level = Number.isFinite(def.level) ? def.level : null;
+        // the map's parking decks beside the fence belong to the airport too (no street or lot of the belt there): boxes
+        // [x, z, w, d, yaw] in the game
+        this.decks = [];
+        for (const g of D.garages || []) for (const b of g.b) this.decks.push([ox + b[0], oz + b[1], b[2], b[3], b[4]]);
         this.sdfBuild();
     }
     // signed distance to the fence (positive inside), on a raster over the fence's box and PAD round it
@@ -77,6 +81,14 @@ export class Field {
         this.level = Math.round((k ? s / k : 0) * 10) / 10;
         return this.level;
     }
+    // within m metres of a parking deck of the airport
+    inDeck(x, z, m = 0) {
+        for (const b of this.decks) {
+            const c = Math.cos(b[4]), s = Math.sin(b[4]), dx = x - b[0], dz = z - b[1], u = dx * c - dz * s, v = dx * s + dz * c;
+            if (Math.abs(u) < b[2] / 2 + m && Math.abs(v) < b[3] / 2 + m) return true;
+        }
+        return false;
+    }
     // a point of the data (metres from the reference point) in the game
     gx(x) { return this.ox + x; }
     gz(z) { return this.oz + z; }
@@ -90,7 +102,7 @@ if (CITYMAP && CITY_DEF.airport) {
 
 // inside the fence of an airport of this map, or within m metres of it
 export function inField(x, z, m = 0) {
-    for (let i = 0; i < FIELDS.length; i++) { const F = FIELDS[i]; if (x < F.x0 - m - 1 || x > F.x1 + m + 1 || z < F.z0 - m - 1 || z > F.z1 + m + 1) continue; if (F.dist(x, z) > -m) return F; }
+    for (let i = 0; i < FIELDS.length; i++) { const F = FIELDS[i]; if (F.decks.length && F.inDeck(x, z, m + 6)) return F; if (x < F.x0 - m - 1 || x > F.x1 + m + 1 || z < F.z0 - m - 1 || z > F.z1 + m + 1) continue; if (F.dist(x, z) > -m) return F; }
     return null;
 }
 // the ground's height with the fields made level: inside the fence the field's level, sloping back to h over SLOPE m

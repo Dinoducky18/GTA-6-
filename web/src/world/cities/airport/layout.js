@@ -49,7 +49,9 @@ export function airportLayout(F, plan) {
     // (and only what stands wholly inside the fence, 4 m in: outside it the belt's own lots are built)
     const inside = (b) => { const c = Math.cos(b[4]), s = Math.sin(b[4]); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) if (F.dist(b[0] + u * b[2] / 2 * c + v * b[3] / 2 * s, b[1] - u * b[2] / 2 * s + v * b[3] / 2 * c) < 4) return false; return true; };
     const clearOf = (list) => list.map((o) => ({ h: o.h, b: o.b.filter((b) => inside(b) && !onRunway(b[0], b[1], Math.max(b[2], b[3]) / 2 + 40)) })).filter((o) => o.b.length);
-    L.terminals = clearOf(L.terminals); L.hangars = clearOf(L.hangars); L.garages = clearOf(L.garages); L.sheds = clearOf(L.sheds);
+    L.terminals = clearOf(L.terminals); L.hangars = clearOf(L.hangars); L.sheds = clearOf(L.sheds);
+    // (the parking decks may stand outside the fence: the field claims them, world/cities/airfield.js inDeck)
+    L.garages = L.garages.map((o) => ({ h: o.h, b: o.b.filter((b) => !onRunway(b[0], b[1], Math.max(b[2], b[3]) / 2 + 40)) })).filter((o) => o.b.length);
     const termBoxes = []; for (const t of L.terminals) for (const b of t.b) termBoxes.push(b);
     const nearTerminal = (x, z) => { let best = null, bd = 1e9; for (const b of termBoxes) { const d = boxDist(x, z, b); if (d < bd) { bd = d; best = b; } } return { b: best, d: bd }; };
     const inAnyBox = (x, z, m) => { for (const list of [L.terminals, L.hangars, L.garages, L.sheds]) for (const o of list) for (const b of o.b) if (boxDist(x, z, b) < m) return true; return false; };
