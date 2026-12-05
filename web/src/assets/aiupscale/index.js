@@ -88,9 +88,19 @@ export function aiFrame(game, intervalMs, busyMs) {
     const ms = GOV.frame(game.state, speed, intervalMs, busyMs, gpu, 1000 / Math.max(10, goal), typeof document !== 'undefined' && !!document.hidden);
     aiGrant(ms);
 }
+// On the title screen or in a pause the game's own frames may come slowly (a weak chip drawing the title's view, a
+// paused picture that is not redrawn): the work is then given its piece every sixtieth of a second by the clock
+// instead, never more often, and only while the governor's last answer was "title screen or paused".
+let lastGrantAt = 0, idleTimer = 0;
+function idleTick() {
+    if (!governedRun) { clearInterval(idleTimer); idleTimer = 0; return; }
+    if (GOV.granted && GOV.kind === 'idle' && performance.now() - lastGrantAt >= 15 && !(typeof document !== 'undefined' && document.hidden)) { GOV.grants++; GOV.idleGrants++; GOV.msGranted += SLICE_MS; aiGrant(SLICE_MS); }
+}
 // (the tests call the governor themselves and hand its answer over here)
 export function aiGrant(ms) {
     if (!(ms > 0)) return;
+    lastGrantAt = performance.now();
+    if (governedRun && !idleTimer && typeof setInterval === 'function') idleTimer = setInterval(idleTick, 16);
     if (mainWaiters.length) { mainWaiters.shift()(); return; }
     if (worker) worker.postMessage({ type: 'grant', ms: Math.min(ms, SLICE_MS), kind: GOV.kind });
 }
