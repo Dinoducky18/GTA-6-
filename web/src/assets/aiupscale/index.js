@@ -86,23 +86,17 @@ export function aiFrame(game, intervalMs, busyMs) {
     else { const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT; if (gt && gt.ok && gt.n > 0) gpu = gt.ring[(gt.at + gt.ring.length - 1) % gt.ring.length]; }
     const goal = game.tuner && game.tuner.goalFps ? game.tuner.goalFps(game) : game.settings && game.settings.fpsCap > 0 ? game.settings.fpsCap : 60;
     const ms = GOV.frame(game.state, speed, intervalMs, busyMs, gpu, 1000 / Math.max(10, goal), typeof document !== 'undefined' && !!document.hidden);
-    aiGrant(ms);
-}
-// On the title screen or in a pause the game's own frames may come slowly (a weak chip drawing the title's view, a
-// paused picture that is not redrawn): the work is then given its piece every sixtieth of a second by the clock
-// instead, never more often, and only while the governor's last answer was "title screen or paused".
-let lastGrantAt = 0, idleTimer = 0;
-function idleTick() {
-    if (!governedRun) { clearInterval(idleTimer); idleTimer = 0; return; }
-    if (GOV.granted && GOV.kind === 'idle' && performance.now() - lastGrantAt >= 15 && !(typeof document !== 'undefined' && document.hidden)) { GOV.grants++; GOV.idleGrants++; GOV.msGranted += SLICE_MS; aiGrant(SLICE_MS); }
+    // (on the title screen or in a pause the game's own frames may come slowly: a weak chip drawing the title's view.
+    // The grant then covers the frame's whole time on the clock: one piece for every sixtieth of a second of it, which
+    // the worker spaces out, so the work is never denser than a piece a frame at 60 frames a second)
+    aiGrant(ms, GOV.kind === 'idle' ? Math.max(1, Math.min(64, Math.floor(intervalMs / 16.7))) : 1);
 }
 // (the tests call the governor themselves and hand its answer over here)
-export function aiGrant(ms) {
+export function aiGrant(ms, pieces = 1) {
     if (!(ms > 0)) return;
-    lastGrantAt = performance.now();
-    if (governedRun && !idleTimer && typeof setInterval === 'function') idleTimer = setInterval(idleTick, 16);
+
     if (mainWaiters.length) { mainWaiters.shift()(); return; }
-    if (worker) worker.postMessage({ type: 'grant', ms: Math.min(ms, SLICE_MS), kind: GOV.kind });
+    if (worker) worker.postMessage({ type: 'grant', ms: Math.min(ms, SLICE_MS), kind: GOV.kind, n: pieces });
 }
 // May a finished AI texture set go on the graphics card in this frame? (assets/hdstream.js)
 export function aiMayLoad() { return !governedRun || GOV.granted || AI.state !== 'running'; }

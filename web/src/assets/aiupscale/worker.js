@@ -23,7 +23,7 @@ export function aiWorkerMain() {
     // graphics chip is sized from the measured speed of the pieces before it to take about 60 % of that, and every
     // piece reports how long it took. Not governed (the engine tests, the bench): no waiting, whole tiles at once.
     let governed = false;
-    let grantMs = 0, grantKind = '', grantAt = -1e9, waiter = null;
+    let grantMs = 0, grantKind = '', grantAt = -1e9, waiter = null, grantN = 1, grantLeft = 0, grantUntil = -1e9, lastPieceAt = -1e9;
     const chan = new MessageChannel();
     const yieldNow = () => new Promise((ok) => { chan.port1.onmessage = ok; chan.port2.postMessage(0); });      // (a turn of the event loop without a timer's 1 to 4 ms)
     // The next grant: resolves with its milliseconds. idleOnly: only a grant given on the title screen or in a pause
@@ -32,13 +32,23 @@ export function aiWorkerMain() {
         if (!governed) return Promise.resolve(1e9);
         return new Promise((ok) => {
             const take = () => {
-                if (grantMs > 0 && now() - grantAt < 20 && (!idleOnly || grantKind === 'idle')) { const ms = grantMs; grantMs = 0; ok(ms); return true; }
+                const t = now();
+                if (grantLeft > 0 && t < grantUntil && (!idleOnly || grantKind === 'idle')) {
+                    // (a grant for several pieces, given when the game's own frames come slowly on the title screen or in
+                    // a pause: one piece every sixtieth of a second, no closer together)
+                    const wait = 15 - (t - lastPieceAt);
+                    if (wait > 0.5 && grantN > 1) { setTimeout(() => { if (!take()) waiter = take; }, wait); return true; }
+                    grantLeft--; lastPieceAt = t; ok(grantMs); return true;
+                }
                 return false;
             };
             if (!take()) waiter = take;
         });
     }
-    function onGrant(m) { grantMs = m.ms; grantKind = m.kind || ''; grantAt = now(); if (waiter && waiter()) waiter = null; }
+    function onGrant(m) {
+        grantMs = m.ms; grantKind = m.kind || ''; grantN = Math.max(1, Math.min(64, m.n | 0 || 1)); grantLeft = grantN; grantAt = now(); grantUntil = grantAt + 20 + (grantN - 1) * 17;
+        if (waiter) { const w = waiter; waiter = null; if (!w()) waiter = w; }
+    }
     const sliced = (ms, dev) => { if (governed) self.postMessage({ type: 'slice', ms, dev, t: performance.timeOrigin + now() }); };
     const now = () => performance.now();
     const log = [];

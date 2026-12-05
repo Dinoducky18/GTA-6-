@@ -69,7 +69,8 @@
 | 5.1.8 | The slowest frames are 15 to 19 % faster and a third fewer frames run long. The garbage itself fell by 19 % and 11 %: an improvement, not the target |
 | 5.1.9 | The number of collections did not fall: the browser sizes its young memory to the rate, as round 20 found |
 | 5.1.10 | What is left is a long tail: no single function over 17 KB a frame. The largest: the block figures of the lite, Light and Mini builds (17 KB; the HD edition draws real people and does not have it), the building kit's streaming (20 KB), the weather's ground grid (10 KB), the people's update (10 KB), the crash skin (7 KB) |
-| 5.1.11 | With the real people pack (Full build) the figure is given in 10.0 `garbage_full` |
+| 5.1.11 | **The Full build with the real people and textures, Miami** (nearest to what the owner plays): garbage **507 KB before, 399 KB after** (21 % less); slowest 1 % of frames **26.4 ms before, 19.1 ms after**; frames over 16.7 ms 204 before, 85 after; over 33 ms 42 before, 11 after; small collections 19.5 a minute before, 22 after; pauses over 8 ms: 5 before (longest 11.7 ms), 5 after (longest 15.8 ms) |
+| 5.1.12 | `drive_stutter.mjs --gc` (round 20's test: 70 s out of the city at Medium, lite, final code): slowest 1 % of script time 17.5 ms, 46 frames over 16.7 ms, 77 small collections (longest 7.6 ms), 6 large pauses (longest 7.8 ms), 0 new shader programs |
 
 ### 5.2 What was found and changed
 
@@ -252,7 +253,10 @@
 | 10.9 | `report.mjs` (new), `saves_port.mjs` (new) | lite | Passed |
 | 10.10 | `gamepad.mjs` | lite | Passed, 130 of 130 |
 | 10.11 | `reload.mjs` | lite | Passed |
-| 10.12 | PENDING-ROWS | | |
+| 10.12 | `firstdrive.mjs`, `ai_traffic.mjs`, `gamepad_more.mjs` (78 checks), `animlod.mjs`, `aiupscale.mjs` (the engines), `drive_stutter.mjs` | lite / standalone | Passed (drive_stutter: figures in 5.1.12) |
+| 10.12.1 | `boot.mjs` | Light | Passed |
+| 10.12.2 | `aitex.mjs` (the AI step in the game) | Full | AITEX-ROW |
+| 10.12.3 | Desktop suite on a Linux build with the real HD edition, Light and Mini (`--skip-full`) | — | 26 passed, 3 failed: the Spotify step (known, refused by the `--no-spotify-eval` build); `oldsaves:hd` (DESK-ROW) |
 | 10.13 | Tests that fail on the unchanged game too (helper's runs) | lite | `phone.mjs` 5 failures before, 7 after (two extra judged intermittent, not proven); `keys.mjs` (the Florida Keys drive) killed for memory before and after `(Needs Discussion)` |
 | 10.14 | Desktop suite (helper's run: Linux build of Light and Mini) | — | 23 passed, 2 failed before; 26 passed, 2 failed after (the same two: the Spotify step, known; a prefs check that fails on the unchanged code too) |
 
