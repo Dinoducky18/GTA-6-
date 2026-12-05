@@ -61,6 +61,7 @@ export class Police {
         this.onPlan = (units, n, out, paths, pn) => this.applyPlan(units, n, out, paths, pn);
         this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0, publicReports: 0, stillReports: 0 };
         this.publicStill = 0;
+        this.pinT = 0;            // (round 23) seconds the plan still takes a stopped car phoned in as where he is (ai/director.js)
         this.publicT = 0;
     }
 
@@ -258,6 +259,7 @@ export class Police {
         if (!this.seen && game.mode === 'drive' && game.vehicle && this.wanted > 0) {
             this.publicT -= dt;
             this.publicStill += dt;
+            if (this.pinT > 0) this.pinT -= dt;
             if (this.publicT <= 0) {
                 this.publicT = PT.publicEvery;
                 // (round 23: a car standing or crawling is phoned in too, every publicStillEvery seconds while the chase is fresh)
@@ -267,7 +269,7 @@ export class Police {
                     let n = 0, k = ai.pedsNear(P.x, P.z, PT.publicRange);
                     for (let i = 0; i < k && n < PT.publicMin; i++) { const p = ai.pedRef[ai.near[i]]; if (!p.gone && p.mode !== 'dead' && p.mode !== 'down' && (p.x - P.x) ** 2 + (p.z - P.z) ** 2 < r2) n++; }
                     if (n < PT.publicMin) { k = ai.carsNear(P.x, P.z, rc); for (let i = 0; i < k && n < PT.publicMin; i++) { const a = ai.carRef[ai.near[i]]; if (a.tick >= 0 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < rc2) n++; } }
-                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; if (still) this.counts.stillReports++; this.publicStill = 0; }
+                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; if (still) { this.counts.stillReports++; this.pinT = PT.publicStillEvery + 1; } this.publicStill = 0; }
                 }
             }
         }

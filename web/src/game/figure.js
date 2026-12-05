@@ -152,7 +152,11 @@ const SHOES = [0x141414, 0x3a2a1c, 0xe8e8e8, 0x6a1a1a];
 // hair, height, width). Body types: slim, average, broad, heavy; short to tall.
 export function fullLook(look = {}, rnd = Math.random) {
     const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
-    const l = { ...look };
+    // (round 23: every look gets the same fields in the same order first, whatever order the caller's object had them in, so
+    // that the code reading them every frame (blocks(), solve(), the poses) sees one kind of object and not a dozen: a
+    // fraction read from an object of a kind the engine cannot tell in advance is a new number object each time)
+    const l = { skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair, shoes: look.shoes, height: look.height, width: look.width, build: look.build, belly: look.belly, female: look.female, hairStyle: look.hairStyle, sleeves: look.sleeves, shorts: look.shorts, hat: look.hat, gait: look.gait, style: look.style };
+    for (const k in look) if (!(k in l)) l[k] = look[k];
     l.skin ??= pick(SKINS); l.shirt ??= pick(SHIRTS); l.pants ??= pick(PANTS); l.hair ??= pick(HAIRS); l.shoes ??= pick(SHOES);
     l.height ??= 0.92 + rnd() * 0.16; l.width ??= 0.9 + rnd() * 0.2;
     l.build ??= [0.86, 1, 1, 1.12, 1.3][Math.floor(rnd() * 5)];       // thickness of trunk and limbs
@@ -184,6 +188,7 @@ export class FigurePool {
         this.capacity = capacity; this.scene = scene;
         this.uTime = { value: 0 };
         this.n = 0; this.time = 0;
+        this.fxNow = 0.5;          // (round 23: boxN()'s wet look, a fraction from the start)
         this.figures = new Set();
         this.camera = opts.camera || null;
         const pack = opts.blocks ? null : peoplePack();
@@ -232,9 +237,22 @@ export class FigurePool {
         const a = this.mesh.geometry.attributes.aFx.array;
         a[i * 2] = fx; a[i * 2 + 1] = ghost;
     }
-    // (round 23) the blocks of Figure.blocks(), noted as numbers: n of them, nine numbers each (the arguments of box() after q, p)
-    boxes(Q, P, N, n) {
-        for (let i = 0; i < n; i++) { const o = i * 9; this.box(Q[i], P[i], N[o], N[o + 1], N[o + 2], N[o + 3], N[o + 4], N[o + 5], N[o + 6], N[o + 7], N[o + 8]); }
+    // (round 23) box() with its numbers read from a figure's table (Figure.blocksPlan): N[o .. o + 8] as box()'s arguments after
+    // q and p, the wet look's value in this.fxNow. Numbers handed to a function the engine does not compile into its caller are
+    // new objects, nine a block, twenty blocks a figure, every frame; read here from the table they are not.
+    boxN(q, p, N, o) {
+        if (this.n >= this.capacity) return;
+        _v.set(N[o], N[o + 1], N[o + 2]).applyQuaternion(q).add(p);
+        _m.compose(_v, q, _s.set(N[o + 3], N[o + 4], N[o + 5]));
+        const i = this.n++;
+        _m.toArray(this.mesh.instanceMatrix.array, i * 16);
+        const color = N[o + 6] | 0;
+        let rgb = RGB.get(color);
+        if (rgb === undefined) { _c.setHex(color); rgb = new Float32Array([_c.r, _c.g, _c.b]); RGB.set(color, rgb); }
+        const c = this.mesh.instanceColor.array;
+        c[i * 3] = rgb[0]; c[i * 3 + 1] = rgb[1]; c[i * 3 + 2] = rgb[2];
+        const a = this.mesh.geometry.attributes.aFx.array;
+        a[i * 2] = this.fxNow; a[i * 2 + 1] = N[o + 8];
     }
     end() {
         if (this.humans) {
@@ -307,6 +325,12 @@ export class Figure {
         this.fl = Object.values(f);    // (round 16: every joint frame, for rebase())
         this.bc = null; this.bcN = 0;  // (round 16: the block figure's boxes as last posed, for a frame its animation waits: replay())
         this.bcp = new THREE.Vector3(); this.bcq = new THREE.Quaternion();
+        // (round 23) every field other code puts on a figure, made here first in one order (numbers as numbers): fields added
+        // later gave figures many shapes, and each fraction read from one of an unforeseen shape was a new number object
+        this.look = null; this.entry = null; this.h = null; this.dims = null; this.bf = null; this.bmap = null;
+        this.seed = 0; this._d = 0; this.hairCover = 0; this.hairWet = 0; this.hairSlot = 0; this.hairSeat = 0; this.hairShelter = 0;
+        this.footDown = 0; this.seatSlide = 0; this.actLen = 0; this.actLong = false; this.lieFront = false; this.lodI = undefined;
+        this._bq = null; this._bp = null; this._bn = null; this._bkn = 0; this._bkL = null; this._bkH = 0; this._bkG = 0; this._bkD = -1;
         this.setLook(look);
     }
 
@@ -572,10 +596,11 @@ export class Figure {
         if (n > 0) {
             if (!this.bc || this.bc.length < n * 21) this.bc = new Float32Array(Math.max(n, 32) * 21);
             const bc = this.bc, M = pl.mesh.instanceMatrix.array, C = pl.mesh.instanceColor.array, A = pl.mesh.geometry.attributes.aFx.array;
-            bc.set(M.subarray(n0 * 16, (n0 + n) * 16), 0);
-            const o = n * 16;
-            bc.set(C.subarray(n0 * 3, (n0 + n) * 3), o);
-            bc.set(A.subarray(n0 * 2, (n0 + n) * 2), o + n * 3);
+            // (round 23: copied number by number; a subarray() is a new object each time, three a figure a frame)
+            const o = n * 16, m0 = n0 * 16, c0 = n0 * 3, a0 = n0 * 2, oc = o + n * 3;
+            for (let i = 0; i < o; i++) bc[i] = M[m0 + i];
+            for (let i = 0; i < n * 3; i++) bc[o + i] = C[c0 + i];
+            for (let i = 0; i < n * 2; i++) bc[oc + i] = A[a0 + i];
         }
         this.bcN = n; this.bcp.copy(this.f.base.p); this.bcq.copy(this.f.base.q);
     }
@@ -782,60 +807,75 @@ export class Figure {
     }
 
     // The figure as rounded blocks (the lite build).
-    blocks() {
-        if (this.look.style && this.look.style.blk) { this.styledBlocks(this.look.style.blk); return; }
+    // (round 23) the blocks of a figure as numbers, worked out when its look, its height, the ghost or the level of detail change, not
+    // every frame: twenty blocks of a dozen fractions each, worked out every frame, were the largest maker of garbage of the builds
+    // without the people pack (the wet look's two values are filled in when drawn: WET, SOAK, SOAK6 stand for them)
+    blocksPlan(g) {
         const pl = this.pool, f = this.f, L = this.look, h = L.height, w = L.width * L.build, a = this.pose;
-        const g = this.ghost ? 1 : 0;
-        // (round 23: the blocks are noted in BN and handed over at the end in one call: about twenty calls with seven fractions
-        // each, too many for the engine to compile into this function, made a new number object of every fraction, every frame)
-        let bn = 0;
-        const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);
+        const BQs = this._bq || (this._bq = []), BPs = this._bp || (this._bp = []), N = this._bn || (this._bn = new Float64Array(48 * 9));
+        let n = 0;
         const skin = L.skin, shirt = L.shirt, pants = L.pants;
         const fem = L.female;
         const tw = (fem ? 0.34 : 0.38) * h * w, td = 0.2 * h * L.build * L.belly;
         // trunk
-        (BQ[bn] = f.pelvis.q, BP[bn] = f.pelvis.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.03 * h, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = (fem ? 0.33 : 0.31) * h * w, BN[bn * 9 + 4] = 0.2 * h, BN[bn * 9 + 5] = 0.19 * h * L.build * L.belly, BN[bn * 9 + 6] = pants, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-        (BQ[bn] = f.chest.q, BP[bn] = f.chest.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.21 * h, BN[bn * 9 + 2] = 0.005, BN[bn * 9 + 3] = tw, BN[bn * 9 + 4] = 0.46 * h, BN[bn * 9 + 5] = td, BN[bn * 9 + 6] = shirt, BN[bn * 9 + 7] = soak, BN[bn * 9 + 8] = g, bn++);
-        (BQ[bn] = f.chest.q, BP[bn] = f.chest.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.47 * h, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = 0.1 * h, BN[bn * 9 + 4] = 0.08 * h, BN[bn * 9 + 5] = 0.1 * h, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
+        (BQs[n] = f.pelvis.q, BPs[n] = f.pelvis.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.03 * h, N[n * 9 + 2] = 0, N[n * 9 + 3] = (fem ? 0.33 : 0.31) * h * w, N[n * 9 + 4] = 0.2 * h, N[n * 9 + 5] = 0.19 * h * L.build * L.belly, N[n * 9 + 6] = pants, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.21 * h, N[n * 9 + 2] = 0.005, N[n * 9 + 3] = tw, N[n * 9 + 4] = 0.46 * h, N[n * 9 + 5] = td, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK, N[n * 9 + 8] = g, n++);
+        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.47 * h, N[n * 9 + 2] = 0, N[n * 9 + 3] = 0.1 * h, N[n * 9 + 4] = 0.08 * h, N[n * 9 + 5] = 0.1 * h, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         // head: skull, hair, face
         const hq = f.head.q, hp = f.head.p, hs = h;
-        (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.12 * hs, BN[bn * 9 + 2] = 0.01 * hs, BN[bn * 9 + 3] = 0.19 * hs, BN[bn * 9 + 4] = 0.235 * hs, BN[bn * 9 + 5] = 0.21 * hs, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
+        (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.12 * hs, N[n * 9 + 2] = 0.01 * hs, N[n * 9 + 3] = 0.19 * hs, N[n * 9 + 4] = 0.235 * hs, N[n * 9 + 5] = 0.21 * hs, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         if (L.hairStyle !== 2) {
             const hc = L.hairStyle >= 3 ? L.hat : L.hair;
-            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.225 * hs, BN[bn * 9 + 2] = -0.005 * hs, BN[bn * 9 + 3] = 0.205 * hs, BN[bn * 9 + 4] = 0.07 * hs, BN[bn * 9 + 5] = 0.225 * hs, BN[bn * 9 + 6] = hc, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-            if (L.hairStyle < 3) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.15 * hs, BN[bn * 9 + 2] = -0.085 * hs, BN[bn * 9 + 3] = 0.2 * hs, BN[bn * 9 + 4] = 0.15 * hs, BN[bn * 9 + 5] = 0.06 * hs, BN[bn * 9 + 6] = L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-            if (L.hairStyle === 1) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.03 * hs, BN[bn * 9 + 2] = -0.09 * hs, BN[bn * 9 + 3] = 0.21 * hs, BN[bn * 9 + 4] = 0.2 * hs, BN[bn * 9 + 5] = 0.07 * hs, BN[bn * 9 + 6] = L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-            if (L.hairStyle >= 3) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.2 * hs, BN[bn * 9 + 2] = 0.13 * hs, BN[bn * 9 + 3] = 0.17 * hs, BN[bn * 9 + 4] = 0.018 * hs, BN[bn * 9 + 5] = 0.1 * hs, BN[bn * 9 + 6] = L.hairStyle === 4 ? 0x0a0a0c : hc, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-        }
-        if (this.detail > 0) {
-            const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]);
-            for (let s = 1; s >= -1; s -= 2) {
-                (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = s * 0.045 * hs, BN[bn * 9 + 1] = 0.14 * hs, BN[bn * 9 + 2] = 0.116 * hs, BN[bn * 9 + 3] = 0.032 * hs, BN[bn * 9 + 4] = 0.026 * hs + Math.max(0, brow) * 0.008, BN[bn * 9 + 5] = 0.01, BN[bn * 9 + 6] = 0x101014, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-                // brows: up for fright, down and inwards for anger
-                _qbr[s > 0 ? 0 : 1].copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
-                (BQ[bn] = _qbr[s > 0 ? 0 : 1], BP[bn] = hp, BN[bn * 9 + 0] = s * 0.045 * hs, BN[bn * 9 + 1] = (0.168 + brow * 0.014) * hs, BN[bn * 9 + 2] = 0.118 * hs, BN[bn * 9 + 3] = 0.05 * hs, BN[bn * 9 + 4] = 0.012 * hs, BN[bn * 9 + 5] = 0.012, BN[bn * 9 + 6] = L.hairStyle === 2 ? 0x2a1a10 : L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-            }
-            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.105 * hs, BN[bn * 9 + 2] = 0.125 * hs, BN[bn * 9 + 3] = 0.028 * hs, BN[bn * 9 + 4] = 0.045 * hs, BN[bn * 9 + 5] = 0.03 * hs, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
-            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = (0.058 - mouth * 0.012) * hs, BN[bn * 9 + 2] = 0.117 * hs, BN[bn * 9 + 3] = (0.07 - mouth * 0.02) * hs, BN[bn * 9 + 4] = (0.012 + mouth * 0.04) * hs, BN[bn * 9 + 5] = 0.01, BN[bn * 9 + 6] = mouth > 0.3 ? 0x3a1010 : 0x7a3a34, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.225 * hs, N[n * 9 + 2] = -0.005 * hs, N[n * 9 + 3] = 0.205 * hs, N[n * 9 + 4] = 0.07 * hs, N[n * 9 + 5] = 0.225 * hs, N[n * 9 + 6] = hc, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+            if (L.hairStyle < 3) (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.15 * hs, N[n * 9 + 2] = -0.085 * hs, N[n * 9 + 3] = 0.2 * hs, N[n * 9 + 4] = 0.15 * hs, N[n * 9 + 5] = 0.06 * hs, N[n * 9 + 6] = L.hair, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+            if (L.hairStyle === 1) (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.03 * hs, N[n * 9 + 2] = -0.09 * hs, N[n * 9 + 3] = 0.21 * hs, N[n * 9 + 4] = 0.2 * hs, N[n * 9 + 5] = 0.07 * hs, N[n * 9 + 6] = L.hair, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+            if (L.hairStyle >= 3) (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.2 * hs, N[n * 9 + 2] = 0.13 * hs, N[n * 9 + 3] = 0.17 * hs, N[n * 9 + 4] = 0.018 * hs, N[n * 9 + 5] = 0.1 * hs, N[n * 9 + 6] = L.hairStyle === 4 ? 0x0a0a0c : hc, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
         }
         // arms
         const aw = 0.092 * h * L.build, fw = 0.078 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const ua = k ? f.uaR : f.uaL, fa = k ? f.faR : f.faL, hd = k ? f.hR : f.hL;
-            (BQ[bn] = ua.q, BP[bn] = ua.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.upper * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = aw, BN[bn * 9 + 4] = B.upper * h + 0.04, BN[bn * 9 + 5] = aw, BN[bn * 9 + 6] = shirt, BN[bn * 9 + 7] = soak * 0.6, BN[bn * 9 + 8] = g, bn++);
-            (BQ[bn] = fa.q, BP[bn] = fa.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.fore * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = fw, BN[bn * 9 + 4] = B.fore * h + 0.03, BN[bn * 9 + 5] = fw, BN[bn * 9 + 6] = L.sleeves ? shirt : skin, BN[bn * 9 + 7] = L.sleeves ? 0 : wet, BN[bn * 9 + 8] = g, bn++);
-            if (this.detail > 0) (BQ[bn] = hd.q, BP[bn] = hd.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -0.045 * h, BN[bn * 9 + 2] = 0.005, BN[bn * 9 + 3] = 0.045 * h, BN[bn * 9 + 4] = 0.1 * h, BN[bn * 9 + 5] = 0.085 * h, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
+            (BQs[n] = ua.q, BPs[n] = ua.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.upper * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = aw, N[n * 9 + 4] = B.upper * h + 0.04, N[n * 9 + 5] = aw, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK6, N[n * 9 + 8] = g, n++);
+            (BQs[n] = fa.q, BPs[n] = fa.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.fore * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = fw, N[n * 9 + 4] = B.fore * h + 0.03, N[n * 9 + 5] = fw, N[n * 9 + 6] = L.sleeves ? shirt : skin, N[n * 9 + 7] = L.sleeves ? 0 : WET, N[n * 9 + 8] = g, n++);
+            if (this.detail > 0) (BQs[n] = hd.q, BPs[n] = hd.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -0.045 * h, N[n * 9 + 2] = 0.005, N[n * 9 + 3] = 0.045 * h, N[n * 9 + 4] = 0.1 * h, N[n * 9 + 5] = 0.085 * h, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         }
         // legs
         const lw = 0.125 * h * L.build, sw = 0.1 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const th = k ? f.thR : f.thL, sh = k ? f.shR : f.shL, ft = k ? f.ftR : f.ftL;
-            (BQ[bn] = th.q, BP[bn] = th.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.thigh * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = lw, BN[bn * 9 + 4] = B.thigh * h + 0.05, BN[bn * 9 + 5] = lw, BN[bn * 9 + 6] = pants, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
-            (BQ[bn] = sh.q, BP[bn] = sh.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.shin * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = sw, BN[bn * 9 + 4] = B.shin * h + 0.03, BN[bn * 9 + 5] = sw, BN[bn * 9 + 6] = L.shorts ? skin : pants, BN[bn * 9 + 7] = L.shorts ? wet : 0, BN[bn * 9 + 8] = g, bn++);
-            (BQ[bn] = ft.q, BP[bn] = ft.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -0.025 * h, BN[bn * 9 + 2] = 0.055 * h, BN[bn * 9 + 3] = 0.095 * h, BN[bn * 9 + 4] = 0.07 * h, BN[bn * 9 + 5] = 0.25 * h, BN[bn * 9 + 6] = L.shoes, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            (BQs[n] = th.q, BPs[n] = th.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.thigh * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = lw, N[n * 9 + 4] = B.thigh * h + 0.05, N[n * 9 + 5] = lw, N[n * 9 + 6] = pants, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+            (BQs[n] = sh.q, BPs[n] = sh.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.shin * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = sw, N[n * 9 + 4] = B.shin * h + 0.03, N[n * 9 + 5] = sw, N[n * 9 + 6] = L.shorts ? skin : pants, N[n * 9 + 7] = L.shorts ? WET : 0, N[n * 9 + 8] = g, n++);
+            (BQs[n] = ft.q, BPs[n] = ft.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -0.025 * h, N[n * 9 + 2] = 0.055 * h, N[n * 9 + 3] = 0.095 * h, N[n * 9 + 4] = 0.07 * h, N[n * 9 + 5] = 0.25 * h, N[n * 9 + 6] = L.shoes, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
         }
-        pl.boxes(BQ, BP, BN, bn);
+        this._bkn = n; this._bkL = L; this._bkH = L.height; this._bkG = g; this._bkD = this.detail;
     }
+
+    blocks() {
+        if (this.look.style && this.look.style.blk) { this.styledBlocks(this.look.style.blk); return; }
+        const pl = this.pool, L = this.look, g = this.ghost ? 1 : 0;
+        const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);
+        if (this._bkL !== L || this._bkH !== L.height || this._bkG !== g || this._bkD !== this.detail) this.blocksPlan(g);
+        const BQs = this._bq, BPs = this._bp, N = this._bn, n = this._bkn;
+        for (let i = 0; i < n; i++) {
+            const o = i * 9, c = N[o + 7];
+            pl.fxNow = c === WET ? wet : c === SOAK ? soak : c === SOAK6 ? soak * 0.6 : c;
+            pl.boxN(BQs[i], BPs[i], N, o);
+        }
+        // the face: brows and mouth move every frame
+        const h = L.height, skin = L.skin, hq = this.f.head.q, hp = this.f.head.p, hs = h, a = this.pose;
+        if (this.detail > 0) {
+            const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]);
+            for (let s = 1; s >= -1; s -= 2) {
+                pl.box(hq, hp, s * 0.045 * hs, 0.14 * hs, 0.116 * hs, 0.032 * hs, 0.026 * hs + Math.max(0, brow) * 0.008, 0.01, 0x101014, 0, g);
+                // brows: up for fright, down and inwards for anger
+                _q2.copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
+                pl.box(_q2, hp, s * 0.045 * hs, (0.168 + brow * 0.014) * hs, 0.118 * hs, 0.05 * hs, 0.012 * hs, 0.012, L.hairStyle === 2 ? 0x2a1a10 : L.hair, 0, g);
+            }
+            pl.box(hq, hp, 0, 0.105 * hs, 0.125 * hs, 0.028 * hs, 0.045 * hs, 0.03 * hs, skin, wet, g);
+            pl.box(hq, hp, 0, (0.058 - mouth * 0.012) * hs, 0.117 * hs, (0.07 - mouth * 0.02) * hs, (0.012 + mouth * 0.04) * hs, 0.01, mouth > 0.3 ? 0x3a1010 : 0x7a3a34, 0, g);
+        }
+    }
+
 }
 const _qf = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
-const BQ = [], BP = [], BN = new Float64Array(64 * 9), _qbr = [new THREE.Quaternion(), new THREE.Quaternion()];   // (_qbr: the two brows' turns, kept until boxes())
+const WET = -101, SOAK = -102, SOAK6 = -103;      // (round 23: blocksPlan()'s stand-ins for the wet look, filled in by blocks())

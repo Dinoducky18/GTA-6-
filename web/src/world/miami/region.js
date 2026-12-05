@@ -233,9 +233,13 @@ export class MiamiRegion {
             const h0 = this.heightAt(o[0], o[1]);
             if (s < 0) return h0;                               // the water goes on
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
-            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d) * ROLL;
-            const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
-            const rim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
+            // (round 23: the noise is asked for only where its weight is not nought: the same heights, a third of the time.
+            // Within 120 m of the map's edge the land does not roll, and the rim rises only in the belt's outer part)
+            const kRoll = sstep(120, 800, d) * ROLL;
+            const roll = kRoll !== 0 ? (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * kRoll : 0;
+            const kRim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d);      // (on the rectangle's own line: no side, no rim)
+            let rim = 0;
+            if (kRim !== 0) { const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313)); rim = kRim * (0.45 + 0.55 * rr * rr); }
             return h0 + (roll + rim) * land;
         };
         // (a side with several districts: the nearest of their seeds)

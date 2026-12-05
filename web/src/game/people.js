@@ -25,6 +25,8 @@ import { gunHand } from './characters.js';
 import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 import { LIP_N, lipTrack, lipPose } from './lipsync.js';      // (round 22: mouths that move with what is said)
 
+// (round 23) every figure of a list marked not yet seen this frame (Map.forEach: no iterator objects)
+const unseen = (e) => { e.seen = false; };
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 const _cf = new THREE.Vector3(), _yAx = new THREE.Vector3(0, 1, 0);
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -529,7 +531,7 @@ export class People {
             const draw = off.draw.bind(off);
             off.draw = () => { draw(); off.mesh.visible = false; };
         }
-        for (const e of live.values()) e.seen = false;
+        live.forEach(unseen);
         for (const o of off.list) {
             let e = live.get(o);
             if (!e) {
@@ -566,13 +568,13 @@ export class People {
             this.sweat(fig, adt, armed ? 0.5 : 0.1);
             fig.solve(); fig.draw();
         }
-        for (const [o, e] of live) if (!e.seen) { e.fig.free(); live.delete(o); }
+        live.forEach((e, o) => { if (!e.seen) { e.fig.free(); live.delete(o); } });
     }
 
     // ------------------------------------------------------------------ townsfolk
     updatePeds(dt, game) {
         const peds = game.peds, cam = game.camera.position, live = this.pedFigs;
-        for (const e of live.values()) e.seen = false;
+        live.forEach(unseen);
         const list = peds.list;
         for (let i = 0; i < list.length; i++) {
             const p = list[i];
@@ -581,7 +583,13 @@ export class People {
                 // (someone who has no place in the roster yet gets one by where he is)
                 if (!p.look.id && this.pool.humans) Object.assign(p.look, this.lookAt(p.x, p.z));
                 const fig = this.pool.make({ ...p.look, ...(p.lookExtra || {}) });
-                e = { fig, anim: new Animator(fig), habit: hash(p.slot * 7.7 + p.x), partner: null, lookAt: 0, eyes: new THREE.Vector3() };
+                // (round 23: every field a townsperson's record ever gets, here at once and in this order, numbers as numbers: fields
+                // added later in different orders (a ragdoll, a line said, a fight, the animation schedule's lodI) gave the records a
+                // dozen shapes, and every fraction updatePeds() read from one was a new number object)
+                e = { fig, anim: new Animator(fig), habit: hash(p.slot * 7.7 + p.x), partner: null, lookAt: 0, eyes: new THREE.Vector3(),
+                    seen: false, rag: null, ragTried: false, carry: null, night: false, dancing: false, kickUntil: 0, hitAt: 0, hitUntil: 0,
+                    speakUntil: 0, speakMood: '', lip: null, lipT0: 0, lipSecs: 0, lipT: 0, kept: null, blend: 0, frozen: false, dying: null, cover: null,
+                    impSum: 0, impT: 0, lodI: undefined };
                 this.carryFor(p, e);
                 live.set(p, e);
             }
@@ -682,7 +690,8 @@ export class People {
             this.sweat(fig, adt, effort);
             fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
-        for (const [p, e] of live) if (!e.seen) { if (e.rag) { this.rags.give(e.rag); e.rag = null; } e.fig.free(); live.delete(p); }
+        // (round 23: forEach, not for..of with [p, e]: that made a two-element array for every person, every frame)
+        live.forEach(this._sweep || (this._sweep = (e, p) => { if (!e.seen) { if (e.rag) { this.rags.give(e.rag); e.rag = null; } e.fig.free(); this.pedFigs.delete(p); } }));
     }
 
     // (round 20) How someone talks: the plain clip or one with the hands (poses.js TALKS), their own
@@ -755,7 +764,7 @@ export class People {
     // ------------------------------------------------------------------ people at the wheel
     updateDrivers(dt, game) {
         const drv = this.drivers;
-        for (const d of drv.values()) d.seen = false;
+        drv.forEach(unseen);
         // traffic drawn in full detail
         // (each driver keeps the objects it hands to seated(): nothing is made per frame)
         for (const a of game.traffic.agents) {
@@ -796,7 +805,7 @@ export class People {
             this.seated(d.fig, d.anim, v, d.M, info, adt, false);
             d.fig.solve(); d.fig.draw();
         }
-        for (const [k, d] of drv) if (!d.seen) { d.fig.free(); drv.delete(k); }
+        drv.forEach((d, k) => { if (!d.seen) { d.fig.free(); drv.delete(k); } });
     }
 
     putDriver(key, look) {

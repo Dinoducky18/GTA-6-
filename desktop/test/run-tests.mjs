@@ -78,8 +78,12 @@ function round22() {
             // (slot 2 is damaged, slot 3 is of a version the game does not know: neither may be listed or handed over)
             light: { 'sbs.save.v1.slot1': save(777, Date.now() - 86400000, 'Little Havana'), 'sbs.save.v1.slot2': '{"version":1,"money":', 'sbs.save.v1.slot3': JSON.stringify({ version: 3, money: 1, savedAt: Date.now() }) },
         };
-        step('oldsaves-write', { SBS_TEST_OLD: JSON.stringify(marks) });
-        step(`oldsaves:${stand}`, { SBS_TEST_OLD: JSON.stringify(marks), SBS_TEST_OLDSAVES_TARGET: stand, SBS_TEST_OLDSAVES_OLD: 'full,light', SBS_TEST_TIMEOUT: '1500000' }, [], 1600);
+        // (round 23: in a profile of their own: in the whole suite an earlier step had started the HD game before any old save
+        // existed, so it had already noted "nothing to bring over" and the offer was never made)
+        const H2 = fs.mkdtempSync(path.join(os.tmpdir(), 'sbs-desktop-oldsaves-'));
+        step('oldsaves-write', { HOME: H2, SBS_TEST_OLD: JSON.stringify(marks) });
+        step(`oldsaves:${stand}`, { HOME: H2, SBS_TEST_OLD: JSON.stringify(marks), SBS_TEST_OLDSAVES_TARGET: stand, SBS_TEST_OLDSAVES_OLD: 'full,light', SBS_TEST_TIMEOUT: '1500000' }, [], 1600);
+        fs.rmSync(H2, { recursive: true, force: true });
     }
 }
 // --r22: only the round 22 steps (the support report, the older editions' saves), in a fresh profile
@@ -173,10 +177,12 @@ for (const ed of eds) {
     const pf = r.result && r.result.info && r.result.info.perf;
     results.push({ step: `while playing ${ed}: display kept awake, priority raised`, exit: r.exit, ok: !!pf && pf.sleepBlocker === true && pf.boosted.length > 0 && (process.getuid && process.getuid() !== 0 ? true : pf.rendererPriority < 0), seconds: 0, result: pf });
 }
+// The launcher remembered the last edition started (and the "start straight into it" tick)?
+// (round 23: read before the background step, which starts Mini and so becomes the last edition started itself: this check
+// failed on every run since round 20 for that reason alone)
+const p1 = prefs();
 // Round 20: in the background (the window hidden): no frames, priority lowered, back to play when shown again
 if (!argv.includes('--no-background')) step('background:mini', { SBS_TEST_BG_S: '26' });
-// The launcher remembered the last edition started (and the "start straight into it" tick)?
-const p1 = prefs();
 results.push({ step: 'prefs file after starting', exit: 0, ok: !!p1 && p1.edition === eds[eds.length - 1] && p1.autoStart === (eds[eds.length - 1] === 'light'), seconds: 0, result: p1 });
 setPrefs({ autoStart: false });
 // After a restart: every edition finds its own marker, and only its own.
@@ -209,7 +215,15 @@ if (!argv.includes('--offline')) {
     const ca = process.env.SBS_TEST_CA || '/root/.ccr/ca-bundle.crt';
     if (fs.existsSync(ca)) trustCa(ca);
     step('embed:mini');
-    step('musicapi:mini');
+    const mu = step('musicapi:mini');
+    // (round 23) a build made with --no-spotify-eval keeps 'unsafe-eval' out of the game page, which the Spotify player needs: there
+    // the step passes when the other two players are ready and the only problems are Spotify's (said in the row)
+    let spotifyEval = true;
+    try { spotifyEval = JSON.parse(asar.extractFile(path.join(gameDir, 'app.asar'), 'game/csp.json').toString('utf8')).spotifyEval !== false; } catch (e) { spotifyEval = true; }
+    if (!spotifyEval && !mu.ok && mu.result && mu.result.apis) {
+        const A = mu.result.apis, other = (mu.result.problems || []).filter((p) => !/spotify/i.test(String(p)));
+        if (A.yt === 'ready' && A.sc === 'ready' && !other.length) { mu.ok = true; mu.step += ' (Spotify not expected: built with --no-spotify-eval)'; }
+    }
 }
 
 const summary = {
