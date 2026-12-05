@@ -85,8 +85,9 @@ export function airportLayout(F, plan) {
         for (let k = 0; k < 40 && (inAnyBox(x, z, 14) || onRunway(x, z, 90)); k++) { x += 17; z += (k % 2 ? 9 : -9); }
         L.tower = { x, z, h: 76 };
     }
-    // ---- the airport's own roads at grade, in game coordinates
-    L.roads = D.roads.filter((r) => r.up === 0).map((r) => ({ w: r.w, p: r.p.map(([x, z]) => [gx(x), gz(z)]) }));
+    // ---- the airport's own roads, in game coordinates
+    // (a two-level road, a terminal loop's departures deck over its arrivals road, is drawn once at grade; tunnels are left out)
+    L.roads = D.roads.filter((r) => r.up >= 0).map((r) => ({ w: r.w, p: r.p.map(([x, z]) => [gx(x), gz(z)]) }));
     // ---- the kerb: on the road nearest to the biggest terminal, 0.5 of a road's width from its middle, towards it
     {
         let big = null, ba = 0; for (const b of termBoxes) { const a = b[2] * b[3]; if (a > ba) { ba = a; big = b; } }

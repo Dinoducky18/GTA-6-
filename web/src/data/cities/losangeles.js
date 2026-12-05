@@ -79,8 +79,8 @@ export default {
             name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets',
             depth: 3500,
             parts: [
-                { name: 'Westchester', kind: 'suburb', color: '#b0a880', landmark: 'the streets under the approach', at: [0.26, 0.07] },
-                { name: 'Los Angeles International Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways by the sea', at: [0.332, 0.52] },
+                { name: 'Westchester', kind: 'suburb', color: '#b0a880', landmark: 'the streets under the approach', at: [0.14, 0.03] },
+                { name: 'Los Angeles International Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways by the sea', at: [0.332, 0.45] },
                 { name: 'Inglewood', kind: 'suburb', color: '#b4a47c', landmark: 'the stadium lots', at: [0.6, 0.3] },
                 { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets', at: [0.86, 0.3] },
                 { name: 'El Segundo', kind: 'industry', color: '#8a8070', landmark: 'the refinery and the hangars', at: [0.12, 0.92] },

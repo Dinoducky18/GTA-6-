@@ -22,6 +22,7 @@ import { CITIES } from '../../data/cities/index.js';
 import { WALLET, feeOf, maxCarry, readTraveller, writeTraveller, leaveFlightNote, takeFlightNote } from './traveller.js';
 import { CITY_LINES, showFlightCard, hideFlightCard } from './skyline.js';
 import { FlightScene } from './scenes.js';
+import { installAirport } from '../../world/cities/airport/runtime.js';
 import { row, line, head } from '../phone/kit.js';
 
 // (read once, when the page loads: the note the flight that brought us here left; its card goes up at once, over
@@ -253,6 +254,8 @@ export class Travel {
 
 export function installTravel(game) {
     if (!game.cities || !game.cities.on) return null;      // (an edition that never leaves Miami: nothing to add)
+    // (round 23) the city's airport, when its map has one (world/cities/airport/): its kerb becomes the first flight point
+    try { installAirport(game); } catch (e) { console.warn('airport:', e && e.message); }
     const t = game.travel = new Travel(game);
     t.perfName = 'travel';
     game.systems.push(t);
