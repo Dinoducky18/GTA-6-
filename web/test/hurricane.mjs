@@ -163,10 +163,10 @@ try {
     // Before, the second count was made wherever the storm had left the player, and the first before the city round him had
     // finished loading: 93 then 123, 95 then 47, 41 then 139 in three runs)
     const settle = async () => { for (let k = 0; k < 300; k++) { await run(0, true, 2); if (await page.evaluate(() => { const w = window.__NH.world; return !w.stream || w.stream.idle; })) break; } await page.evaluate(() => { window.__NH.noDraw = true; }); };
-    const pose0 = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); return { px: P.x, py: P.y, pz: P.z }; });
+    const pose0 = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); return { px: P.x, py: P.y, pz: P.z, hour: g.hour }; });
     // (the same camera both times: the test's own street view of where the player stood, window.__view)
     const viewPose0 = () => page.evaluate((p) => window.__view(p.px, p.pz, 22, 3), pose0);
-    const backToPose0 = async () => { await page.evaluate((p) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(p.px, p.py, p.pz, 0); }, pose0); await viewPose0(); await settle(); };
+    const backToPose0 = async () => { await page.evaluate((p) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(p.px, p.py, p.pz, 0); g.hour = p.hour; }, pose0); await viewPose0(); await settle(); };
     await viewPose0();
     await settle();
     const calm = await cost('calm before');
