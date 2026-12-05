@@ -5,7 +5,7 @@
 import { ROAD_BY_ID } from '../plan.js';
 
 const CONCRETE = 0xc9c5bb, BEAM = 0xb4b0a6, PIER = 0xaaa69c, WALL = 0x9d9a92, DARK = 0x6f6d68, TILE = 0xd8d6cc, SIGN = 0x1f6b3a, STEEL = 0x8a8f94, LAMP = 0xfff1cf;
-const MAT = [0, 0.85, 0, 0], GLOW = [0, 0.6, 0, 1], SIGNM = [0, 0.6, 0, 0.12], METAL = [0, 0.5, 0.6, 0];
+const MAT = [0, 0.85, 0, 0], GLOW = [0, 0.6, 0, 1], TUBE = [0, 0.6, 0, 2.4], SIGNM = [0, 0.6, 0, 0.12], METAL = [0, 0.5, 0.6, 0];
 export const NOP = () => {};
 const BX = (...a) => ['b', ...a], CY = (...a) => ['c', ...a];
 
@@ -102,7 +102,9 @@ export class DeckPlan {
             if (geo) {
                 if (e.tubeOver) run(0, 1, 0, 2 * inner + 1.4, 0.7, -0.38, CONCRETE, MAT);      // (the floor of a tunnel over a deeper road)
                 run(0, 1, 0, 2 * inner + 1.4, 0.5, ceil + 0.25, DARK, MAT);
-                run(0.08, 0.92, 0, 0.5, 0.07, ceil - 0.06, LAMP, GLOW);
+                // the lights: a strip along the middle of the ceiling and one along the top of each wall
+                run(0.06, 0.94, 0, 0.6, 0.08, ceil - 0.06, LAMP, TUBE);
+                for (const sd of [-1, 1]) run(0.06, 0.94, sd * (inner - 0.02), 0.14, 0.26, ceil - 0.5, LAMP, TUBE);
                 if (e.cut) {
                     // the lid: the ground over the tunnel
                     const W = 2 * (plan.tubeHalf(e) + 5.8);
