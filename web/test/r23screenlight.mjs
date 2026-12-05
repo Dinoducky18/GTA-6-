@@ -55,8 +55,10 @@ try {
         const rx = nr ? nr.x : e.x, rz = nr ? nr.z : e.z;
         let ax = 1, az = 0;
         if (nr) { const A = w.plan.nodes[nr.edge.a], B = w.plan.nodes[nr.edge.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; ax = (B.x - A.x) / l; az = (B.z - A.z) / l; }
-        const cx = rx - ax * 16, cz = rz - az * 16, gy = w.groundAt(rx, rz), cy = w.groundAt(cx, cz) + 7;
-        g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(rx - cx, rz - cz), pitch: Math.atan2(gy - cy, 16) };
+        // (looking at the ground half way between the road point and the screen's foot: the street the screen faces)
+        const fx = (rx + e.x) / 2, fz = (rz + e.z) / 2;
+        const cx = rx - ax * 16, cz = rz - az * 16, gy = w.groundAt(fx, fz), cy = w.groundAt(cx, cz) + 7, dd = Math.hypot(fx - cx, fz - cz);
+        g.debugCam = { x: cx, y: cy, z: cz, yaw: Math.atan2(fx - cx, fz - cz), pitch: Math.atan2(gy - cy, dd) };
         if (w.focus) w.focus(rx, rz);
         return { e: { x: +e.x.toFixed(0), y: +e.y.toFixed(0), z: +e.z.toFixed(0), reach: e.reach }, road: [+rx.toFixed(0), +rz.toFixed(0)], dist: +Math.hypot(e.x - rx, e.y - gy, e.z - rz).toFixed(1), emitters: cn.emitters.length };
     });

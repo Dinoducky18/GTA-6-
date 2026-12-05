@@ -108,6 +108,7 @@ export class NeuralVoice {
         this.busy = null;                // the entry the first worker is making (round 23: each worker of the pool holds its own: w.job)
         this.worker = null;              // the first worker (round 23: this.pool holds every one, up to nvPoolSize())
         this.pool = [];
+        this.lastBusy = 0;
         this.man = null;
         this.disk = null;
         this.seq = 0;
@@ -158,10 +159,18 @@ export class NeuralVoice {
             this.worker = await this.startWorker(base, man, data);
             NV.state = 'ready'; NV.reason = '';
             NV.workers = 1;
-            // (round 23) a second worker, started once the first is ready, where the computer has the cores: a new line's first
-            // piece is no longer made behind another line's longer piece (one thread each, as the first)
-            for (let k = 1; k < nvPoolSize(); k++) {
-                this.startWorker(base, man, data).then((w) => { if (NV.state === 'ready' && this.worker) { NV.workers = this.pool.length; this.pump(); } else { try { w.terminate(); } catch (e) { /* gone */ } } }, () => { /* the first one carries on alone */ });
+            // (round 23) a second worker where the computer has the cores: a new line's first piece is no longer made behind
+            // another line's longer piece (one thread each, as the first). It is started only once the first has been idle for
+            // two seconds: loading a model takes a few seconds of a core, and the first lines of a game should not wait for it
+            const more = nvPoolSize() - 1;
+            if (more > 0) {
+                this.lastBusy = performance.now();
+                const tick = setInterval(() => {
+                    if (NV.state !== 'ready' || !this.worker) { clearInterval(tick); return; }
+                    if (!this.idle || performance.now() - this.lastBusy < 2000) return;
+                    clearInterval(tick);
+                    for (let k = 0; k < more; k++) this.startWorker(base, man, data).then((w) => { if (NV.state === 'ready' && this.worker) { NV.workers = this.pool.length; this.pump(); } else { try { w.terminate(); } catch (e) { /* gone */ } } }, () => { /* the first one carries on alone */ });
+                }, 500);
             }
             return true;
         } catch (e) {
@@ -244,6 +253,7 @@ export class NeuralVoice {
     }
     onAudio(m, slot) {
         const e = slot ? slot.job : this.busy, S = NV.stats;
+        this.lastBusy = performance.now();
         if (slot) slot.job = null;
         if (!slot || slot.w === this.worker) this.busy = null;
         if (e && e.seq === m.id) {
@@ -285,13 +295,14 @@ export class NeuralVoice {
     dispose() { for (const p of this.pool) { try { p.w.terminate(); } catch (e) { /* gone */ } } this.pool.length = 0; this.worker = null; this.jobs.length = 0; this.busy = null; if (NV.state === 'ready' || NV.state === 'loading') NV.state = 'off'; }
 }
 
-// (round 23) How many voice workers: two where the computer has four cores or more (each runs on one), else one; the tests'
+// (round 23) How many voice workers: two where the computer has six cores or more (each runs on one; with fewer, the drawing and
+// the game's own threads need them), else one; the tests'
 // window.__NH_NV_TEST.workers (or localStorage sbs.nvTest) sets it.
 export function nvPoolSize() {
     const T = nvTest();
     if (T.workers >= 1) return Math.min(3, T.workers | 0);
     const c = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
-    return c >= 4 ? 2 : 1;
+    return c >= 6 ? 2 : 1;
 }
 
 // What the Settings row says of the neural voices now.
