@@ -199,6 +199,10 @@ if (CITYMAP) {
             ['Miami-Dade County', CITY_DEF.name], ['Miami-Dade', CITY_DEF.name], ['West Dade', `the ${CITY_DEF.name} suburbs`], ['South Dade', `the country round ${CITY_DEF.name}`], ['Jackson Memorial', `${CITY_DEF.name} General`]);
         // the four: Miami's people's names in every line become this city's (the same order: data/cities/<id>.js cast)
         [['Mara Vance', 'Mara'], ['Dez Okafor', 'Dez'], ['Lena Sorokin', 'Lena'], ['Tomas Reyes', 'Tomas']].forEach(([full, short], i) => { const c = cast[i]; if (c) pairs.push([full, c.name], [short, c.short || c.name]); });
+        // (round 23) the city's own words for what the Miami texts say of their invented places (data/cities/<id>.js `names`:
+        // [text, the city's text]); {District} in the city's text is the city district that stands for that Miami one, the same
+        // one the missions' where-rules choose
+        for (const [a, b] of CITY_DEF.names || []) pairs.push([a, String(b).replace(/\{([^}]+)\}/g, (m, k) => { const p = pairs.find((q) => q[0] === k); return p ? p[1] : k; })]);
         setCityNames(pairs, CITY_DEF.name);
     }
     COUNTIES[0].name = CITY_DEF.name; COUNTIES[1].name = `${CITY_DEF.name} suburbs`; COUNTIES[2].name = `${CITY_DEF.state || CITY_DEF.name} countryside`; COUNTIES[3].name = CITY_DEF.name;
@@ -1407,7 +1411,7 @@ export class Plan {
         if ((!CITYMAP && z < KP.KEYS.zone.z0) || !this.bridgeIdx) return -Infinity;
         const l = this.bridgeIdx.get((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096);
         if (!l) return -Infinity;
-        let best = -Infinity, bestLat = 9;
+        let best = -Infinity, bestLat = 9, bestTube = false;
         for (let k = 0; k < l.length; k++) {
             const e = l[k], A = this.nodes[e.a], Bn = this.nodes[e.b];
             const ex = Bn.x - A.x, ez = Bn.z - A.z;
@@ -1426,7 +1430,16 @@ export class Plan {
             if (h >= y + (e.tube ? 0.3 : 1.2)) { if (!e.tubeOver) continue; h = this.edgeHeight(e, tc); if (h >= y + 1.2 || ox * ox + oz * oz > (this.tubeHalf(e) + 0.3) ** 2) continue; }
             // (of two decks at nearly one height, two pieces of one bridge that overlap at a bend, the one whose middle is nearer; else the higher)
             const lr = (ox * ox + oz * oz) / (hw * hw);
-            if (h > best + 2 || (h > best - 2 && lr < bestLat)) { best = h; bestLat = lr; }
+            // (round 23: a deck that crosses a tunnel's lid is not a second piece of one bridge: the deck is the ground unless the
+            // lid stands more than 1.5 m over it (the ground under a deck at grade was dug to just under it; the lid follows the
+            // ground as it was). New York's FDR Drive over the Queens-Midtown Tunnel was given the lid, 1 to 2 m off the deck)
+            if (best !== -Infinity && !!e.tube !== bestTube) {
+                const deck = e.tube ? best : h, lid = e.tube ? h : best;
+                const pick = deck >= lid - 1.5 ? !e.tube : !!e.tube;
+                if (pick) { best = h; bestLat = lr; bestTube = !!e.tube; }
+                continue;
+            }
+            if (h > best + 2 || (h > best - 2 && lr < bestLat)) { best = h; bestLat = lr; bestTube = !!e.tube; }
         }
         return best;
     }
@@ -1487,7 +1500,7 @@ export class Plan {
         // (pass 1), narrow and steep-sided, so that no street beside it is undermined and none fills it in again. What
         // the ground was before is kept (lowCells, lowWas: the water's map of the ground is drawn from it, so that no
         // water stands in a cutting; world/water.js)
-        const lowC = [], lowH = [], lowNear = new Map();
+        const lowC = [], lowH = [], lowNear = new Map(), deckFloor = new Map();
         // (pass 1: every cutting dug, lower only, so that a deeper one's side is not filled in by its neighbour; pass 2: the
         // floor of each made exact under its own road, so that a deeper neighbour's side does not undermine it)
         for (let pass = 0; pass < (CITYMAP ? 3 : 1); pass++) {
@@ -1518,9 +1531,15 @@ export class Plan {
                     if (e.bridge && hm[k] < 0.8) continue;
                     // (HD map: the bridge and the causeway to the new land raise the water under them and leave the land as it was)
                     if (e.hdLink) { if (hm[k] >= 0.9) continue; hm[k] = Math.max(hm[k], lerp(hm[k], this.edgeHeight(e, t) - 0.06, w)); continue; }
-                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - (e.span || e.tubeOver ? 0.35 : 0.06), w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; } continue; }
+                    if (pass === 1) {
+                        const v = lerp(hm[k], this.edgeHeight(e, t) - (e.span || e.tubeOver ? 0.35 : 0.06), w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; }
+                        // (round 23: the ground under a deck's own paved strip, which pass 2 must not raise again: the floor of a
+                        // cutting beside it was laid over it, the FDR Drive's deck at the Battery under the ground of West Street's)
+                        if ((e.span || e.tubeOver) && across < this.tubeHalf(e)) { const f = this.edgeHeight(e, t) - 0.35; if (!(deckFloor.get(k) <= f)) deckFloor.set(k, f); }
+                        continue;
+                    }
                     // (where two floors overlap, a ramp beside its carriageway, the cell is the floor of the road whose middle is nearer)
-                    if (pass === 2) { const q = across / core; if (!(lowNear.get(k) <= q)) { lowNear.set(k, q); hm[k] = this.edgeHeight(e, t) - 0.06; } continue; }
+                    if (pass === 2) { const q = across / core; if (!(lowNear.get(k) <= q)) { lowNear.set(k, q); const f = deckFloor.get(k); hm[k] = f !== undefined ? Math.min(f, this.edgeHeight(e, t) - 0.06) : this.edgeHeight(e, t) - 0.06; } continue; }
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);
                 }
             }

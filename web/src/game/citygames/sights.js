@@ -215,7 +215,8 @@ export class Sights {
             }
         }
         // 3. bridges: the middle of the longest ones
-        const br = (plan.bridgeEdges || []).slice().sort((a, b) => b.len - a.len);
+        // (round 23: a river bridge's own street, not a freeway's deck or a tunnel, which round 22 added to the same list)
+        const br = (plan.bridgeEdges || []).filter((e) => e.bridge && !e.fw && !e.tube).sort((a, b) => b.len - a.len);
         let nb = 0;
         for (const e of br) {
             if (nb >= 3) break;

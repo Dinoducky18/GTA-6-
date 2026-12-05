@@ -6,6 +6,7 @@
 
 import { row, line, el, clock, dist } from './kit.js';
 import { ICON } from './kit.js';
+import { miamify } from '../../data/miami.js';
 
 const TIP_FIRST = 150, TIP_EVERY = 260;      // seconds of play before the first tip, and between tips
 const JOB_EVERY = 24;                        // seconds between two missions announcing themselves
@@ -106,7 +107,8 @@ export class Feed {
         const D = g.dialogue, d = dist(Math.sqrt(bd));
         const moment = { w: g.world && g.world.weather && /rain|storm|drizzle/.test(g.world.weather.kind) ? 'rain' : g.world && g.world.weather && g.world.weather.kind === 'snow' ? 'snow' : 'clear', h: g.hour >= 22 || g.hour < 4.5 ? 'night' : g.hour < 11.5 ? 'morning' : g.hour < 18 ? 'day' : 'evening' };
         const text = D ? D.line('msg.tip', moment, 'tip', { what: best.name, d }) : `${best.name} is ${d} from you. Worth a look.`;
-        ph.notify({ from: 'Miami Life', text, kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
+        ph.notify({ from: miamify('Miami Life'), text,      // (round 23: 'New York Life' in New York)
+            kind: 'tip', wp: { x: best.x, z: best.z, label: best.name } });
         return true;
     }
 }

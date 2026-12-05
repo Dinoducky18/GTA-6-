@@ -175,16 +175,25 @@ export class Places {
         b._door = null;
         const nr = this.plan.nearestRoad(b.x, b.z, Math.max(b.w, b.d) / 2 + 45);
         if (!nr) return null;
-        const dx = nr.x - b.x, dz = nr.z - b.z;
+        // (round 23) in another city a building of the map may be turned (b.rot): the door is worked out in the building's own
+        // frame and turned back, so that it is on its wall (it was put as if the building stood square, inside it or in the
+        // next building: the Navy Yard's chop shop). Miami is worked out as before.
+        const rot = CITYMAP ? b.rot || 0 : 0, rc = Math.cos(rot), rs = Math.sin(rot);
+        const toW = (lx, lz) => [b.x + lx * rc + lz * rs, b.z - lx * rs + lz * rc];
+        const wdx = nr.x - b.x, wdz = nr.z - b.z, dx = wdx * rc - wdz * rs, dz = wdx * rs + wdz * rc;
         let out, x, z;
-        if (Math.abs(dx) / b.w > Math.abs(dz) / b.d) { out = { x: Math.sign(dx) || 1, z: 0 }; x = b.x + out.x * (b.w / 2 + 0.55); z = b.z + Math.max(-b.d / 2 + 1.2, Math.min(b.d / 2 - 1.2, dz)); }
-        else { out = { x: 0, z: Math.sign(dz) || 1 }; z = b.z + out.z * (b.d / 2 + 0.55); x = b.x + Math.max(-b.w / 2 + 1.2, Math.min(b.w / 2 - 1.2, dx)); }
-        // along the wall to a spot that is clear to stand on
+        if (Math.abs(dx) / b.w > Math.abs(dz) / b.d) { out = { x: Math.sign(dx) || 1, z: 0 }; x = out.x * (b.w / 2 + 0.55); z = Math.max(-b.d / 2 + 1.2, Math.min(b.d / 2 - 1.2, dz)); }
+        else { out = { x: 0, z: Math.sign(dz) || 1 }; z = out.z * (b.d / 2 + 0.55); x = Math.max(-b.w / 2 + 1.2, Math.min(b.w / 2 - 1.2, dx)); }
+        // along the wall to a spot that is clear to stand on (in the building's frame)
         const ax = -out.z, az = out.x;
-        const cols = this.world.colliders;
+        if (rot) { const ox = out.x, oz = out.z; out = { x: ox * rc + oz * rs, z: -ox * rs + oz * rc }; }
+        const cols = this.world.colliders, tidy = CITYMAP ? this.plan.tidy : null;
         for (const s of [0, 1.6, -1.6, 3.2, -3.2, 5, -5]) {
-            const tx = x + ax * s, tz = z + az * s;
-            if (Math.abs(tx - b.x) > b.w / 2 + 0.6 || Math.abs(tz - b.z) > b.d / 2 + 0.6) continue;
+            const lx = x + ax * s, lz = z + az * s;
+            if (Math.abs(lx) > b.w / 2 + 0.6 || Math.abs(lz) > b.d / 2 + 0.6) continue;
+            const [tx, tz] = toW(lx, lz);
+            // (a city: the spot and the way out to the street are not inside another building of the map)
+            if (tidy && tidy.inMapBuilding && (tidy.inMapBuilding(tx + out.x * 0.7, tz + out.z * 0.7, 0, -0.1) || tidy.inMapBuilding(tx + out.x * 2.5, tz + out.z * 2.5, 0, -0.1))) continue;
             let clear = true;
             if (live) for (const c of cols.query(tx + out.x * 0.6, tz + out.z * 0.6, 1.6)) {
                 if (c.parked) continue;

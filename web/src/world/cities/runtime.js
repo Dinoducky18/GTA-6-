@@ -7,6 +7,7 @@
 import { CITY } from '../../core/city.js';
 import lasvegas from './lasvegas/runtime.js';
 import losangeles from './losangeles/runtime.js';
+import newyork from './newyork/runtime.js';
 
-const ALL = { lasvegas, losangeles };
+const ALL = { lasvegas, losangeles, newyork };
 export const CITY_RUNTIME = ALL[CITY] || null;

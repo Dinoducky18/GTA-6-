@@ -189,6 +189,7 @@ Rows 3.4.2, 3.4.4 and 3.4.5 are measured on the test machine (software drawing);
 | 4.1.16 | `freeways` | optional | `true`: keep expressways and tunnels, each on its own level (3.2.6, 3.5). | converter |
 | 4.1.18 | `airport` | optional | The city's airport (3.6). | world, travel |
 | 4.1.19 | `creeks` | optional | `{ data }`: the creeks and rivers as water (3.7). | world |
+| 4.1.20 | `names` | optional | (round 23) `[[text, the city's text], ...]`: the city's own words for what the shared job texts say of Miami's invented places ("on the beachfront", "Palm Isles marina"). `{District}` in the city's text is the city district that stands for that Miami district, the one the missions' where-rules choose. | `world/plan.js` (with the other name pairs, data/miami.js) |
 
 ### 4.2 `districts`
 
@@ -254,6 +255,8 @@ The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness foll
 | 4.6a.3 | Landmark ids | - | A city's landmarks are stored as `content.cityLandmarks[id]`, and as `content.landmarks['city_' + id]` for rules that ask for a landmark. They never collide with Miami's own names (tower, clock, wheel ...). |
 | 4.6a.4 | `style(kind, dkind, dname, h, area, r, FAC)` | `web/src/world/cities/<id>/index.js` | The facade of a building of the map; return `undefined` for the shared rule. |
 | 4.6a.5 | `chunk({ G, M, ch, offRoad, hsh })` | same | Called after each chunk of the map is built: the city's own trees, roof furniture, street furniture. |
+| 4.6a.5a | `noTree(plan, x, z, y, s)` | `web/src/world/cities/<id>/index.js` | (round 23) Asked of every tree the shared rules plant in the city (`world/lots.js` tree()); `true` leaves it out. New York's keeps trees out from under decks and away from a deck's edge at its height. |
+| 4.6a.5b | Building-kit pieces of the city's own | `world/kit/names.js` `addPiece(name)` and `KIT_EXTRA`, `world/kit/rules.js` `KIT_CITY.after` | (round 23) A piece made in code (`KIT_EXTRA.set(name, [L0, L1])`, each `{ n, pos, nrm, col, mat }` as `pieces.js` reads a model), and a rule called for every building after the shared ones, `after(b, front, style, out, put, opts)`: `put` places a piece on a face and turns it with the building. Kit records the city pushes into `G.C.kit` from its `chunk()` hook stand on their own (`on: false`). One mesh, near the camera only, inside the kit's triangle budget. New York's street fabric (`newyork/fabric.js`) is the worked example. |
 | 4.6a.6 | `web/src/world/cities/<id>/runtime.js` exporting `default { install(game) }` | listed in `web/src/world/cities/runtime.js` (one import line and one entry: the only shared file a city edits) | The city's own running pieces that need three.js or the game (meshes, moving parts, walk-in venues such as Las Vegas's casino floors). What `install` returns is added to the game's systems. `index.js` must stay loadable in node.js for the tests, so nothing there may import three.js. |
 
 ### 4.6b The city's people, lines, radio and colours (shapes as wired)
@@ -350,6 +353,7 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 8.3 | No per-frame allocations. No new shader that reads more than 16 textures. |
 | 8.4 | Original content only; real place names and real brands as the map has them are fine. |
 | 8.5 | No AI assistant or model name in commits, code comments or reports. |
+| 8.6a | One name to an `export const` line. The bundler reads only the first name of `export const A = 1, B = 2;` (B is then undefined in the game, though node.js runs it fine). Found in round 23. |
 | 8.6 | Never import the same name twice in one file. The game's bundler puts every module in one scope: a doubled import stops the game at start ("Identifier has already been declared"). `export ... from` is not understood either: import, then export. |
 | 8.7 | `web/test/shots/` is ignored by git. Pictures that should be in the repository need `git add -f`. |
 

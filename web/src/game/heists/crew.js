@@ -5,6 +5,7 @@
 // so they cost nothing new to draw, and that look also gives the voice its pitch.
 
 import { CAST, SPECIALISTS } from '../missions/cast.js';
+import { miamifyData, inOtherCity } from '../../data/miami.js';
 
 // Added to the missions' cast (missions/cast.js CAST): the board, the scenes and the phone
 // name them from there.
@@ -58,6 +59,8 @@ let added = false;
 export function addCrew() {
     if (added) return;
     added = true;
+    // (round 23: in another city these texts take the city's names too, as the heists' own texts do: data/miami.js)
+    if (inOtherCity()) { miamifyData(FIXER_TEXTS); miamifyData(HEIST_CAST); }
     for (const [k, v] of Object.entries(HEIST_CAST)) if (!CAST[k]) CAST[k] = v;
     for (const h of MORE_HANDS) if (!SPECIALISTS.some((s) => s.id === h.id)) SPECIALISTS.push(h);
     for (const s of SPECIALISTS) if (!s.roster && LOOKS[s.id]) s.roster = LOOKS[s.id];

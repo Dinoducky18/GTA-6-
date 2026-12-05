@@ -153,6 +153,7 @@ export function populate(plan, seed, opts = {}) {
         type = treeHere(type);      // (round 21: another city's own trees, world/cities/biome.js; Miami: as asked)
         const y = H(x, z);
         if (y < (WET_TREES.has(type) ? -1.6 : 0.8) || (NO_TREES.length && inNoTrees(x, z))) return;      // (swamp trees stand in the water; none on the off-road parks and the raceway: plan.js NO_TREES)
+        if (CITYMAP && CITY_WORLD.noTree && CITY_WORLD.noTree(plan, x, z, y, s)) return;      // (round 23: a city's own rule, world/cities/<id>/index.js)
         C.trees.push({ x, z, y, type, s, rot: rng.float(0, Math.PI * 2) });
         if (collide) C.cols.push({ t: 'circle', x, z, r: 0.3 * s + 0.05, y0: y, y1: y + 6 * s, tree: true });
     };

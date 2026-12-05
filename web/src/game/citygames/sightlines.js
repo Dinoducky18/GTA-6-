@@ -13,7 +13,8 @@ export const SIGHT_LINES = {
         brooklynbridge: 'Stone towers and a web of steel cable: the first of the three, and still the one people walk.',
         manhattanbridge: 'The blue steel one in the middle, with the trains that make the whole deck hum.',
         williamsburgbridge: 'The northern one: plain grey steel, and a long walk with the river on both sides.',
-        liberty: 'The lady with the torch, on her island in the harbour, seen from the tip of the island.',
+        liberty: 'The lady with the torch, on her island in the harbour: walk round her lawns, and take the ferry back.',
+        batteryferry: 'The pier at the tip of the island where the ferry leaves for the statue every few minutes.',
         pond: 'A quiet water at the south end of the park, with the towers standing over the trees.',
     },
     atlanta: {
