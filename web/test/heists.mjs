@@ -4,6 +4,10 @@
 //   node web/build.mjs --lite && node web/test/heists.mjs            every check
 //   node web/test/heists.mjs board quiet                            only the checks named
 //   NH_NOSHOTS=1 node web/test/heists.mjs                           no pictures
+//   NH_CITY=houston node web/test/heists.mjs                         in another city (round 23f; the pictures are Miami's only)
+//
+// (round 23f) Heists no longer wait for their set-ups or a board (game/heistgo/): the board check now checks that the job
+// can be started without them; the set-ups themselves are still played by script here (their code is kept).
 //
 // Checks: every crew heist and set-up starts with a place and a route, the fixer's phone
 // message announces the first job; the planning board offers approach, roles, hired hands,
@@ -29,7 +33,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const html = process.env.NH_HTML ? path.resolve(process.env.NH_HTML) : path.resolve(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html');
 if (!fs.existsSync(html)) { console.error(`missing ${html}: run node web/build.mjs --lite first`); process.exit(2); }
 const shotDir = path.resolve(here, 'shots', 'heists');
-const noShots = !!process.env.NH_NOSHOTS;
+const CITY = process.env.NH_CITY && process.env.NH_CITY !== 'miami' ? process.env.NH_CITY : null;
+const noShots = !!process.env.NH_NOSHOTS || !!CITY;
 if (!noShots) fs.mkdirSync(shotDir, { recursive: true });
 const want = process.argv.slice(2);
 const log = (...a) => console.log('[heists]', ...a);
@@ -178,7 +183,7 @@ check('board', 'the planning board: approach, roles, hired hands, getaway car an
     if (!r.open) return 'the board did not open with its wall and map';
     if (r.approach !== 'loud' || r.getaway !== 'muscle' || r.path !== 'boulevard' || r.driver !== 'tessa') return `the choices did not stick: ${JSON.stringify(r)}`;
     if (r.roles.wheel !== 2 || r.roles.inside === 2) return `the two parts are not two people: ${JSON.stringify(r.roles)}`;
-    if (!r.notStartable) return 'the job could be started without its set-ups';
+    if (r.notStartable) return 'the job still waits for its set-ups (round 23f: it should not)';
     if (r.photos < 3) return 'the wall has no places for the photos';
     if (!(await reload('slot3'))) return 'not saved';
     const b = await ev(() => { const p = window.__NH.heists.plan('cr_halcyon'); return { approach: p.approach, getaway: p.getaway, path: p.path, driver: p.crew.driver, wheel: p.roles.wheel }; });
@@ -377,7 +382,7 @@ if (want.includes('all')) check('all', 'every crew heist both ways by script', a
 
 // ---------------------------------------------------------------------- run
 try {
-    await page.goto(pathToFileURL(html).href);
+    await page.goto(pathToFileURL(html).href + (CITY ? `?city=${CITY}` : ''));
     await page.waitForFunction(() => window.__NH_started || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 400000 });
     const fatal = await ev(() => (document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText));
     if (fatal) throw new Error(`start-up error screen: ${fatal.slice(0, 1500)}`);

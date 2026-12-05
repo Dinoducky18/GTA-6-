@@ -152,7 +152,7 @@ export class HeistGo {
         const g = this.game, M = this.M;
         // a heist waits for no set-up
         const ready = M.ready.bind(M);
-        M.ready = (h) => (h && h.kind === 'heist' ? true : ready(h));
+        M.ready = (h) => { const d = h && (h.kind === 'heist' ? h : M.defs.get(h.id)); return d && d.kind === 'heist' ? true : ready(h); };
         // the marker of a heist is its target
         this.startOf0 = M.startOf.bind(M);
         // (while a heist starts, its `start` point is the old one: rules measured from it find what they always found)
@@ -205,8 +205,17 @@ export class HeistGo {
             if (M.current) return;
             for (let k = n0; k < out.length; k++) { const b = out[k]; if (b.cat === 'heist' || b.cat === 'crewheist') b.kind = `${b.cat === 'crewheist' ? 'crew heist' : 'heist'}: go there, the crew turns up and the job starts`; }
         };
-        // the list's "Board" button: the one-screen crew instead
-        M.board = ((board) => (id) => { if (M.current || this.oldBoard) return board(id); this.picker.open(id); })(M.board.bind(M));
+        // the mission list's "Board" button: the one-screen crew instead (missions.board(id) itself, which the tests and the
+        // old code call, still opens the old board)
+        const S = M.screens;
+        if (S && S.act) {
+            const act = S.act.bind(S);
+            S.act = (d) => { if (d && d.do === 'board' && !this.oldBoard) { this.picker.open(d.v); return; } return act(d); };
+        }
+        if (S && S.renderList) {
+            const render = S.renderList.bind(S);
+            S.renderList = (...a) => { const r = render(...a); try { for (const b of document.querySelectorAll('#mlistbody [data-do="board"]')) b.textContent = 'Crew'; } catch (e) { /* no list on the page */ } return r; };
+        }
     }
 
     // Not on a mission: the markers. A heist starts on arrival; anything else offers itself as before (missions.js idle).

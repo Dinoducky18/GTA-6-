@@ -85,6 +85,8 @@ export const CAST = [
     },
 ];
 
+// (round 23f) Miami's four as they are, kept before another city's four take their places (the grand heists bring them along)
+export const MIAMI_CAST = CAST.slice();
 // (round 21) Another city has its own four (data/cities/<id>.js `cast`, the same shape and order). Each takes the
 // place of the Miami character in the same position, whose id the game's other pieces know (voices, the phone's
 // contacts, the crew's lines): the id stays, everything a player sees is the city's own. The city's own id is `cityId`.
