@@ -20,7 +20,7 @@ import { sweepCore } from './lib/sweep_core.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (p) => pathToFileURL(path.join(here, '..', 'src', p)).href;
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true) : def; };
-const CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'miami'];
+const CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'miami'];
 
 // What is left on purpose, per kind: { max: n, why }. Anything over `max` fails.
 export const ALLOWED = {

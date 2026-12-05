@@ -17,13 +17,16 @@ export default {
     state: 'Texas',
     ready: true,
     blurb: 'Downtown on Buffalo Bayou, the Heights, Montrose and the Medical Center under a thundery sky; the Ship Channel and the old dome close by.',
-    area: { w: -95.414, e: -95.322, s: 29.704, n: 29.797 },
+    area: { w: -95.414, e: -95.3245, s: 29.704, n: 29.797 },
     // every expressway of the map is kept: the Pierce Elevated, the Gulf Freeway, the Katy Freeway, the Eastex,
     // the Southwest Freeway and their interchanges round Downtown
     freeways: true,
     // the coastal plain is flat: the real heights (a few metres between the bayous and the Heights) are kept above
     // the bayous' water, so the bayous lie at level 0 and the land stands a little above them
     heights: 'above-water',
+    // (a street along a bayou's concrete channel can have its kerb over the water's edge: what would stand in the water
+    // there, a lamp, a bin, a hydrant, a tree, is left out; world/lots.js)
+    kerbsDry: true,
     districts: [
         // Downtown and round it
         { name: 'Downtown', lat: 29.7575, lon: -95.3650, kind: 'towers', color: '#3f6fb8', landmark: 'the towers on Louisiana Street', more: [[29.7535, -95.3655], [29.7610, -95.3625], [29.7560, -95.3610]] },
@@ -34,7 +37,7 @@ export default {
         { name: 'Second Ward', lat: 29.7560, lon: -95.3370, kind: 'blocks', color: '#a8866a', landmark: 'the taquerias on Navigation', more: [[29.7510, -95.3290]], rise: 'house' },
         { name: 'East End', lat: 29.7400, lon: -95.3360, kind: 'old', color: '#c09060', landmark: 'the murals and the old rail shops', more: [[29.7330, -95.3290]], rise: 'low' },
         { name: 'Eastwood', lat: 29.7290, lon: -95.3330, kind: 'villas', color: '#9cc083', landmark: 'the bungalows under the oaks' },
-        { name: 'Bayou Wharves', lat: 29.7520, lon: -95.3250, kind: 'port', color: '#7c8a96', landmark: 'where the bayou turns into the channel' },
+        { name: 'Bayou Wharves', lat: 29.7520, lon: -95.3285, kind: 'industry', color: '#7c8a96', landmark: 'where the bayou turns into the channel' },
         { name: 'Third Ward', lat: 29.7290, lon: -95.3630, kind: 'blocks', color: '#b0a070', landmark: 'the shotgun houses and the churches', more: [[29.7350, -95.3540], [29.7220, -95.3570]], rise: 'house' },
         { name: 'University', lat: 29.7205, lon: -95.3430, kind: 'civic', color: '#80c890', landmark: 'the campus quads', more: [[29.7240, -95.3390]] },
         { name: 'MacGregor', lat: 29.7110, lon: -95.3420, kind: 'villas', color: '#8fb878', landmark: 'the mansions on the bayou bend', more: [[29.7080, -95.3300]] },
@@ -70,16 +73,20 @@ export default {
         n: { name: 'Independence Heights', kind: 'suburb', color: '#a8b080', landmark: 'the ranch houses north of the loop' },
         e: {
             depth: 2200,
+            // (the side next to the map is houses and small blocks; the wharves and the refinery road lie further out, so no
+            // yard of containers comes up against a street of the map where it crosses the edge)
             parts: [
-                { name: 'Ship Channel', kind: 'port', color: '#7c8a96', landmark: 'the turning basin, the cranes and the tank farms', at: [0.47, 0.7] },
-                { name: 'Denver Harbor', kind: 'blocks', color: '#b0a070', landmark: 'the rail yards and the little houses', at: [0.2, 0.4] },
-                { name: 'Harrisburg', kind: 'industry', color: '#8e6a52', landmark: 'the oldest streets in town, now the refinery road', at: [0.75, 0.45] },
+                { name: 'Ship Channel', kind: 'port', color: '#7c8a96', landmark: 'the turning basin, the cranes and the tank farms', at: [0.47, 0.75] },
+                { name: 'Magnolia Park', kind: 'blocks', color: '#b0a070', landmark: 'the little houses by the channel', at: [0.5, 0.12] },
+                { name: 'Denver Harbor', kind: 'blocks', color: '#a8986a', landmark: 'the rail yards and the porches', at: [0.18, 0.2] },
+                { name: 'Pecan Park', kind: 'suburb', color: '#a4b080', landmark: 'the ranch houses under the pecans', at: [0.82, 0.15] },
+                { name: 'Harrisburg', kind: 'industry', color: '#8e6a52', landmark: 'the oldest streets in town, now the refinery road', at: [0.78, 0.62] },
             ],
         },
         s: {
             depth: 2400,
             parts: [
-                { name: 'Dome Park', kind: 'civic', color: '#7fb0c8', landmark: 'the old dome and the big stadium', at: [0.21, 0.7] },
+                { name: 'Dome Park', kind: 'blocks', color: '#7fb0c8', landmark: 'the old dome and the big stadium', at: [0.21, 0.7] },
                 { name: 'South Union', kind: 'suburb', color: '#a89878', landmark: 'the brick ranch houses', at: [0.66, 0.45] },
                 { name: 'Braeswood', kind: 'suburb', color: '#9cc083', landmark: 'the houses on the bayou', at: [0.04, 0.3] },
             ],
@@ -99,7 +106,7 @@ export default {
     waters: [
         { name: 'Buffalo Bayou', lat: 29.76184, lon: -95.40949 }, { name: 'Buffalo Bayou', lat: 29.76284, lon: -95.39542 }, { name: 'Buffalo Bayou', lat: 29.76232, lon: -95.37986 },
         { name: 'Buffalo Bayou', lat: 29.76449, lon: -95.36400 }, { name: 'Buffalo Bayou', lat: 29.76200, lon: -95.35344 }, { name: 'Buffalo Bayou', lat: 29.76150, lon: -95.33500 },
-        { name: 'Buffalo Bayou', lat: 29.75775, lon: -95.32350 },
+        { name: 'Buffalo Bayou', lat: 29.75958, lon: -95.32650 },
         { name: 'White Oak Bayou', lat: 29.77880, lon: -95.38155 }, { name: 'White Oak Bayou', lat: 29.77884, lon: -95.38937 },
         { name: 'Brays Bayou', lat: 29.71100, lon: -95.38492 }, { name: 'Brays Bayou', lat: 29.71060, lon: -95.35839 }, { name: 'Brays Bayou', lat: 29.71476, lon: -95.33748 },
         { name: 'the Ship Channel', lat: 29.74800, lon: -95.29644 },
@@ -144,7 +151,7 @@ export default {
     // flights: both airports lie far outside the area (one 13 km south-east, the other 30 km north). Until the
     // airport session's builder lands, a flight point by rule stands for the southern field where the Gulf Freeway
     // leaves the area; the heliports of the map (the hospitals' and Downtown's) are found too
-    flights: [{ name: 'Gulf Freeway (to Hobby Field)', lat: 29.7275, lon: -95.3240 }, { name: 'Downtown Helipad', lat: 29.7540, lon: -95.3620 }],
+    flights: [{ name: 'Gulf Freeway (to Hobby Field)', lat: 29.7275, lon: -95.3265 }, { name: 'Downtown Helipad', lat: 29.7540, lon: -95.3620 }],
     start: { lat: 29.7585, lon: -95.3655 },
     // the places people know: world/cities/houston/ builds each, an original model of the game's own primitives. Names
     // are descriptive or invented; nothing carries a real company's mark. `clear`: the map's own buildings within that
@@ -172,8 +179,8 @@ export default {
         { id: 'hou_galtower', name: 'Transco-style Galleria Tower', lat: 29.73800, lon: -95.43050, build: 'galtower', clear: 0, r: 30 },
         { id: 'hou_waterwall', name: 'The Waterwall', lat: 29.73720, lon: -95.43050, build: 'waterwall', clear: 0, r: 34 },
         { id: 'hou_galleria', name: 'The Galleria', lat: 29.73950, lon: -95.43450, build: 'galleria', clear: 0, r: 80 },
-        { id: 'hou_cranes', name: 'Turning Basin Wharves', lat: 29.75100, lon: -95.30600, build: 'cranes', clear: 0, r: 60 },
-        { id: 'hou_tanks', name: 'Channel Tank Farm', lat: 29.74500, lon: -95.30200, build: 'tanks', clear: 0, r: 90 },
+        { id: 'hou_cranes', name: 'Turning Basin Wharves', lat: 29.75700, lon: -95.30800, build: 'cranes', clear: 0, r: 60 },
+        { id: 'hou_tanks', name: 'Channel Tank Farm', lat: 29.75000, lon: -95.30400, build: 'tanks', clear: 0, r: 90 },
         { id: 'hou_stadium', name: 'Bayou City Stadium', lat: 29.68880, lon: -95.41100, build: 'stadium', clear: 0, r: 130 },
         { id: 'hou_olddome', name: 'The Old Dome', lat: 29.68950, lon: -95.40600, build: 'olddome', clear: 0, r: 110 },
     ],
