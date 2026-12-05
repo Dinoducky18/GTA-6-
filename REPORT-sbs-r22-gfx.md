@@ -163,7 +163,7 @@ Note on 7.1.3: the night test checks that the pictures with and without the nigh
 
 | # | Test | Build | Result |
 |---|------|-------|--------|
-| 7.2.1 | boot | lite, Full, Light, Mini | Passed |
+| 7.2.1 | boot | lite, Full, Light, Mini | Passed. The Light and Mini files in `play/` were booted again after the last rebuild |
 | 7.2.2 | city_boot | lite: New York, Atlanta, Los Angeles, Las Vegas | Passed |
 | 7.2.3 | weather.mjs | lite | All checks passed |
 | 7.2.4 | weather.test.mjs, cities.test.mjs | node | Passed |
@@ -172,7 +172,7 @@ Note on 7.1.3: the night test checks that the pictures with and without the nigh
 | 7.2.7 | r20taa.mjs (at 640 x 360) | lite | Passed |
 | 7.2.8 | hurricane.mjs | lite | Two problems: see 7.4 |
 | 7.2.9 | aitex.mjs | Full | Passed on the final code |
-| 7.2.10 | hdstream.mjs | HD | Failed its eviction check on the `--hd-ai --hd-real 140` build with a shortened settle time (13 real sets for 16 slots: nothing to evict). Re-run on the plain `--hd` build the test asks for: result not in at the time of writing |
+| 7.2.10 | hdstream.mjs | HD (plain `--hd`, as the test asks) | Passed on the final code. On the `--hd-ai --hd-real 140` build with a shortened settle time it fails its eviction check, because that build holds 13 real sets for 16 slots and nothing can be evicted |
 
 Most of these ran on builds from a few commits before the last night-light changes. Boot was re-run on the final code.
 
