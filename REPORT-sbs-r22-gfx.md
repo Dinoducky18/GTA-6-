@@ -24,7 +24,7 @@ Branch `sbs-r22-gfx` (started from main at `aab46d4`). No pull request was opene
 | 2.5 | Motion vectors for leaves and water | Built and tested. Sawgrass was left out: too dear. |
 | 2.6 | HD texture pack | Built and tested, including in the packaged Linux desktop app. Not tried on Windows. |
 | 2.7 | Cost limit (5 % of a frame at High for 2.1 to 2.5 together) | The last run reads under the limit, but single readings swing more than the limit itself, so it is not proven. (Needs Discussion: 10.2) |
-| 2.8 | Windows shader limit on Full and HD, every city, day and night | Not fully run. See 7.3 for exactly which combinations ran. |
+| 2.8 | Windows shader limit on Full and HD, every city, day and night | HD passed in Miami and all four cities (15 of 16). Full passed in Miami (13); the four Full city runs were not run. See 7.3. |
 | 2.9 | Day, dusk and night check of every city | Street and air views looked at. Light leaks under bridges and decks were NOT checked. |
 | 2.10 | Hurricane test | Two problems reported; one is also on main, one only on this branch. See 7.4. |
 
@@ -171,7 +171,8 @@ Note on 7.1.3: the night test checks that the pictures with and without the nigh
 | 7.2.6 | r20look.mjs | lite | Passed |
 | 7.2.7 | r20taa.mjs (at 640 x 360) | lite | Passed |
 | 7.2.8 | hurricane.mjs | lite | Two problems: see 7.4 |
-| 7.2.9 | hdstream.mjs, aitex.mjs | HD, Full | PENDING on the final code (both passed on the pack's branch before the merge) |
+| 7.2.9 | aitex.mjs | Full | Passed on the final code |
+| 7.2.10 | hdstream.mjs | HD | Failed its eviction check on the `--hd-ai --hd-real 140` build with a shortened settle time (13 real sets for 16 slots: nothing to evict). Re-run on the plain `--hd` build the test asks for: result not in at the time of writing |
 
 Most of these ran on builds from a few commits before the last night-light changes. Boot was re-run on the final code.
 
@@ -180,7 +181,7 @@ Most of these ran on builds from a few commits before the last night-light chang
 | # | Edition | Miami | New York | Las Vegas | Los Angeles | Atlanta |
 |---|---------|-------|----------|-----------|-------------|---------|
 | 7.3.1 | Full | Passed, 13 | Not run | Not run | Not run | Not run |
-| 7.3.2 | HD | PENDING | PENDING | PENDING | PENDING | PENDING |
+| 7.3.2 | HD (`--hd-ai --hd-real 140`) | Passed, 15 | Passed, 15 | Passed, 15 | Passed, 15 | Passed, 15 |
 
 Each run takes about 22 minutes here. The Full run in Miami was on a build a few commits before the end; nothing since has added a texture to any shader.
 
