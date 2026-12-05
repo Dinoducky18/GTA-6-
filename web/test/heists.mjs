@@ -128,7 +128,7 @@ check('starts', 'every crew heist and set-up starts with a place and a route; th
         M.state.done.prologue = { n: 1, best: 1 };
         g.heists.msgT = 0; g.heists.update(0.1);
         const m = g.phone.messages[0];
-        return { none, from: m && m.from, text: m && m.text, wp: !!(m && m.wp), open: !M.locked(M.defs.get('cr_halcyon')), second: !!M.locked(M.defs.get('cr_seaglass')), lastLight: M.defs.get('last_light') ? M.locked(M.defs.get('last_light')) : null };
+        return { none, from: m && m.from, text: m && m.text, wp: !!(m && m.wp), open: !!M.defs.get('cr_halcyon') && !M.locked(M.defs.get('cr_halcyon')), second: !M.defs.get('cr_seaglass') || !!M.locked(M.defs.get('cr_seaglass')), lastLight: M.defs.get('last_light') ? M.locked(M.defs.get('last_light')) : null };
     });
     log(`  phone: ${msg.from}: ${msg.text}`);
     if (!msg.none) return 'a message came before the prologue was done';
