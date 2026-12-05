@@ -81,7 +81,7 @@ export class ExtraLights {
                     if (d2 > R2) continue;
                     // (round 22: in a city at High and Ultra a big sign, the Strip's sign towers, lights the street like a screen)
                     const big = this.city && this.city.on && (l.r || 0) >= 8;
-                    const o = n * 13, c = l.col, I = (big ? 7.0 : 4.0) * night;
+                    const o = n * 13, c = l.col, I = (big ? 90.0 : 4.0) * night;
                     C[o] = l.x; C[o + 1] = l.y; C[o + 2] = l.z; C[o + 3] = big ? l.r * 3.4 : Math.max(5, (l.r || 5) * 1.6);
                     C[o + 4] = c[0] * I; C[o + 5] = c[1] * I; C[o + 6] = c[2] * I; C[o + 7] = -2;
                     C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;

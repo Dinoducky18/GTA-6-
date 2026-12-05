@@ -71,8 +71,8 @@ const VERT = /* glsl */`
         // far off a glow keeps a little more of its size than perspective gives it (a lit crown reads from across the city),
         // and the air between takes some of it
         float k = aCol.a * uNight * exp(-d * 0.00011);
-        // (inside a glow there is no glow: it fades as the camera comes within its own size)
-        if (mode < 0.5 || mode > 1.5) k *= smoothstep(0.45, 1.6, d / max(aSize.x, mode > 1.5 && mode < 2.5 ? aSize.x * 6.0 : aSize.y));
+        // (a glow is for the far view: within about twice its own size it is gone, so it never lies over the street as a fog)
+        if (mode < 0.5 || mode > 1.5) k *= smoothstep(1.1, 3.0, d / max(aSize.x, mode > 1.5 && mode < 2.5 ? aSize.x * 6.0 : aSize.y));
         vCol = vec4(aCol.rgb, k);
         vInfo = vec3(mode, aSize.w, d);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -232,7 +232,7 @@ export class CityNight {
         for (let i = 0; i < E.length && n < cap; i++) {
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
             if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
-            const o = n * 13, I = 22.0 * night * e.k;
+            const o = n * 13, I = 300.0 * night * e.k;      // (the lights fall off with the square of the distance: about 1.3 at 15 m, as a wall of screens gives)
             C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = e.reach;
             C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;
             C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
@@ -257,7 +257,7 @@ export class CityNight {
         const part = h >= 16 && h < 22 ? 0 : h >= 22 || h < 1 ? 1 : h < 6.5 ? 2 : 0;
         // the share by the district the camera is in: offices lit into the evening and nearly dark by the small hours,
         // homes lit all evening, the districts that live at night still lit after midnight
-        const base = OFFICE_KINDS.has(kind) ? [0.5, 0.3, 0.13] : HOME_KINDS.has(kind) ? [0.46, 0.34, 0.08] : LATE_KINDS.has(kind) ? [0.48, 0.44, 0.24] : [0.42, 0.32, 0.14];
+        const base = OFFICE_KINDS.has(kind) ? [0.44, 0.3, 0.13] : HOME_KINDS.has(kind) ? [0.46, 0.34, 0.08] : LATE_KINDS.has(kind) ? [0.48, 0.44, 0.24] : [0.42, 0.32, 0.14];
         const W = (this.table && this.table.windows) || {};
         const tall = W.tall || [1.3, 1.0, 0.75], low = W.low || [0.55, 0.6, 0.45];
         const target = base[part], lk = low[part], tk = tall[part];
