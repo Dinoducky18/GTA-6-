@@ -849,7 +849,8 @@ if (GRADE) {
         tU = U === e ? hit.t : hit.u; tD = U === e ? hit.u : hit.t;
         // (a ramp that runs beside its carriageway can cut across its line just after it leaves it: not a crossing.
         // Two roads joined by less than 130 m of road cannot be a level apart)
-        if (U.r.fw && D.r.fw && near(U, D, 130)) { touch++; continue; }
+        // (and a ramp's last piece can lie across the street it joins, right at their junction: within 60 m of road)
+        if (near(U, D, U.r.fw && D.r.fw ? 130 : 60)) { touch++; continue; }
         if (le === lf) U.bump = true;
         X.push({ U, D, tU, tD, dip: false });
     }
@@ -914,6 +915,7 @@ if (GRADE) {
     for (let k = 0; k < 12; k++) { bad = project(k); if (!bad) break; }
     for (const c of X) { const { U, D } = c; worst = Math.min(worst, lift[U.a] + (lift[U.b] - lift[U.a]) * c.tU - lift[D.a] - (lift[D.b] - lift[D.a]) * c.tD); }
     for (const e of ED) { const g = Math.abs(lift[e.a] - lift[e.b]) / Math.max(8, e.len); if (g > 0.12) steep++; steepest = Math.max(steepest, g); }
+    if (process.env.LEVEL_AT) { const [qx, qz] = process.env.LEVEL_AT.split(',').map(Number); for (const c of X) { const { U, D } = c, px = ND[U.a].x + (ND[U.b].x - ND[U.a].x) * c.tU, pz = ND[U.a].z + (ND[U.b].z - ND[U.a].z) * c.tU; if (Math.hypot(px - qx, pz - qz) > 60) continue; console.log(`  X at ${px.toFixed(0)},${pz.toFixed(0)} U ${U.r.hw} "${U.r.name}" lvl ${U.r.lvl}${U.bump ? '+' : ''} len ${U.len.toFixed(0)} lift ${lift[U.a].toFixed(1)},${lift[U.b].toFixed(1)} | D ${D.r.hw} "${D.r.name}" lvl ${D.r.lvl} len ${D.len.toFixed(0)} lift ${lift[D.a].toFixed(1)},${lift[D.b].toFixed(1)}${c.dip ? ' dip' : ''}${c.flip ? ' flip' : ''} span U ${U.span} D ${D.span}`); } }
     if (process.env.LEVEL_DEBUG) for (const c of X) { const { U, D } = c; const lu = lift[U.a] + (lift[U.b] - lift[U.a]) * c.tU, ld = lift[D.a] + (lift[D.b] - lift[D.a]) * c.tD; if (lu - ld < CL - 0.7) console.log(`  U ${U.r.hw} "${U.r.name}" lvl ${U.r.lvl}${U.bump ? '+' : ''} len ${U.len.toFixed(0)} lift ${lift[U.a].toFixed(1)},${lift[U.b].toFixed(1)} want ${want[U.a].toFixed(1)},${want[U.b].toFixed(1)} | D ${D.r.hw} "${D.r.name}" lvl ${D.r.lvl}${D.bump ? '+' : ''} len ${D.len.toFixed(0)} lift ${lift[D.a].toFixed(1)},${lift[D.b].toFixed(1)} want ${want[D.a].toFixed(1)},${want[D.b].toFixed(1)}${c.dip ? ' dip' : ''}`); }
     // what is carried: decks, and whatever runs over or beside a cutting or a tunnel at a higher level
     const segDist = (e, f) => {

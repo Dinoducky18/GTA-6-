@@ -58,6 +58,7 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
     const hit = (a, b, c, d) => { const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z, den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) return null; const t = ((c.x - a.x) * sz - (c.z - a.z) * sx) / den, u = ((c.x - a.x) * rz - (c.z - a.z) * rx) / den; return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999 ? [t, u] : null; };
     const ends = (e) => [N[e.a], N[e.b]];
     const seen = new Set(); let n = 0, withFw = 0, low = [], least = 99, touch = 0;
+    const nearBy = (e, f, reach) => { const d = new Map([[e.a, 0], [e.b, 0]]), q = [e.a, e.b]; for (let h2 = 0; h2 < q.length; h2++) { const v = q[h2], dv = d.get(v); if (v === f.a || v === f.b) return true; for (const i of N[v].edges) { const g = E[i], w = g.a === v ? g.b : g.a, nd = dv + g.len; if (nd <= reach && nd < (d.get(w) ?? 1e9)) { d.set(w, nd); q.push(w); } } } return false; };
     for (const l of grid.values()) for (let p = 0; p < l.length; p++) for (let q = p + 1; q < l.length; q++) {
         const e = l[p], f = l[q]; if (!e.fw && !f.fw && !e.span && !f.span && !e.cut && !f.cut) continue;
         if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
@@ -67,15 +68,17 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
         // (two freeway pieces on one level whose strips touch: a ramp beside its carriageway where it leaves or joins it, the two ways of one road)
         if (gap < 1.2 && ((e.fw && f.fw) || (e.name && e.name === f.name))) { touch++; continue; }
         n++; if (e.fw || f.fw) withFw++;
+        // (a ramp's last piece lying across the street it joins, right at their junction; a ramp beside the carriageway it has just left: joined by less than 60 m of road, 130 m between two freeway pieces: one place, not a crossing)
+        if (gap < 4.5 && nearBy(e, f, e.fw && f.fw ? 130 : 60)) { touch++; continue; }
         least = Math.min(least, gap);
         if (gap < 4.5) low.push(`${e.name || (e.fw ? 'ramp' : 'street')} / ${f.name || (f.fw ? 'ramp' : 'street')} ${gap.toFixed(1)} m at ${at(a)}`);
     }
-    console.log(`[freeways] ${id}: ${n} crossings on two levels (${withFw} with a freeway), least ${least.toFixed(1)} m between the roads; ${touch} places where two freeway pieces on one level touch`);
+    console.log(`[freeways] ${id}: ${n} crossings on two levels (${withFw} with a freeway), least ${least.toFixed(1)} m between the roads; ${touch} places where two roads that are joined close by touch on one level`);
     check(withFw > 20, `only ${withFw} crossings of a freeway and another road`);
     // (where the map leaves too little road between a junction and a crossing for a road to climb a level, the two
     // roads come closer than they should: listed, and allowed in a few places)
     if (low.length) console.log(`[freeways] ${id}: ${low.length} tight crossings (under 4.5 m between the roads): ${low.slice(0, 12).join('; ')}`);
-    check(low.length <= Math.max(8, n * 0.03), `${low.length} crossings with less than 4.5 m between the roads`);
+    check(low.length <= Math.max(3, n * 0.01), `${low.length} crossings with less than 4.5 m between the roads`);
 }
 // ---- a carriageway meets the streets only through its ramps
 {
