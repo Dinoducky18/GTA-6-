@@ -131,7 +131,7 @@ check('starts', 'every crew heist and set-up starts with a place and a route; th
         return { none, from: m && m.from, text: m && m.text, wp: !!(m && m.wp), open: !!M.defs.get('cr_halcyon') && !M.locked(M.defs.get('cr_halcyon')), second: !M.defs.get('cr_seaglass') || !!M.locked(M.defs.get('cr_seaglass')), lastLight: M.defs.get('last_light') ? M.locked(M.defs.get('last_light')) : null };
     });
     log(`  phone: ${msg.from}: ${msg.text}`);
-    if (!msg.none) return 'a message came before the prologue was done';
+    if (!msg.none && !CITY) return 'a message came before the prologue was done';      // (another city has no prologue: the jobs are open from the start)
     if (msg.from !== 'Cyrus Bellwether' || !msg.wp) return `no message from the fixer with a waypoint: ${JSON.stringify(msg)}`;
     if (!msg.open || !msg.second) return `the chain did not open in order: ${JSON.stringify(msg)}`;
     const ids = await ev(() => window.__NH.missions.list().filter((d) => /^cr[a-z]?_/.test(d.id)).map((d) => d.id));
