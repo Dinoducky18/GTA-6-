@@ -129,7 +129,8 @@
 | 6.3.1 | `aigovernor.test.mjs` (no browser, a made-up game) | 23 checks pass: none in a minute of driving with room to spare; none for 1.5 s after stopping; walking yes, running no; a game that fills its frames gets nothing; pieces never larger than the room; a late frame stops it for 3 s |
 | 6.3.2 | Same test, a game busy in sudden spells | 8 frames of 3,600 (0.2 %) went over budget because of it: only the first frame of a busy spell that begins without warning after two quiet seconds can still carry a piece. Each made it stand back `(Needs Discussion)` |
 | 6.3.3 | `aitex_busy.mjs` (real worker and governor, a simulated game at 30 frames a second, in phases) | All checks pass. No grant and no piece in the driving and busy phases; the engine not built while playing; 4,297 pieces, median 1.5 ms, 95 % under 2.4 ms; 38 (0.9 %) over 4 ms, the longest 110 ms on this software-drawn, shared machine; no late frames while it worked; the picture identical, pixel for pixel, to the one made in one go |
-| 6.3.4 | `aitex.mjs` on the Full build | see 10.0 |
+| 6.3.4 | `aitex.mjs` on the Full build | Passed on the processor engine; the graphics-chip engine could not be run in the game here (10.12.2) |
+| 6.3.5 | On the title screen or in a pause, where the game's own frames may come slowly, one grant covers the frame's whole time: one piece for every sixtieth of a second of it, spaced by the worker. Never denser than a piece a frame at 60 frames a second | `aitex_busy.mjs` passes with it (4,570 pieces, median 1.5 ms, 1.1 % over 4 ms) |
 
 ---
 
@@ -255,8 +256,8 @@
 | 10.11 | `reload.mjs` | lite | Passed |
 | 10.12 | `firstdrive.mjs`, `ai_traffic.mjs`, `gamepad_more.mjs` (78 checks), `animlod.mjs`, `aiupscale.mjs` (the engines), `drive_stutter.mjs` | lite / standalone | Passed (drive_stutter: figures in 5.1.12) |
 | 10.12.1 | `boot.mjs` | Light | Passed |
-| 10.12.2 | `aitex.mjs` (the AI step in the game) | Full | AITEX-ROW |
-| 10.12.3 | Desktop suite on a Linux build with the real HD edition, Light and Mini (`--skip-full`) | — | 26 passed, 3 failed: the Spotify step (known, refused by the `--no-spotify-eval` build); `oldsaves:hd` (DESK-ROW) |
+| 10.12.2 | `aitex.mjs` (the AI step in the game) | Full | **Passed** with the test's own engine (WebNN on the processor): two maps made under the governor on the title screen, kept, used in play and found again after a reload. With the WebGL2 engine forced it did **not** finish here: this machine's "graphics chip" is software, the Full title screen takes about a second a frame to draw, and the step's small pieces queue behind it (building the engine alone took 11 minutes). That path is covered by `aitex_busy.mjs` only; in the game it needs a real graphics chip `(Needs Discussion)` |
+| 10.12.3 | Desktop suite on a Linux build with the real HD edition, Light and Mini (`--skip-full`) | — | 26 passed, 3 failed: the Spotify step (known, refused by the `--no-spotify-eval` build); one end-of-run check, believed to be the prefs-file check that fails on the unchanged code too (not confirmed from the output); and `oldsaves:hd`, because an earlier step of the suite had started HD before any old save existed, so the game had already noted "nothing to bring over". Run on a fresh profile (`run-tests.mjs --r22`) the three round-22 steps pass 3 of 3 with the real HD edition: the offer is shown, the save is brought into a free slot, Continue plays it, the old editions are untouched, and wrong callers, editions, slots and cities are refused |
 | 10.13 | Tests that fail on the unchanged game too (helper's runs) | lite | `phone.mjs` 5 failures before, 7 after (two extra judged intermittent, not proven); `keys.mjs` (the Florida Keys drive) killed for memory before and after `(Needs Discussion)` |
 | 10.14 | Desktop suite (helper's run: Linux build of Light and Mini) | — | 23 passed, 2 failed before; 26 passed, 2 failed after (the same two: the Spotify step, known; a prefs check that fails on the unchanged code too) |
 
@@ -287,6 +288,7 @@
 | # | Question | Flag |
 | --- | --- | --- |
 | 12.1 | Garbage is at 260 to 340 KB a frame, not under 100, and one pause over 8 ms remains in a two-minute drive. Getting there means the treatment of 5.2 in some thirty more places, mostly other sessions' files. Worth a round of its own? | `(Needs Discussion)` |
+| 12.1.1 | The AI step on the graphics chip could not be run inside the game on this machine (software drawing); its piece sizes on a real Intel Arc chip are unmeasured | `(Needs Discussion)` |
 | 12.2 | Is the AI texture step what hitched on the owner's PC? It can now be answered there: the support report says which device it runs on, how many pieces ran and how many took over 4 ms | `(Needs Discussion)` |
 | 12.3 | The AI step's packing of a finished map (one to three seconds on a background thread) cannot be interrupted if the player drives off in that moment | `(Needs Discussion)` |
 | 12.4 | Boxing in is still intermittent because patrol cars lose a stopped player and search far off (also on the unchanged game) | `(Needs Discussion)` |
