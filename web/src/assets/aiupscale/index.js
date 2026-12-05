@@ -20,6 +20,7 @@
 import { aiWorkerMain } from './worker.js';
 import { assetIndex, assetUrl, fetchBytes, setAssetTap } from '../store.js';
 import { hasCodec } from '../codecs.js';
+import { hdPackInit, hdPackHas } from '../hdpack.js';
 
 export const AI_PIPELINE = 3;                 // bump when the output changes (invalidates every cache)
 const TILE_NN = 256, TILE_GL = 192, MARGIN = 16;
@@ -136,6 +137,8 @@ export function aiMaps(settings) {
 export async function aiPlan(settings) {
     settingsRef = settings;
     if (typeof window !== 'undefined') window.__NH_AI = AI;
+    // (round 22: an installed HD texture pack is looked for first: its sets need no AI copy. assets/hdpack.js)
+    try { await hdPackInit(); } catch (e) { console.warn('HD texture pack:', e); }
     const why = aiEligible(settings);
     if (why) { AI.reason = why; AI.state = 'off'; return false; }
     const ix = assetIndex();
@@ -151,6 +154,7 @@ export async function aiPlan(settings) {
     let real = new Set();
     try { const el = document.getElementById('nh-hdpack'); if (el) real = new Set((JSON.parse(el.textContent).textures || []).map((t) => t.id)); } catch (e) { real = new Set(); }
     AI.jobs = [];
+    const kept = [];           // (copies made earlier for sets the HD texture pack now covers: kept for when it is removed)
     for (const s of ix.textures) {
         if (real.has(s.id)) continue;
         const list = [];
@@ -160,7 +164,7 @@ export async function aiPlan(settings) {
         }
         if (want.nor && s.nor >= 1024 && byName.has(`${s.id}_nor.webp`)) list.push({ map: 'nor', kind: 'nor', size: s.nor * 2, src: { name: `${s.id}_nor.webp`, fmt: 'image', h: hashOf(`${s.id}_nor.webp`) } });
         if (want.ar && s.ar >= 512 && byName.has(`${s.id}_ar.webp`)) list.push({ map: 'ar', kind: 'ar', size: s.ar * 2, src: { name: `${s.id}_ar.webp`, fmt: 'image', h: hashOf(`${s.id}_ar.webp`) } });
-        for (const j of list) { j.id = s.id; j.use = s.use; j.cls = s.cls; j.file = `${s.id}_${j.map}_${String(j.src.h).slice(0, 10)}.ktx2`; AI.jobs.push(j); }
+        for (const j of list) { j.id = s.id; j.use = s.use; j.cls = s.cls; j.file = `${s.id}_${j.map}_${String(j.src.h).slice(0, 10)}.ktx2`; if (hdPackHas(s.id)) kept.push(j.file); else AI.jobs.push(j); }
     }
     AI.total = AI.jobs.length;
     if (!AI.total) { AI.reason = 'nothing to enhance'; return false; }
@@ -175,7 +179,7 @@ export async function aiPlan(settings) {
     AI.cached = AI.jobs.filter((j) => j.state === 'cached').length;
     AI.done = AI.cached;
     // what the cache holds that this version no longer wants goes (a game update)
-    if (have.some((n) => !AI.jobs.find((j) => j.file === n))) cache.prune(AI.jobs.map((j) => j.file)).catch(() => {});
+    if (have.some((n) => !kept.includes(n) && !AI.jobs.find((j) => j.file === n))) cache.prune(AI.jobs.map((j) => j.file).concat(kept)).catch(() => {});
     // the full build: take copies of the sources the start reads (they leave the page once read)
     const need = new Set(AI.jobs.filter((j) => j.state === 'todo' && !j.src.url && !assetUrl(j.src.name)).map((j) => j.src.name));
     if (need.size) setAssetTap((name, bytes) => { if (need.has(name) && !sources.has(name)) { sources.set(name, new Blob([bytes])); AI.captured++; AI.capturedBytes += bytes.byteLength; } });

@@ -1,0 +1,256 @@
+// SBS - Sandbox Simulator, desktop edition: the optional HD texture pack (round 22).
+// The .exe holds only the most-seen surface sets as real 2048 px files; the others are sharpened on the player's
+// computer. The pack is ONE file (web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file) with the 2048 px files of
+// those other sets. The player chooses it with the system's file dialog; it is checked, unpacked into the user's app
+// data folder (<userData>/hd-pack/) and from then on served to the game as app://hd/assets/hdpack/..., where the HD
+// streamer prefers it to the AI copies (web/src/assets/hdpack.js). Nothing is downloaded: there is no network code here.
+//
+// The file (all numbers little-endian):
+//   bytes 0-7     "SBSHDPK1"
+//   bytes 8-11    N, the length of the header in bytes (uint32)
+//   bytes 12-...  the header, UTF-8 JSON: { format: 'sbs-hd-pack', version: 1, id, indexHash, index }
+//                 index = { sets, bytes, textures: [{ id, use, cls, col, nor, ar }], files: [{ path, bytes, sha256 }] }
+//                 indexHash = SHA-256 (hex) of JSON.stringify(index); id = its first 16 characters
+//   then          the files' bytes, one after the other, in the order of index.files
+//
+// The page gets no file access: four calls (status, choose, verify, remove), none of which takes a path or a name
+// from the page. Everything read from a pack is checked before a byte is written: the header's size and shape, the
+// index hash, every path (only tex/<id>_<col|nor|ar>.ktx2: no folders of its own, no "..", no absolute path, no
+// other extension), every size (caps per file, for the whole pack and for the number of files), that the file is as
+// long as its index says, and every file's SHA-256 and KTX2 signature. A pack that fails any check leaves no trace.
+//
+// This file has no Electron in it except install() at the end, so the tests run it as a plain node module.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const MAGIC = 'SBSHDPK1';
+const FORMAT = 'sbs-hd-pack';
+const VERSION = 1;
+const EXT = 'sbshdpack';
+const MAX_HEADER = 4 * 1048576;
+const MAX_FILE = 48 * 1048576;           // a 2048 px map with its mip levels is about 4-6 MB
+const MIN_FILE = 256;
+const MAX_TOTAL = 2048 * 1048576;        // the whole pack: about 0.45 GB in practice
+const MAX_FILES = 600;
+const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.ktx2$/;
+const NAME_RE = /^[A-Za-z0-9_-]{1,80}_(col|nor|ar)\.ktx2$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const USE_RE = /^[A-Za-z0-9]{1,40}$/;
+const SHA_RE = /^[0-9a-f]{64}$/;
+const SIZES = new Set([0, 512, 1024, 2048, 4096]);
+const KTX2_MAGIC = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A];
+
+const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const isInt = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+const fail = (msg) => { const e = new Error(msg); e.hdpack = true; return e; };
+
+// The header object, checked. Throws with the reason in plain words. Returns { id, indexHash, index }.
+function checkHeader(h) {
+    if (!h || typeof h !== 'object' || Array.isArray(h)) throw fail('the header is not an object');
+    if (h.format !== FORMAT) throw fail('this is not an SBS HD texture pack');
+    if (h.version !== VERSION) throw fail(`pack version ${String(h.version).slice(0, 12)}: this game reads version ${VERSION}`);
+    const ix = h.index;
+    if (!ix || typeof ix !== 'object' || !Array.isArray(ix.files) || !Array.isArray(ix.textures)) throw fail('the index is missing');
+    if (typeof h.indexHash !== 'string' || !SHA_RE.test(h.indexHash)) throw fail('the index hash is missing');
+    if (sha256(Buffer.from(JSON.stringify(ix), 'utf8')) !== h.indexHash) throw fail('the index does not match its hash');
+    if (h.id !== h.indexHash.slice(0, 16)) throw fail('the pack id does not match the index');
+    if (!ix.files.length || ix.files.length > MAX_FILES) throw fail(`the pack lists ${ix.files.length} files (1 to ${MAX_FILES} allowed)`);
+    const sets = new Map();
+    for (const t of ix.textures) {
+        if (!t || typeof t.id !== 'string' || !ID_RE.test(t.id) || typeof t.use !== 'string' || !USE_RE.test(t.use)) throw fail('a texture set has a bad name');
+        if (typeof t.cls !== 'string' || !USE_RE.test(t.cls)) throw fail(`texture set ${t.id}: bad class`);
+        for (const k of ['col', 'nor', 'ar']) if (!SIZES.has(t[k])) throw fail(`texture set ${t.id}: bad size`);
+        if (!t.col) throw fail(`texture set ${t.id}: no colour map`);
+        if (sets.has(t.id)) throw fail(`texture set ${t.id} is listed twice`);
+        sets.set(t.id, { t, got: new Set() });
+    }
+    if (ix.sets !== sets.size) throw fail('the number of sets does not match the list');
+    const seen = new Set();
+    let total = 0;
+    for (const f of ix.files) {
+        if (!f || typeof f.path !== 'string') throw fail('a file has no path');
+        const m = PATH_RE.exec(f.path);
+        // (PATH_RE alone refuses "..", "/", "\", drive letters and other extensions; the message names the usual tricks)
+        if (!m) throw fail(`file path refused: ${JSON.stringify(f.path.slice(0, 120))} (only tex/<name>_col|nor|ar.ktx2 is allowed)`);
+        const key = f.path.toLowerCase();                 // (Windows: names differing only in case are one file)
+        if (seen.has(key)) throw fail(`file ${f.path} is listed twice`);
+        seen.add(key);
+        if (!isInt(f.bytes, MIN_FILE, MAX_FILE)) throw fail(`file ${f.path}: size ${String(f.bytes).slice(0, 20)} is outside ${MIN_FILE} bytes to ${MAX_FILE / 1048576} MB`);
+        if (typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) throw fail(`file ${f.path}: no SHA-256`);
+        const s = sets.get(m[1]);
+        if (!s || !s.t[m[2]]) throw fail(`file ${f.path} belongs to no listed texture set`);
+        s.got.add(m[2]);
+        total += f.bytes;
+        if (total > MAX_TOTAL) throw fail(`the pack is larger than ${MAX_TOTAL / 1048576} MB`);
+    }
+    for (const { t, got } of sets.values()) for (const k of ['col', 'nor', 'ar']) if (t[k] && !got.has(k)) throw fail(`texture set ${t.id}: its ${k} file is missing`);
+    if (ix.bytes !== total) throw fail('the total size does not match the files');
+    return { id: h.id, indexHash: h.indexHash, index: ix };
+}
+
+// Reads and checks the header of a pack file. Returns { header, text, dataStart, size }.
+function readHeader(fd, size) {
+    if (size < 12 + 2) throw fail('the file is too short to be a pack');
+    const head = Buffer.alloc(12);
+    fs.readSync(fd, head, 0, 12, 0);
+    if (head.toString('latin1', 0, 8) !== MAGIC) throw fail('this is not an SBS HD texture pack');
+    const n = head.readUInt32LE(8);
+    if (n < 2 || n > MAX_HEADER || 12 + n > size) throw fail('the header length is wrong');
+    const raw = Buffer.alloc(n);
+    fs.readSync(fd, raw, 0, n, 12);
+    let obj;
+    try { obj = JSON.parse(raw.toString('utf8')); } catch (e) { throw fail('the header cannot be read'); }
+    const header = checkHeader(obj);
+    if (12 + n + header.index.bytes !== size) throw fail('the file is not as long as its index says (cut short or added to)');
+    return { header, dataStart: 12 + n, size };
+}
+function isKtx2(buf) { for (let i = 0; i < KTX2_MAGIC.length; i++) if (buf[i] !== KTX2_MAGIC[i]) return false; return true; }
+
+// The checked header of a pack file (no file of the pack is read).
+function packInfo(file) {
+    const fd = fs.openSync(file, 'r');
+    try { return readHeader(fd, fs.fstatSync(fd).size).header; } finally { fs.closeSync(fd); }
+}
+// Checks a whole pack file without writing anything. Returns { ok, id, sets, files, bytes } or { ok: false, error }.
+function verifyPackFile(file) {
+    let fd = -1;
+    try {
+        fd = fs.openSync(file, 'r');
+        const { header, dataStart } = readHeader(fd, fs.fstatSync(fd).size);
+        let at = dataStart;
+        for (const f of header.index.files) {
+            const b = Buffer.alloc(f.bytes);
+            if (fs.readSync(fd, b, 0, f.bytes, at) !== f.bytes) throw fail(`file ${f.path}: cut short`);
+            at += f.bytes;
+            if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`);
+            if (sha256(b) !== f.sha256) throw fail(`file ${f.path} does not match its hash (the pack is damaged or was changed)`);
+        }
+        return { ok: true, id: header.id, sets: header.index.sets, files: header.index.files.length, bytes: header.index.bytes };
+    } catch (e) { return { ok: false, error: String(e.message || e) }; } finally { if (fd >= 0) fs.closeSync(fd); }
+}
+
+let okFor = '';                          // (the folder whose quick check passed: resolve below)
+const NOT_INSTALLED = { installed: false, id: '', sets: 0, files: 0, bytes: 0, verified: false, problem: '' };
+
+// Checks a pack file and unpacks it to the folder `dir` (the app: <userData>/hd-pack). All or nothing: it is unpacked beside the old one and
+// takes its place only when every file has passed. tick() is awaited between files (the app stays responsive).
+async function installPack(file, dir, tick) {
+    const part = `${dir}.part`;
+    let fd = -1;
+    try {
+        fd = fs.openSync(file, 'r');
+        const { header, dataStart } = readHeader(fd, fs.fstatSync(fd).size);
+        fs.rmSync(part, { recursive: true, force: true });
+        fs.mkdirSync(path.join(part, 'tex'), { recursive: true });
+        let at = dataStart;
+        for (const f of header.index.files) {
+            const b = Buffer.alloc(f.bytes);
+            if (fs.readSync(fd, b, 0, f.bytes, at) !== f.bytes) throw fail(`file ${f.path}: cut short`);
+            at += f.bytes;
+            if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`);
+            if (sha256(b) !== f.sha256) throw fail(`file ${f.path} does not match its hash (the pack is damaged or was changed)`);
+            // (the path passed PATH_RE; the destination is rebuilt from its checked name and checked once more)
+            const out = path.join(part, 'tex', path.posix.basename(f.path));
+            if (path.dirname(out) !== path.join(part, 'tex') || !NAME_RE.test(path.basename(out))) throw fail(`file path refused: ${f.path}`);
+            fs.writeFileSync(out, b, { flag: 'wx' });
+            if (tick) await tick();
+        }
+        fs.writeFileSync(path.join(part, 'index.json'), JSON.stringify({ format: FORMAT, version: VERSION, id: header.id, indexHash: header.indexHash, index: header.index }));
+        fs.writeFileSync(path.join(part, 'installed.json'), JSON.stringify({ id: header.id, indexHash: header.indexHash, verified: true }));
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.renameSync(part, dir);
+        okFor = '';
+        return { ok: true, ...packStatus(dir) };
+    } catch (e) {
+        try { fs.rmSync(part, { recursive: true, force: true }); } catch (x) { /* gone */ }
+        return { ok: false, error: e.hdpack ? e.message : `the pack could not be unpacked: ${e.code || e.message}`, ...packStatus(dir) };
+    } finally { if (fd >= 0) fs.closeSync(fd); }
+}
+
+function readInstalled(dir) {
+    let raw;
+    try { raw = fs.readFileSync(path.join(dir, 'index.json')); } catch (e) { return null; }
+    if (raw.length > MAX_HEADER) throw fail('the installed index is too large');
+    let obj;
+    try { obj = JSON.parse(raw.toString('utf8')); } catch (e) { throw fail('the installed index cannot be read'); }
+    if (obj && obj.empty === true) return null;           // (the browser build's placeholder: no pack)
+    return checkHeader(obj);
+}
+// What is installed: the index and its hash, and that every file is there with its size (quick: no file is read).
+// verified: the files passed their SHA-256 when they were unpacked (or at the last Verify) and nothing looks changed.
+function packStatus(dir) {
+    let h;
+    try { h = readInstalled(dir); } catch (e) { return { ...NOT_INSTALLED, installed: true, problem: String(e.message || e) }; }
+    if (!h) return { ...NOT_INSTALLED };
+    const st = { installed: true, id: h.id, sets: h.index.sets, files: h.index.files.length, bytes: h.index.bytes, verified: false, problem: '' };
+    for (const f of h.index.files) {
+        let size = -1;
+        try { size = fs.statSync(path.join(dir, 'tex', path.posix.basename(f.path))).size; } catch (e) { size = -1; }
+        if (size !== f.bytes) { st.problem = size < 0 ? `${f.path} is missing` : `${f.path} has the wrong size`; return st; }
+    }
+    try { const m = JSON.parse(fs.readFileSync(path.join(dir, 'installed.json'), 'utf8')); st.verified = m.verified === true && m.indexHash === h.indexHash; } catch (e) { st.verified = false; }
+    return st;
+}
+// Reads every installed file again and compares its SHA-256 with the index.
+async function verifyInstalled(dir, tick) {
+    const st = packStatus(dir);
+    if (!st.installed || st.problem) return { ...st, verified: false };
+    const h = readInstalled(dir);
+    let problem = '';
+    for (const f of h.index.files) {
+        let b;
+        try { b = fs.readFileSync(path.join(dir, 'tex', path.posix.basename(f.path))); } catch (e) { problem = `${f.path} cannot be read`; break; }
+        if (b.length !== f.bytes || sha256(b) !== f.sha256) { problem = `${f.path} does not match its hash`; break; }
+        if (tick) await tick();
+    }
+    try { fs.writeFileSync(path.join(dir, 'installed.json'), JSON.stringify({ id: h.id, indexHash: h.indexHash, verified: !problem })); } catch (e) { /* read-only folder: the answer below still stands */ }
+    return { ...st, verified: !problem, problem };
+}
+function removePack(dir) {
+    for (const d of [dir, `${dir}.part`]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* in use */ } }
+    okFor = '';
+    return packStatus(dir);
+}
+
+// app://hd/assets/hdpack/index.json and .../tex/<name>  ->  the installed file, or null (then the app's own
+// placeholder answers: desktop/main.js). Only these two shapes of name; a pack whose quick check fails is not served.
+function resolve(dir, rel) {
+    const m = /^\/assets\/hdpack\/(index\.json|tex\/([^/]+))$/.exec(rel);
+    if (!m || (m[2] && !NAME_RE.test(m[2]))) return null;
+    // (the quick check runs each time the index is asked for, once a start of the game, and holds for the files after it)
+    if (okFor !== dir || !m[2]) { okFor = ''; const st = packStatus(dir); if (!st.installed || st.problem) return null; okFor = dir; }
+    const file = path.join(dir, m[2] ? path.join('tex', m[2]) : 'index.json');
+    if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
+    return file;
+}
+
+// The four calls of the game's Settings row. choose() opens the system's file dialog itself: the page never names
+// a file. (pick: the tests' stand-in for the dialog; it gets nothing from the page either.)
+function install(ipcMain, app, fromApp, dialog, getWindow, pick) {
+    const root = () => path.join(app.getPath('userData'), 'hd-pack');
+    const tick = () => new Promise((ok) => setImmediate(ok));
+    let busy = false;
+    const guard = (fn) => async (event) => {
+        if (!fromApp(event)) return null;
+        if (busy) return { ...packStatus(root()), ok: false, error: 'busy with the pack: try again in a moment' };
+        busy = true; okFor = '';
+        try { return await fn(); } catch (e) { return { ...NOT_INSTALLED, ok: false, error: String(e.message || e) }; } finally { busy = false; okFor = ''; }
+    };
+    ipcMain.handle('sbs:hd-pack-status', (event) => (fromApp(event) ? packStatus(root()) : null));
+    ipcMain.handle('sbs:hd-pack-choose', guard(async () => {
+        let file = null;
+        if (pick) file = pick();
+        else {
+            const r = await dialog.showOpenDialog(getWindow(), { title: 'Choose the HD texture pack', buttonLabel: 'Install', properties: ['openFile'], filters: [{ name: 'SBS HD texture pack', extensions: [EXT] }] });
+            file = r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+        }
+        if (!file) return { ...packStatus(root()), ok: false, cancelled: true };
+        return installPack(file, root(), tick);
+    }));
+    ipcMain.handle('sbs:hd-pack-verify', guard(async () => ({ ok: true, ...(await verifyInstalled(root(), tick)) })));
+    ipcMain.handle('sbs:hd-pack-remove', guard(async () => ({ ok: true, ...removePack(root()) })));
+}
+
+module.exports = { install, resolve, checkHeader, packInfo, verifyPackFile, installPack, packStatus, verifyInstalled, removePack, MAGIC, FORMAT, VERSION, EXT, PATH_RE, MAX_FILE, MAX_TOTAL, MAX_FILES, MAX_HEADER };

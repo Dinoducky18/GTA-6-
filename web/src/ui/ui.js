@@ -13,6 +13,7 @@
 // opacity.
 
 import { aiSettingsRows } from '../assets/aiupscale/ui.js';
+import { hdPackSettingsRows } from '../assets/hdpack.js';
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
@@ -258,6 +259,8 @@ export class UI {
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
             // (round 20: AI texture enhancement, src/assets/aiupscale)
             aiSettingsRows(row, select, (label, fn, cls) => this.button(label, fn, cls));
+            // (round 22: the optional HD texture pack, src/assets/hdpack.js; HD edition only)
+            hdPackSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls));
             row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
                 'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
             row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),

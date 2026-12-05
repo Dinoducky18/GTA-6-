@@ -18,6 +18,11 @@
 //                                 (web/assets/hd/, from web/tools/fetch_hd_assets.mjs) is listed in the page and
 //                                 streamed while the game runs (src/assets/hdstream.js). Served by the desktop app
 //                                 from app://hd/ (desktop/main.js); a page opened from a file cannot read them.
+//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path]
+//                                 (round 22) also writes the optional HD texture pack: ONE file with the 2048 px
+//                                 texture sets that --hd-ai / --hd-real leave OUT of the build (default path
+//                                 web/dist/SBS-HD-Texture-Pack.sbshdpack; format and checks: desktop/hdpack.js,
+//                                 web/tools/hdpack.mjs). The build itself is the same with or without the flag.
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -51,6 +56,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -317,8 +323,32 @@ function hdRealIds(index) {
     }
     return (hdRealCache = ids);
 }
+// (round 22) --hd-pack-file [path]: the sets left out of the build (not in `real`), as one pack file.
+function hdPackFile(index, real) {
+    const at = process.argv.indexOf('--hd-pack-file');
+    if (at < 0) return;
+    const next = process.argv[at + 1];
+    const out = path.resolve(next && !next.startsWith('--') ? next : path.join(DIST, HDPACK_DEFAULT));
+    const fileOf = (id, k) => path.join(WEB, 'assets', 'hd', 'tex', `${id}_${k}.ktx2`);
+    if (!index) { console.warn('warning: --hd-pack-file: the 2048 px texture files are not here (run node web/tools/fetch_hd_assets.mjs): no pack written'); return; }
+    if (!real) { console.warn('warning: --hd-pack-file: this build holds every texture set itself (no --hd-ai), so nothing is left for a pack: no pack written'); return; }
+    const sets = [];
+    let skipped = 0;
+    for (const t of index.textures) {
+        if (real.has(t.id)) continue;
+        const e = { id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar >= 1024 ? t.ar : 0 };
+        if (['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
+    }
+    if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete 2048 px files here and are left out of the pack`);
+    if (!sets.length) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
+    const r = writeHdPack(out, sets, fileOf);
+    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+}
 function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
+    // (round 22: the folder an unpacked HD texture pack lives in beside the browser HD build; empty in every build)
+    writePlaceholder(path.join(DIST, 'hd', 'assets'));
+    if (!fs.existsSync(indexFile)) hdPackFile(null, null);
     if (!fs.existsSync(indexFile)) { console.warn('warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack'); return { html: '', bytes: 0, count: 0 }; }
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const out = path.join(DIST, 'hd', 'assets', 'hd');
@@ -328,6 +358,7 @@ function hdPack() {
     // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer.
     // --hd-real N with it, round 21: the most-seen sets stay in as real files, see hdRealIds)
     const real = hdRealIds(index);
+    hdPackFile(index, real);
     for (const t of index.textures) {
         if (real && !real.has(t.id)) continue;
         const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
