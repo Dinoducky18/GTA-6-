@@ -502,7 +502,8 @@ export class MiamiRegion {
             if (fw) { e.fw = true; e.ramp = e.cls !== ROAD.HIGHWAY.id; e.hw = FW_W(e) / 2; e.off = e.ramp ? 1.75 : 4.4; }
             if (CITYMAP && LIFT) {
                 if (fl & 128) { e.span = true; e.bridge = true; e.deckW = fw ? FW_W(e) + 1.2 : ROAD_BY_ID[e.cls].width + 2 * ROAD_BY_ID[e.cls].walk + 0.8; }
-                if ((fl & 32) && !(fl & 8)) { e.tube = true; e.span = false; e.bridge = false; }      // (a tunnel is never carried: its floor is the ground)
+                // (a tunnel's floor is the ground; a tunnel that passes over a deeper road, tubeOver, has a floor of its own: a deck inside the ground)
+                if ((fl & 32) && !(fl & 8)) { e.tube = true; if (e.span) e.tubeOver = true; e.span = false; e.bridge = false; }
             }
             edges.push(e);
             A.edges.push(id); B.edges.push(id);
@@ -533,8 +534,8 @@ export class MiamiRegion {
         // (round 22) a carried piece that the levels left below the ground (a street's bridge over a cutting whose ends dip
         // with the roads beside it): the ground is dug down to it where it is not over the cutting (world/plan.js carveRoads)
         if (CITYMAP && LIFT) for (const e of edges) if (e.span && Math.min(nodes[e.a - base].lift || 0, nodes[e.b - base].lift || 0) < -0.3) e.sunk = true;
-        for (const e of edges) if (CITYMAP && LIFT) e.cut = !e.span && Math.min(nodes[e.a - base].lift || 0, nodes[e.b - base].lift || 0) < -0.5;
-        let enforce = null;
+        for (const e of edges) if (CITYMAP && LIFT) e.cut = !e.span && Math.min(nodes[e.a - base].lift || 0, nodes[e.b - base].lift || 0) < (e.fw ? -0.25 : -0.5);
+        let enforce = null, level = () => {};
         // (round 22) and where two roads cross on two levels the ground they stand on can differ by more than the map's
         // levels allow for: the upper one is raised until 5 m lie between them (the lower one sunk, if it is the one in a cutting)
         if (CITYMAP && LIFT) {
@@ -542,6 +543,27 @@ export class MiamiRegion {
             const P2 = (e) => { const A = nodes[e.a - base], B = nodes[e.b - base]; return [A.x, A.z, B.x, B.z]; };
             for (const e of edges) { e.len = Math.max(1, e.len); const [ax, az, bx, bz] = P2(e); for (let i = Math.floor(Math.min(ax, bx) / GS); i <= Math.floor(Math.max(ax, bx) / GS); i++) for (let j = Math.floor(Math.min(az, bz) / GS); j <= Math.floor(Math.max(az, bz) / GS); j++) { const k = key(i, j); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(e); } }
             const EH = (e, t) => { const A = nodes[e.a - base], B = nodes[e.b - base], s = t * t * (3 - 2 * t); return A.y + (B.y - A.y) * (t + (s - t) * 0.5); };
+            // (a ramp's strip lies over its carriageway's for a way before it leaves it and after it joins it: there the ramp
+            // is brought to the carriageway's height, or the two would be one piece of road on two levels)
+            level = () => {
+                for (let pass = 0; pass < 2; pass++) for (const n of nodes) {
+                    if (!n.edges.length) continue;
+                    let ramp = true; for (const id of n.edges) { const g = edges[id - ebase]; if (!g.fw || !g.ramp) { ramp = false; break; } }
+                    if (!ramp) continue;
+                    const l = grid.get(key(Math.floor(n.x / GS), Math.floor(n.z / GS))); if (!l) continue;
+                    let best = null, bl = 9, by = 0;
+                    for (const f of l) {
+                        if (!f.fw || f.a === n.id || f.b === n.id) continue;
+                        const A = nodes[f.a - base], B = nodes[f.b - base], ex = (B.x - A.x) / f.len, ez = (B.z - A.z) / f.len;
+                        const s = (n.x - A.x) * ex + (n.z - A.z) * ez; if (s < 0 || s > f.len) continue;
+                        const lat = Math.abs(-(n.x - A.x) * ez + (n.z - A.z) * ex) + (f.ramp ? 2.5 : 0);      // (a carriageway before another ramp)
+                        if (lat >= bl) continue;
+                        const y = EH(f, s / f.len); if (Math.abs(y - n.y) > 3) continue;
+                        best = f; bl = lat; by = y;
+                    }
+                    if (best) n.y += (by - n.y) * (1 - sstep(4, 9, bl));
+                }
+            };
             enforce = (last) => {
             for (let pass = 0; pass < 3; pass++) {
                 let fixed = 0;
@@ -583,7 +605,7 @@ export class MiamiRegion {
             if (!n) break;
         } };
         // (last: where the map leaves too little room for both, the lower road dips under the upper one more steeply than a road should)
-        if (CITYMAP && LIFT) { limit(); enforce(false); limit(); }
+        if (CITYMAP && LIFT) { limit(); enforce(false); limit(); level(); limit(); }
         // (round 22) a point where only freeway pieces meet is no junction: the two that run straightest through it take
         // the north and south sides, a ramp that leaves or joins the east or west; a point all of whose roads are carried is on a deck
         if (CITYMAP && LIFT) for (const n of nodes) {

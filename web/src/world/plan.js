@@ -1398,12 +1398,14 @@ export class Plan {
             // the deck is 11 m wide (the two lanes, the shoulders and the parapets) (round 21: a city's, as wide as its road)
             const hw = e.tube ? this.tubeHalf(e) + (e.cut ? 5.8 : 1.2) : e.deckW ? e.deckW / 2 + 0.1 : 5.6;
             if (ox * ox + oz * oz > hw * hw) continue;
-            const tc = clamp(t, 0, 1), h = e.tube ? this.lidTop(e, tc) : this.edgeHeight(e, tc);
-            // (a tunnel's lid is ground only for what is on top of it: a camera high in the tube is still in the tube)
-            if (h >= y + (e.tube ? 0.3 : 1.2)) continue;
+            const tc = clamp(t, 0, 1);
+            let h = e.tube ? this.lidTop(e, tc) : this.edgeHeight(e, tc);
+            // (a tunnel's lid is ground only for what is on top of it: a camera high in the tube is still in the tube; under the lid, a
+            // tunnel that passes over a deeper road has its own floor)
+            if (h >= y + (e.tube ? 0.3 : 1.2)) { if (!e.tubeOver) continue; h = this.edgeHeight(e, tc); if (h >= y + 1.2 || ox * ox + oz * oz > (this.tubeHalf(e) + 0.3) ** 2) continue; }
             // (of two decks at nearly one height, two pieces of one bridge that overlap at a bend, the one whose middle is nearer; else the higher)
             const lr = (ox * ox + oz * oz) / (hw * hw);
-            if (h > best + 2.5 || (h > best - 2.5 && lr < bestLat)) { best = h; bestLat = lr; }
+            if (h > best + 2 || (h > best - 2 && lr < bestLat)) { best = h; bestLat = lr; }
         }
         return best;
     }
@@ -1469,10 +1471,10 @@ export class Plan {
         if (pass === 1) this.carveNodes();
         for (const e of this.edges) {
             // (a carried piece: the ground is only ever taken down to just under its deck, never raised to it, so that no ground shows through a deck that lies at the ground's level)
-            if (CITYMAP && (e.span ? pass !== 1 : !!e.cut !== (pass >= 1))) continue;
+            if (CITYMAP && (e.span || e.tubeOver ? pass !== 1 : !!e.cut !== (pass >= 1))) continue;
             const A = this.nodes[e.a], B = this.nodes[e.b];
             const cls = ROAD_BY_ID[e.cls];
-            const core = e.cut || e.span ? this.tubeHalf(e) + (pass === 2 ? 0.2 : 1.6) : e.fw ? this.tubeHalf(e) + 1.6 : cls.width / 2 + cls.walk + 1.5, margin = e.cut || e.span ? 5 : e.cls === ROAD.HIGHWAY.id ? 12 : 7;
+            const core = e.cut || e.span || e.tubeOver ? this.tubeHalf(e) + (pass === 2 ? 0.2 : 1.6) : e.fw ? this.tubeHalf(e) + 1.6 : cls.width / 2 + cls.walk + 1.5, margin = e.cut || e.span || e.tubeOver ? 5 : e.cls === ROAD.HIGHWAY.id ? 12 : 7;
             const r = core + margin;
             const dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz;
             const sx = e.off ? -dz / e.len * e.off : 0, sz = e.off ? dx / e.len * e.off : 0, Ax = A.x + sx, Az = A.z + sz;
@@ -1493,7 +1495,7 @@ export class Plan {
                     if (e.bridge && hm[k] < 0.8) continue;
                     // (HD map: the bridge and the causeway to the new land raise the water under them and leave the land as it was)
                     if (e.hdLink) { if (hm[k] >= 0.9) continue; hm[k] = Math.max(hm[k], lerp(hm[k], this.edgeHeight(e, t) - 0.06, w)); continue; }
-                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - (e.span ? 0.35 : 0.06), w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; } continue; }
+                    if (pass === 1) { const v = lerp(hm[k], this.edgeHeight(e, t) - (e.span || e.tubeOver ? 0.35 : 0.06), w); if (v < hm[k] - 0.02) { lowC.push(k); lowH.push(hm[k]); hm[k] = v; } continue; }
                     // (where two floors overlap, a ramp beside its carriageway, the cell is the floor of the road whose middle is nearer)
                     if (pass === 2) { const q = across / core; if (!(lowNear.get(k) <= q)) { lowNear.set(k, q); hm[k] = this.edgeHeight(e, t) - 0.06; } continue; }
                     hm[k] = lerp(hm[k], this.edgeHeight(e, t) - 0.06, w);

@@ -923,7 +923,7 @@ if (GRADE) {
         if (G.segIntersect([a.x, a.z], [b.x, b.z], [c.x, c.z], [d.x, d.z])) return 0;
         return Math.min(G.distToSeg(a.x, a.z, c.x, c.z, d.x, d.z).d, G.distToSeg(b.x, b.z, c.x, c.z, d.x, d.z).d, G.distToSeg(c.x, c.z, a.x, a.z, b.x, b.z).d, G.distToSeg(d.x, d.z, a.x, a.z, b.x, b.z).d);
     };
-    for (const e of ED) e.span = !!e.over || Math.max(lift[e.a], lift[e.b]) > 1.0;
+    for (const e of ED) e.span = !!e.over || Math.max(lift[e.a], lift[e.b]) > (e.r.fw ? 0.4 : 1.0);      // (a freeway's piece is carried from 0.4 m up: beside a street, the ground under it would be shared with the street's)
     for (const D of ED) {
         const lD = (lift[D.a] + lift[D.b]) / 2;
         if (Math.min(lift[D.a], lift[D.b]) > -1.5) continue;
@@ -932,7 +932,7 @@ if (GRADE) {
             if (seen.has(id)) continue; seen.add(id);
             const g = ED[id];
             if (g === D || g.span || g.a === D.a || g.a === D.b || g.b === D.a || g.b === D.b) continue;
-            if ((lift[g.a] + lift[g.b]) / 2 - lD < 3) continue;
+            if ((lift[g.a] + lift[g.b]) / 2 - lD < (g.r.fw ? 0.6 : 3)) continue;      // (a ramp a little above the cutting beside it: carried too, or the cutting's side would take the ground from under it)
             if (segDist(g, D) < RW_HALF[D.cls] + 5 + RW_HALF[g.cls]) g.span = true;
         }
     }

@@ -116,7 +116,7 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
         if (Math.abs(A.y - B.y) / e.len > 0.16 && e.span) steep++;
         if (Math.abs(A.y - B.y) / e.len > 0.16 && e.fw && !e.span) dips++;
         if (e.span) { if (Math.abs(plan.heightAt(x, z) - y) > 0.6 && Math.abs(plan.deckAt(x, z, y - 0.9) - y) > 0.5) noDeck++; }
-        else if (e.cut) { if (Math.abs(plan.heightAt(x, z) - y) > 0.6) floor++; }
+        else if (e.cut) { if (Math.abs(plan.heightAt(x, z) - y) > 0.6 && !(e.tubeOver && Math.abs(plan.deckAt(x, z, y + 0.5) - y) < 0.5)) floor++; }
         if (e.tube && plan.lidTop(e, 0.5) - y < 5) lid++;
     }
     check(noDeck === 0, `${noDeck} carried pieces with no deck under the road`);
@@ -158,6 +158,24 @@ check(fw.every((e) => e.oneway === 1), 'a freeway piece that is not one way');
     console.log(`[freeways] ${id}: ${cols.length} colliders of decks, barriers, walls and piers; ${samples} lane points checked in ${((Date.now() - t1) / 1000).toFixed(1)} s: ${fwHit.length} on freeway lanes, ${stHit.length} on street lanes stand in something built`);
     check(fwHit.length <= samples * 0.0005, `${fwHit.length} points of freeway lanes with something built in them: ${[...new Set(fwHit)].slice(0, 6).join('; ')}`);
     check(stHit.length <= samples * 0.0005, `${stHit.length} points of street lanes with something built in them: ${[...new Set(stHit)].slice(0, 6).join('; ')}`);
+}
+// ---- every freeway driven in node: along each lane of every carriageway and ramp, the ground a car would stand on
+// (the height map, or the deck under it, as world.groundAt works it out for a car at the road's height) is the road
+{
+    let samples = 0, off = [], by = { deck: 0, cut: 0, tube: 0, ground: 0 }, offBy = { deck: 0, cut: 0, tube: 0, ground: 0 };
+    for (const e of fw) {
+        const A = N[e.a], B = N[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, n = Math.max(1, Math.round(e.len / 8)), kind = e.tube ? 'tube' : e.span ? 'deck' : e.cut ? 'cut' : 'ground';
+        for (const o of e.ramp ? [1.75] : [1.8, 5.4]) for (let k = 0; k <= n; k++) {
+            const t = k / n, y = plan.edgeHeight(e, t), x = A.x + (B.x - A.x) * t - dz * o, z = A.z + (B.z - A.z) * t + dx * o;
+            let g = plan.heightAt(x, z); const dk = plan.deckAt(x, z, y + 1); if (dk > g && dk < y + 2.2) g = dk;
+            samples++; by[kind]++;
+            if (Math.abs(g - y) > 0.7) { offBy[kind]++; if (off.length < 400) off.push(`${(g - y).toFixed(1)} m in ${e.name || (e.ramp ? 'a ramp' : 'a carriageway')} at ${Math.round(x - M.x0)}, ${Math.round(z - M.z0)} (${kind})`); }
+        }
+    }
+    const nOff = offBy.deck + offBy.cut + offBy.tube + offBy.ground;
+    console.log(`[freeways] ${id}: every freeway lane walked, ${samples} points (${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ')}): the ground is not the road (more than 0.7 m off) at ${nOff} (${(nOff / samples * 100).toFixed(2)} %: ${Object.entries(offBy).map(([k, v]) => `${k} ${v}`).join(', ')})`);
+    if (process.env.FW_DEBUG) console.log(off.slice(0, 40).join('\n'));
+    check(nOff <= samples * 0.01, `the ground under the freeway lanes is not the road at ${nOff} of ${samples} points: ${off.slice(0, 6).join('; ')}`);
 }
 // ---- tunnels the map cuts off under the water
 {

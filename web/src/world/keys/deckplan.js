@@ -100,6 +100,7 @@ export class DeckPlan {
             // (a wall only where no other roadway lies beside this one on its level: tubes side by side are one wide tunnel)
             for (const s of [-1, 1]) barrier(s * (inner + 0.4), 0.6, ceil + 0.5, ceil / 2 - 0.05, TILE, ceil);
             if (geo) {
+                if (e.tubeOver) run(0, 1, 0, 2 * inner + 1.4, 0.7, -0.38, CONCRETE, MAT);      // (the floor of a tunnel over a deeper road)
                 run(0, 1, 0, 2 * inner + 1.4, 0.5, ceil + 0.25, DARK, MAT);
                 run(0.08, 0.92, 0, 0.5, 0.07, ceil - 0.06, LAMP, GLOW);
                 if (e.cut) {
