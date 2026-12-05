@@ -99,11 +99,17 @@ export class Grand {
         M.start = (id, opts = {}) => {
             const def = M.defs.get(id);
             if (!this.isGrand(def)) return start(id, opts);
+            if (this.def(id).city !== HERE) { g.ui.message(`${def.name} is in ${CITY_LABEL[this.def(id).city]}: fly there (phone: Flights)`, 3); return false; }
             this.assign(def);
             const ok = start(id, opts);
             if (ok && M.current) { M.current.approach = 'quiet'; M.current.grand = true; }
             return ok;
         };
+        // the mission list holds this city's grand heist; the other four are on the phone's Grand Heists page (their texts
+        // name their own cities, which another city's lists must not show)
+        const list = M.list.bind(M);
+        M.list = () => list().filter((d) => !(d.kind === 'heist' && GRAND_IDS.includes(d.id) && this.def(d.id).city !== HERE));
+        // a grand heist of another city cannot be started here (not even by force: its hall stands in its own city)
         const payout = M.payout.bind(M);
         M.payout = (m) => (this.isGrand(m.def) ? this.payout(m) : payout(m));
         const cleanup = M.cleanup.bind(M);

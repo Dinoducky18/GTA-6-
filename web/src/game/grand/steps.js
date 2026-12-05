@@ -62,7 +62,7 @@ export const GRAND_STEPS = {
         start(M, m, o) { M.grand.stage(m, 'hack'); STEPS.hack.start(M, m, o); },
         update(M, m, o, dt) {
             const r = STEPS.hack.update(M, m, o, dt);
-            if (r === 'done') { M.grand.hallOf(m).lasersOff(); M.game.ui.toast('Cameras looped, lasers off: the inside team can go in', { kind: 'good', key: 'grand', secs: 3 }); M.grand.sayAs(m, 'tech', 'We are in their system. They are watching yesterday.'); }
+            if (r === 'done') { const hall = M.grand.hallOf(m); if (hall) hall.lasersOff(); M.game.ui.toast('Cameras looped, lasers off: the inside team can go in', { kind: 'good', key: 'grand', secs: 3 }); M.grand.sayAs(m, 'tech', 'We are in their system. They are watching yesterday.'); }
             return r;
         },
         end(M, m, o) { STEPS.hack.end(M, m, o); },
@@ -74,7 +74,7 @@ export const GRAND_STEPS = {
         start(M, m, o) {
             const G = M.grand, hall = G.hallOf(m);
             G.stage(m, 'inside');
-            hall.lasersOff();
+            if (hall) hall.lasersOff();
             o.p = m.points.hallCase || m.points.target;
             o.ring = M.ring(o.p);
             M.route(o.p, o.def.label || 'The prize', 2);
