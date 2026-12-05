@@ -12,7 +12,7 @@
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-import { PIECE_NAMES, P, MITRE } from './names.js';
+import { PIECE_NAMES, P, MITRE, KIT_EXTRA } from './names.js';
 export { PIECE_NAMES, P, MITRE };
 
 // piece index -> [L0, L1], each { n: vertices, pos: Float32Array, nrm: Float32Array, col: Float32Array (rgb), mat: Float32Array (4) }
@@ -65,7 +65,8 @@ export function readScene(scene, scene2) {
         }
         if (!lods[0] && lods[1]) lods[0] = lods[1];
         if (!lods[1] && lods[0]) lods[1] = lods[0];
-        pieces.push(lods[0] ? lods : null);
+        // (round 23: or a piece a city made in code, names.js KIT_EXTRA)
+        pieces.push(lods[0] ? lods : KIT_EXTRA.get(name) || null);
     }
     KIT.pieces = pieces;
     KIT.tris = pieces.map((l) => (l ? [l[0].n / 3, l[1].n / 3] : [0, 0]));

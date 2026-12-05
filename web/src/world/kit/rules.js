@@ -29,6 +29,9 @@ const SOLID_BAL = new Set([FAC.DECO, FAC.HOTEL, FAC.STUCCO]);
 // the shop fronts' neon, linear and a little over 1 where the base colour is pale)
 const DECO_ACCENT = [[0.05, 0.42, 0.45], [0.75, 0.25, 0.32], [0.95, 0.6, 0.2], [0.2, 0.3, 0.6], [0.35, 0.62, 0.42]];
 const NEON = [[1.05, 0.15, 0.55], [0.15, 0.85, 1.05], [1.05, 0.45, 0.08], [0.55, 0.25, 1.05], [0.3, 1.05, 0.35]];
+// (round 23) a city's own rule (world/cities/<id>/): called for every building with windows after the shared pieces,
+// as after(b, front, s, out, put, opts); `put` places a piece on a face and turns it with the building. null: none.
+export const KIT_CITY = { after: null };
 const pick = (arr, h) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
 
 // the colours the shader gives a building's frames (white, dark, brown, cream by building), linear
@@ -136,6 +139,7 @@ export function buildingKit(b, front, ST, opts, out = []) {
         }
         return out;
     }
+    if (KIT_CITY.after) KIT_CITY.after(b, front, s, out, put, opts);
     if (!windows) return out;
     // ---- shop fronts: the frame of the sign board, pilasters, stall risers, a blade sign now and then
     if (shop && Hh >= 4.6) {

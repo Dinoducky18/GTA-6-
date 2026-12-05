@@ -27,6 +27,7 @@ import { HEIST_STEPS } from './steps.js';
 import { addCrew, FIXER_TEXTS, HAND_LINES } from './crew.js';
 import { CREW_HEISTS, applySites } from './data.js';
 import { installBoard } from './board.js';
+import { miamify } from '../../data/miami.js';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
@@ -326,7 +327,7 @@ export class Heists {
         if (!e.first && e.first !== undefined) { /* a replay: the news has told it already */ }
         const s = this.lastSplit && this.lastSplit.id === def.id ? this.lastSplit : null;
         const take = s ? s.take : 0;
-        const head = NEWS[def.id] || `${def.name}: robbery`;
+        const head = miamify(NEWS[def.id]) || `${def.name}: robbery`;      // (round 23: in another city, its names)
         const text = `${head}. Police say the thieves took ${take ? `about ${money(Math.round(take / 10000) * 10000)}` : 'an unknown sum'} and changed cars before vanishing.`;
         if (ph && ph.notify) ph.notify({ from: 'City Newsdesk', text, kind: 'news' });
         this.news(def, text, take);
@@ -335,7 +336,7 @@ export class Heists {
     news(def, text, take) {
         const S = this.game.social;
         if (!S) return;
-        const post = { kind: 'news', from: 'City Newsdesk', headline: NEWS[def.id] || def.name, text, heist: def.id, take };
+        const post = { kind: 'news', from: 'City Newsdesk', headline: miamify(NEWS[def.id]) || def.name, text, heist: def.id, take };
         try {
             if (typeof S.news === 'function') S.news(post);
             else if (typeof S.report === 'function') S.report(post);

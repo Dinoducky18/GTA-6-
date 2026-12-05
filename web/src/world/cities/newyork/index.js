@@ -2,9 +2,11 @@
 //   landmarks   the builders of the landmark hooks of data/cities/newyork.js (./landmarks.js)
 //   style       what the buildings of the map look like here: brownstone and red-brick walk-ups on the side streets,
 //               cast-iron lofts and brick warehouses downtown, limestone and brick towers in Midtown with glass among them
-//   chunk       the wooden water tanks on the roofs of the mid-height buildings
+//   chunk       the wooden water tanks on the roofs of the mid-height buildings; (round 23) the street fabric of
+//               ./fabric.js: stoops, fire escapes up the fronts, sidewalk sheds and scaffolds, subway stairs, steam
 // Everything is built with the shared primitives (world/lots.js G), so it is drawn in the same instanced batches.
 import { landmarks } from './landmarks.js';
+import { fabricChunk } from './fabric.js';
 
 const K = { GENERIC: 0, HOUSE: 1, FLATS: 2, SHOPS: 3, OFFICE: 4, HOTEL: 5, SHED: 6, CIVIC: 7, GARAGE: 8, CHURCH: 9 };
 const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -31,7 +33,9 @@ function style(kind, dkind, dname, h, area, r, FAC) {
 }
 
 // a wooden water tank on its steel stand, on the roofs of buildings 22 to 75 m tall (about one in three, by the building's own number)
-function chunk({ G, ch, hsh }) {
+function chunk(o) {
+    const { G, ch, hsh } = o;
+    try { fabricChunk(o); } catch (e) { console.warn('New York street fabric:', e && e.message); }
     for (const b of ch.boxes) {
         if (b.id === undefined || b.lot !== -1) continue;
         const top = b.y0 + b.h, tall = b.h - (b.bury || 0);
