@@ -132,7 +132,7 @@ async function main() {
     // ---- 2. stage ----
     fs.rmSync(STAGE, { recursive: true, force: true });
     fs.mkdirSync(path.join(STAGE, 'game'), { recursive: true });
-    for (const f of ['main.js', 'preload.js', 'aicache.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    for (const f of ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
     if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
     copyDir(path.join(DESKTOP, 'launcher'), path.join(STAGE, 'launcher'));
     const csp = {};
@@ -188,8 +188,20 @@ async function main() {
             const link = (src, dst) => { fs.mkdirSync(dst, { recursive: true }); for (const n of fs.readdirSync(src)) { const a = path.join(src, n), b = path.join(dst, n); if (fs.statSync(a).isDirectory()) link(a, b); else { try { fs.linkSync(a, b); } catch (x) { fs.copyFileSync(a, b); } } } };
             link(path.join(DIST, 'hd', 'assets'), hdAssets);
         }
+        // (round 22: the neural voices' files, web/dist/voices/, become resources/voices/ for the Full and HD editions;
+        // without them, or with --no-voices, the game speaks with its other voices)
+        const voicesFrom = path.join(DIST, 'voices');
+        const voices = (files.hd || files.full) && !flag('--no-voices') && fs.existsSync(path.join(voicesFrom, 'nv.json')) ? path.join(OUT, 'voices') : null;
+        if (voices) {
+            fs.rmSync(voices, { recursive: true, force: true });
+            fs.mkdirSync(voices, { recursive: true });
+            let bytes = 0;
+            for (const n of fs.readdirSync(voicesFrom)) { const a = path.join(voicesFrom, n), b = path.join(voices, n); if (!fs.statSync(a).isFile()) continue; try { fs.linkSync(a, b); } catch (x) { fs.copyFileSync(a, b); } bytes += fs.statSync(b).size; }
+            log(`neural voices: ${mb(bytes)} in resources/voices/`);
+        } else log('neural voices: not in this build (no web/dist/voices/: run node web/tools/voices/fetch_voices.mjs, then build again)');
+        const extra = [hdAssets, voices].filter(Boolean);
         const [outPath] = await packager({
-            ...(hdAssets ? { extraResource: [hdAssets] } : {}),
+            ...(extra.length ? { extraResource: extra } : {}),
             dir: STAGE,
             out: OUT,
             name: NAME,

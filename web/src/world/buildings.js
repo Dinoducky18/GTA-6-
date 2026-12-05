@@ -3,6 +3,7 @@
 // the ground floor of busy streets; glass reflects the sky by day and a share of the
 // windows light up at night.
 
+import { LIT_K } from './nightlit.js';
 import * as THREE from 'three';
 import { FAC_INFO, FAC_LAYERS, SHOP_H, FAC } from './styles.js';
 import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms, addBakeAttributes } from './bakelight.js';     // (round 12: baked building light)
@@ -39,7 +40,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
         sh.uniforms.uFacade = { value: facadeTex };
         sh.uniforms.uInfo = { value: info };
         sh.uniforms.uNight = mat.userData.uNight;
-        sh.uniforms.uLit = mat.userData.uLit;
+        sh.uniforms.uLit = mat.userData.uLit; sh.uniforms.uLitK = LIT_K;
         Object.assign(sh.uniforms, bakeUniforms());
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>
@@ -62,7 +63,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
             .replace('#include <common>', `#include <common>
                 uniform highp sampler2DArray uFacade;
                 uniform vec4 uInfo[${FAC_LAYERS}];
-                uniform float uNight; uniform float uLit;
+                uniform float uNight; uniform float uLit; uniform vec3 uLitK;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
                 float glassM; vec2 winId; vec2 winFrac; float isShop; vec4 bk;
                 ${BAKE_GLSL}
@@ -128,7 +129,8 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     float h = hh1(vec3(winId, floor(vBox.y * 9973.0) + vFaceId * 17.0));
                     float flags = vBox.z;
                     float industrial = step(1.5, mod(flags, 4.0));
-                    float share = isShop > 0.5 ? 0.7 : uLit * (1.0 - 0.75 * industrial) * mix(0.55, 1.25, smoothstep(5.0, 30.0, vFace.y));      // (more lit in the city's tall blocks, fewer in a farmhouse)
+                    float share = isShop > 0.5 ? 0.7 : uLit * (1.0 - 0.75 * industrial) * mix(uLitK.x, uLitK.y, smoothstep(5.0, 30.0, vFace.y));      // (more lit in the city's tall blocks, fewer in a farmhouse; round 22: by the city's night, world/nightlit.js)
+                    share = max(share, step(15.5, mod(flags, 32.0)) * uLitK.z);      // (round 22: a nightlife building stays lit)
                     float lit = step(h, share);
                     vec3 wc = mix(vec3(1.0, 0.7, 0.38), vec3(0.75, 0.84, 1.0), step(0.75, fract(h * 13.7)));
                     wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);

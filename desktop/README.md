@@ -34,6 +34,16 @@ makes the HD pack (`web/assets/hd/`, about 600 MB, CC0, listed in `web/assets/MA
 carries them in `resources/hd-assets/` beside `app.asar` (served as `app://hd/assets/...`). The game streams them
 by need within a memory budget (`web/src/assets/hdstream.js`). See `REPORT-sbs-hd-assets.md`.
 
+The optional **HD texture pack** (round 22): `node web/build.mjs --hd --hd-ai --hd-real 140 --hd-pack-file [path]`
+also writes ONE file (default `web/dist/SBS-HD-Texture-Pack.sbshdpack`, about 463 MB) with the 2048 px texture sets
+that such a build leaves out. It is never part of the app. In the game (HD edition): Settings, Picture, "HD texture
+pack": **Choose file…** opens the system's file dialog, the app checks the file (index hash, every path, every size,
+every file's SHA-256) and unpacks it into `<app data>/hd-pack/`; **Verify** reads the installed files again;
+**Remove** deletes them. The game then reads `app://hd/assets/hdpack/...` in preference to its AI-enhanced copies,
+from its next start. No download, no network. Format, limits and checks: `hdpack.js`. For the browser HD build:
+`node web/tools/hdpack.mjs unpack <pack file>` puts it in `web/dist/hd/assets/hdpack/` (also `info`, `verify`,
+`status`, `check`, `remove`). Tests: `node web/test/hdpack.test.mjs` (no browser), `web/test/hdpack.mjs` (browser).
+
 `build-app.mjs` builds any edition missing from `web/dist` (it runs
 `web/tools/fetch_assets.mjs --profile full` / `--profile small` and `web/build.mjs`,
 `--light`, `--mini`), stages the app, packages it with `@electron/packager`, sets the icon and
@@ -65,6 +75,10 @@ pop-ups, DevTools, window size memory, F11, and auto-start. Results:
 | --- | --- |
 | `main.js` | The main process: window, `app://` protocol, CSP, security, settings file, keys. |
 | `preload.js` | The small bridge the launcher (and the game) may call; nothing else is exposed. |
+| `oldsaves.js` | Saves of the app's older Full, Light and Mini editions, read for the HD game (two checked calls). |
+| `report.js` | "Save report to a file": the game's support report through the app's own Save box (one checked call). |
+| `aicache.js` | The AI texture cache in the app data folder: four checked calls. |
+| `hdpack.js` | The optional HD texture pack: its format, every check on reading it, install / verify / remove, four calls. |
 | `launcher/` | The launcher page (served as `app://launcher/`). |
 | `build-app.mjs` | Builds the editions, packages, hardens and zips. |
 | `test-hooks.js`, `test/run-tests.mjs` | The automated tests (the hooks are only in the Linux test build). |
@@ -81,4 +95,6 @@ pop-ups, DevTools, window size memory, F11, and auto-start. Results:
 | Performance settings | In the launcher (desktop only): graphics card in use, dedicated GPU (Windows per-user preference `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, `GpuPreference=2;`, no admin), priority, Direct3D 11, unlimited frame rate, reset shader cache. |
 | Full edition decoders | The game's codec worker needs `eval`; `build-app.mjs` starts it from `app://full/codec-worker.js`, which has its own CSP (eval in that worker only, no network), so the page itself does not need `unsafe-eval` for it (the page allows `eval` only for Spotify's API script, see Music APIs). `web/` is not changed. |
 | Music APIs | On by default: the game page may load exactly the official YouTube/Spotify/SoundCloud player-API scripts, and allows `eval` because Spotify's API script is a development build that needs it. `--no-spotify-eval` drops the `eval`; `--no-music-apis` drops both (plain embeds). |
+| Saves of the older editions | The one-game app is the HD edition (`app://hd/`); games saved in the app's Full, Light or Mini edition are in those origins' storage. When the HD game asks, the main process opens `app://<edition>/_saves.html` (a fixed blank page with no script, served for those three origins only, whether or not the edition is in the download) in a hidden, sandboxed window, reads the known save keys with one fixed script, and closes it. `sbsDesktop.oldSaves.list()` / `.get(edition, slot, city)` answer the HD game's page only, check the edition, slot and city against fixed lists, cap a save at 4 MB and hand over only what parses as a save. Nothing is changed in the old origins. The game offers the newest on its first title screen and later under Saved games and Settings, Game. |
+| Support report | Settings, Support in the game: "Copy a report for support" and "Save report to a file". The file goes through `sbsDesktop.saveReport(text)`: only from a game page, only a string of at most 256 KB, control characters removed, the system's Save box on a fixed name, the answer one word and never a path. |
 | Not included | Auto-updater, Widevine (Spotify plays 30-second previews; see the report). |

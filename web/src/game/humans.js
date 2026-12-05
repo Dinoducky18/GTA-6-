@@ -23,10 +23,12 @@ import { hairCap } from './hair.js';
 import { propMesh } from './props.js';
 import { applyDetail, farCoverage } from './peoplemodels.js';
 import { lodK, lodCamera } from '../world/lod.js';
+import { FACE_AXES, FACE_AXIS_AMP } from './facedesc.js';
 
 const W = 1024, NB = 64;               // shape texture width; bone slots per person
 export const MAXFIG = 256;             // people drawn at once
 export const EXPR_N = 8;               // jaw, smile, brow up, brow down, blink, squint, wide, purse
+export const FACE_VAR_N = FACE_AXES.length;      // (round 22) the directions an ordinary person's face is moved in near the camera (facedesc.js)
 export const INK_LAYERS = 4;           // one layer of ink (tattoos, gloves) for each character who can be played
 const EXPR_MIX = [
     [['mouth-open', 1]],
@@ -80,12 +82,26 @@ export const R10_FALLBACK = { r10_beach_m: 'male_casualsuit06', r10_swim_m: 'mal
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _c = new THREE.Color();
 const DOWN = new THREE.Vector3(0, -1, 0), _box = new THREE.Box2(), _at = new THREE.Vector2();
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+// (round 22) How far along each of the face's directions (facedesc.js FACE_AXES) a person with this number is: the same
+// arithmetic as the vertex shader's (VERT_BODY), for the tests and for anything that wants to know. A number below 1:
+// nobody's (the face as built).
+export function faceVarWeights(seed, out = []) {
+    for (let k = 0; k < FACE_AXES.length; k++) {
+        if (!(seed >= 1)) { out[k] = 0; continue; }
+        const x = Math.sin((seed % 1) * 91.7 + k * 12.9898 + 0.37) * 43758.5453;
+        out[k] = ((x - Math.floor(x)) * 2 - 1) * FACE_AXIS_AMP;
+    }
+    return out;
+}
 const sstep = (a, b, v) => { const t = c01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // ------------------------------------------------------------------ shaders
 const VERT_DECL = /* glsl */`
 uniform highp sampler2D uShape; uniform highp sampler2D uBones; uniform highp sampler2D uExpr; uniform float uExprRows;
 attribute vec4 aSkinI; attribute vec4 aSkinW; attribute vec4 aMask; attribute vec4 aMask2;
+#ifdef H_FACE
+attribute vec4 aFace;
+#endif
 attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aC0; attribute vec4 aC1; attribute vec4 aE0; attribute vec4 aE1; attribute vec4 aP;
 varying vec4 vHu; varying vec4 vMask; varying vec4 vMask2; varying vec4 vI1; varying vec4 vC0; varying vec4 vC1; varying vec4 vE0; varying vec4 vE1; varying vec4 vP;
 mat4 hBone(float b, int row) {
@@ -109,6 +125,15 @@ const VERT_BODY = /* glsl */`
             + aE0.z * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 2), 0).xyz + aE0.w * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 3), 0).xyz
             + aE1.x * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 4), 0).xyz + aE1.y * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 5), 0).xyz
             + aE1.z * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 6), 0).xyz + aE1.w * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * 7), 0).xyz);
+        // (round 22) a face of their own for the ordinary people near the camera: a few directions of shape, each by an
+        // amount from the person's own number (1 or more: such a person; the four who are played keep theirs below 1)
+        if (aI1.z >= 1.0) {
+            float fq = fract(aI1.z);
+            for (int k = 0; k < ${FACE_AXES.length}; k++) {
+                float fw = fract(sin(fq * 91.7 + float(k) * 12.9898 + 0.37) * 43758.5453) * 2.0 - 1.0;
+                hPos += aI1.w * fw * ${FACE_AXIS_AMP.toFixed(2)} * texelFetch(uExpr, ivec2(hAt.x, (hVid >> 10) + er * (${8} + k)), 0).xyz;
+            }
+        }
     }
     #endif
     #ifdef H_PART
@@ -119,7 +144,10 @@ const VERT_BODY = /* glsl */`
     mat4 hM = aSkinW.x * hBone(aSkinI.x, hRow) + aSkinW.y * hBone(aSkinI.y, hRow) + aSkinW.z * hBone(aSkinI.z, hRow) + aSkinW.w * hBone(aSkinI.w, hRow);
     hPos = (hM * vec4(hPos, 1.0)).xyz; hNrm = normalize(mat3(hM) * hNrm);`;
 const VERT_OUT = /* glsl */`
-    vHu = vec4(uv, hHide, aI0.w); vMask = aMask; vMask2 = aMask2; vI1 = aI1; vC0 = aC0; vC1 = aC1; vE0 = aE0; vE1 = aE1; vP = aP;`;
+    vHu = vec4(uv, hHide, aI0.w); vMask = aMask; vMask2 = aMask2; vI1 = aI1; vC0 = aC0; vC1 = aC1; vE0 = aE0; vE1 = aE1; vP = aP;
+    #ifdef H_FACE
+    vE0 = aFace;      // (where on the head, for what is drawn on a face: the expressions' amounts are not read after this stage)
+    #endif`;
 const FRAG_DECL = /* glsl */`
 varying vec4 vHu; varying vec4 vMask; varying vec4 vMask2; varying vec4 vI1; varying vec4 vC0; varying vec4 vC1; varying vec4 vE0; varying vec4 vE1; varying vec4 vP;
 #define vHuv vHu.xy
@@ -132,7 +160,11 @@ vec2 hCell(vec2 p) { vec2 i = floor(p), f = fract(p); float d = 9.0, id = 0.0; f
 vec3 hBump(vec3 N, vec3 vp, float h, float k) { vec3 dx = dFdx(vp), dy = dFdy(vp); float hx = dFdx(h), hy = dFdy(h); vec3 r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1); vec3 g = sign(det) * (hx * r1 + hy * r2); return normalize(abs(det) * N - k * g); }
 // 1 while a pattern of that many cells to the texture's width is several pixels a cell, 0 when it would only shimmer
 float hFade(float cells) { return smoothstep(1.6, 4.5, 1.0 / (cells * max(length(fwidth(vHuv)), 1e-7))); }
-float hHeight = 0.0, hBumpK = 0.0, hRough = 0.6, hSss = 0.0, hThin = 0.0, hWetSpec = 0.0, hInk = 0.0;`;
+uniform vec4 uFaceLm;      // (round 22) the head's landmarks in its own measure: x the eyes' distance from the middle, y their height, z the mouth's height, w the nose's foot
+float hHeight = 0.0, hBumpK = 0.0, hRough = 0.6, hSss = 0.0, hThin = 0.0, hWetSpec = 0.0, hInk = 0.0, hCatch = 0.0;
+// (round 22) 1 within about 5 m of the camera, 0 beyond about 7: the close-up detail is worked out only there
+float hNearK() { return smoothstep(7.0, 5.0, length(vViewPosition)); }
+float hSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }`;
 
 // --- skin: the body at every level
 const SKIN_ALBEDO = /* glsl */`
@@ -169,6 +201,8 @@ const SKIN_ALBEDO = /* glsl */`
         sk *= 1.0 - 0.07 * poreF * smoothstep(0.3, 0.0, pc.x);
     }
     hBumpK = 0.00016 * (1.0 - cap);
+    // (round 22) hands close up: the fine creases over knuckles and between them (the skin of a hand is never smooth)
+    if (armT > 0.985) { float hn = hNearK(); if (hn > 0.0) { vec2 kc = hCell(vHuv * vec2(520.0, 300.0)); float kl = smoothstep(0.12, 0.0, abs(kc.x - 0.45)); hHeight += kl * 0.5 * hn * hFade(520.0); sk *= 1.0 - 0.02 * kl * hn * hFade(520.0); } }
     // oil on forehead and nose, sweat as a sheen and as beads that creep down
     hRough = mix(0.52 - 0.1 * step(0.5, headT), 0.72, cap);
     float bead = 0.0;
@@ -186,7 +220,47 @@ const SKIN_ALBEDO = /* glsl */`
     }
     // a scar (a pale, slightly sunk line on the jaw or cheek) and a tattoo (ink in a band round the forearm), for those who have them
     if (vHide.y < 0.5) {
-        if (vP.x > 0.5) {
+        float scarK = floor(vP.x + 0.001), faceLines = (vP.x - scarK) / 0.98;
+        #ifdef H_FACE
+        // (round 22) what is drawn on a face, near the camera only: the lines age leaves (across the forehead, between
+        // the brows, at the corners of the eyes, under them, from the nose to the corners of the mouth), and a scar
+        // where the person's description puts it. vE0: across the head (-1 .. 1 after scaling), up it (0 chin .. 1 top),
+        // front to back (1 front), and how much this is the head at all.
+        float fNear = hNearK() * vE0.w * step(0.52, vE0.z);
+        if (fNear > 0.0 && (faceLines > 0.01 || scarK > 1.5)) {
+            vec2 fp = vec2(vE0.x * 2.0 - 1.0, vE0.y), fa = vec2(abs(fp.x), fp.y);
+            float eyeU = uFaceLm.x, eyeV = uFaceLm.y, mouV = uFaceLm.z, nosV = uFaceLm.w, fl = 0.0;
+            if (faceLines > 0.01) {
+                // the forehead: three or four long furrows, wavering
+                float fh = smoothstep(eyeV + 0.11, eyeV + 0.15, fp.y) * smoothstep(eyeV + 0.36, eyeV + 0.3, fp.y) * smoothstep(0.62, 0.4, fa.x);
+                fl += fh * smoothstep(0.55, 1.0, sin((fp.y + 0.01 * sin(fp.x * 7.0 + seed * 20.0) + 0.004 * sin(fp.x * 31.0)) * 96.0 + seed * 6.0)) * 0.6 * (0.6 + 0.4 * hN2(fp * vec2(9.0, 60.0) + seed));
+                // between the brows: two short upright lines
+                fl += smoothstep(0.012, 0.004, abs(fa.x - 0.055 - 0.02 * (fp.y - eyeV))) * smoothstep(eyeV + 0.04, eyeV + 0.07, fp.y) * smoothstep(eyeV + 0.17, eyeV + 0.13, fp.y) * 0.8;
+                // crow's feet: a fan of fine lines out from the outer corner of each eye
+                vec2 ce = fa - vec2(eyeU + 0.115, eyeV + 0.005); float cr = length(ce), ca = atan(ce.y, ce.x);
+                fl += smoothstep(0.02, 0.035, cr) * smoothstep(0.15, 0.08, cr) * step(0.0, ce.x) * smoothstep(0.75, 0.95, sin(ca * 9.0 + 1.2)) * smoothstep(1.0, 0.6, abs(ca)) * 0.9;
+                // under the eyes: a soft crease
+                vec2 ue = fa - vec2(eyeU, eyeV - 0.035); float ur = length(ue * vec2(1.0, 2.6));
+                fl += smoothstep(0.016, 0.004, abs(ur - 0.105)) * step(ue.y, -0.012) * 0.55;
+                // from the wings of the nose to the corners of the mouth, and a little below
+                float nl = hSeg(fa, vec2(0.17, nosV + 0.015), vec2(0.3, mouV + 0.02));
+                fl += smoothstep(0.02, 0.005, nl) * 0.85 + smoothstep(0.014, 0.004, hSeg(fa, vec2(0.3, mouV - 0.01), vec2(0.33, mouV - 0.1))) * 0.5 * smoothstep(0.4, 0.8, faceLines);
+                fl *= min(1.0, faceLines * 1.25);
+            }
+            sk = mix(sk, sk * vec3(0.74, 0.62, 0.58), clamp(fl, 0.0, 1.0) * 0.4 * fNear); hHeight -= fl * 5.0 * fNear;
+            if (scarK > 1.5) {
+                // a scar of its own place: through one eyebrow, down a cheek, on the chin, through the lip
+                float sd = fract(seed) > 0.5 ? 1.0 : -1.0; vec2 sp = vec2(fp.x * sd, fp.y); float d = 1.0, w = 0.008;
+                if (scarK < 2.5) d = hSeg(sp, vec2(eyeU - 0.07, eyeV + 0.04), vec2(eyeU + 0.03, eyeV + 0.2));
+                else if (scarK < 3.5) { d = hSeg(sp, vec2(eyeU + 0.02, eyeV - 0.13), vec2(eyeU + 0.16, mouV + 0.03)); w = 0.01; }
+                else if (scarK < 4.5) d = hSeg(sp, vec2(0.05, mouV - 0.15), vec2(0.17, mouV - 0.21));
+                else d = hSeg(sp, vec2(0.1, mouV + 0.085), vec2(0.13, mouV - 0.03));
+                float sl2 = smoothstep(w, w * 0.35, d + 0.003 * sin(fp.y * 240.0)) * fNear;
+                sk = mix(sk, sk * vec3(1.2, 1.02, 1.0) + 0.05, sl2 * 0.8); hHeight -= sl2 * 2.5;
+            }
+        }
+        #endif
+        if (scarK > 0.5 && scarK < 1.5) {
             float ang = seed * 6.2832; vec2 dr = vec2(cos(ang), sin(ang)), su = vHuv * 55.0 + seed * 17.0;
             float along = dot(su, dr), across = dot(su, vec2(-dr.y, dr.x));
             float line = smoothstep(0.035, 0.0, abs(fract(across) - 0.5)) * smoothstep(0.5, 0.25, abs(fract(along * 0.25) - 0.5)) * step(0.4, beard + (1.0 - step(0.5, headT)) * 0.0) * step(0.86, hH(floor(vec2(across, along * 0.25))));
@@ -266,6 +340,41 @@ const CLOTH_ALBEDO = /* glsl */`
     float soak = max(0.0, vI1.x - 0.3) * step(zone, 0.5);
     ck *= 1.0 - 0.3 * smoothstep(0.75 - soak * 0.7, 0.9 - soak * 0.5, vMask.z + (hN2(vHuv * 40.0) - 0.5) * 0.25) * step(0.02, soak);
     hRough = zone > 1.5 ? 0.48 : 0.86;
+    // (round 22) close up only (within about 6 m): seams and hems with their stitching, folds where a sleeve or a leg
+    // bends, and on shoes the sole, the welt, the creases across the toes and the lines of stitching
+    float cNear = hNearK();
+    if (cNear > 0.0) {
+        float sm = vMask2.x;                        // 1 on the edge of a piece of the pattern (a seam or a hem), falling to 0 a triangle in
+        if (zone < 1.5 || zone > 2.5) {
+            // (a narrow band just in from the edge: the measure is known at the mesh's points only, so a wide band would show the triangles)
+            float ridge = smoothstep(0.78, 0.88, sm) * smoothstep(1.0, 0.95, sm);
+            float stitch = smoothstep(0.84, 0.88, sm) * smoothstep(0.95, 0.91, sm) * step(0.42, fract((vHuv.x + vHuv.y * 1.7) * 380.0));
+            hHeight += (ridge * 0.6 + stitch * 0.8) * cNear;
+            ck *= 1.0 - 0.09 * stitch * cNear;
+            if (zone < 1.5) {
+                float w = vMask.w, wob = hN2(vHuv * 34.0 + vI1.z) * 3.2;
+                float bend = exp(-pow((w - (zone > 0.5 ? 0.47 : 0.5)) / 0.1, 2.0)) + (zone > 0.5 ? exp(-pow((w - 0.9) / 0.06, 2.0)) * 1.2 : exp(-pow((w - 0.06) / 0.07, 2.0)) * 0.7);
+                float fold = sin(w * 46.0 + wob) * step(0.02, w);      // (broad: the measure along a limb is known at the mesh's points only)
+                hHeight += fold * bend * 0.55 * cNear;
+                ck *= 1.0 + 0.04 * fold * bend * cNear;
+            }
+        } else if (zone > 1.5) {
+            float al = vMask.w, up = vMask2.y;      // heel 0 .. toe 1; the ground 0 .. the top of the shoe 1
+            float sole = smoothstep(0.2, 0.15, up), upper = 1.0 - sole;
+            // the sole: darker, duller, ribbed along its side; the welt above it, stitched
+            ck = mix(ck, ck * 0.78, sole * 0.6 * cNear); hRough = mix(hRough, 0.82, sole * cNear);
+            hHeight += sole * (sin(al * 70.0) * 0.5 + 0.5) * 0.9 * cNear;
+            float welt = smoothstep(0.035, 0.012, abs(up - 0.215)) * step(0.45, fract(al * 38.0 + vHuv.x * 60.0));
+            // the upper: creases where the toes bend, a toe cap and a heel counter with their stitching, the grain of the leather
+            float flex = exp(-pow((al - 0.64) / 0.075, 2.0)) * upper * smoothstep(0.24, 0.42, up);
+            float capL = smoothstep(0.014, 0.005, abs(al - 0.8 - 0.06 * up)) + smoothstep(0.014, 0.005, abs(al - 0.17 + 0.03 * up));
+            float capS = capL * upper * step(0.4, fract(up * 22.0 + vHuv.y * 90.0));
+            vec2 gc = hCell(vHuv * 760.0);
+            hHeight += (flex * sin(al * 64.0 + 2.5 * hN2(vHuv * 36.0)) * 0.8 + (welt + capS) * 1.1 - capL * upper * 0.5 + upper * gc.x * 0.35 * hFade(760.0)) * cNear;
+            ck *= 1.0 - (0.14 * (welt + capS) + 0.05 * flex * (sin(al * 64.0) * 0.5 + 0.5)) * cNear;
+            hRough = mix(hRough, 0.36, upper * 0.5 * cNear);
+        }
+    }
     diffuseColor.rgb = ck;`;
 
 // --- face parts: eyes, teeth, tongue, brows, lashes in one piece
@@ -281,7 +390,7 @@ const PART_ALBEDO = /* glsl */`
         if (tx.a < 0.5) discard;
         float rim = smoothstep(0.25, 0.5, length(vHuv - 0.5));
         pk *= mix(1.0, 0.72, rim) * vec3(1.0, 0.97, 0.95);
-        hRough = 0.06; hWetSpec = 1.0;
+        hRough = 0.06; hWetSpec = 1.0; hCatch = 1.0;
     } else if (kind < 1.5) { pk *= 0.8; hRough = 0.25; if (tx.a < 0.5) discard; }
     else if (kind < 2.5) { pk *= 0.75; hRough = 0.3; }
     else { if (tx.a < 0.2) discard; pk = vC1.rgb * (0.5 + 0.5 * tx.r); hRough = 0.7; }
@@ -309,7 +418,20 @@ const FRAG_LIGHT = /* glsl */`
         vec3 Hh = normalize(L + geometryViewDir);
         reflectedLight.directSpecular += hWetSpec * Lc * pow(clamp(dot(geometryNormal, Hh), 0.0, 1.0), 900.0) * 2.2 * step(0.0, ndl);
     }
-    #endif`;
+    #endif
+    // (round 22) the catch-light: the sky's window in a wet eye, there whatever way the sun stands (up and to one side of
+    // whoever looks), as bright as the light about; near the camera only
+    if (hCatch > 0.0) {
+        float cn = hNearK();
+        if (cn > 0.0) {
+            vec3 Hc = normalize(normalize(vec3(-0.42, 0.62, 0.66)) + geometryViewDir);
+            vec3 amb = vec3(0.04);
+            #if defined( RE_IndirectDiffuse )
+            amb += irradiance * 0.5;
+            #endif
+            reflectedLight.directSpecular += hCatch * cn * amb * (pow(clamp(dot(geometryNormal, Hc), 0.0, 1.0), 420.0) * 3.0 + pow(clamp(dot(geometryNormal, normalize(normalize(vec3(0.5, 0.3, 0.8)) + geometryViewDir)), 0.0, 1.0), 1400.0) * 1.2);
+        }
+    }`;
 
 function humanMaterial(kind, uniforms, defines = {}) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: kind === 'skin' ? THREE.FrontSide : THREE.DoubleSide });
@@ -365,6 +487,7 @@ class Piece {
         g.setAttribute('aSkinW', new THREE.BufferAttribute(geo.skinW, 4, true));
         g.setAttribute('aMask', new THREE.BufferAttribute(geo.mask, 4, true));
         g.setAttribute('aMask2', new THREE.BufferAttribute(geo.mask2, 4, true));
+        if (geo.face) g.setAttribute('aFace', new THREE.BufferAttribute(geo.face, 4, true));      // (round 22: where on the head, for the lines of a face)
         this.inst = new Float32Array(cap * STRIDE);
         const ib = new THREE.InstancedInterleavedBuffer(this.inst, STRIDE, 1);
         ib.setUsage(THREE.DynamicDrawUsage);
@@ -392,6 +515,7 @@ class Piece {
 }
 
 // ------------------------------------------------------------------ the renderer
+const BY_D = (a, b) => a._d - b._d;      // (nearest first: humans.end)
 export class Humans {
     constructor(scene, pack, renderer, quality = 'high') {
         this.pack = pack; this.scene = scene; this.q = LOD[quality] || LOD.high; this.quality = quality;
@@ -458,7 +582,8 @@ export class Humans {
     // -------------------------------------------------------------- masks of the base mesh
     baseMasks() {
         const P = this.pack, V = P.base, n = P.nBase, B = this.bone, j = (name) => jointOf(P, V, name, [0, 0, 0]);
-        const M = this.mask = { arm: new Float32Array(n), leg: new Float32Array(n), head: new Float32Array(n), thin: new Float32Array(n), torso: new Float32Array(n), scalp: new Float32Array(n), beard: new Float32Array(n), face: new Float32Array(n), pit: new Float32Array(n) };
+        const M = this.mask = { arm: new Float32Array(n), leg: new Float32Array(n), head: new Float32Array(n), thin: new Float32Array(n), torso: new Float32Array(n), scalp: new Float32Array(n), beard: new Float32Array(n), face: new Float32Array(n), pit: new Float32Array(n),
+            fu: new Float32Array(n), fv: new Float32Array(n), fw: new Float32Array(n), fk: new Float32Array(n) };      // (round 22: across, up and through the head, and how much it is head)
         const isArm = new Uint8Array(P.bones.length), isLeg = new Uint8Array(P.bones.length), isFinger = new Uint8Array(P.bones.length), isHand = new Uint8Array(P.bones.length), isFoot = new Uint8Array(P.bones.length);
         P.bones.forEach((b, i) => {
             if (/^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(b.name)) isArm[i] = 1;
@@ -512,6 +637,7 @@ export class Humans {
             const dp = Math.hypot(Math.abs(x) - sh[1][0] * 0.85, y - (sh[1][1] - 0.9), z * 0.5), dc = Math.hypot(x * 0.8, y - (sh[1][1] - 1.3), (z - 1) * 0.3);
             M.pit[v] = c01(1 - Math.min(dp / 1.6, dc / 1.8)) * (1 - c01(wa * 1.5)) * (1 - c01(wl * 2));
             if (wh + wn > 0.3) {
+                M.fu[v] = c01(x / hx * 0.5 + 0.5); M.fv[v] = c01((y - chin) / (hy1 - chin)); M.fw[v] = c01((z - hz0) / (hz1 - hz0)); M.fk[v] = sstep(0.3, 0.8, wh);
                 const dx = x - C[0], dy = y - C[1], dz = z - C[2], l = Math.hypot(dx, dy, dz) || 1;
                 const el = Math.asin(dy / l), az = Math.atan2(Math.abs(dx), dz);       // 0 in front, PI behind
                 // the hairline: high on the forehead, over the ear, low on the nape
@@ -528,6 +654,9 @@ export class Humans {
                 M.face[v] = z > C[2] ? Math.max(c01(1.4 - de / 0.16), c01(1.3 - Math.hypot((Math.abs(x) - eyeL[0]) / 0.3, (y - eyeL[1] - 0.2) / 0.07))) : 0;
             }
         }
+        // (round 22) the landmarks of a face in the head's own measure (the skin shader draws lines and scars by them)
+        const fH = hy1 - chin, eV = (eyeY - chin) / fH, mV = (mouth[1] - chin) / fH;
+        this.faceLm = new THREE.Vector4(eyeL[0] / hx, eV, mV, mV + (eV - mV) * 0.42);
         void jaw; void skull; void top;
     }
 
@@ -535,7 +664,7 @@ export class Humans {
     // skin weights and masks of a fitted mesh, from the base vertices it hangs on
     fittedGeo(f, idx, opts = {}) {
         const P = this.pack, M = this.mask, nv = f.map.length;
-        const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4);
+        const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4), face = opts.face ? new Uint8Array(nv * 4) : null;
         const acc = new Map();
         const ptW = new Array(f.nv);
         for (let p = 0; p < f.nv; p++) {
@@ -555,9 +684,10 @@ export class Humans {
             if (opts.body) {
                 mask[i * 4] = m8(M.arm, p); mask[i * 4 + 1] = m8(M.leg, p); mask[i * 4 + 2] = m8(M.head, p); mask[i * 4 + 3] = m8(M.thin, p);
                 mask2[i * 4] = m8(M.torso, p); mask2[i * 4 + 1] = m8(M.scalp, p); mask2[i * 4 + 2] = m8(M.beard, p); mask2[i * 4 + 3] = m8(M.face, p);
+                if (face) { face[i * 4] = m8(M.fu, p); face[i * 4 + 1] = m8(M.fv, p); face[i * 4 + 2] = m8(M.fw, p); face[i * 4 + 3] = m8(M.fk, p); }
             } else if (opts.kind !== undefined) { mask[i * 4] = opts.kind; mask2[i * 4 + 3] = 255; } else mask[i * 4 + 2] = m8(M.pit, p);
         }
-        return { nv, idx: idx || f.idx, uv: f.uv, skinI, skinW, mask, mask2, f };
+        return { nv, idx: idx || f.idx, uv: f.uv, skinI, skinW, mask, mask2, face, f };
     }
     // keep only the vertices a list of triangles uses
     compact(geo, f) {
@@ -612,6 +742,17 @@ export class Humans {
             geo.mask[i * 4] = zone;
             geo.mask[i * 4 + 3] = Math.round((zone === 0 ? (whole ? Math.max(arm[i], leg[i]) : arm[i]) : zone === 1 ? leg[i] : 0) * 255);
         }
+        // (round 22) for the close-up detail: where the pieces of the pattern end (an edge used by one triangle only is a
+        // seam, a hem or a welt), and on a shoe how far along the foot and how far up a point is
+        const edge = new Map();
+        for (let t = 0; t < geo.idx.length; t += 3) for (let k = 0; k < 3; k++) { const a = geo.idx[t + k], b = geo.idx[t + (k + 1) % 3], key = a < b ? a * 65536 + b : b * 65536 + a; edge.set(key, (edge.get(key) || 0) + 1); }
+        for (const [key, cnt] of edge) if (cnt === 1) { geo.mask2[Math.floor(key / 65536) * 4] = 255; geo.mask2[(key % 65536) * 4] = 255; }
+        if (kind === 'shoes') {
+            const P = this.pack, pts = fit(f, P.base, new Float32Array(f.nv * 3));
+            let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
+            for (let p = 0; p < f.nv; p++) { const y = pts[p * 3 + 1], z = pts[p * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            for (let i = 0; i < geo.nv; i++) { const p = f.map[i]; geo.mask[i * 4 + 3] = Math.round(c01((pts[p * 3 + 2] - z0) / (z1 - z0 || 1)) * 255); geo.mask2[i * 4 + 1] = Math.round(c01((pts[p * 3 + 1] - y0) / (y1 - y0 || 1)) * 255); }
+        }
         return geo;
     }
     // the mean brightness of each zone of a cloth texture (a tint keeps folds: tint * brightness / mean)
@@ -654,7 +795,7 @@ export class Humans {
     // each gets .shape (an index). Called once while the game loads.
     build(roster, progress = () => {}) {
         const P = this.pack, q = this.q, n = roster.length;
-        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime });
+        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime, uFaceLm: { value: this.faceLm } });
         const TEX = { skin: this.skinArr, cloth: this.clothArr, part: this.partArr };
         // a piece: its geometry, its shape rows, a material and a depth material of its own
         // (uniforms differ per piece; pieces of one kind share a compiled program)
@@ -666,7 +807,7 @@ export class Humans {
             if (!opts.full) { geo = { ...geo, skinI: geo.skinI.map((b) => rigid[b]) }; }
             const p = new Piece(name, geo, cap, slots);
             p.map = geo.f.map; p.idx = geo.idx;
-            const defines = { ...(opts.expr ? { H_EXPR: 1 } : {}), ...(kind === 'part' ? { H_PART: 1 } : {}) };
+            const defines = { ...(opts.expr ? { H_EXPR: 1 } : {}), ...(kind === 'part' ? { H_PART: 1 } : {}), ...(geo.face ? { H_FACE: 1 } : {}) };
             p.uniforms = uni(TEX[kind], p);
             const mesh = new THREE.Mesh(p.geometry, humanMaterial(kind, p.uniforms, defines));
             mesh.frustumCulled = false; mesh.castShadow = opts.shadow !== false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
@@ -681,8 +822,8 @@ export class Humans {
         const body0 = this.bodyGeo(bodyF);
         const cap0 = LOD.ultra.n0 + 2, cap1 = LOD.ultra.n1 + 4, cap2 = MAXFIG;      // room for the highest quality: it can change in play
         mk('body0', body0, cap0, n, 'skin', { expr: true, full: true });
-        mk('bodyM', this.fittedGeo(P.fitted.male1591, null, { body: true }), cap1, n, 'skin');
-        mk('bodyF', this.fittedGeo(P.fitted.female1605, null, { body: true }), cap1, n, 'skin');
+        mk('bodyM', this.fittedGeo(P.fitted.male1591, null, { body: true, face: true }), cap1, n, 'skin');
+        mk('bodyF', this.fittedGeo(P.fitted.female1605, null, { body: true, face: true }), cap1, n, 'skin');
         mk('body2', this.fittedGeo(P.fitted.proxy741, null, { body: true }), cap2, n, 'skin');
         // clothes: how many shapes wear each
         const wear = new Map();
@@ -724,6 +865,8 @@ export class Humans {
         face0.parts = parts0; face1.parts = parts1;
         // expressions as rows of vertex offsets
         this.exprBase = EXPR_MIX.map((mix) => { const d = new Float32Array(P.nBase * 3); for (const [name, w] of mix) { const t = P.expr.get(name); if (!t) continue; for (let k = 0; k < t.i.length; k++) for (let c = 0; c < 3; c++) d[t.i[k] * 3 + c] += t.d[k * 3 + c] * t.s * w * P.unit; } return d; });
+        // (round 22) and after them the directions an ordinary person's face is moved in (facedesc.js FACE_AXES)
+        for (const ax of FACE_AXES) { const d = new Float32Array(P.nBase * 3); for (const [name, w] of detailTargets(P, ax)) { const t = P.targets.get(name); if (!t) continue; for (let k = 0; k < t.i.length; k++) for (let c = 0; c < 3; c++) d[t.i[k] * 3 + c] += t.d[k * 3 + c] * t.s * w * P.unit; } this.exprBase.push(d); }
         this.exprTex(this.pieces.get('body0'), (i) => [P.body.map[i], -1, -1, 1, 0, 0]);
         let o = 0;
         const refOf = [];
@@ -745,14 +888,15 @@ export class Humans {
     propsOf(e) { return e.propsAll || [...new Set((e.props || []).map((pr) => pr.kind))]; }
     bodyGeo(f) {
         const P = this.pack, M = this.mask, nv = f.map.length;
-        const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4);
+        const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4), face = new Uint8Array(nv * 4);
         for (let i = 0; i < nv; i++) {
             const b = f.map[i], m8 = (a) => Math.round(c01(a[b]) * 255);
             for (let k = 0; k < 4; k++) { skinI[i * 4 + k] = P.wI[b * 4 + k]; skinW[i * 4 + k] = P.wW[b * 4 + k]; }
             mask[i * 4] = m8(M.arm); mask[i * 4 + 1] = m8(M.leg); mask[i * 4 + 2] = m8(M.head); mask[i * 4 + 3] = m8(M.thin);
             mask2[i * 4] = m8(M.torso); mask2[i * 4 + 1] = m8(M.scalp); mask2[i * 4 + 2] = m8(M.beard);
+            face[i * 4] = m8(M.fu); face[i * 4 + 1] = m8(M.fv); face[i * 4 + 2] = m8(M.fw); face[i * 4 + 3] = m8(M.fk);
         }
-        return { nv, idx: f.idx, uv: f.uv, skinI, skinW, mask, mask2, f };
+        return { nv, idx: f.idx, uv: f.uv, skinI, skinW, mask, mask2, face, f };
     }
     merge(list) {
         const nv = list.reduce((s, g) => s + g.nv, 0), ni = list.reduce((s, g) => s + g.idx.length, 0);
@@ -766,15 +910,16 @@ export class Humans {
         return out;
     }
     exprTex(p, refOf) {
-        const d = new Float32Array(W * p.rows * EXPR_N * 4);
-        for (let e = 0; e < EXPR_N; e++) {
+        const EN = this.exprBase.length;
+        const d = new Float32Array(W * p.rows * EN * 4);
+        for (let e = 0; e < EN; e++) {
             const src = this.exprBase[e], o = e * p.rows * W * 4;
             for (let i = 0; i < p.nv; i++) {
                 const r = refOf(i);
                 for (let c = 0; c < 3; c++) d[o + i * 4 + c] = r[1] < 0 ? src[r[0] * 3 + c] : src[r[0] * 3 + c] * r[3] + src[r[1] * 3 + c] * r[4] + src[r[2] * 3 + c] * r[5];
             }
         }
-        p.exprT = new THREE.DataTexture(d, W, p.rows * EXPR_N, THREE.RGBAFormat, THREE.FloatType);
+        p.exprT = new THREE.DataTexture(d, W, p.rows * EN, THREE.RGBAFormat, THREE.FloatType);
         p.exprT.minFilter = p.exprT.magFilter = THREE.NearestFilter; p.exprT.generateMipmaps = false; p.exprT.needsUpdate = true;
         p.uniforms.uExpr.value = p.exprT;
     }
@@ -954,7 +1099,7 @@ export class Humans {
         let n = 0;
         for (const f of list) { f._d = cp ? Math.hypot(f.f.pelvis.p.x - cp.x, f.f.pelvis.p.y - cp.y, f.f.pelvis.p.z - cp.z) : n++; }
         // the nearest get the most; a little stickiness so nobody flickers between levels
-        list.sort((a, b) => a._d - b._d);
+        list.sort(BY_D);
         let n0 = 0, n1 = 0, row = 0;
         const st = this.stats; st.l0 = st.l1 = st.l2 = 0;
         // (round 9) the distances by the size a person has on the screen: the camera's zoom and the frame floor (world/lod.js)
@@ -969,13 +1114,14 @@ export class Humans {
         for (const f of pass ? hid : list) {
             if (row >= MAXFIG) break;
             if (!pass && ct && ct.test(f.f.pelvis.p.x, f.f.pelvis.p.y, f.f.pelvis.p.z, 2.2)) { hid.push(f); continue; }
-            const keep = (lv) => (f.lod === lv ? 1.12 : 1);
+            // (round 22: written out: a small function made for every person every frame, and a text made to count the
+            // level, were two objects a person a frame for the collector)
             let lv = 2;
-            if (f.detail > 0 && n0 < q.n0 && f._d < d0 * keep(0) * (f.hero ? 3 : 1)) lv = 0;
-            else if (f.detail > 0 && n1 < q.n1 && f._d < d1 * keep(1)) lv = 1;
+            if (f.detail > 0 && n0 < q.n0 && f._d < d0 * (f.lod === 0 ? 1.12 : 1) * (f.hero ? 3 : 1)) lv = 0;
+            else if (f.detail > 0 && n1 < q.n1 && f._d < d1 * (f.lod === 1 ? 1.12 : 1)) lv = 1;
             if (lv === 0) n0++; else if (lv === 1) n1++;
             if (lv === 0 && f.lod !== 0) { f.lod = 0; f.bones(); }      // (its fingers were not worked out while it was further off)
-            f.lod = lv; st[`l${lv}`]++;
+            f.lod = lv; if (lv === 0) st.l0++; else if (lv === 1) st.l1++; else st.l2++;
             this.writeBones(f, row);
             this.writeInstances(f, row, lv);
             f.row = row++;
@@ -1091,7 +1237,7 @@ export class Humans {
             hair: lin(over.hair ?? entry.hairColor), stubble: entry.stubble || 0, scalp: entry.scalp ?? hairCap(entry.hairStyle), freckles: entry.freckles || 0,
             top: entry.bare || of.bare ? bareC : lin(top ?? of.top ?? 0x808080), topA: top !== undefined && top !== null ? 1 : 0, bottom: lin(bottom ?? of.bottom ?? 0x404040), bottomA: bottom !== undefined && bottom !== null ? 1 : 0,
             shoe: shoeC, shoeA: shoe !== undefined && shoe !== null ? 1 : 0, shoeLum: (shoeC[0] + shoeC[1] + shoeC[2]) / 3,
-            brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: entry.scar ? 1 : 0, tattoo: entry.ink !== undefined ? 2 + entry.ink : entry.tattoo ? 1 : 0,
+            brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: (entry.scar ? entry.scarAt || 1 : 0) + 0.98 * c01(entry.faceLines || 0), tattoo: entry.ink !== undefined ? 2 + entry.ink : entry.tattoo ? 1 : 0,
             sleeve: entry.sleeve || 0, leg: entry.leg || 0, bare: entry.bare || of.bare ? 1 : 0, hatC: typeof entry.hatColor === 'number' ? lin(entry.hatColor) : null,
             props: (entry.props || []).map((p) => ({ kind: p.kind, c: [lin(p.c[0]), lin(p.c[1] ?? p.c[0]), lin(p.c[2] ?? p.c[1] ?? p.c[0])] })),
         };

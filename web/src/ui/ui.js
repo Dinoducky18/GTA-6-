@@ -13,6 +13,8 @@
 // opacity.
 
 import { aiSettingsRows } from '../assets/aiupscale/ui.js';
+import { nvSettingsRows } from '../audio/neuralvoice/ui.js';
+import { hdPackSettingsRows } from '../assets/hdpack.js';
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
@@ -237,7 +239,7 @@ export class UI {
         // row (settings.autoRes now follows it: Off turns both rules off; saved settings with Automatic resolution off are
         // read as Dynamic resolution Off, core/settings.js loadSettings)
         row('Dynamic resolution', select('dynRes', ['auto', 'on', 'off'], ['Automatic (on at Very low to Medium; at High and up only when the frame rate is missed)', 'On', 'Off']),
-            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. The frame floor takes other detail away only when it is at its lowest. Off: the picture keeps the size set above.');
+            'The share of the picture that is drawn moves a little at a time, about every second, to hold the frame rate: down at once when a heavy moment comes, back up slowly. With upscaling on the change cannot be seen. The frame floor takes other detail away only when it is at its lowest. With the frame floor Off and this On (as "Max quality, locked 30" sets them) the picture\'s size alone holds the frame rate: it moves between 50 % and 100 %, down at once and back up a notch every two seconds, to keep the slowest 1 % of frames at 27 a second or better; F3 shows the size it is at. Off: the picture keeps the size set above.');
         row('Shadows', select('shadows', [true, false], ['On', 'Off']));
         row('Frame rate', select('fpsCap', ['auto', 60, 45, 30, 0], ['Automatic: the highest even rate this device holds', '60 a second', '45 a second', '30 a second (cooler, quieter)', 'Unlimited']),
             this.extras && this.extras.paceText ? this.extras.paceText(this.extras.game) : '');
@@ -258,6 +260,8 @@ export class UI {
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
             // (round 20: AI texture enhancement, src/assets/aiupscale)
             aiSettingsRows(row, select, (label, fn, cls) => this.button(label, fn, cls));
+            // (round 22: the optional HD texture pack, src/assets/hdpack.js; HD edition only)
+            hdPackSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls));
             row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
                 'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
             row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),
@@ -303,6 +307,8 @@ export class UI {
         row('Sound volume', range('volume', 0, 1, 0.05, pct));
         row('Music volume', range('music', 0, 1, 0.05, pct), 'The radio in cars, the menu theme and the music that rises in a chase.');
         row('Voices volume', range('voices', 0, 1, 0.05, pct), 'What people, the police, the missions and the DJs say (the browser\'s own voices; subtitles for the lines that matter).');
+        // (round 22: the neural voices, src/audio/neuralvoice)
+        nvSettingsRows(row, select);
         // (round 11, sound: two more faders under the master volume; audio/audio.js setVolume)
         row('Effects volume', range('sfxVolume', 0, 1, 0.05, pct), 'Engines, tyres, guns, crashes, sirens, footsteps and the people around you.');
         row('Ambience volume', range('ambienceVolume', 0, 1, 0.05, pct), 'The sound of the place: the city, the sea, rain, insects and frogs, the murmur of a crowd, music from the bars.');
@@ -374,7 +380,9 @@ export class UI {
     focusables() {
         const r = this.root();
         if (!r) return [];
-        return Array.from(r.querySelectorAll('button, select, input[type=range], canvas[tabindex="0"]')).filter((el) => !el.disabled && el.offsetParent !== null);
+        // (a box over the screen, marked data-modal, has the keys and the pad to itself: the title's list of cities)
+        const m = r.querySelector('[data-modal]:not(.hidden)') || r;
+        return Array.from(m.querySelectorAll('button, select, input[type=range], canvas[tabindex="0"]')).filter((el) => !el.disabled && el.offsetParent !== null);
     }
     focusFirst() {
         const r = this.root();
@@ -458,6 +466,8 @@ export class UI {
     back() {
         const r = this.root();
         if (!r) return;
+        const m = r.querySelector('[data-modal]:not(.hidden)'), c = m && m.querySelector('[data-close]');
+        if (c) { c.click(); return; }
         const b = r.querySelector('button[data-act="back"], button[data-act="resume"], button[data-act="leave"], button[data-act="leaveshop"]') || r.querySelector('.menu.row button');
         if (b) b.click();
     }

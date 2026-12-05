@@ -36,6 +36,7 @@ import { ICONS as MAP_ICONS } from '../ui/maps.js';
 import { ENC_FOOT } from './encounters.js';
 import { SITE_JOB } from './jobs.js';
 import { MINI, MINI_MAP_KINDS, inMini } from '../core/edition.js';
+import { CITYMAP } from '../core/city.js';
 
 
 // kind -> what the maps say: legend category, icon, colour, name, what it is
@@ -134,6 +135,17 @@ export class MapActivities {
         this.sites = P.sites; this.cards = P.cards; this.packages = P.packages;
         // (the Mini edition: about half of the kinds of things to do, and no postcards or hidden packages: core/edition.js)
         if (MINI) { this.sites = this.sites.filter((s) => MINI_MAP_KINDS.has(s.kind) && inMini(s.x, s.z)); this.cards = []; this.packages = []; }
+        // (round 22, another city: a place the Miami land's rules put where this city has nothing was moved out of the world
+        // (world/plan.js); it is not a place here: no marker, no blip, nothing to play)
+        // (round 22, another city: a hidden package or a postcard that the rules put inside a building of the map, where nobody
+        // can get at it, is put on the pavement of the nearest street instead)
+        if (CITYMAP && this.plan.tidy) for (const k of this.packages.concat(this.cards)) {
+            if (!this.plan.tidy.inMapBuilding(k.x, k.z, 0, 0.2)) continue;
+            const nr = this.plan.nearestRoad(k.x, k.z, 300); if (!nr) continue;
+            const cls = Object.values(ROAD).find((r) => r.id === nr.edge.cls), d = Math.max(0.5, nr.dist), ux = (k.x - nr.x) / d, uz = (k.z - nr.z) / d;
+            for (const out of [1.0, 0.6, 1.6]) { const x = nr.x + ux * (cls.width / 2 + out), z = nr.z + uz * (cls.width / 2 + out); if (!this.plan.tidy.inMapBuilding(x, z, 0, 0)) { k.x = x; k.z = z; if (k.y !== undefined) k.y = this.world.groundAt(x, z); break; } }
+        }
+        { const hm = this.plan, far = (o) => !(Math.abs(o.x) < 1e6 && Math.abs(o.z) < 1e6) || !Number.isFinite(hm.heightAt(o.x, o.z)); if (this.sites.some(far)) this.sites = this.sites.filter((o) => !far(o)); }
         for (const s of this.sites) {
             const k = MAPKIND[s.kind] || MAPKIND.bar;
             s.foot = FOOT.has(s.kind);

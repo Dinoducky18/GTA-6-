@@ -28,7 +28,8 @@ import { loadModelBytes } from './models.js';
 import { textureTier } from './textures.js';
 import { DISTRICTS, D } from '../world/plan.js';
 import { inKeysZone } from '../world/keys/keysplan.js';
-import { aiPackTextures, aiSetReady, aiBytes } from './aiupscale/index.js';
+import { aiPackTextures, aiSetReady, aiBytes, aiMayLoad } from './aiupscale/index.js';
+import { hdPackTextures, hdPackBytes } from './hdpack.js';
 
 // Per quality level: texture slots (2048 px colour, normal map, 1024 px occlusion + roughness), 4096 px
 // colour slots for the three most-seen sets (HD only), HD model variants on the card at once, the
@@ -113,15 +114,39 @@ function slotArray(target, size, n, srgb, aniso) {
 }
 
 // One layer of a slot array, every mip level, straight to the card (compressedTexSubImage3D).
-function uploadLayer(tex, layer, levels) {
+// (round 22) A map goes to the card a piece at a time: the small mip levels first, then the largest in bands, and no
+// more in one frame than UP_MS of this thread's time or UP_BYTES (one frame used to carry a whole 2048 px map with
+// every level: 5 MB and more handed to the graphics process in a single frame). job.up keeps where it is.
+const UP_MS = 2.5, UP_BYTES = 1 << 20;
+function uploadLayer(tex, layer, levels, job = null, block = 4) {
     const gl = R.getContext(), props = R.properties.get(tex);
-    if (!props.__webglTexture) return false;
+    if (!props.__webglTexture) return true;
     const glFormat = utils.convert(tex.format, tex.colorSpace);
     R.state.bindTexture(gl.TEXTURE_2D_ARRAY, props.__webglTexture);
-    let bytes = 0;
+    if (tex.userData.hd && tex.userData.hd.target.name === 'RGBA8') job = null;      // (not in blocks: whole, as before)
     const n = Math.min(levels.length, tex.mipmaps.length);
-    for (let i = 0; i < n; i++) { const lv = levels[i]; gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, layer, lv.width, lv.height, 1, glFormat, lv.data); bytes += lv.data.byteLength; }
-    HD.uploads++; HD.uploadBytes += bytes;
+    const up = job ? (job.up || (job.up = { i: n - 1, y: 0 })) : { i: n - 1, y: 0 };
+    const t0 = performance.now();
+    let bytes = 0;
+    while (up.i >= 0) {
+        const lv = levels[up.i], rowBytes = lv.data.byteLength / Math.max(1, Math.ceil(lv.height / block));       // (bytes of one row of blocks)
+        const whole = up.y === 0 && (!job || lv.data.byteLength <= UP_BYTES - bytes);
+        if (whole) { gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, up.i, 0, 0, layer, lv.width, lv.height, 1, glFormat, lv.data); bytes += lv.data.byteLength; up.i--; }
+        else {
+            // a band of whole rows of blocks
+            const rowsLeft = Math.ceil((lv.height - up.y) / block), rows = Math.max(1, Math.min(rowsLeft, Math.floor((UP_BYTES - bytes) / rowBytes) || 1));
+            const h = Math.min(lv.height - up.y, rows * block), o = (up.y / block) * rowBytes;
+            gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, up.i, 0, up.y, layer, lv.width, h, 1, glFormat, lv.data.subarray(o, o + rows * rowBytes));
+            bytes += rows * rowBytes; up.y += h;
+            if (up.y >= lv.height) { up.i--; up.y = 0; }
+        }
+        if (job && up.i >= 0 && (bytes >= UP_BYTES || performance.now() - t0 > UP_MS)) break;
+    }
+    HD.uploadBytes += bytes;
+    const ms = performance.now() - t0;
+    if (ms > (HD.maxUploadMs || 0)) HD.maxUploadMs = ms;
+    if (up.i >= 0) return false;
+    HD.uploads++;
     return true;
 }
 
@@ -133,6 +158,14 @@ export function hdInit(pbr, renderer, settings) {
     // (round 20: the AI copies of the sets the pack has no file for: src/assets/aiupscale)
     const aiTex = aiPackTextures(pbr);
     const isHD = typeof window !== 'undefined' && window.__NH_EDITION === 'hd';
+    // (round 22: the sets of an installed HD texture pack, assets/hdpack.js: real 2048 px files, so they come before
+    // the AI copies; a set the build itself has as a file stays the build's)
+    const pkTex = hdPackTextures();
+    if (pkTex.length) {
+        if (!pack) pack = { base: 'assets/hd/', textures: [], models: [] };
+        const have = new Set(pack.textures.map((t) => t.use));
+        pack.textures = pack.textures.concat(pkTex.filter((t) => !have.has(t.use)));
+    }
     if (aiTex.length) {
         if (!pack) pack = { base: 'assets/hd/', textures: [], models: [] };
         const have = new Set(pack.textures.map((t) => t.use));
@@ -154,7 +187,7 @@ export function hdInit(pbr, renderer, settings) {
     for (const [use, layer] of Object.entries(P.surf.L)) {
         const t = byUse.get(use);
         if (!t) continue;
-        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
+        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, pk: !!t.pk, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
     }
     arrays = { col: slotArray(tcol, B.size, B.slots, true, aniso) };
     if (B.nor) arrays.nor = slotArray(txy, B.size, B.slots, false, aniso);
@@ -234,7 +267,7 @@ async function loadSet(s) {
         for (const [map, size, stored, tex] of maps) {
             if (s.state !== 'loading') break;
             const t0 = performance.now();
-            const bytes = s.ai ? await aiBytes(s.id, map) : await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
+            const bytes = s.ai ? await aiBytes(s.id, map) : s.pk ? await hdPackBytes(s.id, map) : await fetchBytes(`${HD.base}tex/${s.id}_${map}.ktx2`);
             HD.fetchMs += performance.now() - t0;
             const skip = Math.max(0, Math.round(Math.log2(stored / size)));
             const target = map === 'col' ? (s.hero >= 0 ? arrays.hero : tex).userData.hd.target : tex.userData.hd.target;
@@ -262,6 +295,8 @@ function tickTextures(city, cam) {
         const wanted = new Set(want);
         for (const s of want) {
             if (s.state !== 'out' || busy >= 2) continue;
+            // (round 22: a set the AI step made goes on the card only in a frame its governor allows: not while driving)
+            if (s.ai && !aiMayLoad()) continue;
             // a free slot, or the least recently needed resident set that is not wanted now
             if (!freeSlots.length) {
                 const victim = HD.sets.filter((x) => x.state === 'in' && !wanted.has(x)).sort((a, b) => a.used - b.used)[0];
@@ -275,11 +310,13 @@ function tickTextures(city, cam) {
         }
     }
     // one map to the card per frame
-    const job = queue.shift();
+    const job = queue[0];
     if (job) {
+        // (a piece of it a frame: uploadLayer; the map counts once all of it is there)
+        if (job.s.state === 'loading' && job.layer >= 0 && !uploadLayer(job.tex, job.layer, job.levels, job)) return;
+        queue.shift();
         HD.pendingBytes -= job.bytes;
         if (job.s.state === 'loading' && job.layer >= 0) {
-            uploadLayer(job.tex, job.layer, job.levels);
             job.s.maps++;
             if (job.s.maps >= job.s.want) {
                 job.s.state = 'in';

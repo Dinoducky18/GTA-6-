@@ -405,23 +405,11 @@ export class Activities {
         // let the world ask the ramps for height (the ramps by square of 32 m: the ground is
         // asked thousands of times a frame, and there are sixty ramps)
         const world = this.world;
-        const base = world.groundAt.bind(world);
+        // (round 22: the world's own groundAt reads this table; it used to be wrapped in a second function here, and
+        // every one of its thousands of calls a frame then handed four numbers on as new objects)
         this.rampGrid = new Map();
         for (const r of this.ramps) this.gridRamp(r);
-        const grid = this.rampGrid;
-        world.groundAt = (x, z, y = 1e9) => {
-            let h = base(x, z, y);
-            const list = grid.get(rampKey(x, z));
-            if (list) for (const r of list) {
-                const dx = x - r.x, dz = z - r.z;
-                if (dx * dx + dz * dz > 64) continue;
-                const along = dx * r.fx + dz * r.fz, side = dx * r.fz - dz * r.fx;
-                if (along < 0 || along > r.L || Math.abs(side) > r.W / 2) continue;
-                const rh = r.y + 0.04 + (along / r.L) * r.H;
-                if (rh > h && rh < y + 1.5) h = rh;
-            }
-            return h;
-        };
+        world.rampGrid = this.rampGrid;
         // the ramps' own platform entries are only for bookkeeping
         world.platforms = world.platforms.filter((p) => !p.custom);
     }

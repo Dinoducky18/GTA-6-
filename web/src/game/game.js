@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { installMiami } from '../data/miami_apply.js';     // the city is Miami: the names in every text (data/miami.js); first, before the texts are read
 import { qualityOf, saveSettings, saveGame, loadGame, hasSave, storageErrorText, QUALITY, listSaves, importSave } from '../core/settings.js';
 import { SavesScreen } from '../ui/saves.js';
+import { GuideScreen } from '../ui/guide.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { Car, flushDents } from '../vehicles/car.js';
@@ -33,6 +34,7 @@ import { Perf } from '../core/perf.js';
 import { Pacing } from '../render/pacing.js';
 import { knobsAt, floorSettings, STEPS as FLOOR_STEPS, QUICK_FAIL } from '../core/floor.js';
 import { DynRes, dynResFrame } from '../core/dynres.js';      // (round 20) dynamic resolution
+import { aiFrame } from '../assets/aiupscale/index.js';      // (round 22) the AI texture step asks every frame whether it may work
 import { FrameGraph } from '../ui/framegraph.js';             // (round 20) the frame-time graph (F3)
 import { setLodQuality } from '../world/lod.js';      // round 9 (sbs-r9-lod)
 import { hitchCause, floorLine } from '../core/hitchcause.js';
@@ -70,6 +72,7 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';
 import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { installStreetLife } from './streetlife.js';   // (round 22) scenes of ordinary life on the pavements (streetlife.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
 import { installStreetEvents } from './events/index.js';   // SBS r11 street events: random events round the player, reputation (events/)
@@ -95,6 +98,9 @@ import { installStory } from './story/index.js'; // WAVE C STORY: chapters after
 import { miniOff, MINI } from '../core/edition.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
+import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
+import { installReport } from './report.js';
+import { installSavePort } from './saveport.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
@@ -196,6 +202,7 @@ export class Game {
             if (note) { if (!this.saveOk) note.textContent = failed; else if (note.textContent === failed) note.textContent = ''; }
         });
         ui.onPauseShown = () => this.drawPauseMap();
+        new GuideScreen(ui, this);      // the Guide: help on the title screen and in the pause menu (ui/guide.js)
         ui.audio = () => this.audio;
         this.saves = new SavesScreen(ui, {
             inGame: () => this.state === 'paused',
@@ -373,6 +380,7 @@ export class Game {
         if (!miniOff('four')) installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         if (!miniOff('banks')) installBanks(this);       // walk-in bank interiors near the banks, used by the crew jobs (world/interiors/banks.js)
         if (!miniOff('skills')) installSkills(this);      // skills that grow with use (skills.js)
+        if (!MINI) installStreetLife(this);       // STREET LIFE (round 22): performers, a film shoot, queues, weddings ... by rule (streetlife.js)
         if (!miniOff('sidelife')) installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
@@ -387,6 +395,9 @@ export class Game {
         if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
+        if (!MINI) installPlay22(this);      // (round 22) a story in each new city, the wallet and the flight scenes, city collectables and activities (r22play.js)
+        installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
+        installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
@@ -719,7 +730,10 @@ export class Game {
         const B = this.builtQuality;
         if (B && B.name === 'low' && (opts.physical || opts.wear)) opts = { ...opts, physical: false, wear: false };
         const car = new Car(this.world, kind, opts);
-        car.place(x, this.world.groundAt(x, z), z, yaw);
+        // (round 22, a city) on the street it was asked for, not on a freeway's deck that passes over it: the ground at the height of the nearest street
+        let gy = this.world.groundAt(x, z);
+        if (CITYMAP) { const nr = opts.y === undefined ? this.world.plan.nearestRoad(x, z, 14) : null; if (opts.y !== undefined) gy = this.world.groundAt(x, z, opts.y + 1); else if (nr) gy = this.world.groundAt(x, z, this.world.plan.edgeHeight(nr.edge, nr.t) + 1.2); }
+        car.place(x, gy, z, yaw);
         car.onCrash = (c, impact, px, py, pz) => this.onCrash(c, impact, px, py, pz);
         car.onProp = (col, speed, c) => this.onProp(col, speed, c);
         car.onParked = (pc, c) => this.onParkedHit(pc, c);
@@ -842,7 +856,7 @@ export class Game {
             const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
             s.x += dz * off * 2; s.z -= dx * off * 2;
         }
-        v.place(s.x, this.world.groundAt(s.x, s.z), s.z, yaw);
+        v.place(s.x, CITYMAP ? this.world.groundAt(s.x, s.z, s.y + 1.2) : this.world.groundAt(s.x, s.z), s.z, yaw);      // (round 22, a city: the street's own height, not a deck over it)
         if (this.activities) this.activities.airborne = false;
         if (v === this.ownCar || v.owned) v.repair();
         if (!quiet) this.ui.message('Back on the road', 1.5);
@@ -1295,6 +1309,7 @@ export class Game {
         { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const c1 = P.lap('car bodies: crumple', ct); const did = flushDents(1, this.vehicle); const c2 = P.lap('car bodies: dents', c1); if (!did || c2 - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies: skin', c2); }
         // (round 20: where the player is, for the roads after a fast travel: world/city.js anchor)
         if (this.world.city) this.world.city.anchor = this.mode === 'drive' && this.vehicle && this.vehicle.pos ? this.vehicle.pos : this.player && this.player.pos ? this.player.pos : null;
+        if (CITYMAP) this.world.tubeAt = this.playerPos();      // (round 22: for the tunnels under a river, world.js)
         this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
@@ -1322,9 +1337,11 @@ export class Game {
         pt = P.lap('draw', pt);
         input.endFrame();
         if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
+        if (playing && this.report) this.report.ring.push(interval);      // (round 22: the last minute's frame times for the support report)
         P.frame(interval, script, this.renderer, playing);
         this.fpsMeter(interval, playing);
         this.measure(dt, performance.now() - t0);
+        aiFrame(this, interval, performance.now() - t0);
     }
 
     // The graphics chip's time, kept with the device (settings.device.gpu) so that a report from a machine says what a
@@ -1397,7 +1414,8 @@ export class Game {
         if (input.consume('map') && !MINI) { this.pause(true); return; }      // (round 15: no full-screen map in the Mini edition)
         // N: the minimap shows 550 m across, 1.2 km, or 3.5 km (for the long roads of the counties)
         // (on foot with a grenade in the pocket N throws it, game/explosives.js: the key does not do both)
-        if (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow())))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
+        // (the pad's d-pad right, held, is the zoom alone: 'mapZoom', whatever is in the pocket)
+        if (input.consume('mapZoom') || (input.down('KeyN') && !this._zoomHeld && !(this.mode === 'foot' && ((this.progress && this.progress.grenades > 0) || (this.ordnance && this.ordnance.canThrow()))))) { this.mapZoom = this.mapZoom === 1 ? 0.45 : this.mapZoom === 0.45 ? 0.16 : 1; }
         this._zoomHeld = input.down('KeyN');
         // (with a gamepad B also gives up a crime's mini-game: crime/minigame.js reads it then)
         if (!(this.crimes && this.crimes.burglary.mini.active) && input.consume('camera')) this.rig.mode = (this.rig.mode + 1) % 2;

@@ -51,6 +51,11 @@ function heightTexture(plan) {
         const v = plan.hm[Math.min(HM_NZ - 1, j * step) * HM_NX + Math.min(HM_NX - 1, i * step)];
         data[j * w + i] = THREE.DataUtils.toHalfFloat(v);
     }
+    // (round 22, a city) where a cutting or a tunnel was dug, the ground as it was before: no water is drawn in them
+    if (plan.lowCells) for (let q = 0; q < plan.lowCells.length; q++) {
+        const k = plan.lowCells[q], i = k % HM_NX, j = (k - i) / HM_NX, was = plan.lowWas[q], v = THREE.DataUtils.toHalfFloat(was > 0.3 ? Math.max(was, 0.5) : was);
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (was <= 0.3 && (a || b)) continue; const ti = Math.floor(i / step) + a, tj = Math.floor(j / step) + b; if (ti >= 0 && tj >= 0 && ti < w && tj < h) data[tj * w + ti] = v; }
+    }
     const tex = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.HalfFloatType);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -93,6 +98,7 @@ function radialGrid(rings, segs, r0, r1) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
+    g.userData.rings = { rings, segs, r0, r1 };       // (round 22: the motion pass draws only the nearest rings, render/motionsway.js)
     return g;
 }
 
@@ -138,6 +144,9 @@ export class Water {
             depthWrite: true,
             extensions: {},
         });
+        // (round 22) the motion pass moves the surface with the same waves, now and a frame ago: render/motionsway.js takes
+        // the vertex shader below up to 'vWP = p;' as the surface's position by uTimeW (the lake's and a flood's copies too)
+        this.mat.userData.motionSway = { kind: 'water' };
         // (round 19) the sea's colour blends as before; its alpha in the scene target becomes 0, which the screen-space
         // reflections (render/ssr.js) read as "the sea": they work its Fresnel out from the depth and reflect the
         // buildings, boats and the shore in it

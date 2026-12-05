@@ -40,7 +40,7 @@ import { CarInstancer, liveryOf } from '../vehicles/carinst.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { VARIANTS, SERVICE } from '../vehicles/carprofiles.js';
 import { fitGround, newFit, footprintOf } from '../vehicles/groundfit.js';
-import { ROAD_BY_ID, D, DISTRICTS } from '../world/plan.js';
+import { ROAD_BY_ID, D, DISTRICTS, ANY_ROAD } from '../world/plan.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { AI } from './tuning.js';      // (round 20: the numbers the drivers are tuned by)
 import { MINI, MINI_CAPS, MINI_TRAFFIC_KINDS } from '../core/edition.js';
@@ -170,7 +170,7 @@ export class Traffic {
             edge: e, dir, lane, s, s1: this.net.spanEnd(e, dir), v: v0, vmax: cls.limit * (0.85 + this.rnd() * 0.3) * slow,
             state: 'lane', turn: null, next: null, x: tmpPt.x, y: tmpPt.y, z: tmpPt.z, yaw: tmpPt.yaw, spin: 0, brake: 0, wait: 0, indicator: 0,
             accel: 1.6 + this.rnd() * 1.2, gapT: 1.1 + this.rnd() * 0.6, steer: 0,
-            stopped: 0, stuck: 0, held: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
+            stopped: 0, stuck: 0, held: false, leave: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
             leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
             // (round 20) what the last look decided, kept between looks; lane changes; the player's car and sirens
             acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, blockedBy: null, E: null, arm: -1, lanes: 1,
@@ -205,7 +205,7 @@ export class Traffic {
             const a = this.rnd() * Math.PI * 2, r = minR + this.rnd() * (maxR - minR);
             const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
             if (r < 160 && camFwd && (Math.cos(a) * camFwd.x + Math.sin(a) * camFwd.z) > 0.2) continue;
-            const nr = this.world.plan.nearestRoad(x, z, 50);
+            const nr = this.world.plan.nearestRoad(x, z, 50, ANY_ROAD);      // (round 22: every road, a city's freeways too)
             if (!nr) continue;
             const e = nr.edge;
             let dir = this.rnd() < 0.5 ? 1 : -1;
@@ -287,7 +287,7 @@ export class Traffic {
         for (let i = this.agents.length - 1; i >= 0; i--) {
             const a = this.agents[i];
             const d2 = (a.x - P.x) ** 2 + (a.z - P.z) ** 2;
-            let gone = (d2 > 400 * 400 || this.agents.length > want + 6) && d2 > 200 * 200;
+            let gone = a.leave || ((d2 > 400 * 400 || this.agents.length > want + 6) && d2 > 200 * 200);
             // hopelessly stuck, and nobody is looking: taken away (another will come)
             if (!gone && a.stuck > STUCK_GONE && !this.inSight(a.x, a.z, cam, camFwd)) { gone = true; this.counts.despawned++; }
             if (gone) { a.tick = -1; this.agents.splice(i, 1); }
@@ -660,6 +660,8 @@ export class Traffic {
     endOfEdge(a, E) {
         const s1 = a.s1;
         const nx = a.next || this.chooseNext(a);
+        // (round 22) the end of a city freeway's carriageway with no way on (cut off by the map's edge): the car has left the map
+        if (nx.edge === a.edge && nx.dir !== a.dir && a.edge.fw) { a.leave = true; a.s = s1; return; }
         if (E.junction) {
             // (round 20) a car keeps its lane through a turn: the middle lane into the middle lane, the kerb lane into the
             // kerb lane. Two cars side by side at the line that both turned used to be sent into each other's lane and
@@ -776,7 +778,7 @@ export class Traffic {
             let joined = false;
             // (a car that shows its crash does not drive on: as traffic it would be drawn as new. It stands where it
             // is, its driver's day spoilt, until nobody is looking)
-            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoad(p.x, p.z, 14) : null;
+            const nr = (v.damage || 0) < 0.08 && SPECS[v.kind] ? this.world.plan.nearestRoadAt(p.x, p.z, p.y, 14) : null;      // (round 22: the road at the car's own height)
             if (nr) {
                 // the lane to take: on the nearest street, or (standing in a junction) on
                 // whichever of the junction's streets it faces best

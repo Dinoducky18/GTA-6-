@@ -16,9 +16,40 @@ export function aiWorkerMain() {
     let NET = null;             // { layers: [{ o, c, w: Float32Array (o,c,3,3), b, a }], test }
     let eng = null;             // the engine: { name, device, run(tileF32, tin) -> Float32Array (tin,tin,12) | null, runRGB? }
     let enc = null, tr = null;  // Basis encoder and transcoder modules
-    let duty = 0.35;            // share of the time the graphics card / NPU may be kept busy by us (0..1)
-    let paused = false;
     const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    // (round 22) Governed: the work is cut into pieces and each piece waits for a grant from the game's own frame
+    // (aiupscale/governor.js decides on the main thread: title screen, paused, or standing with time to spare; never
+    // while moving faster than walking pace). A grant carries a number of milliseconds (4 at most); a piece on the
+    // graphics chip is sized from the measured speed of the pieces before it to take about 60 % of that, and every
+    // piece reports how long it took. Not governed (the engine tests, the bench): no waiting, whole tiles at once.
+    let governed = false;
+    let grantMs = 0, grantKind = '', grantAt = -1e9, waiter = null, grantN = 1, grantLeft = 0, grantUntil = -1e9, lastPieceAt = -1e9;
+    const chan = new MessageChannel();
+    const yieldNow = () => new Promise((ok) => { chan.port1.onmessage = ok; chan.port2.postMessage(0); });      // (a turn of the event loop without a timer's 1 to 4 ms)
+    // The next grant: resolves with its milliseconds. idleOnly: only a grant given on the title screen or in a pause
+    // (the one-off steps that cannot be cut small: building an engine). A grant is good for 20 ms: the frame it was given for.
+    function slot(idleOnly = false) {
+        if (!governed) return Promise.resolve(1e9);
+        return new Promise((ok) => {
+            const take = () => {
+                const t = now();
+                if (grantLeft > 0 && t < grantUntil && (!idleOnly || grantKind === 'idle')) {
+                    // (a grant for several pieces, given when the game's own frames come slowly on the title screen or in
+                    // a pause: one piece every sixtieth of a second, no closer together)
+                    const wait = 15 - (t - lastPieceAt);
+                    if (wait > 0.5 && grantN > 1) { setTimeout(() => { if (!take()) waiter = take; }, wait); return true; }
+                    grantLeft--; lastPieceAt = t; ok(grantMs); return true;
+                }
+                return false;
+            };
+            if (!take()) waiter = take;
+        });
+    }
+    function onGrant(m) {
+        grantMs = m.ms; grantKind = m.kind || ''; grantN = Math.max(1, Math.min(64, m.n | 0 || 1)); grantLeft = grantN; grantAt = now(); grantUntil = grantAt + 20 + (grantN - 1) * 17;
+        if (waiter) { const w = waiter; waiter = null; if (!w()) waiter = w; }
+    }
+    const sliced = (ms, dev) => { if (governed) self.postMessage({ type: 'slice', ms, dev, t: performance.timeOrigin + now() }); };
     const now = () => performance.now();
     const log = [];
 
@@ -187,21 +218,46 @@ export function aiWorkerMain() {
                 const r = gl.clientWaitSync(f, 0, 0);
                 if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break;
                 if (r === gl.WAIT_FAILED) break;
-                await sleep(1);
+                await yieldNow();
             }
             gl.deleteSync(f);
         };
+        // A draw of `h` rows in pieces: rows(y, n) draws rows y .. y + n. perRow: how much work a row is (so one measured
+        // speed serves every layer). Governed: each piece waits for its grant, is sized to about 60 % of it (single rows
+        // until the chip's speed is known; slower pieces lower the estimate at once, faster ones raise it slowly), and is
+        // timed to the moment the chip has finished it.
+        let rate = 0;
+        async function strips(w, h, perRow, rows) {
+            if (!governed) { gl.disable(gl.SCISSOR_TEST); rows(); await fence(); return; }
+            gl.enable(gl.SCISSOR_TEST);
+            let y = 0;
+            while (y < h) {
+                const ms = Math.min(4, await slot());
+                const n = rate > 0 ? Math.max(1, Math.min(h - y, Math.floor(rate * ms * 0.6 / perRow))) : 1;
+                const t = now();
+                gl.scissor(0, y, w, n);
+                rows();
+                await fence();
+                const dt = Math.max(0.05, now() - t), r = n * perRow / dt;
+                rate = rate > 0 ? (r < rate ? rate * 0.4 + r * 0.6 : rate * 0.85 + r * 0.15) : r * 0.5;
+                sliced(dt, 'gpu');
+                y += n;
+            }
+            gl.disable(gl.SCISSOR_TEST);
+        }
         // One tile; size <= tin; returns RGB at 2x (size*2)^2*3, already with the input added (not clamped).
         async function runRGB(tile, size) {
-            gl.bindTexture(gl.TEXTURE_2D_ARRAY, IN);
             const rgba = new Float32Array(size * size * 4);
             for (let i = 0, j = 0; i < size * size; i++, j += 3) { rgba[i * 4] = tile[j]; rgba[i * 4 + 1] = tile[j + 1]; rgba[i * 4 + 2] = tile[j + 2]; }
+            await slot();
+            let tu = now();
+            gl.bindTexture(gl.TEXTURE_2D_ARRAY, IN);
             gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, size, size, 1, gl.RGBA, gl.FLOAT, rgba);
+            if (governed) { await fence(); sliced(now() - tu, 'gpu'); }
             gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
             gl.bindVertexArray(vao);
             let src = IN, dst = A;
             for (let li = 0; li < nl - 1; li++) {
-                const t1 = now();
                 const l = L[li];
                 gl.useProgram(PB.p);
                 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, src);
@@ -212,11 +268,10 @@ export function aiWorkerMain() {
                     for (let k = 0; k < 4; k++) gl.framebufferTextureLayer(gl.FRAMEBUFFER, DB4[k], dst, 0, og + k);
                     gl.drawBuffers(DB4);
                     gl.uniform1i(PB.u.uRow, rows[li] + og);
-                    gl.drawArrays(gl.TRIANGLES, 0, 3);
+                    await strips(size, size, size * Math.ceil(l.c / 4), () => gl.drawArrays(gl.TRIANGLES, 0, 3));
                 }
-                await fence();
-                await rest(now() - t1);
                 src = dst; dst = dst === A ? B : A;
+                if (this_.onPart) this_.onPart((li + 1) / nl);       // (how far this tile is: the progress line moves inside a tile too)
             }
             for (let k = 1; k < 4; k++) gl.framebufferTextureLayer(gl.FRAMEBUFFER, DB4[k], null, 0, 0);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, OUT, 0);
@@ -228,12 +283,12 @@ export function aiWorkerMain() {
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, IN);
             gl.uniform1i(PL.u.uSrc, 0); gl.uniform1i(PL.u.uW, 1); gl.uniform1i(PL.u.uImg, 2); gl.uniform1i(PL.u.uInG, Math.ceil(l.c / 4)); gl.uniform2i(PL.u.uSize, size, size); gl.uniform1i(PL.u.uRow, rows[nl - 1]);
             gl.viewport(0, 0, size * 2, size * 2);
-            const t2 = now();
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-            await fence();
-            await rest(now() - t2);
+            await strips(size * 2, size * 2, size * 2 * Math.ceil(l.c / 4) * 0.2, () => gl.drawArrays(gl.TRIANGLES, 0, 3));
             const px = outBuf.subarray(0, size * size * 16);
+            await slot();
+            tu = now();
             gl.readPixels(0, 0, size * 2, size * 2, gl.RGBA, gl.FLOAT, px);
+            sliced(now() - tu, 'gpu');
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             const out = new Float32Array(size * size * 12);
@@ -242,15 +297,8 @@ export function aiWorkerMain() {
         }
         const info = { vendor: '', renderer: '' };
         try { const d = gl.getExtension('WEBGL_debug_renderer_info'); if (d) { info.renderer = gl.getParameter(d.UNMASKED_RENDERER_WEBGL); } } catch (e) { /* hidden */ }
-        return { name: 'webgl2', device: 'gpu', dataType: 'float16 maps, float32 sums', buildMs: Math.round(now() - t0), tin, runRGB, renderer: info.renderer, lose: () => { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
-    }
-
-    // Keep the device busy only `duty` of the time (the game's frames need the graphics card too).
-    async function rest(busyMs) {
-        while (paused) await sleep(50);
-        const d = Math.max(0.02, Math.min(1, duty));
-        const wait = busyMs * (1 / d - 1);
-        if (wait >= 1) await sleep(Math.min(wait, 500));
+        const this_ = { name: 'webgl2', device: 'gpu', dataType: 'float16 maps, float32 sums', buildMs: Math.round(now() - t0), tin, runRGB, onPart: null, renderer: info.renderer, lose: () => { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
+        return this_;
     }
 
     // From the 12-channel output (HWC) and the input tile: RGB at 2x of the central region.
@@ -287,14 +335,17 @@ export function aiWorkerMain() {
             }
             const t1 = now();
             if (eng.runRGB) {
+                eng.onPart = report ? (f) => report((k + f * 0.98) / n) : null;
                 const o = await eng.runRGB(tile, tin);
                 for (let y = 0; y < ch * 2; y++) for (let x = 0; x < cw * 2; x++) {
                     const si = ((y + 2 * m) * tin * 2 + (x + 2 * m)) * 3, di = ((y0 * 2 + y) * ow + x0 * 2 + x) * 3;
                     out[di] = o[si]; out[di + 1] = o[si + 1]; out[di + 2] = o[si + 2];
                 }
             } else {
+                // (a tile on the NPU or the processor is one piece: it cannot be cut, and it takes nothing from the frame)
+                await slot();
                 const o12 = await eng.run(tile);
-                await rest(now() - t1);
+                sliced(now() - t1, eng.device === 'gpu' ? 'gpu' : eng.device);
                 shuffle(o12, tile, tin, m, cw, ch, out, ow, x0, y0);
             }
             k++;
@@ -414,6 +465,7 @@ export function aiWorkerMain() {
     // roughness: bicubic). Returns the KTX2 bytes (encode) or the RGBA pixels (tests), at 2x.
     async function job(m) {
         const t = { decode: 0, sr: 0, encode: 0 };
+        await slot();
         let t0 = now();
         const s = await decodeSource(m.src);
         const { w, h } = s;
@@ -428,6 +480,7 @@ export function aiWorkerMain() {
                 up = await superResolve(lo, w, h, (f) => self.postMessage({ type: 'progress', id: m.id, f }));
                 how = eng.name + ':' + eng.device;
             } else { up = sharpen(bicubic2x(lo, w, h, 3), ow, oh, 3, 0.35); how = 'bicubic+sharpen'; }
+            await slot();
             if (m.backProject !== false) backProject(up, lo, w, h, 3);
             for (let i = 0, n = ow * oh; i < n; i++) {
                 out[i * 4] = Math.max(0, Math.min(255, Math.round(up[i * 3] * 255)));
@@ -439,6 +492,7 @@ export function aiWorkerMain() {
             // two channels: from a KTX2 'xy' file red and alpha, from a picture red and green
             const lo = new Float32Array(w * h * 2);
             for (let i = 0, n = w * h; i < n; i++) { lo[i * 2] = s.rgba[i * 4] / 255; lo[i * 2 + 1] = s.rgba[i * 4 + (s.xy ? 3 : 1)] / 255; }
+            await slot();
             const up = bicubic2x(lo, w, h, 2);
             how = 'bicubic';
             for (let i = 0, n = ow * oh; i < n; i++) {
@@ -458,6 +512,8 @@ export function aiWorkerMain() {
         t.sr = now() - t0; t0 = now();
         if (m.encode === false) return { result: { w: ow, h: oh, rgba: out, how, t }, transfer: [out.buffer] };
         if (!enc) throw new Error('no Basis encoder in the AI worker');
+        // (packing the result is one step on this background thread that cannot be cut or stopped: it is begun only on a grant)
+        await slot();
         const bytes = encodeKtx2(out, ow, oh, m.kind === 'col');
         t.encode = now() - t0;
         return { result: { w: ow, h: oh, bytes, how, t }, transfer: [bytes.buffer] };
@@ -486,9 +542,11 @@ export function aiWorkerMain() {
         NET = parseWeights(m.weights);
         if (m.basis && m.basis.tr) { (0, eval)(m.basis.tr.js); tr = await self.BASIS({ wasmBinary: m.basis.tr.wasm }); tr.initializeBasis(); }
         if (m.basis && m.basis.enc) { (0, eval)(m.basis.enc.js); enc = await self.BASIS({ wasmBinary: m.basis.enc.wasm }); enc.initializeBasis(); }
-        duty = m.duty ?? duty;
+        governed = !!m.governed;
         const tried = [];
         for (const p of m.prefer || []) {
+            // (building an engine compiles shaders or a graph: only on the title screen or in a pause)
+            await slot(true);
             const t1 = now();
             try {
                 let e;
@@ -513,15 +571,16 @@ export function aiWorkerMain() {
         try {
             if (m.type === 'init') self.postMessage({ id: m.id, result: await init(m) });
             else if (m.type === 'job') { const r = await job(m); self.postMessage({ id: m.id, result: r.result }, r.transfer); }
-            else if (m.type === 'duty') { duty = m.duty; paused = !!m.paused; }
+            else if (m.type === 'grant') onGrant(m);
+            else if (m.type === 'duty') { /* (round 20's share of the device: the grants replace it) */ }
             else if (m.type === 'bench') {
                 // n tiles of the engine's own size: milliseconds per tile, and per megapixel of input
                 const tin = eng.tin, T = tin - 2 * eng.margin, tile = new Float32Array(tin * tin * 3).map(() => Math.random());
-                const d0 = duty; duty = 1;
+                const g0 = governed; governed = false;
                 const t0 = now();
                 for (let i = 0; i < (m.n || 2); i++) { if (eng.runRGB) await eng.runRGB(tile, tin); else await eng.run(tile); }
                 const ms = (now() - t0) / (m.n || 2);
-                duty = d0;
+                governed = g0;
                 self.postMessage({ id: m.id, result: { msPerTile: Math.round(ms), tile: T, tin, msPerMP: Math.round(ms * 1048576 / (T * T)) } });
             }
         } catch (err) {

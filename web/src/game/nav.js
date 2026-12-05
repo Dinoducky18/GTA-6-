@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID, DISTRICTS, HIGHWAYS, ROAD } from '../world/plan.js';
 import { streetName } from '../data/miami.js';
+import { CITYMAP } from '../core/city.js';
 
 const BUDGET = 500;                 // nodes expanded per frame while a route is searched
 // Cost per metre by road class (ROAD_BY_ID order: avenue street lane rural highway dirt
@@ -107,11 +108,12 @@ export class RouteSearch {
     // From (sx, sz) to (tx, tz). False when there is no road near one of them.
     // hx, hz: the way a car is facing (a unit vector): the end of its road that lies
     // behind it costs 90 m more, so a car is not turned round for a few metres' gain.
-    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0) {
+    // (round 22) sy: the height the start is at (the road at that height is where the route starts: a deck, or the street under it)
+    begin(sx, sz, tx, tz, driving, hx = 0, hz = 0, sy = NaN) {
         const plan = this.plan;
         if (plan.nodes.length !== this.n) this.size(plan.nodes.length);      // the plan grew
         this.state = 'idle';
-        const a = plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
+        const a = sy === sy ? plan.nearestRoadAt(sx, sz, sy, 700) : plan.nearestRoad(sx, sz, 700), b = plan.nearestRoad(tx, tz, 700);
         if (!a || !b) return false;
         this.gen++; this.hn = 0;
         this.sx = sx; this.sz = sz; this.tx = tx; this.tz = tz;
@@ -161,7 +163,8 @@ export class RouteSearch {
     points(out = []) {
         out.length = 0;
         const nodes = this.plan.nodes;
-        const add = (x, z) => {
+        // (round 22: y, the road's height at the point where it is known: a junction of the route; the arrows on the road keep to that level)
+        const add = (x, z, y) => {
             const n = out.length;
             if (n && Math.hypot(out[n - 1].x - x, out[n - 1].z - z) < 0.5) return;
             if (n >= 2) {
@@ -169,16 +172,16 @@ export class RouteSearch {
                 const a = out[n - 2], b = out[n - 1];
                 const ux = b.x - a.x, uz = b.z - a.z, vx = x - b.x, vz = z - b.z;
                 const cr = ux * vz - uz * vx, dt = ux * vx + uz * vz;
-                if (dt > 0 && Math.abs(cr) < 0.08 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) { b.x = x; b.z = z; return; }
+                if (dt > 0 && Math.abs(cr) < 0.08 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) { b.x = x; b.z = z; b.y = y; return; }
             }
-            out.push({ x, z });
+            out.push({ x, z, y });
         };
         add(this.from.x, this.from.z);
         if (!this.direct) {
             const ids = [];
             let c = this.came[this.n];
             while (c >= 0 && ids.length < 5000) { ids.push(c); c = this.came[c]; }
-            for (let i = ids.length - 1; i >= 0; i--) add(nodes[ids[i]].x, nodes[ids[i]].z);
+            for (let i = ids.length - 1; i >= 0; i--) add(nodes[ids[i]].x, nodes[ids[i]].z, nodes[ids[i]].y);
         }
         add(this.to.x, this.to.z);
         if (this.to.dist > 6) add(this.tx, this.tz);
@@ -240,7 +243,7 @@ export class Nav {
     routeTo(x, z) {
         const p = this.game.playerPos(), q = this.query;
         const straight = Math.hypot(x - p.x, z - p.z);
-        if (!q.begin(p.x, p.z, x, z, this.driving())) return straight;
+        if (!q.begin(p.x, p.z, x, z, this.driving(), 0, 0, p.y)) return straight;
         // (bounded: a route across the whole map is a few thousand junctions)
         if (q.step(60000) !== 'done') return straight * 1.3;
         return length(q.points(this._qp || (this._qp = [])));
@@ -284,7 +287,7 @@ export class Nav {
         this.sx = p.x; this.sz = p.z;
         const plane = this.game.vehicle && (this.game.vehicle.type === 'plane' || this.game.vehicle.type === 'heli' || this.game.vehicle.type === 'boat') && this.game.mode === 'drive';
         const drv = this.driving(), yaw = drv ? this.game.vehicle.yaw : 0;
-        if (plane || !this.search.begin(p.x, p.z, t.x, t.z, drv, drv ? Math.sin(yaw) : 0, drv ? Math.cos(yaw) : 0)) {
+        if (plane || !this.search.begin(p.x, p.z, t.x, t.z, drv, drv ? Math.sin(yaw) : 0, drv ? Math.cos(yaw) : 0, p.y)) {
             // no road (at sea, in the air): as the crow flies
             this.searching = false;
             this.setPath([{ x: p.x, z: p.z }, { x: t.x, z: t.z }]);
@@ -476,7 +479,9 @@ export class Nav {
             const ux = (b.x - a.x) / (seg || 1), uz = (b.z - a.z) / (seg || 1);
             // in the right-hand lane
             const x = a.x + ux * s - uz * 1.7, z = a.z + uz * s + ux * 1.7;
-            const y = (wp && wp.surfaceY ? wp.surfaceY(x, z, 1e9) : world.groundAt(x, z, 1e9)) + 0.06;
+            // (round 22: on the route's own level where a deck passes over it; elsewhere as before)
+            const hy = CITYMAP && a.y !== undefined && b.y !== undefined ? a.y + (b.y - a.y) * (s / (seg || 1)) + 1.5 : 1e9;
+            const y = (hy < 1e8 ? world.groundAt(x, z, hy) : wp && wp.surfaceY ? wp.surfaceY(x, z, 1e9) : world.groundAt(x, z, 1e9)) + 0.06;
             _q.setFromAxisAngle(_up, Math.atan2(ux, uz));
             const sc = 0.62 * (1 - k / (CHEVRONS * 1.6));
             _m.compose(_p.set(x, y, z), _q, _s.set(sc, 1, sc));

@@ -41,6 +41,10 @@ const WAYS = {
     mask: { kind: 'greet', emo: 'joking', mood: 'talk' },
     weather: { kind: 'greet', emo: 'calm', mood: 'talk' },
     greet: { kind: 'greet', emo: 'calm', mood: 'talk' },
+    // (round 22: the scenes of street life, game/streetlife.js)
+    sceneBusk: { kind: 'greet', emo: 'joking', mood: 'talk' }, sceneFilm: { kind: 'greet', emo: 'calm', mood: 'talk' }, scenePhoto: { kind: 'greet', emo: 'joking', mood: 'talk' },
+    sceneProtest: { kind: 'greet', emo: 'shout', mood: 'angry' }, sceneCart: { kind: 'greet', emo: 'calm', mood: 'talk' }, sceneWedding: { kind: 'greet', emo: 'joking', mood: 'talk' },
+    sceneBus: { kind: 'greet', emo: 'calm', mood: 'talk' }, sceneArgue: { kind: 'ped', emo: 'angry', mood: 'angry' },
 };
 
 export class VoiceLines {

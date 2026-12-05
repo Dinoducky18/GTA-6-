@@ -28,6 +28,7 @@
 // shader program), drawn only while it is out.
 
 import * as THREE from 'three';
+import { keyLine, keysInDOM } from '../ui/padui.js';
 import { box, merge } from '../core/geom.js';
 import { gunMaterial } from './gunmesh.js';
 import { el, setIcon, clock, ICON } from './phone/kit.js';
@@ -379,11 +380,14 @@ export class Phone {
         s.className = v.cls || '';
         let r = null;
         try { r = v.render(s); } catch (e) { console.warn('phone screen', e); el('div', 'ph-note', 'This app could not be opened.', s); }
+        keysInDOM(this.game, s);      // (a key a screen's text names is drawn as the key or button it is on now)
         if (typeof r === 'function') v.close = r;
         else if (r && typeof r === 'object') { v.close = r.close || null; v.tick = r.tick || null; v.key = r.key || null; v.frame = r.frame || null; if (r.cols) v.cols = r.cols; }
         if (this.look) this.look.screen(this.stack.length, v.title || '', this.dir); else this.e.title.textContent = v.title || 'Tideline';
         this.dir = 0;
-        this.e.keys.textContent = v.keys || (this.stack.length > 1 ? 'Enter: choose   Backspace: back' : 'Enter: open   T: put away');
+        // (the line under the screen names the keys, or the controller's buttons when it is in hand: ui/padui.js)
+        if (v.keys) this.e.keys.textContent = v.keys;
+        else this.e.keys.innerHTML = this.stack.length > 1 ? keyLine(this.game, 'Enter: choose   Backspace: back', '{p0}: choose   {p1}: back') : keyLine(this.game, 'Enter: open   {KeyT}: put away', '{p0}: open   {p1}: put away');
         this.items = Array.from(s.querySelectorAll('.ph-item, button')).filter((x) => !x.disabled);
         this.focus(Math.min(v.sel || 0, this.items.length - 1), true);
         this.e.clock.textContent = clock(this.game.hour);

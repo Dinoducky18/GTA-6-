@@ -8,7 +8,7 @@
 // there. Its legend is a row of switches, one per kind of place. Pointing at a place (or a
 // legend entry) shows a tooltip with its name and what it is (blip.label, blip.kind).
 
-import { POLICE_NAME, CITY_NAME } from '../data/cities/index.js';
+import { POLICE_NAME, CITY_NAME, CITYMAP } from '../data/cities/index.js';
 import { WORLD, ROAD_BY_ID, DISTRICTS, COUNTIES } from '../world/plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -96,7 +96,10 @@ export class Maps {
         this.groupCache = new Map();                  // kind -> group (worked out once per kind)
         this.state = null;                            // what the big map was last asked to draw
         this.onPick = null;                           // (x, z, blip or null, onWaypoint) when the map is clicked
+        this.rim = null;                              // (round 22) a city's land and water beyond the picture's four sides (buildMap)
         this.bindBigMap();
+        // (round 22: the map screen's credit line names the city being played; Miami's is left as written)
+        if (CITYMAP) for (const el of document.querySelectorAll('.maphelp')) if (/Miami map data/.test(el.textContent)) el.innerHTML = el.innerHTML.replace('Miami map data', `${CITY_NAME} map data`);
     }
 
     // ------------------------------------------------------------------ the picture of the island
@@ -127,6 +130,28 @@ export class Maps {
             }
             img.data[k + 3] = 255;
         }
+        // (round 22: a city's map goes on beyond the world's rectangle as the world itself does: what lies at the
+        // picture's edge carries on outwards, so an inland edge is land in the ground's own colour there and an
+        // edge in water (a river, a bay) stays water. Kept here, once: the picture's outermost row and column on
+        // each side, before the lines and the roads are drawn on it, and its four corner colours. Miami has none:
+        // the sea is all round it)
+        this.rim = null;
+        if (CITYMAP) {
+            const strip = (w, h, dx, dy, qx, qy, qw, qh) => {
+                const s = document.createElement('canvas'); s.width = w; s.height = h;
+                const g = s.getContext('2d');
+                // (two pixels thick, both the same: stretched, it has no soft edge)
+                g.putImageData(img, dx, dy, qx, qy, qw, qh);
+                g.putImageData(img, dx + (w === 2 ? 1 : 0), dy + (h === 2 ? 1 : 0), qx, qy, qw, qh);
+                return s;
+            };
+            const at = (i, j) => { const k = (j * W + i) * 4; return `rgb(${img.data[k]},${img.data[k + 1]},${img.data[k + 2]})`; };
+            this.rim = {
+                n: strip(W, 2, 0, 0, 0, 0, W, 1), s: strip(W, 2, 0, -(H - 1), 0, H - 1, W, 1),
+                w: strip(2, H, 0, 0, 0, 0, 1, H), e: strip(2, H, -(W - 1), 0, W - 1, 0, 1, H),
+                nw: at(0, 0), ne: at(W - 1, 0), sw: at(0, H - 1), se: at(W - 1, H - 1),
+            };
+        }
         // the county lines: dashes where one county meets another
         for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
             const c0 = county[j * W + i];
@@ -150,12 +175,37 @@ export class Maps {
             ctx.lineWidth = cl === 4 ? 4.2 : cl === 5 ? 1.0 : Math.max(1.2, cls.width / sx * 0.8);
             ctx.beginPath();
             for (const e of plan.edges) {
-                if (e.cls !== cl) continue;
+                if (e.cls !== cl || e.fw || e.span || e.tube) continue;      // (round 22: a city's freeways, decks and tunnels are drawn after the streets, below)
                 const A = plan.nodes[e.a], B = plan.nodes[e.b];
                 const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z);
                 ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
             }
             ctx.stroke();
+        }
+        // (round 22, a city) the roads on other levels, so that a deck and the street under it read as two roads: tunnels
+        // first, as a broken line; then the freeways on the ground and in cuttings; then everything that is carried, each
+        // with a dark edge, so that a deck is seen to pass over what lies under it
+        if (CITYMAP) {
+            const line = (pick, color, width, dash) => {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+                ctx.beginPath();
+                for (const e of plan.edges) { if (!pick(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+                ctx.stroke(); ctx.setLineDash([]);
+            };
+            const wOf = (e) => (e.fw ? (e.ramp ? 1.6 : 3.0) : Math.max(1.2, ROAD_BY_ID[e.cls].width / sx * 0.8));
+            for (const wide of [false, true]) {
+                const pk = (f) => (e) => f(e) && (e.fw && !e.ramp) === wide;
+                line(pk((e) => e.tube), '#9aa3ad', wide ? 3.0 : 1.6, [5, 4]);
+                line(pk((e) => e.fw && !e.tube && !e.span), '#3a2c16', wide ? 4.4 : 2.8);
+                line(pk((e) => e.fw && !e.tube && !e.span), wide ? '#ffb347' : '#ffd08a', wide ? 3.0 : 1.6);
+            }
+            for (const wide of [false, true]) {
+                const pk = (e) => e.span && (!!e.fw && !e.ramp) === wide;
+                ctx.lineCap = 'butt';
+                for (const e of plan.edges) { if (!pk(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z), w = wOf(e); ctx.setLineDash([]); ctx.strokeStyle = '#2a2018'; ctx.lineWidth = w + 1.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+                ctx.lineCap = 'round';
+                for (const e of plan.edges) { if (!pk(e)) continue; const A = plan.nodes[e.a], B = plan.nodes[e.b]; const [x0, y0] = P(A.x, A.z), [x1, y1] = P(B.x, B.z); ctx.strokeStyle = e.fw ? (e.ramp ? '#ffd08a' : '#ffb347') : style[e.cls]; ctx.lineWidth = wOf(e); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+            }
         }
         // US-1 over the Keys (two lanes, but the way there): drawn as the highways are
         ctx.strokeStyle = style[4]; ctx.lineWidth = 3.4;
@@ -185,6 +235,23 @@ export class Maps {
     }
 
     toMap(x, z) { return [(x - WORLD.x0) / this.mapScale.sx, (z - WORLD.z0) / this.mapScale.sz]; }
+
+    // (round 22) A city's land (and water) beyond the picture: drawn round the rectangle x, y, w, h where the
+    // picture is about to be drawn, out to `far` on every side, in the units of the canvas as it is set. Each
+    // point outside takes the colour of the nearest point of the picture's edge. o: how far the pieces lie over
+    // one another and under the picture (no hairline of the background between them). Nothing in Miami.
+    paintRim(ctx, x, y, w, h, far, o = 1) {
+        const r = this.rim;
+        if (!r) return;
+        ctx.fillStyle = r.nw; ctx.fillRect(x - far, y - far, far + o, far + o);
+        ctx.fillStyle = r.ne; ctx.fillRect(x + w - o, y - far, far + o, far + o);
+        ctx.fillStyle = r.sw; ctx.fillRect(x - far, y + h - o, far + o, far + o);
+        ctx.fillStyle = r.se; ctx.fillRect(x + w - o, y + h - o, far + o, far + o);
+        ctx.drawImage(r.n, x, y - far, w, far + o);
+        ctx.drawImage(r.s, x, y + h - o, w, far + o);
+        ctx.drawImage(r.w, x - far, y, far + o, h);
+        ctx.drawImage(r.e, x + w - o, y, far + o, h);
+    }
 
     // The canvases follow the size they are shown at (sharp at 4K, no more pixels than
     // needed at 720p). Called when the window changes, never while drawing.
@@ -229,6 +296,8 @@ export class Maps {
             const mc = this.mapCanvas, R = Math.ceil(S * 0.72 / scale) + 2;
             const sx = Math.max(0, Math.floor(mx - R)), sy = Math.max(0, Math.floor(my - R));
             const sw = Math.min(mc.width, Math.ceil(mx + R)) - sx, sh = Math.min(mc.height, Math.ceil(my + R)) - sy;
+            // (round 22: in a city, near the world's edge only: the land beyond it, not the sea's blue)
+            if (this.rim && (mx < R || my < R || mx > mc.width - R || my > mc.height - R)) this.paintRim(ctx, -mx, -my, mc.width, mc.height, R + 4096, 1);      // (far enough when the player stands out on the apron too)
             if (sw > 0 && sh > 0) ctx.drawImage(mc, sx, sy, sw, sh, sx - mx, sy - my, sw, sh);
         }
         // the route: from the player along what is left of it
@@ -311,7 +380,7 @@ export class Maps {
         const el = $('mapdist'), st = this.state;
         if (!el || !st) return;
         const nav = st.nav, f = (m) => (this.fmt ? this.fmt(m) : Math.round(m) + ' m');
-        let t = 'No waypoint: click the map (or press A) to set one';
+        let t = document.body.classList.contains('pad-active') ? 'No waypoint: move the pointer with the left stick and press A to set one (LT, RT: zoom)' : 'No waypoint: click the map (or Enter with the arrows) to set one';
         if (nav && nav.target) {
             const straight = Math.hypot(nav.target.x - st.px, nav.target.z - st.pz);
             t = `${nav.target.label}: ${nav.distance > 0 ? f(nav.distance) + ' by road' : 'finding the route...'} \u00b7 ${f(straight)} straight`;
@@ -377,6 +446,7 @@ export class Maps {
         ctx.fillStyle = '#0c2b52'; ctx.fillRect(0, 0, W, H);
         const [ox, oy] = this.worldToBig(WORLD.x0, WORLD.z0);
         ctx.imageSmoothingQuality = 'high';
+        if (this.rim) this.paintRim(ctx, ox, oy, (WORLD.x1 - WORLD.x0) * s, (WORLD.z1 - WORLD.z0) * s, W + H, 1);      // (round 22: a city's land beyond its edge)
         ctx.drawImage(this.mapCanvas, ox, oy, (WORLD.x1 - WORLD.x0) * s, (WORLD.z1 - WORLD.z0) * s);
         // close up the picture is coarse (4 m a pixel): the roads are drawn again as lines
         if (this.view.k >= 2.2 && this.plan) {
@@ -385,7 +455,7 @@ export class Maps {
             for (let pass = 0; pass < 2; pass++) {
                 ctx.beginPath();
                 for (const e of this.plan.edges) {
-                    if ((e.cls === 0) !== (pass === 1)) continue;
+                    if ((e.cls === 0) !== (pass === 1) || e.fw || e.tube) continue;      // (round 22: the freeways and tunnels keep the picture's own drawing)
                     const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
                     if (Math.max(A.x, B.x) < x0 || Math.min(A.x, B.x) > x1 || Math.max(A.z, B.z) < z0 || Math.min(A.z, B.z) > z1) continue;
                     ctx.moveTo((A.x - this.view.cx) * s + W / 2, (A.z - this.view.cz) * s + H / 2);

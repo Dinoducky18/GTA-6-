@@ -119,19 +119,24 @@ mat4 hBone(float b, int row) {
 }`;
 const HAIR_FRAG_DECL = /* glsl */`
 varying vec4 vHair; varying vec3 vHc0; varying vec3 vHc1; varying vec3 vHt;
-float hShade = 1.0; vec3 hCol = vec3(0.0);
+float hShade = 1.0, hVar = 0.0; vec3 hCol = vec3(0.0);
 float hIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 const hairAlbedo = (mode) => /* glsl */`
     // PEOPLE-INPUT albedo
     float ht = vHair.x, hu = vHair.y, hr = vHair.w;
     float cover = clamp(vHair.z, 0.0, 1.0);
     ${mode === 'cards' ? `// a card: streaks of hair with gaps between them, ragged at the tip
-    float st = fract(sin(floor((hu * 0.5 + 0.5) * 9.0) * 91.7 + hr * 37.0) * 43758.5);
-    cover *= step(0.28 + 0.5 * ht * ht, st + 0.25 * (1.0 - abs(hu)));` : ''}
+    // (round 22: so that a head of cards does not read as a helmet: the streaks' edges are soft, finer strands are cut
+    // into each streak and thin out towards the tip, and every strand is a little lighter or darker than the next)
+    float hb = hu * 0.5 + 0.5;
+    float st = fract(sin(floor(hb * 9.0) * 91.7 + hr * 37.0) * 43758.5), st2 = fract(sin(floor(hb * 27.0) * 57.3 + hr * 91.0) * 43758.5);
+    float he = 0.28 + 0.5 * ht * ht;
+    cover *= smoothstep(he - 0.1, he + 0.1, st + 0.25 * (1.0 - abs(hu))) * mix(1.0, smoothstep(0.1 + 0.55 * ht, 0.42 + 0.55 * ht, st2 + 0.35 * (1.0 - ht)), 0.6);
+    hVar = (st2 - 0.5) * 0.4 + (st - 0.5) * 0.18;` : ''}
     ${mode === 'strands' ? 'cover = clamp(cover * 2.6, 0.0, 1.0) * smoothstep(1.0, 0.9, ht + 0.12 * hr);' : ''}
     ${mode === 'shell' ? '' : 'if (cover < 0.999 && cover < hIgn(gl_FragCoord.xy + hr * 61.0) * 0.999) discard;'}
     hShade = mix(0.42, 1.0, smoothstep(0.0, 0.45, ht)) * (0.72 + 0.5 * hr);
-    hCol = mix(vHc0, vHc1, ht) ;
+    hCol = mix(vHc0, vHc1, ht) * (1.0 + hVar);
     diffuseColor.rgb = hCol * hShade;`;
 const HAIR_LIGHT = /* glsl */`
     // PEOPLE-LIGHT-EXTRA (hair: two highlights along the strand)

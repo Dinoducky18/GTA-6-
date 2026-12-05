@@ -12,6 +12,7 @@
 //                     smoke, the one rain of the year), remarks about the place; drivers' own complaints
 //   the radio         two or three lines for each host, in that host's voice, about this city
 import { CITY } from '../../../core/city.js';
+import { CITY_DEF } from '../../../data/cities/index.js';
 import { PLACE, CITY_PEOPLE, rosterEntry } from '../../../game/humanroster.js';
 import { STARTING } from '../../../game/styledata.js';
 import { PED, DRIVER, COP } from '../../../game/dialogue_npc.js';
@@ -156,7 +157,9 @@ function makeOverTheFour() {
 }
 
 if (CITY === 'losangeles') {
-    makeOverTheFour();
+    // (round 22: the four are described in the city's data now, `person` on each cast entry, and game/citycast.js makes
+    // them over as it does the other cities'; the table above is used only if that description is taken out)
+    if (!(CITY_DEF.cast || []).some((c) => c && c.person)) makeOverTheFour();
     for (const k of Object.keys(MIX)) PLACE[k] = MIX[k];
     CITY_PEOPLE.vary = vary;
     PED.greet.push(...GREET, ...TRAFFIC.map((t) => (typeof t === 'string' ? { t, p: ['local', 'worker', 'suit', 'student'] } : t)));

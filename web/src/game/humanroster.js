@@ -145,6 +145,7 @@ function person(r, id, job, female, o = {}) {
         mood: pick(['calm', 'calm', 'calm', 'brisk', 'tired', 'cheerful', 'wary']),
         seed: r(),
     };
+    e.faceLines = MINI ? 0 : Math.max(0, Math.min(1, (age - 0.22) * 1.25));      // (round 22: drawn on the skin near the camera, humans.js; not on the four who are played)
     // what they wear on the head, the nose and the back, with its colours [main, second, shiny]
     e.props = [];
     const HATC = { peaked: job === 'pilot' ? [0x1a2644, 0x101216, 0x08080a] : [0x18223c, 0x0c0e14, 0x08080a], hardhat: [[0xe8c818, 0xe8c818, 0xe8c818], [0xe8e8e4, 0xe8e8e4, 0xe8e8e4], [0xe86818, 0xe86818, 0xe86818]][Math.floor(r() * 3)], chef: [0xf0f0ec, 0xf0f0ec, 0xf0f0ec],
@@ -165,7 +166,7 @@ function build() {
     // the four who can be played (roster.js CAST; their `look` carries the id): faces, builds and
     // hair from the descriptions written for them there
     const play = (seed, id, female, o, extra) => {
-        const e = Object.assign(person(rng(seed), id, 'street', female, { hat: null, bottom: null, ...o }), { glasses: false, bag: null, playable: true, beard: 'none', stubble: 0 });
+        const e = Object.assign(person(rng(seed), id, 'street', female, { hat: null, bottom: null, ...o }), { glasses: false, bag: null, playable: true, beard: 'none', stubble: 0, faceLines: 0 });
         e.props = [];
         return Object.assign(e, extra);
     };
@@ -250,10 +251,12 @@ export const PLACE = {
     forest: { farmer: 4, jogger: 2, tourist: 2, street: 1, biker: 0.6 },
     '': { street: 3, office: 2, student: 1, tourist: 1, pensioner: 1, jogger: 0.7, shop: 0.6, builder: 0.6, biker: 0.3, mechanic: 0.3 },
 };
-const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'] };
+const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'],
+    // (round 22: the roles the scenes of street life ask for, game/streetlife.js)
+    jogger: ['jogger'], tourist: ['tourist'], office: ['office'], student: ['student'], pensioner: ['pensioner'] };
 export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
-    if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job));
+    if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job) && !e.playable);
     else {
         const w = (CITY_PPL && CITY_PPL.places && CITY_PPL.places[where]) || PLACE[where] || PLACE[''];
         let total = 0;
@@ -271,6 +274,9 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     RECENT.push(e.id); if (RECENT.length > 28) RECENT.shift();
     const look = role === 'ped' || role === 'driver' ? varyLook(rosterLook(e), e, rnd) : rosterLook(e);
     if (CITY_PPL && CITY_PPL.dress && (role === 'ped' || role === 'driver') && !e.playable && !R10_OWN.has(e.outfit)) cityDress(look, e, where, rnd);
+    // (round 22) a number of their own for the face of whoever is met near the camera (figure.js, humans.js): the same
+    // roster person met twice in a street has two faces
+    if (!e.playable && !MINI) look.fseed = rnd();
     return CITY_PEOPLE.vary ? CITY_PEOPLE.vary(look, e, role, where, rnd) || look : look;
 }
 const RECENT = [];

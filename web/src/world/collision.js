@@ -6,6 +6,21 @@ export const COL_BOX = 0, COL_CIRCLE = 1, COL_OBB = 2;
 
 const CELL = 16;
 
+// One collider. Every field is here from the start (see addBox): the numbers first, then what the options may set.
+// An option this list does not know is still set (it only gives that collider a layout of its own).
+class Col {
+    constructor(type, x, z, hx, hz, cos, sin, y0, y1, r) {
+        this.type = type; this.x = x; this.z = z; this.hx = hx; this.hz = hz; this.cos = cos; this.sin = sin; this.y0 = y0; this.y1 = y1; this.r = r;
+        this.alive = true; this.mark = 0; this.li = 0; this.ci0 = 0; this.ci1 = 0; this.cj0 = 0; this.cj1 = 0; this.removed = false;
+        this.kind = undefined; this.breakable = undefined; this.mass = undefined; this.ref = undefined; this.solid = undefined;
+        this.phys = undefined; this.inner = undefined; this.breakSpeed = undefined; this.bank = undefined; this.bld = undefined;
+        this.tree = undefined; this.parked = undefined; this.furniture = undefined; this.explosive = undefined; this.door = undefined;
+        this.bridge = undefined; this.gap = undefined; this.keep = undefined; this.prop = undefined; this.part = undefined;
+        this.face = undefined; this.barrier = undefined; this.four = undefined; this.pump = undefined; this.blastR = undefined;
+    }
+}
+function setOpts(c, opts) { for (const k in opts) c[k] = opts[k]; }
+
 export class Colliders {
     constructor(x0, z0, x1, z1) {
         this.x0 = x0; this.z0 = z0;
@@ -46,22 +61,28 @@ export class Colliders {
     }
 
     // opts: { kind, breakable, mass, ref, solid }
-    addBox(x, z, hx, hz, y0, y1, opts = {}) {
-        const c = { type: COL_BOX, x, z, hx, hz, y0, y1, r: Math.hypot(hx, hz), alive: true, mark: 0, ...opts };
+    // (round 22: every collider is one kind of object with every field from the start, in the same order: Col below.
+    // The code that reads them, thousands of times a frame, then reads plain numbers; with the dozens of different
+    // layouts the options used to make, every number read was a new object for the collector)
+    addBox(x, z, hx, hz, y0, y1, opts) {
+        const c = new Col(COL_BOX, x, z, hx, hz, 1, 0, y0, y1, Math.hypot(hx, hz));
+        if (opts) setOpts(c, opts);
         c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - hx, z - hz, x + hx, z + hz);
         return c;
     }
-    addOBB(x, z, hx, hz, angle, y0, y1, opts = {}) {
-        const c = { type: COL_OBB, x, z, hx, hz, cos: Math.cos(angle), sin: Math.sin(angle), y0, y1, r: Math.hypot(hx, hz), alive: true, mark: 0, ...opts };
+    addOBB(x, z, hx, hz, angle, y0, y1, opts) {
+        const c = new Col(COL_OBB, x, z, hx, hz, Math.cos(angle), Math.sin(angle), y0, y1, Math.hypot(hx, hz));
+        if (opts) setOpts(c, opts);
         c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - c.r, z - c.r, x + c.r, z + c.r);
         return c;
     }
-    addCircle(x, z, r, y0, y1, opts = {}) {
-        const c = { type: COL_CIRCLE, x, z, r, hx: r, hz: r, y0, y1, alive: true, mark: 0, ...opts };
+    addCircle(x, z, r, y0, y1, opts) {
+        const c = new Col(COL_CIRCLE, x, z, r, r, 1, 0, y0, y1, r);
+        if (opts) setOpts(c, opts);
         c.li = this.list.length;
         this.list.push(c);
         this._insert(c, x - r, z - r, x + r, z + r);

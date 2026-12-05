@@ -68,11 +68,35 @@ The contract for a round that adds or polishes one city (New York, Atlanta, Los 
 | 3.2.2 | Sea and big rivers | From the map's coastline (New York's Hudson and East River are coastline). |
 | 3.2.3 | Lakes, small rivers, docks | From closed water areas of the map, and from rivers and canals drawn as lines (a channel of the line's width: the map's `width`, else 24 m for a river and 10 m for a canal). A wide river whose banks run out of the box and do not close is therefore only a channel down its middle; if that matters for your city, say so early (Needs Discussion: following open banks would be a change to the shared converter). |
 | 3.2.4 | Streets | Residential streets up to primary roads. Divided roads become one road. Junctions have at most four arms (north, east, south, west). |
-| 3.2.5 | Bridges and tunnels | A bridge or a tunnel with more than 40 m of water under it is kept as a crossing, so the shores stay joined. Tunnels under land are left out. In the game every crossing is a bridge: a deck on piers, as wide as its road, climbing to 14 m above the water, with the river open under it (boats pass). A tunnel under a river is therefore driven as a bridge. Small bridges over a canal are a road on an embankment. |
-| 3.2.6 | Expressways | Left out, except where one is a water crossing. `freeways: true` in the city's module keeps them all as highways on the ground (they then meet every street they cross at a junction). |
+| 3.2.5 | Bridges and tunnels | A bridge with more than 40 m of water under it is a river crossing: a deck on piers, as wide as its road, climbing to 14 m above the water, with the river open under it (boats pass). Small bridges over a canal are a road on an embankment. With `freeways: true` (round 22, section 3.5) a tunnel is a real tunnel, under land or under the water, and a bridge over another road is a deck over it. Without it, tunnels under land are left out and a tunnel under a river is driven as a bridge, as in round 21. |
+| 3.2.6 | Expressways | Left out, except where one is a water crossing. `freeways: true` in the city's module keeps them, each on its own level (round 22, section 3.5): a freeway meets the streets only through its ramps. All four cities have it. |
 | 3.2.7 | Buildings | Every footprint as one or more boxes, with the map's height or storeys; where the map has none, a guess from the district's `rise` (4.2). |
 | 3.2.8 | Named places | Shops, restaurants, banks, hospitals, police stations, hotels, heliports and airports with their names. |
 | 3.2.9 | Real ground heights | From the height tiles of 3.1.2a: a raster of 32 m, smoothed. The land rises to it away from the shore; streets, buildings and the belt follow. Without tiles the land is flat, 2 to 3 m above the water. Water above sea level (a reservoir in the hills) is not handled: it is drawn as a pit down to sea level (Needs Discussion for Los Angeles and Atlanta). Source: AWS Terrain Tiles (Mapzen terrain tiles, open elevation data such as SRTM and USGS 3DEP; free to use with attribution). |
+
+### 3.5 Freeways, levels and tunnels (round 22, `freeways: true`)
+
+What the converter does with the map's own tags (`highway=motorway`, `motorway_link`, `bridge`, `tunnel`, `layer`), and what the game builds from it. Nothing is placed by hand.
+
+| # | Subject | Rule |
+|---|---------|------|
+| 3.5.1 | A freeway is its own road | Each carriageway of a motorway is kept as a one-way road of its own (the two directions are not joined into one road as a divided street is). Ramps (`motorway_link`) are one-way roads too. They join the street network only where the map's own ways share a point. |
+| 3.5.2 | No junction between levels | Two roads that cross on the map without sharing a point get no junction if either is a freeway piece or the map has them on different levels (`bridge`, `tunnel`, `layer`). Two plain streets on one level still get a junction, as before. |
+| 3.5.3 | Who is above | The road with the higher `layer` (a bridge counts as 1, a tunnel as -1 when no layer is given). A freeway with nothing said passes over. |
+| 3.5.4 | Lift | Every road point gets a lift: metres above the ground (deck, embankment) or below it (cutting, tunnel). A bridge that a road passes under is lifted 6.2 m a layer; a tunnel that a road passes over, or that lies under water, goes down 6.2 m a layer. A street's bridge over a freeway on the ground stays where it is and the freeway goes down under it in a cutting (Atlanta's Downtown Connector, the Hollywood Freeway through Downtown Los Angeles). From there the lift runs out smoothly along the roads; at every crossing at least 5.5 m is kept between the two roads; no piece is made steeper than about 12 %. |
+| 3.5.5 | Ramps always join | A ramp that ends at a street junction takes a free side of it; at a junction with all four sides taken it joins the street 26 m along instead. A ramp or a piece of freeway that leads nowhere (cut off by the area's edge, or its street was left out) is taken out. |
+| 3.5.6 | The area's edge | Where the area's edge cuts a freeway, the carriageway that leaves is joined to the one that comes in by a turn-round, so no one-way road ends in a dead end. A carriageway end at the edge may also carry on as a street of the belt. |
+| 3.5.7 | Tunnels cut off under water | A tunnel that stops under the water (at the area's edge, or where the map's way ends at a border in mid-river) is carried on by the game under the belt's water: to a portal on the belt's land within 3 km ahead, else it is joined to the nearest other cut-off tunnel (New York: the Holland and Lincoln Tunnels are joined under the Hudson; the Queens-Midtown and Brooklyn-Battery Tunnels come up in the belt). (Needs Discussion) |
+| 3.5.8 | In the map file | Road pieces carry two more flags (a freeway piece; a carried piece) and a new section `RLFT` holds the lifts. A file without them is read as before. |
+
+| # | In the game | What is built |
+|---|-------------|---------------|
+| 3.5.9 | A deck | Under every carried piece: a slab that follows the road, crash barriers, piers where nothing passes below (a solid wall while the deck is still close to the ground). The ground under it is left alone, so the street below is a road of its own. |
+| 3.5.10 | A cutting | The ground is dug down to the road, narrow and steep-sided, with retaining walls; streets cross it on decks. No water stands in it even below the water's level. |
+| 3.5.11 | A tunnel | A cutting with a lid at the level of the ground above (the river's bed under water): walls, ceiling, a strip of light, a headwall over each mouth. What stands on the lid stands on ground. |
+| 3.5.12 | The road itself | A freeway piece has its own surface: asphalt, a white line along each edge, a broken line between the two lanes of a carriageway. Lamp posts along carriageways, a sign gantry by rule about every fourteenth piece. |
+| 3.5.13 | Two roads at two heights | `world.groundAt(x, z, y)` gives the highest ground not more than 1.2 m above `y` (decks one above another, a tunnel's floor under its lid). `plan.nearestRoad` returns streets only unless asked otherwise (`ANY_ROAD`); `plan.nearestRoadAt(x, z, y)` returns the road at a height. Traffic, the route finder and car placement use them. The map screen draws tunnels as a broken line and carried roads last, with a dark edge. |
+| 3.5.14 | Cost | The decks, walls and tubes are built in pieces of 450 m as the player comes near and dropped far away, so the world's build time does not grow with the length of the freeways. |
 
 ### 3.3 Licence
 
@@ -123,7 +147,7 @@ Rows 3.4.2, 3.4.4 and 3.4.5 are measured on the test machine (software drawing);
 | 4.1.14 | `landmarks` | optional | Landmark hooks (4.6). | world |
 | 4.1.15 | `cast` | yes | The four people of the city (4.7). | roster, texts |
 | 4.1.17 | `heights` | optional | `false`: leave the real ground heights out even when the tiles are there. | converter |
-| 4.1.16 | `freeways` | optional | `true`: keep expressways (3.2.6). | converter |
+| 4.1.16 | `freeways` | optional | `true`: keep expressways and tunnels, each on its own level (3.2.6, 3.5). | converter |
 
 ### 4.2 `districts`
 
@@ -204,7 +228,10 @@ The year's temperatures follow `tmeanYear` and `tswing`, the air's dampness foll
 | 4.6b.7 | `colors.sign` | hex string | street-name signs |
 | 4.6b.8 | `colors.taxis` | `[hex, ...]`: the colours taxis are painted (repeat one to make it commoner) | `vehicles/carinst.js` |
 | 4.6b.9 | `colors.police` | `[body, stripe, stripe2]` (three entries are needed for it to take effect) | `vehicles/carbody.js`, `carfit.js` |
-| 4.6b.10 | `weather` switches | `tornado`, `flood`, `snow` (no blizzards when false), `wildfire`, `hurricanes`: `false` rules that kind out; `rain: 0..1` sets how damp the air is (0 a desert, 1 wet) in place of `climate` | `game/disasters`, `world/weather/sim.js`. `hotWind`, `dust`, `cloudburst` are not read (Needs Discussion). |
+| 4.6b.10 | `weather` switches | `tornado`, `flood`, `snow` (no blizzards when false), `wildfire`, `hurricanes`: `false` rules that kind out; `rain: 0..1` sets how damp the air is (0 a desert, 1 wet) in place of `climate` | `game/disasters`, `world/weather/sim.js`. `hotWind`, `dust`, `cloudburst`, `quake` are read since round 22 (4.6b.10a). |
+| 4.6b.10a | `weather` events (round 22) | `dust: true` (dust storms), `cloudburst: true` (cloudbursts with a flash flood in the lowest street near the player), `hotWind: true` (a hot dry gale that lights a hill fire where `wildfire` is not `false`), `snow: true` (winter snowstorms), `tornado: true` (a tornado watch some hours before a tornado), `quake: true` (earthquakes likelier; `false` rules them out). Each comes by itself only in its season and weather, and is forecast two to five game hours ahead | `game/disasters/disasters.js` `natural()`, `game/disasters/events.js` |
+| 4.6b.10b | `weather.seasons` (round 22) | optional `{ leaf: 0..1, snow: <cm lying in deep winter>, light: true/false }` in place of what the `climate` gives (temperate: leaf 1, snow 9; humid: leaf 1, snow 4.5; dry and desert: light only; tropical: nothing) | `world/season.js` |
+| 4.6b.10c | `night` (round 22) | `{ glows: [{ at: <landmark id>, off: [right, up, front], w, h, color, k, mode: 'halo' / 'wash' / 'beam', until: <hour> }], screens: [{ at, off, reach, colors: [...], pace }], windows: { tall: [evening, late, small hours], low: [...], nightlife } }`: lit landmarks seen from far, coloured changing light on the street, the share of lit windows. A light of the world may also carry `screen: { col, w, h, rot, off }` (a board that glows and lights the street in front of it) | `render/citynight.js` |
 | 4.6b.11 | `biome.groundColors`, `biome.grounds`, `biome.scree` | `{ <district kind or ground type>: [r, g, b] }`; `[from, to]` metres where high ground turns to rock | `world/terrain.js`, `world/pbr/terrain.js` |
 | 4.6b.12 | `belt.<side>.depth`, `belt.<side>.parts`, `belt.roll` | a side's own depth; several named districts on a side, each `{ name, kind, color, landmark, at: [along, out], county, countyName }`; how much the belt's land rolls | `world/plan.js`, `world/miami/region.js` |
 | 4.6b.13 | `heights` | `'above-water'` (heights above the local water, for an inland city: lakes and rivers lie at level 0, hills keep their rise), `{ base: 'min' or metres }`, or `false` | converter |
@@ -256,6 +283,9 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 | 6.5 | Plan | `node web/test/cities.test.mjs [--city <id>]` (node only, a few seconds: run it after every change of the city's module) | The plan of each ready city: land, roads connected, districts named, a flight point, places of each kind. |
 | 6.6 | Windows shader limit | `NH_HTML=... NH_CITY=<id> node web/test/gl_limits.mjs` | No shader reads more than 16 textures. |
 | 6.6a | Pictures | `web/test/city_shots.mjs` | No pass or fail: the centre from the air, the longest bridge, the belt, the rim on each side, the water, the tallest building. Look at them. |
+| 6.6b | Freeways (node) | `node web/test/freeways.test.mjs [--city <id>]` | Roads that cross without a junction are on two levels; a carriageway meets streets only through ramps; every ramp joins and no freeway piece is a dead end; decks, cuttings and tunnels are where their roads are. |
+| 6.6c | Freeway drive | `web/test/freeway_drive.mjs` | The main freeway end to end in both directions and the street under it: ground under the car, the right road at each height, traffic on both. Pictures in `web/test/shots/r22/freeways/`. |
+| 6.6d | Freeway pictures | `web/test/freeway_shots.mjs` | No pass or fail: the busiest interchange, a deck, a cutting, a tunnel. Look at them. |
 | 6.7 | Miami is unchanged | `node web/test/miami.mjs --node 1`, `web/test/boot.mjs` | As on main. |
 
 ## 7.0 Assumptions
@@ -294,7 +324,8 @@ Build first: `node web/build.mjs --lite`. One browser test at a time. Never `pki
 
 | # | Question | Flag |
 |---|----------|------|
-| 10.1 | Expressways as elevated roads (Los Angeles and Atlanta are freeway cities): today they are either left out or laid on the ground. | (Needs Discussion) |
+| 10.1 | Expressways as elevated roads: done in round 22 (section 3.5). Open: where the map leaves too little road between a junction and a crossing for a road to climb a level, the two roads come closer than 4.5 m (a few places a city, listed by `freeways.test.mjs`). | (Needs Discussion) |
+| 10.1a | A freeway's carriageway has two lanes whatever the map says; sign gantries carry no text. | (Needs Discussion) |
 | 10.2 | Rivers mapped as open riverbanks (3.2.3). | (Needs Discussion) |
 | 10.3 | A short story per city. Out of scope of round 21. | (Needs Discussion) |
 | 10.4 | An airport inside the area: today it is a flight point and its ground is whatever the map says (paved land); runways are not built by rule. | (Needs Discussion) |

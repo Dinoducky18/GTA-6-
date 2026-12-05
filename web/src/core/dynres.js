@@ -30,6 +30,19 @@
 // size to it while it is on (its resolution steps are skipped) and takes its other graphics steps only when the
 // scale is down at its minimum; the floor's steps come back only when the scale is at the top again.
 
+// Held by picture size alone (round 22: "Max quality, locked 30", or whenever Dynamic resolution is On and the frame
+// floor is Off, so that nothing else may give): the aim is the slowest 1 % of frames at 27 a second or better.
+//   bounds        50 % to 100 % of the picture the settings draw (LOCK_MIN), in the same notches
+//   what counts   the chip's SLOWEST frame in a hundred since the scale last moved (not its 90th percentile): a
+//                 frame the chip cannot finish inside the budget is on screen for a refresh longer, and at a cap
+//                 of 30 that is a frame at 20 a second
+//   down, fast    two frames running over the budget are looked at at once (no half second's wait); the scale drops
+//                 to where the slowest frame should come back to LOCK_AIM of the budget, and only frames drawn at
+//                 the new size are counted from then on, so it does not drop twice for the same scene
+//   up, slowly    two seconds of frames at one size with the slowest under LOCK_LO: one notch, if the estimate
+//                 stays under LOCK_FIT; a notch that did not hold doubles the wait, as above
+export const LOCK_MIN = 0.5, LOCK_HI = 0.95, LOCK_AIM = 0.8, LOCK_LO = 0.78, LOCK_FIT = 0.86;
+
 export const EVAL = 0.5;            // s of frames between two looks
 export const STEP = 0.025;          // the notch the scale moves in
 export const HI = 0.93;             // chip load over this: down
@@ -68,16 +81,24 @@ export class DynRes {
         this.version = 0;               // goes up with every change of the scale (the game then resizes)
         this.log = [];                  // [t, scale, why] (the first 200)
         this.hooks = {};                // { stepDown(t) }: the game's link to the floor (an undo of its step back)
+        this.lock = false;              // held by picture size alone (see LOCK_MIN above)
+        this.hot = 0;                   // lock: frames running over the budget
+        this.worst = -1;                // lock: the chip's slowest frame in a hundred at this size, as a share of the budget
+        this.timer = false;             // a chip time has been seen
+        this.changeAt = 0;              // when the scale last moved
     }
 
     // mode: auto | on | off; level: the quality level ('verylow' .. 'hd', or 'mini'); fps: the cap's rate;
     // strict: the frame floor is on Strict (the rule of rounds 5 to 7 owns the picture's size: off).
-    configure(mode, level, fps, strict = false) {
+    // lock: held by picture size alone (mode On and the frame floor Off): the bounds and the rule of LOCK_MIN above.
+    configure(mode, level, fps, strict = false, lock = false) {
         const m = mode === 'on' || mode === 'off' ? mode : 'auto';
+        lock = !!lock && m === 'on';
         const hiLevel = level === 'high' || level === 'ultra' || level === 'hd';
         const want = m === 'on' || (m === 'auto' && !strict);
         const armed = m === 'auto' && hiLevel;
-        this.min = MIN_SCALE[level] || MIN_SCALE.medium;
+        this.min = lock ? LOCK_MIN : MIN_SCALE[level] || MIN_SCALE.medium;
+        if (lock !== this.lock) { this.lock = lock; this.hot = 0; this.worst = -1; this.gN = 0; }
         const b = 1000 / Math.max(10, Math.min(240, fps || 60));
         if (Math.abs(b - this.budget) > 0.01) { this.budget = b; this.late = b + this.period * 0.5; this.n = 0; this.gN = 0; }
         const key = `${m}${armed ? 1 : 0}${want ? 1 : 0}`;
@@ -102,7 +123,14 @@ export class DynRes {
         if (!(ms > 0) || ms > 5000) return false;
         this.t += ms / 1000; this.sinceEval += ms / 1000;
         this.ring[this.at] = ms; this.busy[this.at] = busyMs; this.at = (this.at + 1) & 255; if (this.n < 256) this.n++;
-        if (gpuMs >= 0) { this.gpu[this.gAt] = gpuMs; this.gAt = (this.gAt + 1) & 255; if (this.gN < 256) this.gN++; }
+        if (gpuMs >= 0) { this.timer = true; this.gpu[this.gAt] = gpuMs; this.gAt = (this.gAt + 1) & 255; if (this.gN < 256) this.gN++; }
+        if (this.lock && this.on) {
+            // (two frames running that the chip, or with no chip timer something other than the main thread, did not
+            // finish inside the budget: looked at now)
+            const over = gpuMs >= 0 ? gpuMs > this.budget * 0.985 : ms > this.late && busyMs < this.budget * 0.8;
+            this.hot = over ? this.hot + 1 : gpuMs >= 0 || ms <= this.late ? 0 : this.hot;
+            if (this.hot >= 2 && this.sinceEval >= 0.06) { this.hot = 0; this.sinceEval = 0; return this.look(); }
+        }
         if (this.sinceEval < EVAL) return false;
         this.sinceEval = 0;
         return this.look();
@@ -146,7 +174,28 @@ export class DynRes {
         if (!this.on) return false;
         const top = Math.min(this.max, this.ceiling);
         let want = this.scale, why = '';
-        if (this.load >= 0) {
+        if (this.lock && this.gN >= 2) {
+            // held by picture size alone: the chip's slowest frame in a hundred at this size
+            const w = this.pct(this.gpu, this.gAt, this.gN, this.gN, 0.99) / this.budget;
+            this.worst = w;
+            if (w > LOCK_HI && !(cpuBound && w < 1)) {
+                const k = (LOCK_AIM - FIXED * w) / ((1 - FIXED) * w);
+                want = Math.min(this.scale - STEP, this.scale * Math.sqrt(Math.max(0.2, k)));
+                why = 'chip busy (slowest frames)';
+            } else if (w < LOCK_LO && this.gN >= 30 && this.t - this.changeAt >= this.hold) {       // (with the chip's own time known, late frames on the clock are another matter: the main thread's)
+                const next = Math.min(top, this.scale + STEP), r = (next / this.scale) ** 2;
+                if (this.t - this.upAt >= UP_GAP && next > this.scale + 0.001 && w * (FIXED + (1 - FIXED) * r) < LOCK_FIT) { want = next; why = 'room'; }
+            }
+        } else if (this.lock && this.timer) {
+            /* (too few frames at this size yet to judge) */
+        } else if (this.lock) {
+            // no chip timer: late frames that are not the main thread's, one is enough; back up after a long clean spell
+            if (late >= 1 && !cpuBound) { want = this.scale - (late >= 3 ? 3 : 2) * STEP; why = 'late frames'; this.room = 0; }
+            else if (late === 0 && busy90 < this.budget * 0.6) {
+                this.room += EVAL;
+                if (this.room >= this.hold * 2 && this.t - this.upAt >= UP_GAP * 2 && this.scale < top - 0.001) { want = Math.min(top, this.scale + STEP); why = 'room'; }
+            } else this.room = 0;
+        } else if (this.load >= 0) {
             // the chip's time known: proportional down, a notch up
             if (this.load > HI && !(cpuBound && this.load < 1)) {
                 const k = (AIM - FIXED * this.load) / ((1 - FIXED) * this.load);       // pixels' share that brings the load to AIM
@@ -191,6 +240,8 @@ export class DynRes {
         s = Math.max(0.25, Math.min(1, s));
         if (Math.abs(s - this.scale) < 0.0005) return;
         this.scale = s; this.why = why; this.version++; this.changes++;
+        this.changeAt = this.t;
+        if (this.lock) { this.gN = 0; this.hot = 0; }       // (only frames at the new size count from here)
         if (this.log.length < 200) this.log.push([+this.t.toFixed(1), +s.toFixed(3), why]);
     }
 
@@ -199,10 +250,11 @@ export class DynRes {
         this.set(1, 'reset');
         this.n = 0; this.gN = 0; this.room = 0; this.missed = 0; this.hold = HOLD; this.fails = 0; this.ceiling = 1;
         if (this.armed) this.on = false;
+        this.hot = 0; this.worst = -1;
     }
 
     report() {
-        return { mode: this.mode, on: this.on, armed: this.armed, scale: +this.scale.toFixed(3), min: this.min, ceiling: +this.ceiling.toFixed(3), load: this.load >= 0 ? +this.load.toFixed(2) : -1, ups: this.ups, downs: this.downs, undone: this.undone, changes: this.changes, hold: this.hold, why: this.why };
+        return { mode: this.mode, on: this.on, armed: this.armed, lock: this.lock, worst: this.worst >= 0 ? +this.worst.toFixed(2) : -1, scale: +this.scale.toFixed(3), min: this.min, ceiling: +this.ceiling.toFixed(3), load: this.load >= 0 ? +this.load.toFixed(2) : -1, ups: this.ups, downs: this.downs, undone: this.undone, changes: this.changes, hold: this.hold, why: this.why };
     }
 }
 
@@ -230,7 +282,9 @@ export function dynResFrame(game, ms, cpuMs, floorSteps = null, quickFail = 8) {
         const mode = dynResMode(s);
         if (d._lastSet !== undefined && mode !== d._lastSet && !mini) s.autoRes = mode !== 'off';
         d._lastSet = mode;
-        d.configure(!mini && s.autoRes === false ? 'off' : mode, mini ? 'mini' : s.quality, fps, s.frameFloor === 'strict');
+        // (round 22: Dynamic resolution On with the frame floor Off, as "Max quality, locked 30" sets them: the picture's
+        // size is the only thing that may give, between 50 % and 100 %, to keep the slowest 1 % of frames at 27 or more)
+        d.configure(!mini && s.autoRes === false ? 'off' : mode, mini ? 'mini' : s.quality, fps, s.frameFloor === 'strict', !mini && mode === 'on' && s.frameFloor === 'off');
         if (game.pacing && game.pacing.measured) d.setPeriod(game.pacing.period);
         if (F) F.dynRes = d.on;
         if (!d.hooks.stepDown) d.hooks.stepDown = () => {

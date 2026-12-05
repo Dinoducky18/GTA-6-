@@ -186,7 +186,8 @@ export class ArcadePlay {
     hud() {
         const G = this.g;
         this.V.hud(ARCADE[this.n].title, `Score <b>${Math.floor(G.score)}</b> &middot; ${this.n === 0 ? 'cars' : 'ships'} left ${Math.max(0, G.lives)}${this.V.hi(this.n).length ? ` &middot; high score ${this.V.hi(this.n)[0]}` : ''}`,
-            this.n === 0 ? 'A, D: steer   W, S: faster, slower   Miss the cars, take the crates   X: stop' : 'A, D: move   Hold Space or the mouse button: fire   X: stop');
+            this.n === 0 ? '{KeyA}, {KeyD}: steer   {KeyW}, {KeyS}: faster, slower   Miss the cars, take the crates   {KeyX}: stop' : '{KeyA}, {KeyD}: move   Hold {Space} or the mouse button: fire   {KeyX}: stop',
+            this.n === 0 ? '{ls}: steer, faster, slower   Miss the cars, take the crates   {b1h}: stop' : '{ls}: move   Hold {b0}: fire   {b1h}: stop');
     }
     exit() { drawAttract(this.scr.ctx, this.n, this.V.hi(this.n)); this.scr.changed(); }
 }

@@ -390,6 +390,13 @@ export class Places {
         const WORKS = ['docks', 'industry', 'foundry', 'port', 'farm', 'woods', 'quarry'], works = of(...WORKS), atWorks = (l) => WORKS.includes(l.kind);
         this.fences = [];
         for (const r of regions(works, 2600)) { const p = first(r, atWorks, (b) => isWorks(b) && area(b) < 900, (b) => hash(b.z, b.x), 'fence', 'The fence', 3); if (p) this.fences.push(p); }
+        // (round 22, another city that has no small shed in its works districts, Las Vegas: a fence all the same, behind the
+        // first small plain building of those districts, then of any district; a player must be able to sell what was taken)
+        if (CITYMAP && !this.fences.length) {
+            const plainSmall = (b) => area(b) < 1400 && !(b.flags & 1) && b.h - (b.bury || 0) < 14;
+            for (const r of regions(works, 2600)) { const p = first(r, atWorks, plainSmall, (b) => hash(b.z, b.x), 'fence', 'The fence', 10); if (p) { this.fences.push(p); break; } }
+            if (!this.fences.length) for (const r of regions([...lots.values()].flat(), 2600)) { const p = first(r, () => true, plainSmall, (b) => hash(b.z, b.x), 'fence', 'The fence', 6); if (p) { this.fences.push(p); break; } }
+        }
         this.chops = [];
         const CHOP_NAMES = ['Rustbelt Breakers', 'Quayside Breakers', 'Breakers Yard', 'Cedar Salvage', 'Foundry Scrap', 'Northside Auto Parts'];
         for (const r of regions(works, 3400)) { const p = first(r, atWorks, (b) => isWorks(b) && area(b) >= 100, area, 'chop', CHOP_NAMES[this.chops.length % CHOP_NAMES.length], 3); if (p) this.chops.push(p); }

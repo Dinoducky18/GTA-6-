@@ -23,6 +23,7 @@ import { PROP } from '../world/lots.js';
 import { installCarFx } from './carfx.js';
 import { gunHand } from './characters.js';
 import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
+import { LIP_N, lipTrack, lipPose } from './lipsync.js';      // (round 22: mouths that move with what is said)
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 const _cf = new THREE.Vector3(), _yAx = new THREE.Vector3(0, 1, 0);
@@ -231,13 +232,23 @@ export class People {
     // A townsperson says something (audio/speech.js): for secs seconds they turn to the
     // player, talk with their hands and head (mood 'angry': the angry arms), and the mouth
     // moves. Returns false if that person has no figure (the line is still heard).
-    speak(ped, secs = 2, mood = 'talk') {
+    // (round 22) text: what is said; the mouth then follows its letters (lipsync.js) and stops when the line does.
+    speak(ped, secs = 2, mood = 'talk', text = null) {
         const e = this.pedFigs.get(ped);
         if (!e) return false;
         e.speakUntil = this.time + secs; e.speakMood = mood;
         e.lookAt = this.time + secs;
+        if (text) { e.lip = lipTrack(text, e.lip || new Float32Array(LIP_N * 3)); e.lipT0 = this.time; e.lipSecs = Math.max(0.3, secs - 0.3); } else e.lipSecs = 0;
         return true;
     }
+    // (round 22) The played character says something: their mouth follows it too.
+    speakPlayer(secs = 2, text = null) {
+        if (!text) { this.playerLipSecs = 0; return; }
+        this.playerLip = lipTrack(text, this.playerLip || new Float32Array(LIP_N * 3)); this.playerLipT0 = this.time; this.playerLipSecs = Math.max(0.3, secs);
+    }
+    // how loud the voice is now (0 .. 1), where the speech knows it (the neural voice); -1 otherwise
+    // (who: the townsperson, or nothing for whoever is speaking)
+    loudNow(who) { const A = this.game.audio, sp = A && A.speech; return sp && sp.mouthIsReal && sp.mouthIsReal(who) ? sp.mouthAt(who) : -1; }
     // What a townsperson's arms are doing (the name of the upper-body action), or null.
     gestureOf(ped) { const e = this.pedFigs.get(ped); return e && e.anim.upper ? e.anim.upper.name : null; }
     // Something for a townsperson to carry in the right hand (null: nothing).
@@ -379,6 +390,8 @@ export class People {
         an.lookAt(game.rig && game.rig.mode === 1 ? null : this.lookPt, 0.7);
         if (this.handsHook) this.handsHook(fig, an);
         an.update(dt);
+        // (round 22) the played character's mouth follows what they say (speakPlayer)
+        if (this.playerLipSecs > 0) { const u = (this.time - this.playerLipT0) / this.playerLipSecs; if (u < 1) lipPose(this.playerLip, u, fig.pose, 1, this.loudNow()); else this.playerLipSecs = 0; }
         this.sweat(fig, dt, effort);
         fig.solve(); this.ragBlend(pr, fig, dt); fig.draw();
     }
@@ -658,11 +671,14 @@ export class People {
                 else if (pd < (p.mode === 'flee' || p.cower ? 400 : e.habit < 0.5 ? 20 : 9) && pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), p.mode === 'walk' ? 0.6 : 1);
                 // (round 20) otherwise a shot, a bang or a crash within its reach draws the eyes for a few seconds
                 else if (p.mode !== 'dead' && interestNear(p.x, p.z, this.time, e.eyes, e.habit * 0.45)) an.lookAt(e.eyes, 1);
+                else if (p.scene && p.scene.look && p.mode === 'idle') an.lookAt(e.eyes.set(p.scene.fx, p.scene.fy, p.scene.fz), 0.8);      // (round 22: what a scene is about)
                 else an.lookAt(null);
                 if (e.speakUntil > this.time && p.mode !== 'dead') { an.playFace('talk'); if (pd > 0.3) an.lookAt(e.eyes.set(pp.x, pp.y + 1.55, pp.z), 1); }
                 else an.playFace(p.mode === 'flee' || p.cower ? 'fear' : p.mode === 'stagger' || p.limp ? 'pain' : e.partner && p.mode === 'idle' ? 'smile' : null);
             }
             an.update(adt);
+            // (round 22) the mouth of someone speaking follows the line's letters
+            if (e.lipSecs > 0 && e.speakUntil > this.time && p.mode !== 'dead') lipPose(e.lip, (this.time - e.lipT0) / e.lipSecs, fig.pose, e.speakMood === 'angry' ? 1.2 : 1, this.loudNow(p));
             this.sweat(fig, adt, effort);
             fig.solve(); this.ragBlend(e, fig, adt); fig.draw();
         }
@@ -691,6 +707,7 @@ export class People {
         const an = e.anim;
         if (this.time < e.lookAt) return;
         if (p.wave) { an.playUpperBody('wave'); return; }            // hailing a taxi
+        if (p.scene) { e.partner = null; an.playUpperBody(p.cower ? null : p.scene.up); return; }      // (round 22: street life)
         // (round 10) a fighter keeps the guard up (the kick and the blow taken have arms of their own); a dancer's arms dance
         if (p.fighting && p.mode === 'idle') { an.playUpperBody(this.time < e.kickUntil || this.time < e.hitUntil ? null : 'guard'); return; }
         if (e.dancing) { an.playUpperBody(null); return; }
@@ -718,6 +735,7 @@ export class People {
     idleBody(p, e, game) {
         e.dancing = false;
         if (p.fighting) return this.time < e.kickUntil ? 'kick' : this.time > e.hitAt && this.time < e.hitUntil ? 'hitReact' : 'fightStance';
+        if (p.scene) return p.scene.body;                      // (round 22: someone in a scene of street life, streetlife.js)
         if (p.wave || p.mission) return null;
         const h = game.hour;
         if (e.night && (h >= 21 || h < 4) && e.habit > 0.3 && e.habit < 0.75) { e.dancing = true; return DANCES[p.slot % DANCES.length]; }

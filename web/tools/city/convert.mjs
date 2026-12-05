@@ -41,8 +41,8 @@ const W = (AREA.e - AREA.w) * KX, H = (AREA.n - AREA.s) * KZ;
 const CELL = 8, RW = Math.ceil(W / CELL), RH = Math.ceil(H / CELL);
 const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
 // game road classes (world/plan.js ROAD ids)
-const R = { AVENUE: 0, STREET: 1, LANE: 2, HIGHWAY: 4, RESID: 6 };
-const RW_HALF = { 0: 18.4 / 2 + 3.5, 1: 11.6 / 2 + 3.5, 2: 3 + 2, 4: 8.5, 6: 4.2 + 1.8 };
+const R = { AVENUE: 0, STREET: 1, LANE: 2, RAMP: 3, HIGHWAY: 4, RESID: 6 };
+const RW_HALF = { 0: 18.4 / 2 + 3.5, 1: 11.6 / 2 + 3.5, 2: 3 + 2, 3: 5.5, 4: 8.5, 6: 4.2 + 1.8 };
 
 const t0 = Date.now();
 const DBG = process.env.CITY_DEBUG || '';
@@ -237,6 +237,13 @@ const DKIND = new Map(CITYDEF.districts.map((d) => [d.name, d]));
 const DENSE_KINDS = new Set(['towers', 'midtown', 'deco', 'downtown']);
 const DENSE = new Set(DNAMES.filter((n) => { const d = DKIND.get(n); return d.dense !== undefined ? d.dense : DENSE_KINDS.has(d.kind); }).map(DN));
 const FREEWAYS = !!CITYDEF.freeways;
+// (round 22) grade separation, with `freeways: true`: a freeway (motorway and its ramps) is its own one-way carriageway
+// that joins the streets only where the map's own ways share a point; roads the map has on different levels (bridge,
+// tunnel, layer) cross with no junction; every road node gets a lift (metres above or below the ground) so that a
+// crossing has CL metres between the two roads; tunnels (under land or water) are kept, as tubes
+const GRADE = FREEWAYS, CL = 6.2;
+const areaCut = new Set();      // points where the area's edge cuts a road off
+const tubeCut = new Set();      // points where the area's edge cuts a tunnel off under the water (the game carries it on under the belt)
 
 // ------------------------------------------------------------------ streets
 const HW_KEEP = { motorway: 1, trunk: 1, primary: 1, secondary: 1, tertiary: 1, unclassified: 1, residential: 1, living_street: 1, primary_link: 1, secondary_link: 1, tertiary_link: 1, trunk_link: 1, motorway_link: 1 };
@@ -254,8 +261,14 @@ let roads = [];
         // a crossing: a bridge, or a tunnel under the water, with water under it (the game drives both over the water)
         const span = (t.bridge && t.bridge !== 'no') || (t.tunnel && t.tunnel !== 'no');
         let wet = 0; if (span) for (let k = 0; k + 1 < wp.pts.length; k++) { const a = wp.pts[k], b = wp.pts[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 8)); for (let q = 0; q < n; q++) { const x = a[0] + (b[0] - a[0]) * (q + 0.5) / n, z = a[1] + (b[1] - a[1]) * (q + 0.5) / n; if (inArea([x, z]) && !landAt(x, z)) wet += l / n; } }
-        const causeway = wet > 40 || /Causeway/.test(t.name || '');
-        if (t.tunnel && t.tunnel !== 'no' && !causeway) continue;      // (a tunnel under the land: left out)
+        const isTun = !!(t.tunnel && t.tunnel !== 'no'), isBr = !!(t.bridge && t.bridge !== 'no');
+        const rtun = GRADE && isTun && wet > 40;                         // (a tunnel under the water: a tube under the river bed)
+        const causeway = !(GRADE && isTun) && (wet > 40 || /Causeway/.test(t.name || ''));
+        if (isTun && !causeway && !GRADE) continue;      // (a tunnel under the land: left out)
+        let lvl = parseInt(t.layer); if (!Number.isFinite(lvl)) lvl = 0;
+        if (isBr && lvl <= 0) lvl = 1; if (isTun && lvl >= 0) lvl = -1; if (!GRADE) lvl = 0;
+        lvl = Math.max(-3, Math.min(5, lvl));
+        const fw = GRADE && (hw === 'motorway' || hw === 'motorway_link');
         const mway = hw === 'motorway' || hw === 'motorway_link' || hw === 'trunk_link';
         if (mway && !causeway && !FREEWAYS) continue;
         // (the pieces of it on the land that is left: none of it in the cut along the area's edges)
@@ -268,12 +281,16 @@ let roads = [];
         for (const ids of runs) {
         if (ids.length < 2) continue;
         if (causeway && ((ids.cutStart && wetAt(ids[0])) || (ids.cutEnd && wetAt(ids[ids.length - 1])))) continue;
+        if (ids.cutStart) areaCut.add(ids[0]); if (ids.cutEnd) areaCut.add(ids[ids.length - 1]);
+        if (rtun) { if (ids.cutStart && wetAt(ids[0])) tubeCut.add(ids[0]); if (ids.cutEnd && wetAt(ids[ids.length - 1])) tubeCut.add(ids[ids.length - 1]); }
+        if (rtun && process.env.TUBE_DEBUG) console.log('  tube', w.id, t.name, hw, 'nds', w.nds.length, 'have', wp.ids.length, 'run', ids.length, ids.cutStart, ids.cutEnd, P(ids[0]).map(Math.round), P(ids[ids.length - 1]).map(Math.round), 'oneway', t.oneway, 'layer', t.layer);
         let oneway = t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' ? 1 : t.oneway === '-1' ? -1 : 0;
         if (!t.oneway && (hw === 'motorway' || t.junction === 'roundabout')) oneway = 1;
         if (oneway === -1) { ids.reverse(); oneway = 1; }
+        if (fw && !oneway) oneway = 1;      // (a freeway's piece is always one way: a reversible tube, a two-way ramp, runs the way it is drawn)
         for (const id of ids) if (!pos.has(id)) pos.set(id, P(id));
         const lanes = parseInt(t.lanes) || 0;
-        roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false });
+        roads.push({ id: w.id, hw, rank: RANK[hw], ids, oneway, lanes, name: t.name || t.ref || '', bridge: (t.bridge && t.bridge !== 'no') || causeway, tunnel: !!(t.tunnel && t.tunnel !== 'no'), causeway, gone: false, fw, lvl, tun: GRADE && isTun, rtun, link: hw === 'motorway_link' });
         }
     }
     // (what is left of a crossing that the edge cut: pieces that end over the water where no other road meets them)
@@ -291,7 +308,7 @@ let roads = [];
 // ---- divided roads: the two carriageways (one way each, the same name, side by side and
 // running opposite ways) become one road down their middle
 {
-    const cand = roads.filter((r) => r.oneway && r.rank >= 3 && r.name);
+    const cand = roads.filter((r) => r.oneway && r.rank >= 3 && r.name && !r.fw);
     // segment grid
     const GS = 60, grid = new Map();
     const key = (i, j) => i * 100000 + j;
@@ -304,7 +321,7 @@ let roads = [];
         let best = null;
         const i = Math.floor(x / GS), j = Math.floor(z / GS);
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [o, k] of grid.get(key(i + a, j + b)) || []) {
-            if (o === r || o.gone || o.name !== r.name) continue;
+            if (o === r || o.gone || o.name !== r.name || o.lvl !== r.lvl) continue;
             const p = pos.get(o.ids[k]), q = pos.get(o.ids[k + 1]);
             const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.5) continue;
             if (((q[0] - p[0]) * dx + (q[1] - p[1]) * dz) / l > -0.75) continue;
@@ -357,7 +374,7 @@ let roads = [];
         }
     }
     for (const r of roads) if (!r.gone) r.ids = r.ids.map((id) => remap.get(id) ?? id).filter((id, k, a) => k === 0 || id !== a[k - 1]);
-    for (const [a, b] of remap) if (signalsAt.has(a)) signalsAt.add(b);
+    for (const [a, b] of remap) { if (signalsAt.has(a)) signalsAt.add(b); if (tubeCut.has(a)) tubeCut.add(b); if (areaCut.has(a)) areaCut.add(b); }
     dbg('merge', roads);
     roads = roads.filter((r) => !r.gone && r.ids.length >= 2);
     log(`divided roads joined: ${merged}, nodes moved onto them ${remap.size}`);
@@ -398,6 +415,7 @@ let roads = [];
 }
 // ---- the game's class of each road
 const gameClass = (r, x, z) => {
+    if (r.fw) return r.hw === 'motorway' ? R.HIGHWAY : R.RAMP;      // (a freeway's carriageway; its ramps)
     if ((r.causeway || FREEWAYS) && (r.hw === 'motorway' || r.hw === 'trunk')) return R.HIGHWAY;
     const dense = DENSE.has(distAt(x, z));
     switch (r.hw) {
@@ -415,7 +433,7 @@ let N = [], E = [];
     const use = new Map();
     for (const r of roads) r.ids.forEach((id, k) => use.set(id, (use.get(id) || 0) + (k === 0 || k === r.ids.length - 1 ? 2 : 1)));
     const nodeOf = new Map();
-    const getNode = (id) => { let k = nodeOf.get(id); if (k === undefined) { k = N.length; nodeOf.set(id, k); const p = pos.get(id); N.push({ x: p[0], z: p[1], signal: signalsAt.has(id), edges: [] }); } return k; };
+    const getNode = (id) => { let k = nodeOf.get(id); if (k === undefined) { k = N.length; nodeOf.set(id, k); const p = pos.get(id); N.push({ x: p[0], z: p[1], signal: signalsAt.has(id), cut: tubeCut.has(id), acut: areaCut.has(id), edges: [] }); } return k; };
     for (const r of roads) {
         let start = 0;
         for (let k = 1; k < r.ids.length; k++) {
@@ -453,6 +471,13 @@ function relink() {
     for (const e of E) {
         const k = Math.min(e.a, e.b) * 1e7 + Math.max(e.a, e.b);
         const o = seen.get(k);
+        // (round 22: two freeway pieces between the same two points are the two ways of one road: kept apart by a point in the middle of the second, 4 m to its right)
+        if (o && o.r.fw && e.r.fw && o.a === e.a) { e.dead = true; continue; }      // (the same piece twice)
+        if (o && (o.r.fw || e.r.fw)) {
+            const A = N[e.a], B = N[e.b], l = Math.hypot(B.x - A.x, B.z - A.z) || 1, m = N.length;
+            N.push({ x: (A.x + B.x) / 2 - (B.z - A.z) / l * 4, z: (A.z + B.z) / 2 + (B.x - A.x) / l * 4, signal: false, edges: [] });
+            E.push({ ...e, a: m, b: e.b }); e.b = m; continue;
+        }
         if (o) { if (e.r.rank > o.r.rank) { o.r = e.r; } if (o.oneway && (e.oneway || o.a !== e.a)) o.oneway = e.oneway && o.a === e.a ? 1 : 0; e.dead = true; continue; }
         seen.set(k, e);
     }
@@ -471,6 +496,7 @@ relink();
         const e = E[ids[p]], f = E[ids[q]];
         const pk = Math.min(e.id, f.id) * 1e6 + Math.max(e.id, f.id); if (done.has(pk)) continue; done.add(pk);
         if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+        if (GRADE && (e.r.fw || f.r.fw || e.r.lvl !== f.r.lvl)) continue;      // (on two levels: no junction)
         const hit = G.segIntersect([N[e.a].x, N[e.a].z], [N[e.b].x, N[e.b].z], [N[f.a].x, N[f.a].z], [N[f.b].x, N[f.b].z]);
         if (!hit) continue;
         const k = N.length; N.push({ x: hit.x, z: hit.z, signal: false, edges: [] });
@@ -495,13 +521,17 @@ relink();
     let linked = 0;
     const deg = new Int32Array(N.length); for (const e of E) { deg[e.a]++; deg[e.b]++; }
     for (const e of E.slice()) {
-        if (!e.r.causeway) continue;
+        // (round 22: and a bridge's approach over the land that the area's edge cuts off before it comes down, like the
+        // Brooklyn and Manhattan Bridges' in Brooklyn: its last piece comes down to the nearest main road as a plain street)
+        const approach = GRADE && !e.r.causeway && !e.r.fw && e.r.lvl > 0;
+        if ((!e.r.causeway && !approach) || e.r.fw) continue;
+        const lr = approach ? { ...e.r, lvl: 0, bridge: false, tun: false, tunnel: false, up: false, down: false } : e.r;
         for (const v of [e.a, e.b]) {
             if (deg[v] !== 1) continue;
             const p = N[v];
             let best = null;
             for (const f of E) {
-                if (f.r.causeway || f.r.rank < 5 || f.dead) continue;
+                if (f.r.causeway || f.r.rank < 5 || f.dead || f.r.fw || f.r.lvl) continue;
                 const A = N[f.a], B = N[f.b];
                 const q = G.distToSeg(p.x, p.z, A.x, A.z, B.x, B.z);
                 if (q.d < 420 && (!best || q.d < best.q.d)) best = { f, q };
@@ -517,7 +547,7 @@ relink();
             for (let s2 = 1; s2 <= pieces; s2++) {
                 let nk = m;
                 if (s2 < pieces) { nk = N.length; N.push({ x: p.x + (best.q.x - p.x) * s2 / pieces, z: p.z + (best.q.z - p.z) * s2 / pieces, signal: false, edges: [] }); }
-                E.push({ a: prev, b: nk, r: e.r, oneway: 0 }); prev = nk;
+                E.push({ a: prev, b: nk, r: lr, oneway: 0 }); prev = nk;
             }
             deg[v] = 2; linked++;
         }
@@ -536,7 +566,7 @@ function mergeNodes(keep, gone) {
     const k = N[keep], g = N[gone];
     const dk = k.edges.length, dg = g.edges.length;
     if (dk >= 3 && dg >= 3) { k.x = (k.x + g.x) / 2; k.z = (k.z + g.z) / 2; } else if (dg >= 3 && dk < 3) { k.x = g.x; k.z = g.z; }
-    k.signal = k.signal || g.signal;
+    k.signal = k.signal || g.signal; k.cut = k.cut || g.cut; k.fwEnd = k.fwEnd || g.fwEnd; k.acut = k.acut || g.acut;
     for (const e of E) { if (e.a === gone) e.a = keep; if (e.b === gone) e.b = keep; }
     g.dead = true;
 }
@@ -556,6 +586,94 @@ for (let pass = 0; pass < 12; pass++) {
     if (!n) break;
     log(`pass ${pass}: ${n} short pieces joined`);
 }
+// (round 22) Freeways: ramps that lead nowhere (the area's edge cut them, or their street was left out) are taken out,
+// and where the area's edge cuts a freeway, the carriageway that leaves the map is joined to the one that comes in
+// (a turn-round at the edge of the map, so that no one-way road ends in a dead end)
+// (and, driving the right way: a piece that nothing leads into, or that leads into nothing. A street, a tunnel's cut end
+// and, for a carriageway, the area's edge are where traffic comes from and goes to)
+const pruneRamps = () => {
+    let pruned = 0;
+    const atEdge = (n) => n.acut || n.fwEnd || Math.min(n.x, n.z, W - n.x, H - n.z) < 260;
+    for (let pass = 0; pass < 600; pass++) {
+        let n = 0;
+        const street = new Uint8Array(N.length), inn = new Uint8Array(N.length), out = new Uint8Array(N.length);
+        for (const e of E) { if (e.dead) continue; if (!e.r.fw) { street[e.a] = street[e.b] = 1; } else { out[e.a] = 1; inn[e.b] = 1; if (!e.oneway) { out[e.b] = 1; inn[e.a] = 1; } } }
+        for (const e of E) {
+            if (e.dead || !e.r.fw) continue;
+            const A = N[e.a], B = N[e.b];
+            if (e.r.link && (A.edges.length === 1 || B.edges.length === 1)) { e.dead = true; n++; continue; }
+            if (!e.oneway) continue;
+            const okA = street[e.a] || inn[e.a] || A.cut || (!e.r.link && atEdge(A)), okB = street[e.b] || out[e.b] || B.cut || (!e.r.link && atEdge(B));
+            if (!okA || !okB) { e.dead = true; n++; }
+        }
+        if (!n) break; pruned += n; relink();
+    }
+    return pruned;
+};
+if (GRADE) {
+    // (a tunnel under the water that stops in the water, at the area's edge or where the map's own way ends at a border: the game carries it on)
+    for (const n of N) n.cut = false;
+    for (const e of E) { if (e.dead || !e.r.rtun) continue; for (const v of [e.a, e.b]) if (N[v].edges.length === 1 && !landAt(N[v].x, N[v].z)) N[v].cut = true; }
+    const pruned = pruneRamps();
+    const ends = [];
+    for (let i = 0; i < N.length; i++) {
+        const n = N[i]; if (n.dead || n.edges.length !== 1 || n.cut) continue;
+        const e = E[n.edges[0]]; if (!e.r.fw || e.r.link || !e.oneway) continue;
+        if (!n.acut && Math.min(n.x, n.z, W - n.x, H - n.z) > 260) continue;      // (the area's edge cut it off, or it ends at the edge)
+        ends.push({ i, out: e.b === i, e, done: false }); n.fwEnd = true;
+    }
+    let turns = 0;
+    for (const o of ends) {
+        if (!o.out || o.done) continue;
+        let best = null, bd = 450;
+        for (const q of ends) { if (q.out || q.done) continue; const d = Math.hypot(N[q.i].x - N[o.i].x, N[q.i].z - N[o.i].z); if (d < bd && d > 1) { bd = d; best = q; } }
+        if (!best) continue;
+        o.done = best.done = true;
+        E.push({ a: o.i, b: best.i, r: { id: -1, hw: 'motorway_link', rank: 4, oneway: 1, lanes: 1, name: o.e.r.name, bridge: false, tunnel: false, causeway: false, fw: true, lvl: 0, tun: false, rtun: false, link: true, turn: true }, oneway: 1 });
+        turns++;
+    }
+    relink();
+    // a freeway piece that ends inside the area (the map's road goes on as a kind the game leaves out: a service road, a
+    // bus ramp, a toll plaza) is joined to the nearest street within 120 m by a ramp; one that cannot be is taken out
+    // back to its last junction
+    let joinedIn = 0, cutBackN = 0;
+    {
+        const LINK = (name) => ({ id: -1, hw: 'motorway_link', rank: 4, oneway: 1, lanes: 1, name, bridge: false, tunnel: false, causeway: false, fw: true, lvl: 0, tun: false, rtun: false, link: true });
+        const loose = [];
+        for (let i = 0; i < N.length; i++) { const n = N[i]; if (n.dead || n.edges.length !== 1 || n.cut || n.fwEnd) continue; const e = E[n.edges[0]]; if (e.r.fw) loose.push(i); }
+        for (const v of loose) {
+            const p = N[v], e = E[N[v].edges[0]]; let best = null;
+            for (const f of E) {
+                if (f.dead || f.r.fw || f.r.lvl || f.r.causeway) continue;
+                const A = N[f.a], B = N[f.b];
+                if (Math.min(A.x, B.x) > p.x + 120 || Math.max(A.x, B.x) < p.x - 120 || Math.min(A.z, B.z) > p.z + 120 || Math.max(A.z, B.z) < p.z - 120) continue;
+                const q = G.distToSeg(p.x, p.z, A.x, A.z, B.x, B.z);
+                if (q.d < 120 && q.d > 6 && (!best || q.d < best.q.d)) best = { f, q };
+            }
+            if (!best) continue;
+            const f = best.f; let m;
+            if (Math.hypot(N[f.a].x - best.q.x, N[f.a].z - best.q.z) < 12) m = f.a; else if (Math.hypot(N[f.b].x - best.q.x, N[f.b].z - best.q.z) < 12) m = f.b;
+            else { m = N.length; N.push({ x: best.q.x, z: best.q.z, signal: false, edges: [] }); E.push({ a: f.a, b: m, r: f.r, oneway: f.oneway, cls: f.cls }, { a: m, b: f.b, r: f.r, oneway: f.oneway, cls: f.cls }); f.dead = true; }
+            const out = e.b === v, l = Math.hypot(N[m].x - p.x, N[m].z - p.z), pieces = Math.max(1, Math.ceil(l / 70)), lr = LINK(e.r.name);
+            let prev = v;
+            for (let s2 = 1; s2 <= pieces; s2++) {
+                let nk = m;
+                if (s2 < pieces) { nk = N.length; N.push({ x: p.x + (N[m].x - p.x) * s2 / pieces, z: p.z + (N[m].z - p.z) * s2 / pieces, signal: false, edges: [] }); }
+                E.push(out ? { a: prev, b: nk, r: lr, oneway: 1 } : { a: nk, b: prev, r: lr, oneway: 1 }); prev = nk;
+            }
+            joinedIn++;
+        }
+        relink();
+        for (let pass = 0; pass < 400; pass++) {
+            let n = 0;
+            for (const e of E) { if (e.dead || !e.r.fw) continue; for (const v of [e.a, e.b]) if (N[v].edges.length === 1 && !N[v].cut && !N[v].fwEnd) { e.dead = true; n++; break; } }
+            if (!n) break; cutBackN += n; relink();
+        }
+    }
+    classify();
+    log(`freeways: ${joinedIn} ends inside the area joined to a street, ${cutBackN} pieces that led nowhere taken out`);
+    log(`freeways: ${pruned} pieces of ramp that led nowhere taken out, ${turns} turn-rounds at the area's edge (${ends.length} carriageway ends there)`);
+}
 // arms: 0 north (-z), 1 east, 2 south, 3 west; one road to each side
 const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x, dz = o.z - N[n].z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz < 0 ? 0 : 2); };
 {
@@ -566,7 +684,7 @@ const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x
         for (let ni = 0; ni < N.length; ni++) {
             const n = N[ni]; if (n.dead || n.edges.length < 2) continue;
             const slots = [-1, -1, -1, -1];
-            const es = n.edges.map((i) => E[i]).sort((p, q) => (q.r.rank - p.r.rank) || (q.len - p.len));
+            const es = n.edges.map((i) => E[i]).filter((e) => !e.r.fw).sort((p, q) => (q.r.rank - p.r.rank) || (q.len - p.len));
             for (const e of es) {
                 const arm = e.a === ni ? e.armA : (e.armA + 2) % 4;
                 if (slots[arm] < 0) { slots[arm] = e.id; continue; }
@@ -575,7 +693,7 @@ const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x
                 const alt = Math.abs(dx) > Math.abs(dz) ? (dz < 0 ? 0 : 2) : (dx > 0 ? 1 : 3);
                 const ang = Math.atan2(Math.min(Math.abs(dx), Math.abs(dz)), Math.max(Math.abs(dx), Math.abs(dz)));
                 const other = e.a === ni ? e.b : e.a, otherArm = (alt + 2) % 4;
-                const freeOther = !N[other].edges.some((i) => i !== e.id && (E[i].a === other ? E[i].armA : (E[i].armA + 2) % 4) === otherArm);
+                const freeOther = !N[other].edges.some((i) => i !== e.id && !E[i].r.fw && (E[i].a === other ? E[i].armA : (E[i].armA + 2) % 4) === otherArm);
                 if (slots[alt] < 0 && ang > 0.35 && freeOther) { slots[alt] = e.id; e.armA = e.a === ni ? alt : otherArm; e.fixed = true; swapped++; continue; }
                 e.dead = true; dropped++; changed = true;
             }
@@ -589,6 +707,80 @@ const armDir = (n, e) => { const o = N[e.a === n ? e.b : e.a], dx = o.x - N[n].x
     dbg('arms', E);
     log(`arms: ${swapped} roads turned to a free side, ${dropped} roads dropped at crowded junctions`);
 }
+// (round 22) The freeways' pieces take no part in the rule above (a ramp leaves its carriageway at a small angle: two
+// roads to one side). Between freeway points they need no side. Where a ramp ends at a street junction it takes a
+// free side there: the one it points to, else the nearest free one; at a junction with all four sides taken it joins
+// the street a little way along instead. A ramp always joins.
+if (GRADE) {
+    const used = [];
+    for (const e of E) { if (e.r.fw) continue; used[e.a] |= 1 << e.armA; used[e.b] |= 1 << ((e.armA + 2) % 4); }
+    const isStreet = (v) => N[v].street || N[v].edges.some((i) => E[i] && !E[i].r.fw);
+    let moved = 0, splitN = 0, lost = 0;
+    for (const e of E.slice()) {
+        if (!e.r.fw || !(isStreet(e.a) && isStreet(e.b))) continue;
+        const m = N.length; N.push({ x: (N[e.a].x + N[e.b].x) / 2, z: (N[e.a].z + N[e.b].z) / 2, signal: false, edges: [] });
+        E.push({ a: m, b: e.b, r: e.r, oneway: e.oneway, cls: e.cls }); e.b = m; splitN++;
+    }
+    for (const e of E) {
+        if (!e.r.fw || e.dead) continue;
+        const sa = isStreet(e.a), sb = isStreet(e.b);
+        if (!sa && !sb) { e.armA = armDir(e.a, e); continue; }
+        let S = sa ? e.a : e.b; const F = sa ? e.b : e.a;
+        const pick = (S) => {
+            const dx = N[F].x - N[S].x, dz = N[F].z - N[S].z, u = used[S] | 0;
+            const k0 = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz < 0 ? 0 : 2), k1 = Math.abs(dx) > Math.abs(dz) ? (dz < 0 ? 0 : 2) : (dx > 0 ? 1 : 3);
+            if (!(u & (1 << k0))) return k0; if (!(u & (1 << k1))) return k1;
+            for (let k = 0; k < 4; k++) if (!(u & (1 << k))) return k;
+            return -1;
+        };
+        let k = pick(S);
+        if (k < 0) {
+            let g = null, gd = -5;
+            for (const i of N[S].edges) {
+                const o = E[i]; if (!o || o.r.fw || o.dead || (o.a !== S && o.b !== S)) continue;
+                const Xn = N[o.a === S ? o.b : o.a], l = Math.hypot(Xn.x - N[S].x, Xn.z - N[S].z) || 1, fl = Math.hypot(N[F].x - N[S].x, N[F].z - N[S].z) || 1;
+                const d = ((Xn.x - N[S].x) * (N[F].x - N[S].x) + (Xn.z - N[S].z) * (N[F].z - N[S].z)) / l / fl;
+                const sc = d + (l > 30 ? 2 : l > 12 ? 0 : -9);      // (a piece long enough to take a new point; a short one if there is no other)
+                if (sc > gd) { gd = sc; g = o; }
+            }
+            if (!g) { e.dead = true; lost++; continue; }
+            const Xi = g.a === S ? g.b : g.a, l = Math.hypot(N[Xi].x - N[S].x, N[Xi].z - N[S].z), t = Math.min(0.5, 26 / l), m = N.length;
+            N.push({ x: N[S].x + (N[Xi].x - N[S].x) * t, z: N[S].z + (N[Xi].z - N[S].z) * t, signal: false, edges: [], street: true });
+            E.push({ ...g, a: m, b: g.b }); g.b = m;
+            used[m] = (1 << g.armA) | (1 << ((g.armA + 2) % 4));
+            if (e.a === S) e.a = m; else e.b = m;
+            S = m; k = pick(S); moved++;
+        }
+        used[S] |= 1 << k;
+        e.armA = e.a === S ? k : (k + 2) % 4;
+    }
+    relink();
+    // a point where more than four freeway pieces meet (several splits and joins close together, made one point when
+    // the short pieces were joined): the game's junctions take four; two of the pieces that leave it (or two that
+    // arrive) are moved to a new point 8 m on, joined to the first by a short piece
+    let many = 0;
+    for (let pass = 0; pass < 6; pass++) {
+        let n2 = 0;
+        for (let v = 0, n0 = N.length; v < n0; v++) {
+            const nd = N[v]; if (nd.dead || nd.edges.length <= 4) continue;
+            const es = nd.edges.map((i) => E[i]).filter((e) => e.r.fw), outs = es.filter((e) => e.a === v), ins = es.filter((e) => e.b === v);
+            const mv = (outs.length >= 2 ? outs : ins).slice(0, 2), isOut = outs.length >= 2;
+            if (mv.length < 2) continue;
+            let dx = 0, dz = 0, lmin = 1e9;
+            for (const e of mv) { const o = N[isOut ? e.b : e.a], l = Math.hypot(o.x - nd.x, o.z - nd.z) || 1; dx += (o.x - nd.x) / l; dz += (o.z - nd.z) / l; lmin = Math.min(lmin, l); }
+            const dl = Math.hypot(dx, dz) || 1, d = Math.min(8, lmin * 0.4), m = N.length;
+            N.push({ x: nd.x + dx / dl * d, z: nd.z + dz / dl * d, signal: false, edges: [] });
+            for (const e of mv) { if (isOut) e.a = m; else e.b = m; }
+            const c = isOut ? { a: v, b: m } : { a: m, b: v };
+            E.push({ ...c, r: mv[0].r, oneway: 1, cls: mv[0].cls, armA: 2 });
+            n2++; many++;
+        }
+        relink(); if (!n2) break;
+    }
+    const pruned = pruneRamps();
+    log(`freeways: ${many} points of more than four pieces divided`);
+    log(`freeways: ${E.filter((e) => e.r.fw).length} pieces; ${splitN} ramps between two junctions given a point, ${moved} ramps joined a street beside a full junction, ${lost + pruned} lost`);
+}
 // shape points that are left with one road on each side and nothing else: keep (they bend
 // the road); dead nodes out; keep the largest connected network
 let ND, ED;
@@ -598,6 +790,7 @@ let ND, ED;
         if (comp[s] >= 0 || N[s].dead || !N[s].edges.length) continue;
         const st = [s]; comp[s] = c; let n = 0;
         while (st.length) { const v = st.pop(); n++; for (const ei of N[v].edges) { const e = E[ei], w = e.a === v ? e.b : e.a; if (comp[w] < 0) { comp[w] = c; st.push(w); } } }
+        if (n > 40) log(`  a network of ${n} points round ${Math.round(N[s].x)}, ${Math.round(N[s].z)}`);
         if (n > bestN) { bestN = n; best = c; } c++;
     }
     const map = new Int32Array(N.length).fill(-1);
@@ -606,6 +799,146 @@ let ND, ED;
     for (const e of E) if (comp[e.a] === best) ED.push({ ...e, a: map[e.a], b: map[e.b] });
     // drop pieces outside the area
     log(`network kept: ${ND.length} nodes, ${ED.length} roads (${c} networks, the largest kept)`);
+}
+
+// ------------------------------------------------------------------ levels (round 22)
+// The lift of every road point: metres above (a deck, an embankment) or below (a cutting, a tunnel) the ground.
+// Where two roads cross without a junction the upper one is the one the map has on the higher level (bridge,
+// tunnel, layer); a freeway with nothing said goes over. A bridge is lifted by its layer (CL metres a layer) only
+// if a road passes under it; a tunnel goes down if a road passes over it or it lies under the water. A street's
+// bridge over a freeway on the ground stays where it is and the freeway goes down under it in a cutting (the
+// Downtown Connector). From there the lift runs out along the roads at a slope (3.5 % on a carriageway, 6 % on a
+// ramp, 7 % on a street). `span`: the piece is carried (a deck, or a road over a cutting): the game leaves the
+// ground under it alone.
+const lift = new Float32Array(ND.length);
+if (GRADE) {
+    const adj = ND.map(() => []);
+    ED.forEach((e, i) => { adj[e.a].push(i); adj[e.b].push(i); e.len = Math.hypot(ND[e.b].x - ND[e.a].x, ND[e.b].z - ND[e.a].z); });
+    const GS = 50, grid = new Map(); const key = (i, j) => i * 100000 + j;
+    ED.forEach((e, id) => { e.id = id; const a = ND[e.a], b = ND[e.b]; for (let i = Math.floor(Math.min(a.x, b.x) / GS); i <= Math.floor(Math.max(a.x, b.x) / GS); i++) for (let j = Math.floor(Math.min(a.z, b.z) / GS); j <= Math.floor(Math.max(a.z, b.z) / GS); j++) { const k = key(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(id); } });
+    const X = [], done = new Set();
+    let flat = 0;
+    let touch = 0;
+    const near = (e, f, reach) => {
+        const d = new Map([[e.a, 0], [e.b, 0]]), q = [e.a, e.b];
+        for (let h = 0; h < q.length; h++) {
+            const v = q[h], dv = d.get(v);
+            if (v === f.a || v === f.b) return true;
+            for (const ei of adj[v]) { const g = ED[ei], w = g.a === v ? g.b : g.a, nd = dv + g.len; if (nd <= reach && nd < (d.get(w) ?? 1e9)) { d.set(w, nd); q.push(w); } }
+        }
+        return false;
+    };
+    for (const ids of grid.values()) for (let p = 0; p < ids.length; p++) for (let q = p + 1; q < ids.length; q++) {
+        const e = ED[ids[p]], f = ED[ids[q]];
+        const pk = Math.min(e.id, f.id) * 1e6 + Math.max(e.id, f.id); if (done.has(pk)) continue; done.add(pk);
+        if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
+        const hit = G.segIntersect([ND[e.a].x, ND[e.a].z], [ND[e.b].x, ND[e.b].z], [ND[f.a].x, ND[f.a].z], [ND[f.b].x, ND[f.b].z]);
+        if (!hit) continue;
+        const le = e.r.lvl, lf = f.r.lvl;
+        let U, D, tU, tD;
+        if (le === lf) {
+            if (!e.r.fw && !f.r.fw) { flat++; continue; }
+            // (two freeway pieces on one level that cross at a small angle: two roads side by side whose simplified lines touch)
+            { const ex = ND[e.b].x - ND[e.a].x, ez = ND[e.b].z - ND[e.a].z, fx = ND[f.b].x - ND[f.a].x, fz = ND[f.b].z - ND[f.a].z; if (Math.abs(ex * fz - ez * fx) / ((e.len || 1) * (f.len || 1)) < 0.5) { touch++; continue; } }
+            // (the crossing point can slide off the end of a bridge when the lines are simplified: a piece next to a bridge of its own road counts as the bridge)
+            const nl = (g) => { let m = g.r.lvl; for (const v of [g.a, g.b]) for (const ei of adj[v]) if (ED[ei].r.fw === g.r.fw) m = Math.max(m, ED[ei].r.lvl); return m; };
+            const ne = nl(e), nf = nl(f);
+            const up = ne !== nf ? (ne > nf ? e : f) : e.r.fw && f.r.fw ? (f.r.link && !e.r.link ? f : e) : (e.r.fw ? e : f);
+            U = up; D = up === e ? f : e;
+        } else { U = le > lf ? e : f; D = U === e ? f : e; }
+        tU = U === e ? hit.t : hit.u; tD = U === e ? hit.u : hit.t;
+        // (a ramp that runs beside its carriageway can cut across its line just after it leaves it: not a crossing.
+        // Two roads joined by less than 130 m of road cannot be a level apart)
+        // (and a ramp's last piece can lie across the street it joins, right at their junction: within 60 m of road)
+        if (near(U, D, U.r.fw && D.r.fw ? 130 : 60)) { touch++; continue; }
+        if (le === lf) U.bump = true;
+        X.push({ U, D, tU, tD, dip: false });
+    }
+    // what each point would like to be: the level of its bridge or tunnel, the bottom of a cutting; the ground elsewhere
+    const want = new Float32Array(ND.length), wpos = new Float32Array(ND.length), wneg = new Float32Array(ND.length);
+    const lv = (e) => e.r.lvl + (e.bump ? 1 : 0);
+    const up = (e, t) => { wpos[e.a] = Math.max(wpos[e.a], t); wpos[e.b] = Math.max(wpos[e.b], t); }, down = (e, t) => { wneg[e.a] = Math.min(wneg[e.a], t); wneg[e.b] = Math.min(wneg[e.b], t); };
+    for (const c of X) {
+        const { U, D } = c;
+        if (!U.r.fw && D.r.fw && lv(D) === 0 && U.r.lvl === 1) { c.dip = true; U.over = true; down(D, -CL); continue; }
+        if (U.r.lvl > 0) U.r.up = true; if (U.r.lvl < 0) U.r.down = true;
+        if (D.r.lvl < 0) D.r.down = true; if (D.r.lvl > 0) D.r.up = true;
+    }
+    for (const e of ED) {
+        const L = e.r.lvl;
+        if (L > 0 && e.r.up) up(e, L * CL);
+        if (L < 0 && (e.r.down || e.r.rtun)) down(e, L * CL);
+        if (e.bump) up(e, Math.max(1, L + 1) * CL);
+    }
+    // a smooth field through them: every point is drawn to its neighbours along the roads and to what it would like
+    // to be (softly to the ground over about 150 m along a carriageway, 70 m elsewhere; firmly to a bridge's or
+    // tunnel's level), and at every crossing the upper road is pushed up, or the lower one down, until CL lies between
+    const mu = new Float32Array(ND.length), wsum = new Float32Array(ND.length), pinned = new Uint8Array(ND.length);
+    for (let i = 0; i < ND.length; i++) {
+        let trib = 0, main = false; for (const ei of adj[i]) { const e = ED[ei]; trib += Math.max(1, e.len) / 2; wsum[i] += 1 / Math.max(1, e.len); if (e.r.fw && !e.r.link) main = true; }
+        const lam = main ? 150 : 70;
+        want[i] = wpos[i] + wneg[i]; pinned[i] = want[i] !== 0 ? 1 : 0;
+        mu[i] = trib / (lam * lam) * (pinned[i] ? 40 : 1);
+        lift[i] = want[i];
+    }
+    const MINC = CL - 0.7;
+    const LO = -3 * CL, HI = 6 * CL;
+    const project = (final = 0) => {
+        let bad = 0;
+        for (const c of X) {
+            const { U, D } = c;
+            const lu = lift[U.a] + (lift[U.b] - lift[U.a]) * c.tU, ld = lift[D.a] + (lift[D.b] - lift[D.a]) * c.tD;
+            const need = MINC - (lu - ld); if (need <= 0.02) continue;
+            bad++;
+            if ((c.dip || (D.r.tun && D.r.lvl < 0)) !== !!c.flip) { lift[D.a] = Math.max(LO, lift[D.a] - need); lift[D.b] = Math.max(LO, lift[D.b] - need); } else { lift[U.a] = Math.min(HI, lift[U.a] + need); lift[U.b] = Math.min(HI, lift[U.b] + need); }
+            if (final === 4 || final === 8) c.flip = !c.flip;
+        }
+        return bad;
+    };
+    for (let it = 0; it < 400; it++) {
+        for (let i = 0; i < ND.length; i++) {
+            if (!adj[i].length) continue;
+            let s2 = mu[i] * want[i];
+            for (const ei of adj[i]) { const e = ED[ei]; s2 += lift[e.a === i ? e.b : e.a] / Math.max(1, e.len); }
+            lift[i] = s2 / (wsum[i] + mu[i]);
+        }
+        project();
+    }
+    let bad = 0, worst = 99, steep = 0, steepest = 0;
+    // no piece steeper than about 12 %: the two ends of a steeper one are brought towards each other
+    for (let it = 0; it < 80; it++) {
+        let n = 0;
+        for (const e of ED) { const d = lift[e.a] - lift[e.b], m = 0.115 * Math.max(8, e.len); if (Math.abs(d) <= m) continue; const x = (Math.abs(d) - m) / 2 * Math.sign(d); lift[e.a] -= x; lift[e.b] += x; n++; }
+        project(); if (!n) break;
+    }
+    for (let i = 0; i < ND.length; i++) if (Math.abs(lift[i]) < 0.2) lift[i] = 0;
+    for (let k = 0; k < 12; k++) { bad = project(k); if (!bad) break; }
+    for (const c of X) { const { U, D } = c; worst = Math.min(worst, lift[U.a] + (lift[U.b] - lift[U.a]) * c.tU - lift[D.a] - (lift[D.b] - lift[D.a]) * c.tD); }
+    for (const e of ED) { const g = Math.abs(lift[e.a] - lift[e.b]) / Math.max(8, e.len); if (g > 0.12) steep++; steepest = Math.max(steepest, g); }
+    if (process.env.LEVEL_AT) { const [qx, qz] = process.env.LEVEL_AT.split(',').map(Number); for (const c of X) { const { U, D } = c, px = ND[U.a].x + (ND[U.b].x - ND[U.a].x) * c.tU, pz = ND[U.a].z + (ND[U.b].z - ND[U.a].z) * c.tU; if (Math.hypot(px - qx, pz - qz) > 60) continue; console.log(`  X at ${px.toFixed(0)},${pz.toFixed(0)} U ${U.r.hw} "${U.r.name}" lvl ${U.r.lvl}${U.bump ? '+' : ''} len ${U.len.toFixed(0)} lift ${lift[U.a].toFixed(1)},${lift[U.b].toFixed(1)} | D ${D.r.hw} "${D.r.name}" lvl ${D.r.lvl} len ${D.len.toFixed(0)} lift ${lift[D.a].toFixed(1)},${lift[D.b].toFixed(1)}${c.dip ? ' dip' : ''}${c.flip ? ' flip' : ''} span U ${U.span} D ${D.span}`); } }
+    if (process.env.LEVEL_DEBUG) for (const c of X) { const { U, D } = c; const lu = lift[U.a] + (lift[U.b] - lift[U.a]) * c.tU, ld = lift[D.a] + (lift[D.b] - lift[D.a]) * c.tD; if (lu - ld < CL - 0.7) console.log(`  U ${U.r.hw} "${U.r.name}" lvl ${U.r.lvl}${U.bump ? '+' : ''} len ${U.len.toFixed(0)} lift ${lift[U.a].toFixed(1)},${lift[U.b].toFixed(1)} want ${want[U.a].toFixed(1)},${want[U.b].toFixed(1)} | D ${D.r.hw} "${D.r.name}" lvl ${D.r.lvl}${D.bump ? '+' : ''} len ${D.len.toFixed(0)} lift ${lift[D.a].toFixed(1)},${lift[D.b].toFixed(1)} want ${want[D.a].toFixed(1)},${want[D.b].toFixed(1)}${c.dip ? ' dip' : ''}`); }
+    // what is carried: decks, and whatever runs over or beside a cutting or a tunnel at a higher level
+    const segDist = (e, f) => {
+        const a = ND[e.a], b = ND[e.b], c = ND[f.a], d = ND[f.b];
+        if (G.segIntersect([a.x, a.z], [b.x, b.z], [c.x, c.z], [d.x, d.z])) return 0;
+        return Math.min(G.distToSeg(a.x, a.z, c.x, c.z, d.x, d.z).d, G.distToSeg(b.x, b.z, c.x, c.z, d.x, d.z).d, G.distToSeg(c.x, c.z, a.x, a.z, b.x, b.z).d, G.distToSeg(d.x, d.z, a.x, a.z, b.x, b.z).d);
+    };
+    for (const e of ED) e.span = !!e.over || Math.max(lift[e.a], lift[e.b]) > (e.r.fw ? 0.4 : 1.0);      // (a freeway's piece is carried from 0.4 m up: beside a street, the ground under it would be shared with the street's)
+    for (const D of ED) {
+        const lD = (lift[D.a] + lift[D.b]) / 2;
+        if (Math.min(lift[D.a], lift[D.b]) > -1.5) continue;
+        const a = ND[D.a], b = ND[D.b], seen = new Set();
+        for (let i = Math.floor(Math.min(a.x, b.x) / GS) - 1; i <= Math.floor(Math.max(a.x, b.x) / GS) + 1; i++) for (let j = Math.floor(Math.min(a.z, b.z) / GS) - 1; j <= Math.floor(Math.max(a.z, b.z) / GS) + 1; j++) for (const id of grid.get(key(i, j)) || []) {
+            if (seen.has(id)) continue; seen.add(id);
+            const g = ED[id];
+            if (g === D || g.span || g.a === D.a || g.a === D.b || g.b === D.a || g.b === D.b) continue;
+            if ((lift[g.a] + lift[g.b]) / 2 - lD < (g.r.fw ? 0.6 : 3)) continue;      // (a ramp a little above the cutting beside it: carried too, or the cutting's side would take the ground from under it)
+            if (segDist(g, D) < RW_HALF[D.cls] + 5 + RW_HALF[g.cls]) g.span = true;
+        }
+    }
+    const km = (f) => (ED.filter(f).reduce((s2, e) => s2 + e.len, 0) / 1000).toFixed(1);
+    log(`levels: ${X.length} crossings on two levels (${X.filter((c) => c.dip).length} a street's bridge over a freeway in a cutting, ${flat} same-level crossings left, ${touch} touches beside a junction left), least clearance ${worst.toFixed(1)} m${bad ? `, ${bad} NOT SOLVED` : ''}; ${steep} pieces steeper than 12 % (steepest ${(steepest * 100).toFixed(0)} %), highest ${Math.max(...lift).toFixed(1)} m, lowest ${Math.min(...lift).toFixed(1)} m`);
+    log(`levels: freeway ${km((e) => e.r.fw && !e.r.link)} km of carriageway and ${km((e) => e.r.link)} km of ramp; carried ${km((e) => e.span)} km (freeway ${km((e) => e.span && e.r.fw)} km), in a cutting ${km((e) => !e.r.tun && Math.min(lift[e.a], lift[e.b]) < -1.5)} km, tunnel ${km((e) => e.r.tun)} km (${km((e) => e.r.rtun)} km under water); ${ND.filter((n) => n.cut).length} tunnel ends at the area's edge`);
 }
 
 // ------------------------------------------------------------------ buildings
@@ -619,7 +952,9 @@ const blds = [];
     for (const p of parts) { const c = G.centroid(p.outer[0]); p.c = c; const k = Math.floor(c[0] / GS) * 100000 + Math.floor(c[1] / GS); (pgrid.get(k) || pgrid.set(k, []).get(k)).push(p); }
     // road corridors, for cutting buildings back from the street
     const RG = 60, rgrid = new Map();
-    ED.forEach((e) => { const a = ND[e.a], b = ND[e.b], r = RW_HALF[e.cls] + 1; for (let i = Math.floor((Math.min(a.x, b.x) - r) / RG); i <= Math.floor((Math.max(a.x, b.x) + r) / RG); i++) for (let j = Math.floor((Math.min(a.z, b.z) - r) / RG); j <= Math.floor((Math.max(a.z, b.z) + r) / RG); j++) { const k = i * 100000 + j; (rgrid.get(k) || rgrid.set(k, []).get(k)).push(e); } });
+    // (round 22: a freeway's paved strip lies to the right of its line: up to 10.2 m from it on a carriageway)
+    const HWB = (e) => (e.r.fw ? (e.cls === R.HIGHWAY ? 10.6 : 5.8) : RW_HALF[e.cls]);
+    ED.forEach((e) => { const a = ND[e.a], b = ND[e.b], r = HWB(e) + 1; for (let i = Math.floor((Math.min(a.x, b.x) - r) / RG); i <= Math.floor((Math.max(a.x, b.x) + r) / RG); i++) for (let j = Math.floor((Math.min(a.z, b.z) - r) / RG); j <= Math.floor((Math.max(a.z, b.z) + r) / RG); j++) { const k = i * 100000 + j; (rgrid.get(k) || rgrid.set(k, []).get(k)).push(e); } });
     const cutBack = (poly) => {
         let c = G.centroid(poly);
         const near = new Set();
@@ -628,7 +963,7 @@ const blds = [];
         for (const e of near) {
             const a = ND[e.a], b = ND[e.b], l = Math.hypot(b.x - a.x, b.z - a.z); if (l < 1) continue;
             const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, nx = -uz, nz = ux;
-            const hw = RW_HALF[e.cls] + 0.5;
+            const hw = HWB(e) + 0.5;
             // only where the building is beside this stretch of road
             let t0 = Infinity, t1 = -Infinity; for (const p of poly) { const t = (p[0] - a.x) * ux + (p[1] - a.z) * uz; t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
             if (t1 < -2 || t0 > l + 2) continue;
@@ -780,20 +1115,22 @@ const sec = [];
 const section = (tag, fill) => { const b = new Buf(); fill(b); sec.push([tag, b.out()]); };
 section('LAND', (b) => { b.u16(RW); b.u16(RH); b.u8(CELL); let k = 0; while (k < lab.length) { const v = lab[k]; let n = 1; while (k + n < lab.length && lab[k + n] === v) n++; b.u8(v); b.vu(n); k += n; } });
 section('DIST', (b) => { b.u8(DNAMES.length); for (const n of DNAMES) b.u16(str(n)); let k = 0; while (k < dist.length) { const v = dist[k]; let n = 1; while (k + n < dist.length && dist[k + n] === v) n++; b.u8(v); b.vu(n); k += n; } });
-section('RNOD', (b) => { b.u32(ND.length); for (const n of ND) { b.u16(n.x * Q); b.u16(n.z * Q); b.u8(n.signal ? 1 : 0); } });
+section('RNOD', (b) => { b.u32(ND.length); for (const n of ND) { b.u16(n.x * Q); b.u16(n.z * Q); b.u8((n.signal ? 1 : 0) | (n.cut ? 2 : 0) | (n.fwEnd ? 4 : 0)); } });
 section('REDG', (b) => {
     b.u32(ED.length);
     for (const e of ED) {
         // (each road leaves its first node to the east or the south, as the game's lattice
         // streets do: arm 1 or 2 there, 3 or 0 at the other end; one way: 1 from the first
         // node to the second, 2 the other way)
-        let a = e.a, b2 = e.b, arm = e.armA, ow = e.oneway ? 1 : 0;
+        let a = e.a, b2 = e.b, arm = e.armA ?? 2, ow = e.oneway ? 1 : 0;
         if (arm === 0 || arm === 3) { a = e.b; b2 = e.a; arm = (arm + 2) % 4; ow = ow ? 2 : 0; }
         b.vu(a); b.vu(b2); b.u8(e.cls); b.u8(Math.min(15, e.r.lanes || 0));
-        b.u8(ow | ((e.r.bridge ? 1 : 0) << 2) | ((e.r.causeway ? 1 : 0) << 3) | ((arm === 1 ? 1 : 0) << 4) | ((e.r.tunnel ? 1 : 0) << 5));
+        b.u8(ow | ((e.r.bridge ? 1 : 0) << 2) | ((e.r.causeway ? 1 : 0) << 3) | ((arm === 1 ? 1 : 0) << 4) | ((e.r.tunnel ? 1 : 0) << 5) | ((e.r.fw ? 1 : 0) << 6) | ((e.span ? 1 : 0) << 7));
         b.u16(str(e.r.name));
     }
 });
+// (round 22) the lift of the road points that have one: the point's number (the step from the last one) and decimetres
+if (GRADE) section('RLFT', (b) => { const ids = []; for (let i = 0; i < ND.length; i++) if (Math.abs(lift[i]) >= 0.05) ids.push(i); b.u32(ids.length); let prev = 0; for (const i of ids) { b.vu(i - prev); prev = i; b.i16(lift[i] * 10); } });
 section('BLDG', (b) => {
     b.u32(boxes.length);
     for (const o of boxes) {
@@ -910,8 +1247,10 @@ if (png) {
         const c = o.h > 60 ? [40, 40, 60] : o.h > 20 ? [90, 90, 110] : [150, 130, 120];
         for (let a = -o.w / 2; a <= o.w / 2; a += 1.5) for (let d = -o.d / 2; d <= o.d / 2; d += 1.5) put(o.x + ux * a - uz * d, o.z + uz * a + ux * d, c);
     }
-    const RC = { 0: [230, 60, 40], 1: [250, 200, 40], 2: [255, 255, 255], 4: [200, 30, 200], 6: [255, 255, 255] };
-    for (const e of ED) { const a = ND[e.a], b = ND[e.b]; const n = Math.ceil(e.len / 1); for (let s = 0; s <= n; s++) put(a.x + (b.x - a.x) * s / n, a.z + (b.z - a.z) * s / n, RC[e.cls]); }
+    const RC = { 0: [230, 60, 40], 1: [250, 200, 40], 2: [255, 255, 255], 3: [140, 60, 200], 4: [200, 30, 200], 6: [255, 255, 255] };
+    // (round 22: carried pieces drawn last and edged in black, cuttings dark, tunnels cyan)
+    const col = (e) => (e.r.tun ? [0, 220, 230] : Math.min(lift[e.a], lift[e.b]) < -1.5 ? [70, 20, 90] : RC[e.cls]);
+    for (const pass of [0, 1]) for (const e of ED) { if (!!e.span !== !!pass) continue; const a = ND[e.a], b = ND[e.b]; const n = Math.ceil(e.len / 1), ux = (b.z - a.z) / (e.len || 1), uz = -(b.x - a.x) / (e.len || 1); for (let s = 0; s <= n; s++) { const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n; if (pass) { put(x + ux * 2, z + uz * 2, [0, 0, 0]); put(x - ux * 2, z - uz * 2, [0, 0, 0]); } put(x, z, col(e)); } }
     for (const n of ND) if (n.signal && n.edges.length >= 3) for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) put(n.x + a, n.z + c, [0, 220, 0]);
     // png encode
     const rows = Buffer.alloc((PW * 3 + 1) * PH);

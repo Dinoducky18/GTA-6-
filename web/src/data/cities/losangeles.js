@@ -99,7 +99,27 @@ export default {
         scree: [330, 480],
     },
     // dry and sunny: rain rare, hot winds from the desert in autumn, fire possible in the hills, no hurricanes, no snow
-    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, tornado: false, rain: 0.3, hotWind: true, wildfire: true },
+    weather: { climate: 'dry', tmeanYear: 19, tswing: 5, snow: false, hurricanes: false, tornado: false, rain: 0.3, hotWind: true, wildfire: true, quake: true },      // (round 22: quake: earthquakes are likelier here, game/disasters)
+    // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
+    night: {
+        glows: [
+            { at: 'la_sign', off: [0, 8.5, 3], w: 128, h: 21, color: '#fff7e6', k: 0.34, mode: 'wash' },
+            { at: 'la_sign', off: [0, 12, 6], w: 190, h: 64, color: '#ffeccc', k: 0.28 },
+            { at: 'la_cityhall', off: [0, 118, 0], w: 42, h: 64, color: '#fff0d0', k: 1.0 },
+            { at: 'la_tower', off: [0, 300, 0], w: 50, h: 44, color: '#e2f0ff', k: 1.15 },
+            { at: 'la_sail', off: [0, 322, 0], w: 40, h: 74, color: '#9fd0ff', k: 1.05 },
+            { at: 'la_capitol', off: [0, 58, 0], w: 12, h: 12, color: '#ff4a38', k: 1.3 },
+            { at: 'la_observatory', off: [0, 13, 0], w: 96, h: 30, color: '#fff0d8', k: 0.7, mode: 'wash' },
+            { at: 'la_stadium', off: [0, 46, 0], w: 330, h: 120, color: '#eef4ff', k: 0.3, until: 0.5 },
+        ],
+        screens: [
+            { at: 'la_chinese', off: [0, 7, 16], reach: 36, colors: ['#ff3a2a', '#ffc040', '#ff6a30'], pace: 3.2 },
+            { at: 'la_pantages', off: [0, 7, 14], reach: 36, colors: ['#ffd060', '#ff5aa0', '#fff0c0'], pace: 2.6 },
+            { at: 'la_egyptian', off: [0, 7, 16], reach: 34, colors: ['#ffb040', '#40c0ff', '#fff0c0'], pace: 3.6 },
+            { at: 'la_boulevard', off: [0, 9, 0], reach: 40, colors: ['#ff40a0', '#40e0ff', '#ffd040', '#ff5030'], pace: 2.4 },
+        ],
+        windows: { tall: [1.2, 0.72, 0.36], low: [0.62, 0.6, 0.3], nightlife: 0.6 },
+    },
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
     colors: { sign: '#1a4f9a', taxi: '#f2c200', police: ['#101012', '#f4f4f4'] },
     // no airport lies inside the area: flights leave from heliports, the main one Downtown
@@ -120,7 +140,8 @@ export default {
         { id: 'la_pantages', name: 'Pantages Theatre', lat: 34.10198, lon: -118.32578, build: 'pantages' },
         { id: 'la_stadium', name: 'Dodger Stadium', lat: 34.07334, lon: -118.24033, build: 'stadium', yaw: -0.454 },
         { id: 'la_union', name: 'Union Station', lat: 34.05600, lon: -118.23640, build: 'unionStation', yaw: -1.746 },
-        { id: 'la_stack', name: 'Four Level Interchange', lat: 34.06240, lon: -118.24894, build: 'stack' },
+        // (round 22: the Four Level Interchange is now the map's own roads, each level a road that can be driven: the
+        // scenery that stood for its upper levels is no longer built; its builder, `stack`, stays in world/cities/losangeles/landmarks.js)
         { id: 'la_river', name: 'Los Angeles River channel', lat: 34.04900, lon: -118.22870, build: 'riverChannel' },
         { id: 'la_helipad', name: 'Downtown Heliport', lat: 34.05270, lon: -118.25200, build: 'heliport' },
     ],
@@ -131,6 +152,10 @@ export default {
             id: 'la_sol', name: 'Marisol Quintero', short: 'Sol',
             story: 'Twelve years of car work for the studios, rolling saloons down Bunker Hill for other people\'s close-ups, until a rig failed on a night shoot and the insurers wrote her off with the car.',
             face: 'A woman of thirty-four, tan skin, sun-streaked brown hair in a high ponytail, a small scar on the chin, crow\'s feet from squinting into low sun; wiry, medium height.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 0.965, body: { age: 0.17, muscle: 0.68, weight: 0.38, race: [0.68, 0.07, 0.25] }, tone: [0.84, 0.67, 0.5], hairStyle: 'ponytail', hairColor: 0x5a3a20, browColor: 0x3a2414, brow: 1, beard: 'none', stubble: 0, scar: true, voice: 1.12,
+                wear: { top: 'tee_white', legs: 'jeans_blue', shoes: 'canvas_red' },
+                face: { shape: 'diamond', jaw: 0.15, chin: 0.4, cheekbones: 0.55, cheeks: -0.35, noseBridge: 0.3, noseLength: 0.15, noseWidth: -0.1, eyeShape: 0.15, eyeSize: -0.15, eyeLids: 0.3, lips: 0.05, mouthWidth: 0.35, brow: 0.2, scar: 'chin', eyebrows: 'soft', ageLines: 0.5, freckles: 0.15 } },
             look: { skin: 0xc08a5c, shirt: 0xe8e2d0, pants: 0x2a3550, hair: 0x5a3a20, height: 1.0, width: 0.96, build: 1.05, belly: 0.96, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0x8a2a20 },
             own: { name: 'Cream racing tee and faded jeans' },
             voice: { pitch: 1.04, rate: 1.08, tone: 'dry, quick, a Valley drawl' },
@@ -142,6 +167,10 @@ export default {
             id: 'la_oso', name: 'Hector Villalobos', short: 'Oso',
             story: 'Built lowriders in his uncle\'s yard off Whittier Boulevard since he was fourteen; the shop went when the block was sold, and the candy-red saloon is all that came with him.',
             face: 'A heavy man of forty-six, brown skin, shaved head, a thick black moustache going grey, forearms inked from wrist to elbow; very broad, not tall.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 1.0, body: { age: 0.36, muscle: 0.8, weight: 0.86, race: [0.56, 0.16, 0.28] }, tone: [0.8, 0.63, 0.48], hairStyle: 'bald', hairColor: 0x2a2624, browColor: 0x1a1612, brow: 0, beard: 'moustache', stubble: 0.5, scar: false, tattoo: true, voice: 0.8,
+                wear: { top: 'tee_black', legs: 'work_tan', shoes: 'boots_black' },
+                face: { shape: 'round', fat: 0.7, cheeks: 0.6, jaw: 0.35, chinWidth: 0.5, doubleChin: 0.5, noseWidth: 0.45, noseSize: 0.35, noseTip: -0.2, lips: 0.3, eyeSize: -0.35, eyeSpacing: 0.2, brow: 0.3, ears: 0.2, neck: 0.85, eyebrows: 'heavy', ageLines: 0.45 } },
             look: { skin: 0x9a6844, shirt: 0x24262c, pants: 0x8a7a5a, hair: 0x14100c, height: 1.02, width: 1.16, build: 1.34, belly: 1.2, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x1a1a1a },
             own: { name: 'Black work shirt and pressed khakis' },
             voice: { pitch: 0.82, rate: 0.9, tone: 'slow, warm, East LA' },
@@ -153,6 +182,10 @@ export default {
             id: 'la_june', name: 'Eunji Bak', short: 'June',
             story: 'Shot air pistol for a national squad at nineteen, then came over and has run a karaoke bar on 6th Street for twenty years; the landlord tripled the rent and she has stopped being polite about it.',
             face: 'A woman of fifty-one, light skin, black hair with one grey streak cut in a sharp bob, reading glasses pushed up, very steady hands; small, straight-backed.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 0.93, body: { age: 0.42, muscle: 0.38, weight: 0.42, race: [0.1, 0.9, 0] }, tone: [0.99, 0.9, 0.79], hairStyle: 'bob', hairColor: 0x121214, browColor: 0x121214, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.03,
+                wear: { top: 'stripe_burgundy', legs: 'trousers_black', shoes: 'loafers_black', glasses: 'specs_plain' },
+                face: { shape: 'heart', cheekbones: 0.45, jaw: -0.25, chinWidth: -0.35, chin: 0.05, noseBridge: -0.5, noseLength: -0.1, noseWidth: 0.15, noseSize: -0.35, eyeShape: 0.4, eyeLids: 0.6, eyeBags: 0.35, lips: -0.15, mouthWidth: -0.2, mouthCorners: -0.2, brow: 0, forehead: 0.25, eyebrows: 'fine', ageLines: 0.6 } },
             look: { skin: 0xe6c8a4, shirt: 0x7a1e3a, pants: 0x16161a, hair: 0x121214, height: 0.95, width: 0.94, build: 0.92, belly: 1.04, female: true, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x101010 },
             own: { name: 'Wine silk blouse and black slacks' },
             voice: { pitch: 0.96, rate: 0.94, tone: 'level, exact, amused' },
@@ -164,6 +197,10 @@ export default {
             id: 'la_cal', name: 'Caleb Ashworth', short: 'Cal',
             story: 'Came out from Ohio to act, has played "Burglar No. 2" in three pilots nobody bought, and parks other people\'s supercars outside the clubs on Cahuenga; every key in Hollywood has been through his hands.',
             face: 'A man of twenty-seven, fair skin with a valet\'s tan line at the collar, floppy sandy hair, a wide easy smile he can switch off; tall and slim.',
+            // (round 22: the person they are, as the other cities' four: game/citycast.js makes the place's figure over)
+            person: { height: 1.045, body: { age: 0.05, muscle: 0.42, weight: 0.3, race: [0.95, 0, 0.05] }, tone: [1.0, 0.9, 0.82], hairStyle: 'fringe', hairColor: 0xb89050, browColor: 0x8a6a3a, brow: 1, beard: 'none', stubble: 0.1, scar: false, voice: 1.0,
+                wear: { top: 'shirt_white', legs: 'trousers_black', shoes: 'oxfords_black' },
+                face: { shape: 'long', jaw: 0.2, chin: 0.5, cleft: 0.5, cheekbones: 0.3, cheeks: -0.25, noseLength: 0.45, noseBridge: 0.15, noseWidth: -0.35, noseTip: 0.15, eyeSize: 0.15, eyeSpacing: -0.2, lips: -0.1, mouthWidth: 0.7, mouthCorners: 0.45, brow: -0.15, ears: 0.2, neck: -0.2, eyes: 'blue', eyebrows: 'soft', ageLines: 0.05, freckles: 0.1 } },
             look: { skin: 0xe8b890, shirt: 0xf4f4f0, pants: 0x141418, hair: 0xb89050, height: 1.06, width: 0.92, build: 0.88, belly: 0.94, female: false, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x0c0c0c },
             own: { name: 'White valet shirt, black waistcoat and trousers' },
             voice: { pitch: 1.1, rate: 1.05, tone: 'bright, Midwestern, always auditioning' },

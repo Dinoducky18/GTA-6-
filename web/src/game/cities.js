@@ -70,6 +70,7 @@ export class Cities {
         menu.insertBefore(b, after ? after.nextSibling : null);
         const box = document.createElement('div');
         box.id = 'citybox'; box.className = 'hidden';
+        box.dataset.modal = '1';      // (the keys and the controller stay inside it while it is open: ui/ui.js)
         box.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,8,24,0.72);z-index:30;';
         const card = document.createElement('div');
         card.style.cssText = 'background:rgba(16,18,48,0.96);border:1px solid rgba(255,255,255,0.18);border-radius:0.8rem;padding:1.4rem 1.6rem;max-width:34rem;width:90%;color:#fff;';
@@ -86,11 +87,13 @@ export class Cities {
         }
         const close = document.createElement('button');
         close.textContent = 'Back'; close.style.cssText = 'margin-top:0.7rem;padding:0.5rem 1.2rem;border-radius:0.5rem;border:1px solid rgba(255,255,255,0.25);background:transparent;color:#fff;cursor:pointer;font:inherit;';
-        close.addEventListener('click', (e) => { e.stopPropagation(); box.classList.add('hidden'); });
+        close.dataset.close = '1';
+        close.addEventListener('click', (e) => { e.stopPropagation(); box.classList.add('hidden'); b.focus(); });
+        window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !box.classList.contains('hidden')) close.click(); });
         card.appendChild(close);
         box.appendChild(card);
         (document.getElementById('title') || document.body).appendChild(box);
-        b.addEventListener('click', (e) => { e.stopPropagation(); box.classList.remove('hidden'); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); box.classList.remove('hidden'); const first = card.querySelector('button:not(:disabled)'); if (first) first.focus(); });
     }
 
     // ---------------------------------------------------------------- the phone
@@ -149,7 +152,7 @@ export class Cities {
             const tw = DISTRICTS.find((d) => d.miami && d.kind === 'towers') || DISTRICTS.find((d) => d.miami);
             if (tw) rows.push({ id: 'city-roof', kind: 'heli', type: 2, x: tw.seed[0] + 40, z: tw.seed[1] - 60, yaw: 0, find: 'roof', r: 300, minH: 14, maxH: 160, minSize: 9, label: `News helicopter (${tw.name})` });
             const boats = (w.content.spots && w.content.spots.boats) || [];
-            boats.slice(0, 8).forEach((b, i) => rows.push({ id: `city-boat-${i}`, kind: 'boat', type: i % 2 ? 0 : 1, x: b.x, z: b.z, yaw: Math.PI, find: 'water', r: 160, label: i % 2 ? 'Jet ski' : 'Speedboat' }));
+            boats.filter((b) => { const p = this.game.fleet && this.game.fleet.findWater(b.x, b.z); return !this.game.fleet || (p && this.game.fleet.openWater(p.x, p.z)); }).slice(0, 8).forEach((b, i) => rows.push({ id: `city-boat-${i}`, kind: 'boat', type: i % 2 ? 0 : 1, x: b.x, z: b.z, yaw: Math.PI, find: 'water', r: 160, label: i % 2 ? 'Jet ski' : 'Speedboat' }));
             addVehicleSpawns(rows);
         }
         this.points = out;

@@ -47,6 +47,23 @@ if (CITYMAP) {
     ACTS.splice(0, ACTS.length, { n: 1, name: CITY_NAME, blurb: `${CITY_NAME} is open: side jobs for whoever asks, and the heists when the four are ready.`, story: [], side, heists: HEISTS.map((h) => h.id) });
 }
 
+// (round 22) Another city: a job that needs a place the city does not have is not offered there. The Everglades jobs and
+// the others at the Miami land's own one-off places (the swamp dock, the airstrip in the sawgrass, the fish camp, the pier...)
+// are Miami's; a job that is done by boat is offered only in a city with open water to sail on (at least a square
+// kilometre of it on the map: New York has, Las Vegas has not). A heist whose set-up is left out goes with it.
+const CITY_ONLY_MIAMI = /"landmark":"(swamp[a-z]*|druglab|fishcamp|tradingpost|pier)"|"spot":"airboats"/;
+const CITY_BY_BOAT = /"boat":true|"spot":"boats"|"what":"boat"|"water":true/;
+function cityLeavesOut(game) {
+    const out = new Set();
+    if (!CITYMAP) return out;
+    let water = 0;
+    try { const plan = game.world.plan, M = plan.miami; for (let z = M.z0 + 50; z < M.z0 + M.h; z += 100) for (let x = M.x0 + 50; x < M.x0 + M.w; x += 100) if (plan.heightAt(x, z) < -1.5) water++; } catch (e) { water = 0; }
+    const lacks = (d) => { const t = JSON.stringify([d.at, d.steps]); return CITY_ONLY_MIAMI.test(t) || (water < 100 && CITY_BY_BOAT.test(t)); };
+    for (const m of MISSIONS) if (lacks(m)) out.add(m.id);
+    for (const h of HEISTS) if (lacks(h) || h.setups.some(lacks)) { out.add(h.id); for (const s of h.setups) out.add(s.id); }
+    return out;
+}
+
 const _v = new THREE.Vector3();
 const COUNTY = COUNTY_NAMES;      // (Miami-Dade, West Dade, South Dade: data/miami.js)
 const DEFAULT_FAILS = ['dead', 'arrested'];
@@ -62,14 +79,19 @@ export class Missions {
         this.current = null;
         this.defs = new Map();
         this.listeners = {};
+        const leftOut = cityLeavesOut(game);
+        if (leftOut.size && ACTS[0]) { ACTS[0].side = ACTS[0].side.filter((id) => !leftOut.has(id)); ACTS[0].heists = ACTS[0].heists.filter((id) => !leftOut.has(id)); }
+        this.cityLeftOut = [...leftOut]; this.cityOut = leftOut;      // (nothing waits for a job that is not offered)
+        for (let i = HEISTS.length - 1; i >= 0; i--) if (leftOut.has(HEISTS[i].id)) HEISTS.splice(i, 1);      // (every reader of HEISTS sees the same list)
         for (const d of [STORY_MISSIONS[0], ...MISSIONS, STORY_MISSIONS[1]]) {
             if (MINI && !MINI_MISSIONS.has(d.id)) continue;      // (the Mini edition: 30 % of them)
-            if (CITYMAP && CITY_STORY.has(d.id)) continue;       // (round 21: Miami's story is not told in another city)
+            if (CITYMAP && (CITY_STORY.has(d.id) || leftOut.has(d.id))) continue;       // (round 21: Miami's story is not told in another city; round 22: nor a job that needs a place the city lacks)
             const def = { ...d, group: 'mission' };
             if (d.id === (MINI ? MINI_TRUST_MISSION : 'grain_truth')) def.steps = [...d.steps, TRUST_CHOICE];
             this.defs.set(d.id, def);
         }
         for (const h of HEISTS) {
+            if (leftOut.has(h.id)) continue;
             for (const s of h.setups) this.defs.set(s.id, { ...s, kind: 'setup', heist: h.id, giver: h.giver, who: null, needs: h.needs, group: 'setup' });
             this.defs.set(h.id, { ...h, kind: 'heist', who: null, group: 'heist' });
         }
@@ -100,7 +122,7 @@ export class Missions {
         if (!s.offered || typeof s.offered !== 'object') s.offered = {};
         return s;
     }
-    isDone(id) { return !!this.state.done[id] || (CITYMAP && CITY_STORY.has(id)); }      // (round 21: in another city nothing waits for Miami's story)
+    isDone(id) { return !!this.state.done[id] || (CITYMAP && (CITY_STORY.has(id) || this.cityOut.has(id))); }      // (round 21: in another city nothing waits for Miami's story)
     reset() {
         if (this.current) this.cleanup(true);
         this.current = null;
@@ -193,7 +215,7 @@ export class Missions {
 
     // every mission and job with what the screens show about it
     list() {
-        return [...this.defs.values()].map((d) => ({ id: d.id, name: d.name, county: d.county, countyName: COUNTY[d.county] || '', who: d.who, kind: d.kind, heist: d.heist || (d.kind === 'heist' ? d.id : null), giver: CAST[d.giver] ? CAST[d.giver].name : '', blurb: d.blurb || '', done: this.isDone(d.id), best: this.state.done[d.id] ? this.state.done[d.id].best : null, locked: !!this.locked(d), act: this.actOf(d.id), offered: this.state.offered[d.id] || null, start: this.startOf(d), why: this.why(d) }));
+        return [...this.defs.values()].map((d) => ({ id: d.id, name: d.name, county: d.county, countyName: CITYMAP ? '' : COUNTY[d.county] || '',      /* (round 22: Miami's counties are not another city's) */ who: d.who, kind: d.kind, heist: d.heist || (d.kind === 'heist' ? d.id : null), giver: CAST[d.giver] ? CAST[d.giver].name : '', blurb: d.blurb || '', done: this.isDone(d.id), best: this.state.done[d.id] ? this.state.done[d.id].best : null, locked: !!this.locked(d), act: this.actOf(d.id), offered: this.state.offered[d.id] || null, start: this.startOf(d), why: this.why(d) }));
     }
 
     // ------------------------------------------------------------------ markers on the land and the maps

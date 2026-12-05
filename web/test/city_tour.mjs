@@ -35,7 +35,7 @@ try {
         D.onFrame = () => {
             D.t += 1 / 30; if (D.t < 0.5) return; D.t = 0;
             const v = g.vehicle; if (!v) return;
-            const w = g.world, x = v.pos.x, z = v.pos.z, gy = w.groundAt(x, z);
+            const w = g.world, x = v.pos.x, z = v.pos.z, gy = w.groundAt(x, z, v.pos.y + 1);      // (round 22: the ground at the car's own level, not a deck that passes over it)
             const c = D.groundCheck(600, 7, 4);
             let boxes = 0; const B = w.content.boxes; for (let k = 0; k < B.length; k++) { const b = B[k], dx = b.x - x, dz = b.z - z; if (dx * dx + dz * dz < 250 * 250) boxes++; }
             D.samples.push({ s: Math.round(D.railS), off: +(v.pos.y - gy).toFixed(2), gy: +gy.toFixed(1), water: w.plan.heightAt(x, z) < -0.3 && gy < 0.2, rays: c.rays, holes: c.holes, boxes, cars: g.traffic.agents.length, peds: g.peds.list.length, d: w.districtName(x, z) });

@@ -30,6 +30,7 @@ export class Fleet {
         for (const s of C.spots.boats) {
             const p = this.findWater(s.x, s.z);
             if (!p) continue;
+            if (this.world.plan.tidy && !this.openWater(p.x, p.z)) continue;      // (round 22, on a real map: no speedboat on a pond)
             const type = s.kind || 0;
             this.slots.push({ kind: 'boat', name: BOAT_TYPES[type].name, x: p.x, z: p.z, yaw: Math.PI, make: () => new Boat(this.world, type) });
         }
@@ -45,6 +46,13 @@ export class Fleet {
         this.timer = 0;
     }
 
+    // (round 22) open water: deep here, and water most of the way round at 70 m (a river, a bay, a lake; not a pond or a basin)
+    openWater(x, z) {
+        const plan = this.world.plan;
+        if (!(plan.heightAt(x, z) < -1.5)) return false;
+        let n = 0; for (let a = 0; a < 8; a++) if (plan.heightAt(x + Math.cos(a * Math.PI / 4) * 70, z + Math.sin(a * Math.PI / 4) * 70) < -0.5) n++;
+        return n >= 5;
+    }
     findWater(x, z) {
         const plan = this.world.plan;
         for (let r = 0; r < 120; r += 6) {

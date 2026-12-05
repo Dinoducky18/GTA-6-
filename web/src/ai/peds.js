@@ -118,9 +118,11 @@ export class Peds {
             cowed: undefined, cowT: undefined, coverCower: undefined, mugged: undefined, picked: undefined, gunman: undefined, told: undefined, finder: undefined,
             dog: undefined, dogChecked: undefined, umbrella: undefined, lookExtra: undefined, wading: undefined, stun: undefined, stunned: undefined, coughed: undefined,
             social: undefined, streamer: undefined, filming: undefined, hitBy: undefined, death: undefined, nhStep: undefined, faceYaw: undefined, slow: undefined, pose: undefined, wx: undefined, nhPanner: undefined, nhKey: undefined, nhEngine: undefined,
+            // (round 22) what they do in a scene of street life (game/streetlife.js)
+            scene: undefined,
         };
         this.pave(e, side, t, p);
-        p.y = this.world.groundAt(p.x, p.z, 50);
+        p.y = this.world.groundAt(p.x, p.z, this.plan.lowIdx !== undefined ? this.plan.edgeHeight(e, Math.max(0, Math.min(1, t / e.len))) + 1.5 : 50);      // (round 22, a city: the pavement of this street, not a deck that passes over it)
         this.list.push(p);
         return p;
     }

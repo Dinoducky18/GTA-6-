@@ -28,12 +28,28 @@ if (isLauncher) {
         totalMemGB,
         backToLauncher: () => ipcRenderer.send('sbs:back-to-launcher'),
         toggleFullScreen: () => ipcRenderer.send('sbs:toggle-fullscreen'),
+        // (round 22: the support report as a file. The app opens its own Save box; the answer is one word, never a path: desktop/report.js)
+        saveReport: (text) => (typeof text === 'string' && text.length > 0 && text.length <= 262144 ? ipcRenderer.invoke('sbs:report-save', text) : Promise.resolve(typeof text === 'string' && text.length > 262144 ? 'too-big' : 'invalid')),
+        // (round 22: saved games of the app's older editions, for the HD game. The main process answers the HD game's page only
+        // and checks the edition, the slot and the city against its own lists: desktop/oldsaves.js)
+        oldSaves: {
+            list: () => ipcRenderer.invoke('sbs:old-saves-list'),
+            get: (edition, slot, city) => ipcRenderer.invoke('sbs:old-saves-get', String(edition), String(slot), city === undefined || city === null ? 'miami' : String(city)),
+        },
         // (round 20: the AI texture cache in the app data folder; the main process checks every call: desktop/aicache.js)
         aiCache: {
             list: (version) => ipcRenderer.invoke('sbs:ai-cache-list', String(version)),
             put: (version, name, bytes) => ipcRenderer.invoke('sbs:ai-cache-put', String(version), String(name), bytes instanceof Uint8Array ? bytes : new Uint8Array(0)),
             prune: (version, keep) => ipcRenderer.invoke('sbs:ai-cache-prune', String(version), Array.isArray(keep) ? keep.map(String) : []),
             clear: () => ipcRenderer.invoke('sbs:ai-cache-clear'),
+        },
+        // (round 22: the optional HD texture pack; no call takes a path or a name: the app opens the file dialog
+        // itself and checks the chosen file: desktop/hdpack.js)
+        hdPack: {
+            status: () => ipcRenderer.invoke('sbs:hd-pack-status'),
+            choose: () => ipcRenderer.invoke('sbs:hd-pack-choose'),
+            verify: () => ipcRenderer.invoke('sbs:hd-pack-verify'),
+            remove: () => ipcRenderer.invoke('sbs:hd-pack-remove'),
         },
     });
 }

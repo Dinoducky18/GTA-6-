@@ -18,6 +18,11 @@
 //                                 (web/assets/hd/, from web/tools/fetch_hd_assets.mjs) is listed in the page and
 //                                 streamed while the game runs (src/assets/hdstream.js). Served by the desktop app
 //                                 from app://hd/ (desktop/main.js); a page opened from a file cannot read them.
+//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path]
+//                                 (round 22) also writes the optional HD texture pack: ONE file with the 2048 px
+//                                 texture sets that --hd-ai / --hd-real leave OUT of the build (default path
+//                                 web/dist/SBS-HD-Texture-Pack.sbshdpack; format and checks: desktop/hdpack.js,
+//                                 web/tools/hdpack.mjs). The build itself is the same with or without the flag.
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -51,6 +56,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { nvCopyVoices } from './tools/voices/worker_source.mjs';
+import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -317,8 +324,32 @@ function hdRealIds(index) {
     }
     return (hdRealCache = ids);
 }
+// (round 22) --hd-pack-file [path]: the sets left out of the build (not in `real`), as one pack file.
+function hdPackFile(index, real) {
+    const at = process.argv.indexOf('--hd-pack-file');
+    if (at < 0) return;
+    const next = process.argv[at + 1];
+    const out = path.resolve(next && !next.startsWith('--') ? next : path.join(DIST, HDPACK_DEFAULT));
+    const fileOf = (id, k) => path.join(WEB, 'assets', 'hd', 'tex', `${id}_${k}.ktx2`);
+    if (!index) { console.warn('warning: --hd-pack-file: the 2048 px texture files are not here (run node web/tools/fetch_hd_assets.mjs): no pack written'); return; }
+    if (!real) { console.warn('warning: --hd-pack-file: this build holds every texture set itself (no --hd-ai), so nothing is left for a pack: no pack written'); return; }
+    const sets = [];
+    let skipped = 0;
+    for (const t of index.textures) {
+        if (real.has(t.id)) continue;
+        const e = { id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar >= 1024 ? t.ar : 0 };
+        if (['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
+    }
+    if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete 2048 px files here and are left out of the pack`);
+    if (!sets.length) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
+    const r = writeHdPack(out, sets, fileOf);
+    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+}
 function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
+    // (round 22: the folder an unpacked HD texture pack lives in beside the browser HD build; empty in every build)
+    writePlaceholder(path.join(DIST, 'hd', 'assets'));
+    if (!fs.existsSync(indexFile)) hdPackFile(null, null);
     if (!fs.existsSync(indexFile)) { console.warn('warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack'); return { html: '', bytes: 0, count: 0 }; }
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const out = path.join(DIST, 'hd', 'assets', 'hd');
@@ -328,6 +359,7 @@ function hdPack() {
     // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer.
     // --hd-real N with it, round 21: the most-seen sets stay in as real files, see hdRealIds)
     const real = hdRealIds(index);
+    hdPackFile(index, real);
     for (const t of index.textures) {
         if (real && !real.has(t.id)) continue;
         const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
@@ -517,7 +549,9 @@ async function main() {
     // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
     // character, twice: the page's text and the script engine's copy of the source)
     const cities = cityBlocks(edition === 'full' || edition === 'hd' || edition === 'lite');
-    const code = `window.__NH_BUILD=${JSON.stringify(stamp)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
+    // (round 22: the version the support report shows: the build's date and a short hash of the game's code)
+    const version = `${stamp}.${crypto.createHash('sha256').update(cars.js + veh.js + world.js + js).digest('hex').slice(0, 8)}`;
+    const code = `window.__NH_BUILD=${JSON.stringify(version)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_VOICES=${fs.existsSync(path.join(WEB, 'assets', 'voices', 'nv.json')) && !process.argv.includes('--no-voices') ? 1 : 0};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
     html = html.replace('/*__GAME__*/', () => safeForScriptTag(mini ? code.replace(/[^\x00-\xff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : code));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     // (the Mini edition is built like the lite one: no assets, no people pack)
@@ -556,6 +590,13 @@ async function main() {
     fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
+    // Round 22 (voices): the neural voices' files (web/assets/voices/, from web/tools/voices/fetch_voices.mjs) go beside
+    // the page as web/dist/voices/, with the worker written from this build's code (src/audio/neuralvoice). The page
+    // reads them when it is served by the desktop app or over http; never inside the page (they are about 40 MB).
+    if ((edition === 'full' || edition === 'hd' || edition === 'lite') && !process.argv.includes('--no-voices')) {
+        const nv = nvCopyVoices(path.join(WEB, 'assets', 'voices'), path.join(DIST, 'voices'));
+        if (nv.count) console.log(`neural voices: ${nv.count} files beside the page in web/dist/voices/ (${(nv.bytes / 1048576).toFixed(1)} MB)`);
+    }
     const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
     console.log(`wrote ${path.relative(process.cwd(), outFile)} (and a copy as ${path.basename(oldFile)}): ${mb} MB, ${modules} modules + three.js (${three.from}), ${assets.count ? `${assets.count} asset files (${(assets.bytes / 1048576).toFixed(1)} MB before base64)` : 'no assets'}${people.count ? `, people pack ${(people.bytes / 1048576).toFixed(1)} MB` : ''}${miami.bytes ? `, Miami map data ${(miami.bytes / 1048576).toFixed(2)} MB` : ''} in ${Date.now() - t0} ms`);
 }

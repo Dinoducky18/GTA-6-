@@ -116,11 +116,14 @@ export class NearField {
             if (ddx * ddx + ddz * ddz > reach * reach) continue;
             const items = d.items, src = d.mats, sc = d.cols, ex = d.ex;
             seen += items.length;
+            // (round 22: the items' places from a typed array made once a chunk. The items are objects of many layouts
+            // (every kind of prop), and reading x and z from each made two new number objects an item, thousands a refresh)
+            const P = d.xz && d.xz.length === items.length * 2 ? d.xz : (d.xz = packXZ(items));
             for (let i = 0; i < items.length && count < cap; i++) {
+                const dx = P[i * 2] - cx, dz = P[i * 2 + 1] - cz;
+                if (dx * dx + dz * dz > r2) continue;
                 const it = items[i];
                 if (it._hid) continue;
-                const dx = it.x - cx, dz = it.z - cz;
-                if (dx * dx + dz * dz > r2) continue;
                 if (it.onPlain && (!capOk || dx * dx + dz * dz > cap2)) continue;
                 if (blank && blank.has(it)) continue;
                 if (dropped && dropped.has(it)) continue;
@@ -170,7 +173,8 @@ export class RingField extends NearField {
             if (bd + d.rad < r && bd - d.rad > ri) { total += d.items.length; continue; }
             const items = d.items;
             seen += items.length;
-            for (let i = 0; i < items.length; i++) { const dx = items[i].x - cx, dz = items[i].z - cz, d2 = dx * dx + dz * dz; if (d2 <= r2 && d2 >= ri2) total++; }
+            const P = d.xz && d.xz.length === items.length * 2 ? d.xz : (d.xz = packXZ(items));
+            for (let i = 0; i < items.length; i++) { const dx = P[i * 2] - cx, dz = P[i * 2 + 1] - cz, d2 = dx * dx + dz * dz; if (d2 <= r2 && d2 >= ri2) total++; }
         }
         const keep = total > cap ? Math.floor(cap / total * 0.97 * 1024) : 1024;
         let count = 0;
@@ -179,10 +183,11 @@ export class RingField extends NearField {
             if (bd - d.rad > r) continue;
             const items = d.items, src = d.mats;
             seen += items.length;
+            const P = d.xz && d.xz.length === items.length * 2 ? d.xz : (d.xz = packXZ(items));
             for (let i = 0; i < items.length && count < cap; i++) {
-                const it = items[i];
-                if (keep < 1024 && ((Math.imul((it.x * 8) | 0, 2654435761) ^ Math.imul((it.z * 8) | 0, 40503)) >>> 10 & 1023) >= keep) continue;
-                const dx = it.x - cx, dz = it.z - cz, d2 = dx * dx + dz * dz;
+                const ix = P[i * 2], iz = P[i * 2 + 1];
+                if (keep < 1024 && ((Math.imul((ix * 8) | 0, 2654435761) ^ Math.imul((iz * 8) | 0, 40503)) >>> 10 & 1023) >= keep) continue;
+                const dx = ix - cx, dz = iz - cz, d2 = dx * dx + dz * dz;
                 if (d2 > r2 || d2 < ri2) continue;
                 const so = i * 16, to = count * 16;
                 for (let k = 0; k < 16; k++) dst[to + k] = src[so + k];
@@ -194,6 +199,13 @@ export class RingField extends NearField {
         upload(this.mesh.instanceMatrix, count * 16);
         return seen + 1;
     }
+}
+
+// The places of a chunk's items as plain numbers (x, z, x, z ...): Float64, so that they are exactly the items' own.
+function packXZ(items) {
+    const a = new Float64Array(items.length * 2);
+    for (let i = 0; i < items.length; i++) { a[i * 2] = items[i].x; a[i * 2 + 1] = items[i].z; }
+    return a;
 }
 
 // Mark the first n numbers of an attribute for upload.

@@ -14,18 +14,22 @@
 // The world goes on round them; the player stands, or sits, still. X gives up. Every
 // game takes { title, hint, onDone(ok) }; `auto` plays it by itself (the tests).
 
+import { keyName, padName } from '../ui/padui.js';
 const $ = (id) => document.getElementById(id);
 // The gamepad as the mini-games read it (the freeze of the crimes zeroes the movement the
 // input works out, so the pad is read here): X held (the button that gives E), the d-pad or
 // the left stick for the directions.
 function padOf(input) {
-    const gp = input.gp;
-    if (!gp) return null;
-    const bt = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5) : false; };
-    const ax = gp.axes || [], x = ax[0] || 0, y = ax[1] || 0;
+    // (as the input read it this frame: a button the player has moved is where it now is)
+    const R = input.padRaw;
+    if (!input.gp || !R || !R.connected) return null;
+    const bt = (i) => R.buttons[i] > 0.5;
+    const x = R.axes[0] || 0, y = R.axes[1] || 0;
     return { hold: bt(2), up: bt(12) || y < -0.5, down: bt(13) || y > 0.5, left: bt(14) || x < -0.5, right: bt(15) || x > 0.5 };
 }
-const PAD_HINT = { lock: 'X (or RB) on the green', hold: 'Hold X', wire: 'Left and right on the d-pad in turn', match: 'The d-pad in the order shown', steady: 'Left and right on the d-pad: keep it steady' };
+// (the names of the buttons and keys as they are now: the pad in hand, and what the player has moved)
+const padHint = (input, kind) => ({ lock: `${padName(input, 2)} (or ${padName(input, 5)}) on the green`, hold: `Hold ${padName(input, 2)}`, wire: 'Left and right on the d-pad in turn', match: 'The d-pad in the order shown', steady: 'Left and right on the d-pad: keep it steady' }[kind]);
+const keyHint = (input, text) => String(text).replace(/\b([EADX])\b/g, (all, k) => { const own = 'Key' + k, now = input.keyOf ? input.keyOf(own) : own; return now === own ? all : keyName(now); });
 const KEYS = [['KeyW', 'ArrowUp', 'W'], ['KeyA', 'ArrowLeft', 'A'], ['KeyS', 'ArrowDown', 'S'], ['KeyD', 'ArrowRight', 'D']];
 
 export class MiniGame {
@@ -186,7 +190,9 @@ export class MiniGame {
         const track = (y, h, k, col) => { x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx, y, bw, h); x.fillStyle = col; x.fillRect(bx, y, bw * Math.max(0, Math.min(1, k)), h); };
         let hint = c.hint;
         // (with a gamepad, its buttons)
-        if (this.game.input.lastDevice === 'gamepad') hint = `${PAD_HINT[c.kind] || c.hint}   ·   B gives up`;
+        const inp = this.game.input;
+        if (inp.lastDevice === 'gamepad') hint = `${padHint(inp, c.kind) || c.hint}   ·   ${padName(inp, 1)} gives up`;
+        else hint = keyHint(inp, hint);
         if (c.kind === 'lock') {
             const by = 70, bh = 26;
             x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx, by, bw, bh);
@@ -223,6 +229,6 @@ export class MiniGame {
             track(128, 8, c.k, K.yellow);
         }
         x.fillStyle = K.white; x.font = '600 13px sans-serif';
-        x.fillText(this.game.input.lastDevice === 'gamepad' ? hint : `${hint}  ·  X gives up`, W / 2, 162);
+        x.fillText(inp.lastDevice === 'gamepad' ? hint : `${hint}  ·  ${keyName(inp.keyOf ? inp.keyOf('KeyX') : 'KeyX')} gives up`, W / 2, 162);
     }
 }

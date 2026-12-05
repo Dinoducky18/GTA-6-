@@ -145,7 +145,7 @@ if (HERE) {
         const { body, face, ...rest } = p;
         Object.assign(e, rest, { name: c.name });
         if (body) e.body = { ...e.body, ...body };
-        if (face) e.face = { ...face };
+        if (face && !e.faceOwn) e.face = { ...face };      // (round 22: game/citycast.js has made the face already, with its marks on the skin)
         if (!p.props) e.props = []; if (!p.hat) e.hat = null; if (!p.glasses) e.glasses = false; if (!p.beard) { e.beard = 'none'; e.stubble = p.stubble || 0; }
         e.own = { outfit: e.outfit, shoes: e.shoes, top: e.top, bottom: e.bottom, shoeColor: e.shoeColor, hat: e.hat, props: e.props.slice(), hairStyle: e.hairStyle, hairColor: e.hairColor, browColor: e.browColor, brow: e.brow, beard: e.beard, stubble: e.stubble };
         ACCENT[SLOTS[i]] = 'en-US';

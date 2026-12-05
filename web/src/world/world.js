@@ -29,6 +29,11 @@ export class World {
         this.seed = seed;
         this.time = 0;
         this._n = new THREE.Vector3();
+        // (round 22: groundAt's typed tables; see there)
+        this._pfSrc = null; this._pfN = -1; this._pfLast = null; this._pfB = new Float64Array(96);
+        this._inN = -1; this._in0 = null; this._inL = null; this._inB = new Float64Array(32);
+        this.rampGrid = null;
+        this._ga = new Float64Array(4);       // groundAt's place (x, z, y) and its answer
     }
 
     async build(progress) {
@@ -103,26 +108,83 @@ export class World {
 
     // Ground height under (x, z) for something at height y (platforms like the pier
     // count when they are not far above y).
+    // (round 22: the work is done by groundAtA, which takes the place from this._ga and puts the answer there. A call
+    // that hands over three fractional numbers and gets one back makes four new number objects wherever the engine
+    // does not compile the callee into the caller, and this function is too long for that. The wrapper below is short
+    // enough to be compiled into every caller, and its call to groundAtA carries no numbers at all.)
     groundAt(x, z, y = 1e9) {
+        const A = this._ga;
+        A[0] = x; A[1] = z; A[2] = y;
+        this.groundAtA();
+        return A[3];
+    }
+    groundAtA() {
+        const A = this._ga, x = A[0], z = A[1], y = A[2];
         let h = this.plan.heightAt(x, z);
-        // (round 20, drive: by index. This is asked thousands of times a frame, and `for...of` made an iterator each time
-        // wherever the call was not compiled into its caller: the "next" and "values" at the top of the allocation profile)
-        const pf = this.platforms;
-        for (let k = 0; k < pf.length; k++) {
-            const p = pf[k];
-            if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
-            const t = (z - p.z0) / (p.z1 - p.z0);
-            const ph = p.y0 + (p.y1 - p.y0) * t;
+        // (round 22: the platforms' bounds as plain numbers in one typed array. The platforms are objects of several
+        // layouts (a pier, a ramp, a roof pad, a range floor), and this is asked thousands of times a frame: every bound
+        // read from one of them was a new number object, the largest single source of garbage on a drive. The array is
+        // made again whenever the list is another list, or longer or shorter, or ends with another platform.)
+        const pf = this.platforms, np = pf.length;
+        if (pf !== this._pfSrc || np !== this._pfN || (np && pf[np - 1] !== this._pfLast)) this.packPlatforms();
+        const PB = this._pfB;
+        for (let k = 0, e = np * 6; k < e; k += 6) {
+            if (x < PB[k] || x > PB[k + 1] || z < PB[k + 2] || z > PB[k + 3]) continue;
+            const t = (z - PB[k + 2]) / (PB[k + 3] - PB[k + 2]);
+            const ph = PB[k + 4] + (PB[k + 5] - PB[k + 4]) * t;
             if (ph > h && ph < y + 1.2) h = ph;
         }
         // the Keys' bridges (world/keys/: a deck counts when it is not far above y, so a boat
         // passes under one)
-        if (CITYMAP || z > -800) { const dk = this.plan.deckAt(x, z); if (dk > h && dk < y + 1.2) h = dk; }
-        // inside an open building: its floors and stairs (world/interiors)
-        if (this.interiors && this.interiors.list.length) h = this.interiors.groundAt(x, z, y, h);
+        // (asked only where a bridge's square is: the same test deckAt begins with)
+        const bi = this.plan.bridgeIdx;
+        if (bi && (CITYMAP || z > -800) && bi.has((Math.floor(z / 64) + 4096) * 8192 + Math.floor(x / 64) + 4096)) { const dk = this.plan.deckAt(x, z, y); if (dk > h && dk < y + 1.2) h = dk; }
+        // inside an open building: its floors and stairs (world/interiors). (round 22: asked only for a place inside
+        // the box of an open building, read from a typed array: most places are in none)
+        const I = this.interiors;
+        if (I) {
+            const il = I.list, ni = il.length;
+            if (ni) {
+                if (ni !== this._inN || il[0] !== this._in0 || il[ni - 1] !== this._inL) this.packInteriors(il);
+                const IB = this._inB;
+                for (let k = 0, e = ni * 4; k < e; k += 4) {
+                    if (x < IB[k] || x > IB[k + 1] || z < IB[k + 2] || z > IB[k + 3]) continue;
+                    h = I.groundAt(x, z, y, h);
+                    break;
+                }
+            }
+        }
         // inside a walk-in bank: its floors, stairs and vault level (world/interiors/banks.js; only while one is open)
         if (this.banks && this.banks.on) h = this.banks.groundAt(x, z, y, h);
-        return h;
+        // the stunt ramps (game/activities.js gives the table: by square of 32 m)
+        const rg = this.rampGrid;
+        if (rg) {
+            const list = rg.get((Math.floor(x / 32) + 2048) * 4096 + Math.floor(z / 32) + 2048);
+            if (list) for (let k = 0; k < list.length; k++) {
+                const r = list[k];
+                const dx = x - r.x, dz = z - r.z;
+                if (dx * dx + dz * dz > 64) continue;
+                const along = dx * r.fx + dz * r.fz, side = dx * r.fz - dz * r.fx;
+                if (along < 0 || along > r.L || Math.abs(side) > r.W / 2) continue;
+                const rh = r.y + 0.04 + (along / r.L) * r.H;
+                if (rh > h && rh < y + 1.5) h = rh;
+            }
+        }
+        A[3] = h;
+    }
+    packPlatforms() {
+        const pf = this.platforms, n = pf.length;
+        if (!this._pfB || this._pfB.length < n * 6) this._pfB = new Float64Array(Math.max(16, n * 2) * 6);
+        const B = this._pfB;
+        for (let i = 0; i < n; i++) { const p = pf[i], k = i * 6; B[k] = p.x0; B[k + 1] = p.x1; B[k + 2] = p.z0; B[k + 3] = p.z1; B[k + 4] = p.y0; B[k + 5] = p.y1; }
+        this._pfSrc = pf; this._pfN = n; this._pfLast = n ? pf[n - 1] : null;
+    }
+    packInteriors(il) {
+        const n = il.length;
+        if (!this._inB || this._inB.length < n * 4) this._inB = new Float64Array(Math.max(8, n * 2) * 4);
+        const B = this._inB;
+        for (let i = 0; i < n; i++) { const o = il[i], k = i * 4; B[k] = o.gx0; B[k + 1] = o.gx1; B[k + 2] = o.gz0; B[k + 3] = o.gz1; }
+        this._inN = n; this._in0 = il[0]; this._inL = il[n - 1];
     }
     normalAt(x, z, out, y = 1e9) {
         const e = 1.5;
@@ -132,6 +194,9 @@ export class World {
     }
     // (the sea and the lake as they stand now: a storm surge or a flood raises them)
     waterLevelAt(x, z) {
+        // (round 22, a city) no water in a cutting or a tunnel dug below the water's level on land; nor in a tunnel under
+        // the river while the player is down in one (tubeDry: game/game.js sets it each frame)
+        if (CITYMAP && this.plan.lowIdx) { const lw = this.plan.lowAt(x, z); if (lw === 1 || (lw === 2 && this.tubeDry)) return -1000; }
         const rise = this.weather && this.weather.seaRise ? this.weather.seaRise : 0;
         const dx = x - LAKE.x, dz = z - LAKE.z;
         const sea = dx * dx + dz * dz < (LAKE.r + 20) ** 2 ? LAKE.level + rise * 0.6 : rise;
@@ -141,6 +206,7 @@ export class World {
     }
     // (and as they are on the map, whatever the weather)
     baseWaterLevelAt(x, z) {
+        if (CITYMAP && this.plan.lowIdx) { const lw = this.plan.lowAt(x, z); if (lw === 1 || (lw === 2 && this.tubeDry)) return -1000; }      // (round 22: as waterLevelAt)
         const dx = x - LAKE.x, dz = z - LAKE.z;
         if (dx * dx + dz * dz < (LAKE.r + 20) ** 2) return LAKE.level;
         return 0;
@@ -227,6 +293,9 @@ export class World {
         if (P) pt = P.now();
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
         if (this.keysBridges) this.keysBridges.update(this.sky.night, camPos, Math.max(2500, quality.drawDistance * 4));
+        // (round 22, a city) down in a tunnel under the river: no water there for whatever asks (waterLevelAt), and the water's surface is not drawn
+        // (where the player is, not the camera: the camera is kept above the water until there is none; game.js sets tubeAt)
+        if (CITYMAP && this.plan.lowIdx) { const p = this.tubeAt || camPos, dry = p.y < -0.5 && this.plan.lowAt(p.x, p.z) === 2; if (dry !== !!this.tubeDry) { this.tubeDry = dry; if (this.water && this.water.mesh) this.water.mesh.visible = !dry; } }
         this.farCull.update(camPos, quality.drawDistance * 1.6, this.farKeep);
         this.lastCam.copy(camPos);
         this.rain.update(dt, this.time, camPos, this.weather, 1 - this.sky.night * 0.8);

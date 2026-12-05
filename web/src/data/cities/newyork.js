@@ -13,6 +13,8 @@ export default {
     // and the south end of Central Park in the north, the middle of the Hudson in the west to the Brooklyn
     // waterfront (Brooklyn Heights, DUMBO, the Navy Yard, the Williamsburg shore) in the east: 4.8 km x 8.0 km
     area: { w: -74.0185, e: -73.962, s: 40.698, n: 40.770 },
+    // (round 22) the expressways and the tunnels are kept, each on its own level (docs/ADDING-A-CITY.md 3.2.6)
+    freeways: true,
     // the neighbourhoods as the game's districts. kind: one of the game's district kinds (world/plan.js),
     // so every rule treats the real place like the made-up one it is most like. rise: how tall the
     // buildings without a height on the map are guessed (high, mid, low, flat, house).
@@ -67,6 +69,29 @@ export default {
     biome: { trees: 'temperate', ground: 'temperate', beyond: 'hills' },
     // the weather table (world/weather/): four real seasons, snow in winter, no hurricanes
     weather: { climate: 'temperate', tmeanYear: 13, tswing: 12, rain: 0.55, snow: true, hurricanes: false, tornado: false, wildfire: false },
+    // (round 22) the city at night (render/citynight.js): lit landmarks seen from far, screens that light the street, and
+    // how many windows stay lit (tall and low buildings: in the evening, late, in the small hours). `at` is a landmark's
+    // id, `off` metres from its foot [right, up, front]; `until`: the hour its lights are switched off
+    night: {
+        glows: [
+            { at: 'empire', off: [0, 366, 0], w: 74, h: 120, color: '#ffe9c4', k: 1.5, until: 2 },
+            { at: 'empire', off: [0, 300, 0], w: 96, h: 150, color: '#ffd9a0', k: 0.45, mode: 'wash', until: 2 },
+            { at: 'chrysler', off: [0, 286, 0], w: 46, h: 86, color: '#eef3ff', k: 1.3, until: 2 },
+            { at: 'oneworld', off: [0, 470, 0], w: 40, h: 150, color: '#cfe2ff', k: 1.2 },
+            { at: 'oneworld', off: [0, 800, 0], w: 22, h: 560, color: '#bcd4ff', k: 0.3, mode: 'beam' },
+            { at: 'timessquare', off: [0, 46, 0], w: 300, h: 130, color: '#ff8fd0', k: 0.22 },
+            { at: 'grandcentral', off: [0, 20, 36], w: 96, h: 30, color: '#ffe2b0', k: 0.55, mode: 'wash' },
+            { at: 'flatiron', off: [0, 60, 20], w: 30, h: 90, color: '#ffe6c0', k: 0.35, mode: 'wash', until: 1 },
+        ],
+        screens: [
+            { at: 'timessquare', off: [-13, 11, -95], reach: 44, colors: ['#e8322c', '#18a0e0', '#f2c200', '#f0f0f0'], pace: 2.6 },
+            { at: 'timessquare', off: [13, 12, -45], reach: 44, colors: ['#1fb85a', '#e84aa0', '#18a0e0', '#f07818'], pace: 3.4 },
+            { at: 'timessquare', off: [-13, 11, 5], reach: 44, colors: ['#7a4ae0', '#f2c200', '#e8322c', '#18a0e0'], pace: 2.2 },
+            { at: 'timessquare', off: [13, 12, 55], reach: 44, colors: ['#f07818', '#f0f0f0', '#1fb85a', '#e84aa0'], pace: 3.0 },
+            { at: 'timessquare', off: [-13, 11, 100], reach: 44, colors: ['#18a0e0', '#e8322c', '#7a4ae0', '#f2c200'], pace: 2.8 },
+        ],
+        windows: { tall: [1.3, 1.12, 0.85], low: [0.6, 0.66, 0.45], nightlife: 0.66 },
+    },
     // colours: street-name signs, taxis, police cars
     colors: { sign: '#0a6a3a', taxi: '#f7b500', taxis: ['#f7b500', '#f7b500', '#f7b500', '#8cc63f'], police: ['#ffffff', '#1a4fa0', '#1a4fa0'] },
     // where flights leave from when the map has no airport of its own (the map's heliports are found by the converter too)
@@ -165,7 +190,8 @@ export default {
             own: { name: 'Cab-yellow top and dark jeans' },
             skills: { driving: 0.85, shooting: 0.35, stealth: 0.4, strength: 0.3 },
             money: 600, car: { kind: 'saloon', paint: 0x1a1a1e, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.4, tune: {} },
-            person: { height: 0.96, body: { age: 0.2, muscle: 0.5, weight: 0.45, race: [0.6, 0.05, 0.35] }, tone: [0.78, 0.6, 0.45], hairStyle: 'bob', hairColor: 0x15100c, browColor: 0x15100c, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.05,
+            person: { face: { shape: 'round', cheekbones: 0.3, cheeks: 0.5, jaw: 0.15, chin: -0.2, chinWidth: 0.3, noseWidth: 0.5, noseBridge: -0.3, noseTip: 0.3, noseLength: -0.25, eyeSize: 0.4, eyeShape: 0.3, eyeSpacing: 0.2, lips: 0.6, mouthWidth: 0.35, mouthCorners: 0.4, brow: -0.1, browTilt: 0.2, forehead: -0.2, eyebrows: 'full', ageLines: 0.15 },
+                height: 0.96, body: { age: 0.2, muscle: 0.5, weight: 0.45, race: [0.6, 0.05, 0.35] }, tone: [0.78, 0.6, 0.45], hairStyle: 'bob', hairColor: 0x15100c, browColor: 0x15100c, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.05,
                 wear: { top: 'tee_mustard', legs: 'jeans_black', shoes: 'trainers_black' } },
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, counting the off-duty lights',
         },
@@ -177,7 +203,8 @@ export default {
             own: { name: 'Rust work shirt and canvas trousers' },
             skills: { driving: 0.4, shooting: 0.3, stealth: 0.2, strength: 0.95 },
             money: 1100, car: { kind: 'pickup', paint: 0x5a1a1a, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.25, tune: {} },
-            person: { height: 1.06, body: { age: 0.3, muscle: 0.85, weight: 0.7, race: [0.05, 0, 0.95] }, tone: [0.42, 0.3, 0.22], hairStyle: 'short', hairColor: 0x2a2624, browColor: 0x1a1612, brow: 0, beard: 'shortbeard', stubble: 0.4, scar: true, voice: 0.82,
+            person: { face: { shape: 'square', jaw: 0.7, chin: 0.35, chinWidth: 0.5, brow: 0.6, noseWidth: 0.6, noseSize: 0.3, noseBridge: 0.1, lips: 0.55, eyeSize: -0.2, eyeDepth: 0.4, neck: 0.7, ears: 0.1, fat: 0.2, scar: 'brow', eyebrows: 'heavy', ageLines: 0.3 },
+                height: 1.06, body: { age: 0.3, muscle: 0.85, weight: 0.7, race: [0.05, 0, 0.95] }, tone: [0.42, 0.3, 0.22], hairStyle: 'short', hairColor: 0x2a2624, browColor: 0x1a1612, brow: 0, beard: 'shortbeard', stubble: 0.4, scar: true, voice: 0.82,
                 wear: { top: 'check_red', legs: 'work_tan', shoes: 'boots_brown' } },
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, arguing about a transmission',
         },
@@ -189,7 +216,8 @@ export default {
             own: { name: 'Navy jacket and black trousers' },
             skills: { driving: 0.5, shooting: 0.95, stealth: 0.5, strength: 0.25 },
             money: 2200, car: { kind: 'hatch', paint: 0x3a5a7a, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
-            person: { height: 0.97, body: { age: 0.12, muscle: 0.5, weight: 0.35, race: [0.05, 0.95, 0] }, tone: [0.98, 0.88, 0.76], hairStyle: 'ponytail', hairColor: 0x101014, browColor: 0x101014, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.0,
+            person: { face: { shape: 'oval', cheekbones: 0.35, cheeks: -0.25, jaw: -0.35, chinWidth: -0.4, chin: -0.1, noseBridge: -0.45, noseWidth: 0.05, noseLength: -0.2, noseSize: -0.3, eyeShape: 0.5, eyeLids: 0.55, eyeSpacing: 0.15, lips: 0.1, mouthWidth: -0.25, brow: -0.2, eyebrows: 'fine', ageLines: 0 },
+                height: 0.97, body: { age: 0.12, muscle: 0.5, weight: 0.35, race: [0.05, 0.95, 0] }, tone: [0.98, 0.88, 0.76], hairStyle: 'ponytail', hairColor: 0x101014, browColor: 0x101014, brow: 1, beard: 'none', stubble: 0, scar: false, voice: 1.0,
                 wear: { top: 'long_navy', legs: 'trousers_black', shoes: 'oxfords_black' } },
             kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the gun shop, reading the range times',
         },
@@ -201,7 +229,8 @@ export default {
             own: { name: 'Olive work jacket and flat cap' },
             skills: { driving: 0.45, shooting: 0.3, stealth: 0.95, strength: 0.4 },
             money: 950, car: { kind: 'van', paint: 0x6a6e72, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
-            person: { height: 0.93, body: { age: 0.7, muscle: 0.35, weight: 0.6, race: [0.9, 0, 0.1] }, tone: [0.86, 0.68, 0.52], hairStyle: 'short', hairColor: 0xd0d0d0, browColor: 0xa0a0a0, brow: 1, beard: 'none', stubble: 0.3, scar: false, voice: 0.9,
+            person: { face: { shape: 'round', noseLength: 0.55, noseBridge: 0.6, noseSize: 0.5, noseTip: -0.4, ears: 0.6, lobes: 0.6, earsOut: 0.3, eyeBags: 0.7, eyeSize: -0.3, eyeLids: 0.4, lips: -0.4, mouthCorners: -0.25, jaw: 0.1, cheeks: 0.25, doubleChin: 0.4, brow: 0.2, eyebrows: 'heavy', ageLines: 0.85 },
+                height: 0.93, body: { age: 0.7, muscle: 0.35, weight: 0.6, race: [0.9, 0, 0.1] }, tone: [0.86, 0.68, 0.52], hairStyle: 'short', hairColor: 0xd0d0d0, browColor: 0xa0a0a0, brow: 1, beard: 'none', stubble: 0.3, scar: false, voice: 0.9,
                 wear: { top: 'field_olive', legs: 'trousers_charcoal', shoes: 'loafers_black', hat: 'cap_olive', glasses: 'specs_tortoise' } },
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the hardware shop, weighing up a deadbolt',
         },

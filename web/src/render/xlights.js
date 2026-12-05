@@ -28,6 +28,9 @@ export class ExtraLights {
         this.cand = new Float32Array(160 * 13);
         this.dist = new Float32Array(160);
         this.order = new Uint16Array(160);
+        // (round 22) which of a city's screens each candidate and each chosen light is (-1: none): render/citynight.js
+        this.csrc = new Int16Array(160).fill(-1); this.src = new Int16Array(XLIGHTS_MAX).fill(-1);
+        this.city = null; this.rgb = new Float32Array(3);
         this.t = 0;
         this.fade = 0;
     }
@@ -50,7 +53,10 @@ export class ExtraLights {
             const fl = L[o + 7] < -1.5 ? 0.92 + 0.08 * Math.sin(time * 13.7 + o) : 1;
             const w = L[o + 12] * this.fade * fl;
             out[k * 3].set(_v.x, _v.y, _v.z, L[o + 3]);
-            out[k * 3 + 1].set(L[o + 4] * w, L[o + 5] * w, L[o + 6] * w, L[o + 7]);
+            // (round 22: a city's screen moves through its colours every frame; the list holds its strength)
+            const si = this.src[i];
+            if (si >= 0 && this.city) { const c = this.rgb; this.city.colorOf(this.city.emitters[si], time, c, 0); out[k * 3 + 1].set(L[o + 4] * c[0] * w, L[o + 5] * c[1] * w, L[o + 6] * c[2] * w, L[o + 7]); }
+            else out[k * 3 + 1].set(L[o + 4] * w, L[o + 5] * w, L[o + 6] * w, L[o + 7]);
             _d.set(L[o + 8], L[o + 9], L[o + 10]).transformDirection(V);
             out[k * 3 + 2].set(_d.x, _d.y, _d.z, L[o + 11]);
             k++;
@@ -73,8 +79,10 @@ export class ExtraLights {
                     if (l.kind !== 'neon' || !l.col) continue;
                     const d2 = (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2;
                     if (d2 > R2) continue;
-                    const o = n * 13, c = l.col, I = 4.0 * night;
-                    C[o] = l.x; C[o + 1] = l.y; C[o + 2] = l.z; C[o + 3] = Math.max(5, (l.r || 5) * 1.6);
+                    // (round 22: in a city at High and Ultra a big sign, the Strip's sign towers, lights the street like a screen)
+                    const big = this.city && this.city.on && (l.r || 0) >= 8;
+                    const o = n * 13, c = l.col, I = (big ? 90.0 : 4.0) * night;
+                    C[o] = l.x; C[o + 1] = l.y; C[o + 2] = l.z; C[o + 3] = big ? l.r * 3.4 : Math.max(5, (l.r || 5) * 1.6);
                     C[o + 4] = c[0] * I; C[o + 5] = c[1] * I; C[o + 6] = c[2] * I; C[o + 7] = -2;
                     C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
                     D[n] = d2; n++;
@@ -97,6 +105,10 @@ export class ExtraLights {
                 D[n] = d2 * 0.6; n++;
             }
         }
+        // (round 22) a city's screens: big coloured lights that change (render/citynight.js)
+        const S = this.csrc;
+        for (let i = 0; i < n; i++) S[i] = -1;
+        if (this.city) n = this.city.offer(C, D, S, n, cam, night, 160);
         // the nearest max of them (a partial selection; no allocation)
         const O = this.order;
         for (let i = 0; i < n; i++) O[i] = i;
@@ -110,9 +122,10 @@ export class ExtraLights {
         for (let i = 0; i < m; i++) {
             const s = O[i] * 13, o = i * 13;
             for (let k = 0; k < 13; k++) L[o + k] = C[s + k];
+            this.src[i] = S[O[i]];
             // the last few fade with their distance, so that a light leaving the set does not pop
             const d = Math.sqrt(D[O[i]]);
-            L[o + 12] = 1 - Math.max(0, Math.min(1, (d - R * 0.7) / (R * 0.3)));
+            L[o + 12] = this.src[i] >= 0 ? 1 - Math.max(0, Math.min(1, (d - 40) / 40)) : 1 - Math.max(0, Math.min(1, (d - R * 0.7) / (R * 0.3)));
         }
         this.n = m;
     }

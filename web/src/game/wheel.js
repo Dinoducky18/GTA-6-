@@ -8,6 +8,7 @@
 // mouse button goes back to step 1.
 
 import { CLASSES, CALIBRES, GUNS } from '../data/guns.js';
+import { padName } from '../ui/padui.js';
 import { gunOf, gunName, className } from './weapondata.js';
 import { gunParts, drawGun, drawFist } from './gunmesh.js';
 
@@ -236,7 +237,7 @@ export class Wheel {
         const none = hc && hc.id !== 'hands' && !hid;
         ctx.fillStyle = '#ffc23a'; ctx.font = '900 16px sans-serif';
         if (none) { ctx.fillText(hc.name, C, C - 12); ctx.fillStyle = '#fff6ee'; ctx.font = '600 12px sans-serif'; ctx.fillText('none owned', C, C + 8); ctx.fillText('Harbor Arms sells them', C, C + 24); }
-        else if (!hid) { ctx.fillText('Unarmed', C, C - 8); ctx.fillStyle = '#fff6ee'; ctx.font = '600 12px sans-serif'; ctx.fillText('left mouse: shove', C, C + 12); }
+        else if (!hid) { ctx.fillText('Unarmed', C, C - 8); ctx.fillStyle = '#fff6ee'; ctx.font = '600 12px sans-serif'; ctx.fillText(`${this.game.input.lastDevice === 'gamepad' ? padName(this.game.input, 7) : 'left mouse'}: shove`, C, C + 12); }
         else {
             const gun = gunOf(hid), it = L.inv[hid], own = L.owned(gun.cls);
             const name = gunName(gun);

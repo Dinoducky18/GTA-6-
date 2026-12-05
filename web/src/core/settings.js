@@ -103,6 +103,8 @@ export const PASSES = {
     hd: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 3600000, cullPx: 1, fxaa: true, ssao: 16, bloom: 6, exposure: true, cascades: 3, shadowFar: 380, shadowSize: [4096, 4096, 4096], shadowEvery: [1, 1, 2], reflections: 'planar', reflScale: 0.5, reflEvery: 1, envSize: 512, motionFx: true, drops: true, refraction: true, lampLights: 6, moonShadows: true,
         aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.4, sunContact: 10, xLights: 12, heat: true },
 };
+// (round 22) motion vectors for what sways in the wind and for the water's waves (render/motionsway.js): High and up
+for (const k of ['high', 'ultra', 'hd']) PASSES[k].swayMv = true;
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 // (round 19) the desktop HD edition (window.__NH_EDITION 'hd', branch sbs-hd-assets) builds on the Full edition's code and
@@ -129,6 +131,7 @@ export const BUDGET = {
 
 export const DEFAULTS = {
     quality: 'high',
+    neuralVoice: 'on',     // round 22: neural voices (src/audio/neuralvoice): 'on' | 'off'
     aiTex: 'on',           // round 20: AI texture enhancement (src/assets/aiupscale): 'on' | 'off'
     resScale: 1.0,
     shadows: true,
@@ -202,7 +205,7 @@ export const DEFAULTS = {
 // what an earlier version saved under the old keys is copied to the new ones once, at
 // the first read (which is after storageReady(), see below), and left where it was.
 const SKEY = 'sbs.settings.v1';
-import { SAVE_SUFFIX } from './city.js';
+import { SAVE_SUFFIX, CITY } from './city.js';
 // (round 21: each city has its own saved games: the key ends in the city's id; Miami's keys are what they always were)
 const GKEY = 'sbs.save.v1' + SAVE_SUFFIX;            // the autosave slot; manual slots are GKEY + '.slot1' ...
 const MKEY = 'sbs.migrated';
@@ -428,7 +431,32 @@ export function exportSave(slot) {
     const g = loadGame(slot);
     if (!g) return null;
     const { slot: _s, ...save } = g;
-    return JSON.stringify({ format: 'sbs-save', game: 'SBS - Sandbox Simulator', version: 1, exportedAt: Date.now(), save }, null, 1);
+    const extras = saveExtras();
+    return JSON.stringify({ format: 'sbs-save', game: 'SBS - Sandbox Simulator', version: 1, exportedAt: Date.now(), save, ...(extras ? { extras } : {}) }, null, 1);
+}
+// (round 22) What belongs to a save but is kept beside it: the traveller's record shared by all cities (wallet, flights,
+// cities visited: sbs.traveller.v1) and this city's album of sights (sbs.album.v1.<city>). They go into an exported file
+// (and come over with a save brought from another edition of the desktop app) as they are stored, and are put back by
+// importSave when they are a JSON object of a sensible size. A file without them imports as before.
+export const EXTRA_KEYS = { traveller: 'sbs.traveller.v1', album: `sbs.album.v1.${CITY}` };
+const EXTRA_MAX = 524288;
+function saveExtras() {
+    const out = {};
+    let any = false;
+    try {
+        for (const [k, key] of Object.entries(EXTRA_KEYS)) { const v = window.localStorage.getItem(key); if (typeof v === 'string' && v.length > 1 && v.length <= EXTRA_MAX) { out[k] = v; any = true; } }
+    } catch (e) { return null; }
+    return any ? out : null;
+}
+function putExtras(extras) {
+    if (!extras || typeof extras !== 'object') return 0;
+    let n = 0;
+    for (const [k, key] of Object.entries(EXTRA_KEYS)) {
+        const v = extras[k];
+        if (typeof v !== 'string' || v.length < 2 || v.length > EXTRA_MAX) continue;
+        try { const o = JSON.parse(v); if (!o || typeof o !== 'object') continue; window.localStorage.setItem(key, v); n++; } catch (e) { /* not JSON, or no room: the save itself is in */ }
+    }
+    return n;
 }
 export function importSave(text, slot) {
     let o;
@@ -436,5 +464,6 @@ export function importSave(text, slot) {
     const save = o && o.format === 'sbs-save' ? o.save : o;      // (a bare save object is accepted too)
     if (!valid(save) || typeof save.money !== 'number') return { ok: false, error: 'That file is not a save of this game' };
     if (!write(slotKey(slot), save)) return { ok: false, error: storageErrorText() || 'The save could not be stored' };
-    return { ok: true, save };
+    const extras = o && o.format === 'sbs-save' ? putExtras(o.extras) : 0;
+    return { ok: true, save, extras };
 }

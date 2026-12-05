@@ -64,7 +64,8 @@ export class Orders {
         let gp = false;
         const pad = I.gp;
         if (pad && pad.buttons && g.mode === 'foot') {
-            const r3 = pad.buttons[11] && pad.buttons[11].pressed, l3 = pad.buttons[10] && pad.buttons[10].pressed;
+            // (as the input read them: a button the player has moved in Settings is where it now is)
+            const R = I.padRaw, r3 = R ? R.buttons[11] > 0.5 : pad.buttons[11] && pad.buttons[11].pressed, l3 = R ? R.buttons[10] > 0.5 : pad.buttons[10] && pad.buttons[10].pressed;
             if (r3 && !l3) { if (!this.gpAt) this.gpAt = performance.now(); gp = performance.now() - this.gpAt > 250; } else this.gpAt = 0;
         }
         const held = kb || gp;

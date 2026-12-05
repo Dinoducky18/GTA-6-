@@ -17,7 +17,9 @@ import { buildZones, ZONE } from '../pbr/zones.js';
 import { WeatherSim, KIND_LABEL, KIND_ALIAS, FIXED, compassOf, makeSample } from './sim.js';
 import { Precip } from './precip.js';
 import { Cover } from './cover.js';
-import { setLeafSeason } from '../foliage.js';     // (round 19)
+import { setLeafSeason, setCitySeason } from '../foliage.js';     // (round 19; round 22: a city's seasons)
+import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
+import { makeSeason, seasonAt, realDayOfYear } from '../season.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -45,7 +47,17 @@ export class DynamicWeather {
             },
         };
         this.bounds = { x0: WORLD.x0, z0: WORLD.z0, x1: WORLD.x1, z1: WORLD.z1 };
-        this.sim = new WeatherSim({ bounds: this.bounds, seed: (world.seed || 1) * 31 + 7, env });
+        // (round 22) a city's calendar starts on today's date, so its season is the season outside the player's window;
+        // ?doy=<0..364> in the address starts it on another day (the tests, pictures). Miami keeps its own calendar.
+        let doy0;
+        if (CITYMAP) {
+            doy0 = realDayOfYear();
+            try { const m = typeof location !== 'undefined' && /[?&]doy=(\d+)/.exec(location.search || ''); if (m) doy0 = Number(m[1]) % 365; } catch (e) { /* no address to read */ }
+        }
+        this.sim = new WeatherSim({ bounds: this.bounds, seed: (world.seed || 1) * 31 + 7, env, doy0 });
+        this.seasonState = makeSeason();      // (round 22: the game's `game.season`, world/season.js)
+        this.cityWx = CITYMAP ? (CITY_DEF.weather || {}) : null;
+        this.readSeason();
         this.sim.onStrike = (x, z) => this.strike(x, z);
         this.cover = new Cover(this.bounds, this.sim);
         this.precip = new Precip(world.scene, world.quality);
@@ -69,6 +81,16 @@ export class DynamicWeather {
         this.effectsK = 1;
         this.cam = new THREE.Vector3();
         this.first = true;
+    }
+
+    // (round 22) The season on the weather's calendar, and what follows from it outside the shaders: the snow that lies
+    // by the season, the sun's path. Miami: the state is filled (summer all year) and nothing reads it.
+    readSeason() {
+        const st = seasonAt(this.sim.syn.doy, this.cityWx, this.seasonState);
+        this.sim.snowFloor = st.snowCover;
+        const sky = this.world.sky;
+        if (sky && st.light) sky.dec = st.dec;
+        return st;
     }
 
     // The old interface: hold a kind of weather (instant: at once, ground and all).
@@ -173,9 +195,12 @@ export class DynamicWeather {
         this.wind = clamp(this.windSpeed / 20, 0, 2.2);
         this.puddle = g.puddle; this.snowDepth = g.snow; this.ice = g.ice; this.dry = g.dry;
         // roads are drawn wet while they are wet or while puddles stand on them
-        this.wet = clamp(Math.max(g.wet, g.puddle * 0.75) * (1 - sstep(1.5, 6, g.snow)), 0, 1);
+        // (round 22: the snow that lies by the season alone is old snow, ploughed off the carriageway: it counts for a
+        // third on the road; what has fallen on top of it counts in full. No season's cover: exactly as before)
+        const lying = sim.snowFloor > 0 ? Math.max(g.snow - sim.snowFloor * 0.8, g.snow * 0.3) : g.snow;
+        this.wet = clamp(Math.max(g.wet, g.puddle * 0.75) * (1 - sstep(1.5, 6, lying)), 0, 1);
         // tyres: wet roads cost a fifth, hail and snow more, ice more than half
-        this.gripK = (1 - 0.22 * Math.max(g.wet, g.puddle)) * (1 - 0.3 * sstep(0.5, 6, g.snow)) * (1 - 0.56 * g.ice) * (1 - 0.14 * this.hail);
+        this.gripK = (1 - 0.22 * Math.max(g.wet, g.puddle)) * (1 - 0.3 * sstep(0.5, 6, lying)) * (1 - 0.56 * g.ice) * (1 - 0.14 * this.hail);
         this.kind = h.kind;
         this.mode = (sim.fix === 'hurricane' || sim.fix === 'blizzard') && sim.fixW > 0.6 ? sim.fix : h.kind;
         if (this.smoke > 0.5 && h.precip < 0.1) this.mode = 'smoke';
@@ -284,7 +309,14 @@ export class DynamicWeather {
             const s = clamp(this.windSpeed / 20, 0, 2);
             for (const m of city.leafMats) { m.userData.uTime.value = this.leafT; if (m.userData.uWindL) m.userData.uWindL.value.set(this.windX, s, this.windZ); }
             // (round 19) the season's tint of the leaves and grass (world/foliage.js)
-            if (this.sim && this.sim.syn) setLeafSeason(this.sim.syn.doy || 135, this.season);
+            if (this.sim && this.sim.syn) {
+                if (this.cityWx) {
+                    // (round 22) a city: autumn colour, bare trees, blossom; a bare crown throws no shadow
+                    const st = this.readSeason();
+                    setCitySeason(st);
+                    if (city.decidCrown) city.decidCrown.castShadow = st.bare < 0.5;
+                } else { setLeafSeason(this.sim.syn.doy || 135, this.season); this.readSeason(); }      // (Miami: its own tint; game.season still names the season)
+            }
         }
     }
 

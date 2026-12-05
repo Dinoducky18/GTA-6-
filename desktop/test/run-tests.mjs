@@ -4,7 +4,8 @@
 // must still be there in the next: that is the "saves survive a restart" test.
 //
 //   node desktop/build-app.mjs --platform linux --test-hooks --no-zip
-//   node desktop/test/run-tests.mjs [--app <path to the Linux binary>] [--skip-full]
+//   node desktop/test/run-tests.mjs [--app <path to the Linux binary>] [--skip-full] [--only-hdpack]
+//   node desktop/test/run-tests.mjs --r22     only the round 22 steps (support report, older editions' saves)
 //
 // Writes desktop/out/test-results.json and prints a table. Runs Chromium with --no-sandbox
 // only because test containers run as root (the Chromium sandbox refuses root); the Windows
@@ -62,6 +63,34 @@ const prefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); }
 const setPrefs = (p) => { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify({ ...(prefs() || {}), ...p })); };
 const token = (ed) => `${ed}-${crypto.randomBytes(6).toString('hex')}`;
 
+function round22() {
+    // Round 22: the support report as a file, through the app's one checked call; the same text on the clipboard.
+    if (!argv.includes('--no-report')) step('report:mini');
+    // Round 22: saves of the app's older editions brought over to the HD game. Saved games are put into the Full and Light
+    // editions' own storage (app://full, app://light) in one run of the app; the next run starts the edition that stands for
+    // the HD game, is offered the newest of them, accepts, and finds it in its own storage and still in the old one. The HD
+    // edition itself is used when it is in the build; otherwise (its asset pack is not built here) the Mini edition stands in.
+    if (!argv.includes('--no-oldsaves')) {
+        const stand = hasHd ? 'hd' : 'mini';
+        const save = (money, savedAt, place) => JSON.stringify({ version: 1, savedAt, money, hour: 12, playTime: 754, summary: { who: 'Player', place, money, playTime: 754 } });
+        const marks = {
+            full: { 'sbs.save.v1': save(424242, Date.now() + 120000, 'Downtown'), 'sbs.save.v1.newyork': save(31337, Date.now() - 3600000, 'Midtown') },
+            // (slot 2 is damaged, slot 3 is of a version the game does not know: neither may be listed or handed over)
+            light: { 'sbs.save.v1.slot1': save(777, Date.now() - 86400000, 'Little Havana'), 'sbs.save.v1.slot2': '{"version":1,"money":', 'sbs.save.v1.slot3': JSON.stringify({ version: 3, money: 1, savedAt: Date.now() }) },
+        };
+        step('oldsaves-write', { SBS_TEST_OLD: JSON.stringify(marks) });
+        step(`oldsaves:${stand}`, { SBS_TEST_OLD: JSON.stringify(marks), SBS_TEST_OLDSAVES_TARGET: stand, SBS_TEST_OLDSAVES_OLD: 'full,light', SBS_TEST_TIMEOUT: '1500000' }, [], 1600);
+    }
+}
+// --r22: only the round 22 steps (the support report, the older editions' saves), in a fresh profile
+if (argv.includes('--r22')) {
+    round22();
+    fs.writeFileSync(path.join(OUTDIR, 'test-results.json'), JSON.stringify({ when: new Date().toISOString(), app: APP, passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results }, null, 2));
+    console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed.`);
+    fs.rmSync(HOME, { recursive: true, force: true });
+    process.exit(results.every((r) => r.ok) ? 0 : 1);
+}
+
 if (argv.includes('--timing')) {
     // First, second and third start of each edition, each edition in its own fresh profile:
     // shows what the shader and code caches save.
@@ -90,6 +119,8 @@ if (argv.includes('--measure')) {
     process.exit(results.every((r) => r.ok) ? 0 : 1);
 }
 
+const onlyHdPack = argv.includes('--only-hdpack');        // (round 22: just the HD texture pack step)
+if (!onlyHdPack) {
 step('protocol');
 step('launcher');
 // The HD edition: listed first with its hint, reaches the title, and at High its pack streams in within its budget
@@ -97,6 +128,40 @@ step('launcher');
 if (hasHd) step('measure:hd:high:60', { SBS_TEST_TIMEOUT: '3000000' }, [], 3300);
 // (round 20: AI texture enhancement: WebNN in the app, the app-data cache and its checks)
 if (hasFull && !argv.includes('--skip-ai')) step('ai:full', { SBS_TEST_TIMEOUT: '3600000' }, [], 3700);
+}
+// (round 22: the optional HD texture pack: three small packs made here, a good one, one with a changed byte and one
+// with a path trick, handed to the app one after the other in place of the file dialog. web/test/hdpack.test.mjs
+// tests the same checks without the app, and many more bad packs)
+if (hasHd && !argv.includes('--skip-hdpack')) {
+    const { writeHdPack } = await import('../../web/tools/hdpack.mjs');
+    const dir = path.join(OUTDIR, 'hdpack');
+    fs.mkdirSync(dir, { recursive: true });
+    const KTX2 = Buffer.from([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A]);
+    const blob = (n, k) => { const b = Buffer.alloc(n, k); KTX2.copy(b); return b; };
+    // (uses the game has no surface for: the pack is found and listed, and nothing of it is drawn)
+    const sets = [{ id: 'test_set_a', use: 'testUseA', cls: 'x', col: 2048, nor: 2048, ar: 0 }, { id: 'test_set_b', use: 'testUseB', cls: 'x', col: 2048, nor: 0, ar: 0 }];
+    for (const [i, n] of ['test_set_a_col', 'test_set_a_nor', 'test_set_b_col'].entries()) fs.writeFileSync(path.join(dir, `${n}.ktx2`), blob(5000 + i * 700, 65 + i));
+    const good = path.join(dir, 'good.sbshdpack');
+    const w = writeHdPack(good, sets, (id, k) => path.join(dir, `${id}_${k}.ktx2`));
+    const bytes = fs.readFileSync(good), hlen = bytes.readUInt32LE(8);
+    const header = JSON.parse(bytes.subarray(12, 12 + hlen).toString('utf8'));
+    fs.writeFileSync(path.join(dir, 'good.json'), JSON.stringify({ id: w.id, sets: w.sets, bytes: w.bytes, files: header.index.files }));
+    const t = Buffer.from(bytes); t[12 + hlen + 3000] ^= 1;
+    fs.writeFileSync(path.join(dir, 'tampered.sbshdpack'), t);
+    // a pack whose index hash is right and whose one file would land two folders up
+    const ev = blob(4000, 90), index = { sets: 1, bytes: ev.length, textures: [{ id: 'evil', use: 'testUseA', cls: 'x', col: 2048, nor: 0, ar: 0 }], files: [{ path: 'tex/../../evil_col.ktx2', bytes: ev.length, sha256: crypto.createHash('sha256').update(ev).digest('hex') }] };
+    const ih = crypto.createHash('sha256').update(Buffer.from(JSON.stringify(index))).digest('hex');
+    const eh = Buffer.from(JSON.stringify({ format: 'sbs-hd-pack', version: 1, id: ih.slice(0, 16), indexHash: ih, index })), head = Buffer.alloc(12);
+    head.write('SBSHDPK1', 0, 'latin1'); head.writeUInt32LE(eh.length, 8);
+    fs.writeFileSync(path.join(dir, 'traversal.sbshdpack'), Buffer.concat([head, eh, ev]));
+    step('hdpack:hd', { SBS_TEST_HDPACK: path.join(dir, 'pick.sbshdpack'), SBS_TEST_HDPACK_DIR: dir, SBS_TEST_TIMEOUT: '2400000' }, [], 2500);
+}
+if (onlyHdPack) {
+    fs.writeFileSync(path.join(OUTDIR, 'test-results.json'), JSON.stringify({ results }, null, 2));
+    console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed.`);
+    fs.rmSync(HOME, { recursive: true, force: true });
+    process.exit(results.length && results.every((r) => r.ok) ? 0 : 1);
+}
 const jit = step('jit');
 const jitless = step('jit', {}, ['--js-flags=--jitless']);
 const tokens = {};
@@ -137,6 +202,7 @@ setPrefs({ perf: { ...(prefs().perf || {}), unlimitedFps: false } });
 setPrefs({ autoStart: true, edition: 'light' });
 step('autostart:light');
 setPrefs({ autoStart: false });
+round22();
 // The music embeds (needs the network). In a container whose HTTPS goes through an inspecting
 // proxy, its CA (SBS_TEST_CA, a PEM bundle) is trusted in this test profile only.
 if (!argv.includes('--offline')) {

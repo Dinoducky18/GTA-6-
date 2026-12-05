@@ -101,7 +101,7 @@ export function miamiChunk(G, M, ch, ctx) {
                 // a gantry crane on the quay: its boom out over the nearest water
                 let best = null;
                 for (let a = 0; a < 4; a++) { const o = [[0, -1], [1, 0], [0, 1], [-1, 0]][a]; for (let s = 10; s < 140; s += 10) if (H(x + o[0] * s, z + o[1] * s) < -0.5) { if (!best || s < best.s) best = { s, o }; break; } }
-                if (best) ctx.crane(x, z, Math.max(1.5, H(x, z)), best.o);
+                if (best && H(x, z) > 0.5) ctx.crane(x, z, Math.max(1.5, H(x, z)), best.o);      // (round 22: none standing in the water)
             }
         }
         landUse();
@@ -114,12 +114,21 @@ export function miamiChunk(G, M, ch, ctx) {
     function building(i) {
         const sk = skipOf(M); if (sk && sk[i]) return;
         const kindB = B.kind[i], kind = kindB & 15, first = !!(kindB & 16);
-        const x = M.x0 + B.x[i], z = M.z0 + B.z[i], w = B.w[i], d = B.d[i], rot = B.rot[i], h = B.h[i];
+        // (round 22, the clean-up: the box as world/tidy.js fits it, clear of the roadways, the pavements and its larger
+        // neighbours; null: left out, a landmark stands there or nothing worth keeping is left)
+        const fit = G.tidy ? G.tidy.fit(i) : null; if (G.tidy && !fit) return;
+        const x = fit ? fit.x : M.x0 + B.x[i], z = fit ? fit.z : M.z0 + B.z[i], w = fit ? fit.w : B.w[i], d = fit ? fit.d : B.d[i], rot = B.rot[i];
+        let h = B.h[i];
         const c = Math.cos(rot), s = Math.sin(rot);
         // the ground: the lowest of the corners
-        let g = H(x, z);
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g = Math.min(g, H(x + c * a * w / 2 - s * b * d / 2, z + s * a * w / 2 + c * b * d / 2));
+        let g = H(x, z), gTop = g;
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const gc = H(x + c * a * w / 2 - s * b * d / 2, z + s * a * w / 2 + c * b * d / 2); g = Math.min(g, gc); gTop = Math.max(gTop, gc); }
         if (g < 0.4) g = Math.max(g, 0.4);
+        // (round 22: a building that the map has wholly over the water, a pier shed or a boathouse, stands on a pier of its own)
+        if (G.tidy && gTop < 0.35) G.plain(x, -2.5, z, w + 2.4, 2.86, d + 2.4, 0x8d8a84, { rot: -rot, asIs: true });
+        // (round 22: on a hillside the foot is at the low corner; a house whose roof would be under the ground at its high corner
+        // is given the wall it has in life on the downhill side, so that a storey stands clear of the hill)
+        if (G.tidy && gTop - g > h - 2.8) h = gTop - g + 2.8;
         const dId = plan.district(x, z), ds = dId === 255 ? null : DISTRICTS[dId];
         const dkind = ds ? ds.kind : 'old', dname = DNAME(dId);
         const r = hsh(i, 1);
@@ -236,16 +245,18 @@ export function miamiChunk(G, M, ch, ctx) {
 
 // The quarter's tall buildings for the far skyline (world/farring.js): every box of 20 m
 // and more, as plain records, without building any chunk.
-export function miamiSkyline(plan, tall = 20) {
+export function miamiSkyline(plan, tall = 20, tidy = plan.tidy || null) {
     const M = plan.miami; if (!M) return [];
     const B = M.data.bld, out = [];
     const sk = skipOf(M);
     for (let i = 0; i < B.n; i++) {
         if (B.h[i] < tall || (sk && sk[i])) continue;
-        const x = M.x0 + B.x[i], z = M.z0 + B.z[i], g = Math.max(0.4, plan.heightAt(x, z));
+        const fit = tidy ? tidy.fit(i) : null; if (tidy && !fit) continue;      // (round 22: the same box as the chunk builds)
+        const x = fit ? fit.x : M.x0 + B.x[i], z = fit ? fit.z : M.z0 + B.z[i], g = Math.max(0.4, plan.heightAt(x, z));
         const dId = plan.district(x, z), ds = dId === 255 ? null : DISTRICTS[dId];
-        const style = (cityStyle || styleOf)(B.kind[i] & 15, ds ? ds.kind : 'old', DNAME(dId), B.h[i], B.w[i] * B.d[i], hsh(i, 1));
-        out.push({ x, z, y0: g - 2, w: B.w[i], d: B.d[i], h: B.h[i] + 2, bury: 2, style, seed: hsh(i, 2), rot: -B.rot[i] });
+        const w = fit ? fit.w : B.w[i], d = fit ? fit.d : B.d[i];
+        const style = (cityStyle || styleOf)(B.kind[i] & 15, ds ? ds.kind : 'old', DNAME(dId), B.h[i], w * d, hsh(i, 1));
+        out.push({ x, z, y0: g - 2, w, d, h: B.h[i] + 2, bury: 2, style, seed: hsh(i, 2), rot: -B.rot[i] });
     }
     return out;
 }

@@ -106,6 +106,24 @@ export default {
         grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
     // hot humid summers, heavy thunderstorms, a tornado now and then; no hurricanes; ice or snow rare
     weather: { climate: 'humid', rain: 0.64, tmeanYear: 17, tswing: 10, hurricanes: false, tornado: true, flood: true, wildfire: false, snow: false },
+    // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
+    night: {
+        glows: [
+            { at: 'atl_plaza', off: [0, 286, 0], w: 40, h: 84, color: '#ffc860', k: 1.35 },
+            { at: 'atl_westin', off: [0, 216, 0], w: 38, h: 30, color: '#e2ecff', k: 0.9 },
+            { at: 'atl_capitol', off: [0, 52, 0], w: 40, h: 44, color: '#ffd470', k: 1.1 },
+            { at: 'atl_wheel', off: [0, 32, 0], w: 74, h: 74, color: '#60c0ff', k: 0.45 },
+            { at: 'atl_stadium', off: [0, 44, 0], w: 330, h: 110, color: '#f4f6ff', k: 0.3, until: 0.5 },
+            { at: 'atl_fountain', off: [0, 6, 0], w: 64, h: 22, color: '#70b0ff', k: 0.5 },
+            { at: 'atl_aquarium', off: [0, 14, 30], w: 110, h: 30, color: '#4aa0ff', k: 0.5, mode: 'wash' },
+        ],
+        screens: [
+            { at: 'atl_fox', off: [0, 7, 16], reach: 36, colors: ['#ffb030', '#ff4030', '#fff0c0'], pace: 2.4 },
+            { at: 'atl_fountain', off: [0, 5, 0], reach: 40, colors: ['#4090ff', '#60e0c0', '#a060ff', '#ffffff'], pace: 3.2 },
+            { at: 'atl_wheel', off: [0, 8, 12], reach: 38, colors: ['#60c0ff', '#ff60c0', '#ffe060'], pace: 2.0 },
+        ],
+        windows: { tall: [1.22, 0.76, 0.4], low: [0.6, 0.6, 0.32], nightlife: 0.6 },
+    },
     // colours: street-name signs, taxis (white or yellow), police cars (white with blue and red)
     colors: { sign: '#0a6a3a', taxi: '#f4f4f0', taxis: ['#f4f4f0', '#f7c400'], police: ['#ffffff', '#1f4fa8', '#c8202a'] },
     // flights: the airport lies about 12 km south of the area, off the map; a flight point by rule stands
@@ -246,7 +264,8 @@ export default {
             story: 'Drove picture cars for the film sets south of town, the chase scenes the stars took the credit for, until a stunt went wrong on a closed stretch of the Connector and the studio needed someone to blame.',
             face: 'A woman of thirty-one, deep brown skin, long braids tied back under a headset band, a small gap in a quick grin; wiry, restless hands.',
             // (the person she is: game/citycast.js makes the place's figure over; her starting clothes are items of game/styledata.js)
-            person: { height: 0.96, tone: [0.52, 0.39, 0.3], hairStyle: 'braids', hairColor: 0x0c0a09, browColor: 0x0c0a09, beard: 'none', stubble: 0,
+            person: { face: { shape: 'diamond', cheekbones: 0.7, cheeks: -0.3, jaw: -0.1, chin: 0.3, noseWidth: 0.5, noseBridge: -0.35, noseTip: 0.3, lips: 0.7, mouthWidth: 0.55, mouthCorners: 0.5, eyeSize: 0.35, eyeSpacing: 0.3, forehead: 0.3, eyebrows: 'soft', ageLines: 0.05 },
+                height: 0.96, tone: [0.52, 0.39, 0.3], hairStyle: 'braids', hairColor: 0x0c0a09, browColor: 0x0c0a09, beard: 'none', stubble: 0,
                 body: { age: 0.13, muscle: 0.5, weight: 0.36, race: [0.05, 0, 0.95] },
                 wear: { top: 'tee_red', legs: 'jeans_black', shoes: 'trainers_white' } },
             look: { skin: 0x7a4a30, shirt: 0xd8442c, pants: 0x23262c, hair: 0x120c08, height: 1.0, width: 0.95, build: 0.95, belly: 1, female: true, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0xe8e8e8 },
@@ -256,10 +275,11 @@ export default {
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, timing the lights on Peachtree with a stopwatch',
         },
         {
-            id: 'atl_otis', name: 'Otis Greer', short: 'Otis',
+            id: 'atl_otis', name: 'Amos Greer', short: 'Amos',      // (round 22: was Otis, the name of Las Vegas's second; the id stays, saves carry it)
             story: 'Twenty-two years throwing bags on the ramp at the world\'s busiest airport, on nights, in every thunderstorm; the contract changed hands and his badge stopped opening the gate.',
             face: 'A big man of fifty-two, dark skin, shaved head, a grey beard kept short, reading glasses pushed up on his forehead; barrel chest, forearms like fence posts.',
-            person: { height: 1.07, tone: [0.8, 0.78, 0.76], hairStyle: 'bald', hairColor: 0x8a8a88, browColor: 0x5a5a58, beard: 'shortbeard', stubble: 0.8, voice: 0.94,
+            person: { face: { shape: 'long', jaw: 0.5, chinWidth: 0.6, chin: 0.15, noseWidth: 0.75, noseSize: 0.55, noseLength: 0.2, lips: 0.5, brow: 0.45, eyeBags: 0.5, eyeDepth: 0.3, ears: 0.4, neck: 0.9, fat: 0.45, doubleChin: 0.35, forehead: 0.35, eyebrows: 'full', ageLines: 0.6 },
+                height: 1.07, tone: [0.8, 0.78, 0.76], hairStyle: 'bald', hairColor: 0x8a8a88, browColor: 0x5a5a58, beard: 'shortbeard', stubble: 0.8, voice: 0.94,
                 body: { age: 0.36, muscle: 0.8, weight: 0.8, race: [0, 0.02, 0.98] },
                 wear: { top: 'hivis_jacket', legs: 'work_black', shoes: 'boots_brown' } },
             look: { skin: 0x4a3020, shirt: 0xe07818, pants: 0x2c3440, hair: 0x8a8a8a, height: 1.07, width: 1.16, build: 1.34, belly: 1.2, female: false, hairStyle: 0, sleeves: 0, shorts: false, shoes: 0x3a2a1a },
@@ -269,10 +289,11 @@ export default {
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, pricing a tailgate for the truck',
         },
         {
-            id: 'atl_june', name: 'June Ashby', short: 'June',
+            id: 'atl_june', name: 'Faye Ashby', short: 'Faye',      // (round 22: was June, the name Los Angeles's third goes by; the id stays)
             story: 'Grew up shooting pecans off fence rails in south Georgia, did two tours as an Army marksman, and came home to run a smoked-peach barbecue truck on the BeltLine; the permit office keeps finding new fees.',
             face: 'A woman of thirty-eight, sun-freckled fair skin, copper hair in a short ponytail under a faded cap, pale level eyes; compact and unhurried.',
-            person: { height: 0.95, tone: [1.0, 0.92, 0.86], hairStyle: 'ponytail', hairColor: 0xa8501c, browColor: 0x8a4a20, beard: 'none', stubble: 0, voice: 0.96,
+            person: { face: { shape: 'square', jaw: 0.3, chin: 0.25, cheekbones: 0.2, noseLength: -0.3, noseTip: 0.5, noseWidth: -0.3, eyeSpacing: -0.1, eyeShape: -0.25, eyeSize: -0.1, lips: -0.35, mouthWidth: 0.1, mouthCorners: -0.1, brow: 0.25, browTilt: -0.2, freckles: 0.6, eyes: 'blue', eyebrows: 'fine', ageLines: 0.4 },
+                height: 0.95, tone: [1.0, 0.92, 0.86], hairStyle: 'ponytail', hairColor: 0xa8501c, browColor: 0x8a4a20, beard: 'none', stubble: 0, voice: 0.96,
                 body: { age: 0.2, muscle: 0.6, weight: 0.46, race: [0.92, 0, 0.08] },
                 wear: { top: 'field_olive', legs: 'work_tan', shoes: 'hikers_brown', hat: 'cap_olive' } },
             look: { skin: 0xe6b894, shirt: 0x3f6a4a, pants: 0x6a5a40, hair: 0xa8501c, hat: 0x2a3a2a, height: 0.97, width: 0.98, build: 1.02, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x4a3a2a },
@@ -285,7 +306,8 @@ export default {
             id: 'atl_zay', name: 'Xavier Tolliver', short: 'Zay',
             story: 'Makes beats in a Westside studio behind a tyre shop and wires the sound for half the clubs in Buckhead; he knows which doors have a sensor, which cameras are props, and when the bass covers a drill.',
             face: 'A slim man of twenty-four, light brown skin, short twists with a fade, round wire glasses, headphones round his neck; soft-spoken, always listening.',
-            person: { height: 0.98, tone: [0.72, 0.56, 0.42], hairStyle: 'curls', hairColor: 0x14100c, browColor: 0x14100c, beard: 'none', stubble: 0.12, voice: 1.06,
+            person: { face: { shape: 'oval', jaw: -0.3, chinWidth: -0.2, chin: -0.2, cheeks: -0.2, noseWidth: 0.35, noseBridge: -0.2, noseLength: 0.1, lips: 0.45, mouthWidth: -0.1, eyeSize: 0.4, eyeLids: -0.2, brow: -0.3, browTilt: 0.35, ears: 0.3, earsOut: 0.45, neck: -0.4, forehead: 0.2, eyebrows: 'soft', ageLines: 0 },
+                height: 0.98, tone: [0.72, 0.56, 0.42], hairStyle: 'curls', hairColor: 0x14100c, browColor: 0x14100c, beard: 'none', stubble: 0.12, voice: 1.06,
                 body: { age: 0.02, muscle: 0.36, weight: 0.3, race: [0.25, 0, 0.75] },
                 wear: { top: 'jumper_charcoal', legs: 'chinos_stone', shoes: 'canvas_red', glasses: 'specs_gold' } },
             look: { skin: 0xa87850, shirt: 0x2a2a34, pants: 0x9a8a70, hair: 0x14100c, height: 0.98, width: 0.9, build: 0.86, belly: 0.95, female: false, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0xd03838 },

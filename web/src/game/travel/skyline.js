@@ -1,0 +1,133 @@
+// The loading card of a flight (round 22): the destination's skyline as a drawing and a line about the city,
+// shown from the end of the departure scene, over the loading screen of the page that loads next, until the
+// arrival scene begins. Drawn here as an SVG from a few shapes per city: original drawings, no pictures.
+// No imports (it is shown before the game stands).
+
+export const CITY_LINES = {
+    miami: ['Miami', 'Warm water on three sides, and the lights of the beach across the bay.'],
+    newyork: ['New York', 'Two rivers, three bridges, and an avenue that is always moving.'],
+    atlanta: ['Atlanta', 'A city in a forest, with the counties rolling out beyond the perimeter.'],
+    losangeles: ['Los Angeles', 'The basin, the dry river, and the sign up on the hill.'],
+    lasvegas: ['Las Vegas', 'A mile of light, and the desert standing right behind it.'],
+};
+
+// a small seeded generator, so a city's skyline is the same every time
+const rnd = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const rect = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
+// the windows of a block: a few lit ones
+function lights(r, x, top, w, h) {
+    let s = '';
+    for (let yy = top + 6; yy < top + h - 6; yy += 9) for (let xx = x + 4; xx < x + w - 5; xx += 8) if (r() < 0.34) s += rect(xx, yy, 3, 4);
+    return s;
+}
+// the filler: ordinary blocks along the horizon (base y = 300), heights by the city's scale
+function blocks(r, n, lo, hi, x0 = 0, x1 = 1000) {
+    let solid = '', lit = '';
+    for (let i = 0; i < n; i++) {
+        const w = 26 + r() * 46, x = x0 + r() * (x1 - x0 - w), h = lo + r() * (hi - lo);
+        solid += rect(x, 300 - h, w, h);
+        if (r() < 0.3) solid += rect(x + w * 0.3, 300 - h - 8, w * 0.4, 8);
+        lit += lights(r, x, 300 - h, w, h);
+    }
+    return [solid, lit];
+}
+const SHAPES = {
+    // a stepped tower with a mast, a tapering tower with a spire, a bridge on two stone towers
+    newyork(r) {
+        let [s, l] = blocks(r, 30, 60, 170);
+        s += rect(455, 110, 60, 190) + rect(465, 80, 40, 30) + rect(476, 58, 18, 22) + rect(484, 12, 2.5, 46);
+        s += 'M300 300V120l14-34 6-46 6 46 14 34V300z';
+        s += 'M690 300l10-250h10l10 250z';
+        s += rect(60, 180, 14, 120) + rect(190, 180, 14, 120) + 'M0 262h260v6H0z' + 'M67 182Q130 262 197 182l0 3Q130 266 67 185zM0 230Q30 200 67 182l0 3Q30 204 0 234zM197 182Q230 200 260 230v4Q230 204 197 185z';
+        l += lights(r, 455, 110, 60, 190) + lights(r, 303, 130, 34, 160);
+        return [s, l, '#0b1030'];
+    },
+    // a pointed tower, a round one, a big wheel, and a rim of trees
+    atlanta(r) {
+        let [s, l] = blocks(r, 22, 50, 130, 120, 880);
+        s += 'M470 300V90l22-30 3-40 3 40 22 30V300z';
+        s += 'M600 300V120a26 26 0 0 1 52 0V300z';
+        s += rect(350, 120, 44, 180) + 'M350 120l22-22 22 22z';
+        s += 'M770 232a48 48 0 1 0 0.1 0zm0 8a40 40 0 1 1-0.1 0z' + rect(766, 184, 8, 116) + 'M736 300l34-70 34 70h-8l-26-54-26 54z';
+        for (let i = 0; i < 40; i++) { const x = r() * 1000, rr = 14 + r() * 16; s += `M${x} ${300 - rr * 0.6}a${rr} ${rr} 0 1 0 0.1 0z`; }
+        l += lights(r, 473, 100, 44, 190) + lights(r, 602, 130, 48, 160) + lights(r, 352, 126, 40, 170);
+        return [s, l, '#0c1a2c'];
+    },
+    // hills with a row of letters, a domed observatory, a round-topped tower
+    losangeles(r) {
+        let [s, l] = blocks(r, 22, 40, 120, 250, 760);
+        s += 'M0 300V210Q120 130 260 170T520 150T780 120T1000 190V300z';
+        for (let i = 0; i < 9; i++) s += rect(96 + i * 17, 150 - (i % 2) * 2, 11, 16);
+        s += rect(800, 112, 70, 14) + 'M822 112a13 13 0 0 1 26 0z' + 'M804 112a6 6 0 0 1 12 0zM854 112a6 6 0 0 1 12 0z';
+        s += 'M520 300V70a22 22 0 0 1 44 0V300z' + rect(538, 24, 8, 26);
+        s += rect(610, 110, 46, 190) + 'M610 110l46-18v18z';
+        for (let i = 0; i < 9; i++) { const x = 260 + r() * 600; s += rect(x, 258, 2.5, 42) + `M${x + 1} 258l-12-10 12 4-2-14 4 14 12-6-10 10z`; }
+        l += lights(r, 522, 80, 40, 210) + lights(r, 612, 116, 42, 180);
+        return [s, l, '#1a1230'];
+    },
+    // a pyramid with its beam, a needle tower, a wheel, a dome, and the mountains behind
+    lasvegas(r) {
+        let [s, l] = blocks(r, 24, 40, 110, 150, 900);
+        s += 'M0 300V236l90-40 80 30 110-56 120 60 130-44 150 52 120-58 110 40 90-30V300z';
+        s += 'M120 300l70-104 70 104z';
+        s += 'M846 300l8-216h-10l4-10h20l4 10h-10l8 216z' + 'M836 84h48l-6-16h-36z';
+        s += 'M560 236a50 50 0 1 0 0.1 0zm0 8a42 42 0 1 1-0.1 0z' + rect(556, 186, 8, 114);
+        s += 'M690 300a56 56 0 0 1 112 0z';
+        s += rect(380, 150, 52, 150) + rect(440, 170, 46, 130);
+        l += lights(r, 382, 156, 48, 140) + lights(r, 442, 176, 42, 120) + 'M189 196l2-190h-4z';
+        return [s, l, '#1c0f2e'];
+    },
+    // slabs with rounded corners, a causeway on low arches, and palms
+    miami(r) {
+        let [s, l] = blocks(r, 26, 50, 150, 180, 1000);
+        s += 'M0 276h1000v6H0z';
+        for (let i = 0; i < 12; i++) s += `M${i * 40} 300v-18a14 14 0 0 1 28 0v18z`.replace(/z$/, 'h-28z');
+        s += rect(560, 96, 50, 204) + 'M560 96a25 14 0 0 1 50 0z' + rect(640, 120, 40, 180) + rect(700, 80, 34, 220) + rect(714, 50, 6, 30);
+        for (let i = 0; i < 12; i++) { const x = r() * 420; s += rect(x, 246, 3, 54) + `M${x + 1.500} 246l-16-12 16 5-3-18 6 17 16-8-13 13z`; }
+        l += lights(r, 562, 104, 46, 190) + lights(r, 702, 88, 30, 206);
+        return [s, l, '#06203c'];
+    },
+};
+const SEEDS = { miami: 11, newyork: 23, atlanta: 37, losangeles: 41, lasvegas: 53 };
+
+export function skylineSvg(city) {
+    const fn = SHAPES[city] || SHAPES.miami;
+    const [solid, lit, dark] = fn(rnd(SEEDS[city] || 7));
+    return `<svg viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="${solid}" fill="${dark}"/><path d="${lit}" fill="#ffc837" opacity="0.85"/></svg>`;
+}
+
+const ID = 'flightcard';
+// Show the card (once; a second call changes its words). opts: { from, sub, note }
+export function showFlightCard(city, opts = {}) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    const [name, text] = CITY_LINES[city] || [city, ''];
+    let el = document.getElementById(ID);
+    if (!el) {
+        el = document.createElement('div');
+        el.id = ID;
+        el.style.cssText = 'position:fixed;inset:0;z-index:9000;overflow:hidden;background:linear-gradient(#051a53 0%,#16326e 38%,#c26a4a 70%,#ffc837 100%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;opacity:1;transition:opacity 0.6s;';
+        el.innerHTML = '<div class="fc-sky" style="position:absolute;left:0;right:0;bottom:0;height:62%"></div>'
+            + '<div style="position:absolute;left:0;right:0;top:9%;text-align:center;padding:0 1rem;text-shadow:0 2px 10px rgba(5,26,83,0.8)">'
+            + '<div class="fc-from" style="font-size:0.95rem;letter-spacing:0.14em;text-transform:uppercase;color:#00abeb"></div>'
+            + '<div class="fc-name" style="font-size:clamp(2rem,6vw,3.6rem);font-weight:800;margin:0.2rem 0"></div>'
+            + '<div class="fc-text" style="font-size:clamp(0.95rem,2.2vw,1.25rem);max-width:40rem;margin:0 auto;opacity:0.95"></div>'
+            + '<div class="fc-note" style="font-size:0.85rem;margin-top:0.9rem;color:#ffc837"></div></div>';
+        document.body.appendChild(el);
+    }
+    el.dataset.city = city;
+    el.querySelector('.fc-sky').innerHTML = skylineSvg(city);
+    const svg = el.querySelector('svg'); if (svg) svg.style.cssText = 'width:100%;height:100%;display:block';
+    el.querySelector('.fc-from').textContent = opts.from || 'Now arriving';
+    el.querySelector('.fc-name').textContent = name;
+    el.querySelector('.fc-text').textContent = text;
+    el.querySelector('.fc-note').textContent = opts.note || '';
+    return el;
+}
+export function hideFlightCard(now = false) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(ID);
+    if (!el) return;
+    if (now) { el.remove(); return; }
+    el.style.opacity = '0'; el.style.pointerEvents = 'none';
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 700);
+}

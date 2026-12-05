@@ -21,6 +21,7 @@ import { setSurfaceQuality } from './surfq.js';     // (round 19: anti-repetitio
 // ---- round 19 (sbs-r19-render): the look
 import { LOD_BIAS } from './inject.js';
 import { ExtraLights } from '../../render/xlights.js';
+import { CityNight } from '../../render/citynight.js';      // (round 22)
 import { LocalProbe } from '../../render/localprobe.js';
 import { Anisotropy } from '../../render/aniso.js';
 import * as THREE from 'three';
@@ -138,6 +139,8 @@ export class Post {
         // (round 19) the extra lights of the night (neon, headlights): their list is in every adopted program from the start
         this.xl = new ExtraLights(game);
         this.xl.setQuality(this.fx);
+        // (round 22) a city at night: screens that light the street (through the extra lights), lit landmarks seen from far, the windows by district and hour
+        try { this.cn = new CityNight(game); this.cn.setQuality(this.fx); this.xl.city = this.cn; game.cityNight = this.cn; } catch (e) { console.warn('city night:', e && e.message); this.cn = null; }
         if (this.failed) { this.applyWorld(); return; }
         this.csm = new Csm(game.scene, world.sky.sun, this.renderer);
         this.csm.configure(fx);
@@ -206,6 +209,7 @@ export class Post {
         if (g.nightLights) g.nightLights.setQuality(fx);
         // (round 19) the look: the extra lights' budget, the colour look, the texture filtering, the probe, specular anti-aliasing
         if (this.xl) this.xl.setQuality(fx);
+        if (this.cn) this.cn.setQuality(fx);
         this.applyLook();
         this.applyNear();
     }
@@ -500,6 +504,7 @@ export class Post {
         // (round 20) the people's renderer leaves out of the camera's pass whom the camera cannot see (render/instcull.js camTest)
         if (!this._huCull && this.culler && this.game) { const pool = this.game.people && this.game.people.pool, hu = pool && pool.humans; if (hu && hu.camApply) { this._huCull = true; hu.camCull = this.culler.camTest(); this.culler.camOnly.push({ apply: (on) => hu.camApply(on) }); if (this.pipeline.motion) this.pipeline.motion.humans = hu; } }
         // (round 19) the extra lights, the mip bias while upscaling, the texture filtering over what streamed in
+        if (this.cn && this.game) this.cn.update(f.dt, camera, this.game.world.sky.dusk, this.game.world.sky.hour);
         if (this.xl && this.game) this.xl.update(camera, f.dt, this.game.world.sky.dusk);
         {
             const p = this.pipeline, sc = p.scale;

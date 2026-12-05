@@ -61,7 +61,8 @@ export class WeatherGame {
     settingsRows(row, select) {
         row('Weather', select('weather', ['auto', ...KIND_IDS], ['Dynamic (changes by itself)', ...KIND_IDS.map((k) => KIND_LABEL[k])]),
             'Dynamic: the weather develops over the hours on its own and differs from county to county (fronts and showers come and go, storms grow over the hot city in the afternoon, fog lies on the shore in the morning; the HUD, the map and the weather radio have the forecast). Anything else holds that weather everywhere.');
-        row('Season', select('season', SEASONS, ['Follows the calendar', 'Spring', 'Summer', 'Autumn', 'Winter']));
+        row('Season', select('season', SEASONS, ['Follows the calendar', 'Spring', 'Summer', 'Autumn', 'Winter']),
+            'In New York, Atlanta, Los Angeles and Las Vegas the calendar starts on today\'s real date and moves on six days every game day. New York and Atlanta get autumn colour, bare trees and snow lying in winter, and blossom in spring; Los Angeles and Las Vegas change their light and temperature; Miami stays as it is.');
         row('Disasters', select('disasters', ['off', 'rare', 'often'], ['Off', 'Rare', 'Often']),
             'Tornado, hurricane, earthquake, flood, wildfire, blizzard. Each is announced by a warning. Rare: one every few game days at most.');
         const wrap = document.createElement('div');
@@ -71,6 +72,18 @@ export class WeatherGame {
         for (const k of d ? d.kinds() : []) btn(d.label(k), () => { d.trigger(k); this.game.ui.pauseNote(`${d.label(k)}: started near you`); });
         btn('End all', () => { if (d) d.endAll(); });
         row('Start a disaster (for testing)', wrap, 'It begins where you are, at once, whatever the setting above says.');
+        // (round 22) the weather events a city's table switches on (game/disasters/events.js): a row of its own, so the
+        // six buttons above stay six. Every kind can be started in any city to see it; "(here)" marks the city's own
+        if (d && d.eventKinds) {
+            const ew = document.createElement('div');
+            ew.className = 'wxevents';
+            ew.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem';
+            const own = new Set(d.cityEvents());
+            const ebtn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label; b.addEventListener('click', fn); ew.appendChild(b); };
+            for (const k of d.eventKinds()) ebtn(d.label(k) + (own.has(k) ? ' (here)' : ''), () => { const e = d.trigger(k); this.game.ui.pauseNote(e ? `${d.label(k)}: its warning is out` : `${d.label(k)}: could not start now`); });
+            ebtn('Forecast one (3 h ahead)', () => { const list = d.cityEvents().length ? d.cityEvents() : d.eventKinds(); const k = list[Math.floor(Math.random() * list.length)]; const q = d.schedule(k, 3); this.game.ui.pauseNote(q ? q.text : 'One is already forecast or under way'); });
+            row('City events (to see them)', ew, 'Dust storm and flash flood (Las Vegas), hot dry wind with a hill fire (Los Angeles), winter storm (New York); Atlanta has its tornado watch and Los Angeles its earthquakes among the six above. By themselves they come only in the city whose table has them, in their season, and are forecast a few game hours ahead on the radio line, beside the map and on the phone. Follows the Disasters setting.');
+        }
         // the hurricane as a whole event: how often it comes by itself, and buttons to see it
         row('Hurricanes', select('hurricanes', ['off', 'rare', 'season', 'often'], ['Off', 'Rare', 'In the season (summer and autumn)', 'Often']),
             'A hurricane is forecast a game day and more ahead: alerts on the phone, the cone of its track on the map, people boarding up, empty shelves, evacuation traffic, then landfall (flooded streets, power cuts, trees down) and a clean-up. Follows the Disasters setting: off there means none.');
@@ -416,6 +429,8 @@ export function installWeather(game) {
     if (!miniOff('disasters')) installDisasters(game);          // game.disasters (not in the Mini edition: no hurricanes, floods or quakes); (their settings rows are asked for below)
     const wx = new WeatherGame(game);
     game.wx = wx;
+    // (round 22) the season of the city being played, for whoever wants it (people's clothes, the phone): world/season.js
+    game.season = game.world.weather.seasonState;
     game.systems.push(wx);
     return wx;
 }

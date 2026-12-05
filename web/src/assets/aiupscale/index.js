@@ -18,8 +18,10 @@
 // window.__NH_AI (AI below) is the state for the tests and the progress line.
 
 import { aiWorkerMain } from './worker.js';
+import { AiGovernor, SLICE_MS } from './governor.js';
 import { assetIndex, assetUrl, fetchBytes, setAssetTap } from '../store.js';
 import { hasCodec } from '../codecs.js';
+import { hdPackInit, hdPackHas } from '../hdpack.js';
 
 export const AI_PIPELINE = 3;                 // bump when the output changes (invalidates every cache)
 const TILE_NN = 256, TILE_GL = 192, MARGIN = 16;
@@ -30,6 +32,9 @@ export const AI = {
     initMs: 0, ms: 0, perMap: {}, bench: null, errors: [], startedAt: 0, finishedAt: 0, captured: 0, capturedBytes: 0,
 };
 let worker = null, serial = 0, cache = null, settingsRef = null, onReady = [], stopped = false;
+// (round 22) when the work may run: decided every frame of the game (aiFrame below, aiupscale/governor.js)
+export const GOV = new AiGovernor();
+let governedRun = false, mainWaiters = [];
 // (the tests: window.__NH_AI_TEST = { max: maps to make this session, prefer: [paths], cache: 'memory' })
 // (also localStorage 'sbs.aiTest', for the desktop app's tests, which cannot set a variable before the page runs)
 const TEST = (() => { try { return (typeof window !== 'undefined' && (window.__NH_AI_TEST || JSON.parse(localStorage.getItem('sbs.aiTest') || 'null'))) || {}; } catch (e) { return {}; } })();
@@ -46,6 +51,57 @@ function block(id) {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
 }
+// The same for the background work: a few hundred kilobytes at a time, each piece in a frame that has been granted
+// (decoding megabytes of base64 in one go held the game's own thread for tens of milliseconds).
+async function blockSliced(id) {
+    const el = typeof document !== 'undefined' && document.getElementById(id);
+    if (!el) return null;
+    const text = el.textContent, CH = 1 << 18;       // (a multiple of 4 characters: each piece decodes on its own)
+    const out = new Uint8Array(Math.floor(text.length * 3 / 4));
+    let n = 0;
+    for (let i = 0; i < text.length; i += CH) {
+        await mainSlot();
+        const t0 = performance.now();
+        const part = text.slice(i, i + CH);
+        if (typeof Uint8Array.fromBase64 === 'function') { const b = Uint8Array.fromBase64(part); out.set(b, n); n += b.length; }
+        else { const bin = atob(part); for (let k = 0; k < bin.length; k++) out[n++] = bin.charCodeAt(k); }
+        GOV.sliceDone(performance.now() - t0, 'main');
+    }
+    return n === out.length ? out : out.slice(0, n);
+}
+// A frame in which the game's own thread may do a piece of this work (resolved by aiFrame; at once when not governed).
+function mainSlot() { return governedRun ? new Promise((ok) => mainWaiters.push(ok)) : Promise.resolve(); }
+
+// ------------------------------------------------------------------ the game's frame (round 22)
+// Called once at the end of every frame (game/game.js): asks the governor whether this frame may carry a piece of the
+// work, and hands the grant to one waiting piece on this thread or, if there is none, to the worker. At most one piece
+// a frame, of at most SLICE_MS.
+export function aiFrame(game, intervalMs, busyMs) {
+    if (!governedRun) return;
+    let speed = 0;
+    const v = game.mode === 'drive' ? game.vehicle : null;
+    if (v) speed = Math.abs(v.speed || 0);
+    else if (game.player && game.player.vel) { const pv = game.player.vel; speed = Math.sqrt(pv.x * pv.x + pv.z * pv.z); }
+    let gpu = -1;
+    if (typeof game.fakeGpuMs === 'number' && game.fakeGpuMs >= 0) gpu = game.fakeGpuMs;
+    else { const gt = game.post && game.post.pipeline && game.post.pipeline.gpuT; if (gt && gt.ok && gt.n > 0) gpu = gt.ring[(gt.at + gt.ring.length - 1) % gt.ring.length]; }
+    const goal = game.tuner && game.tuner.goalFps ? game.tuner.goalFps(game) : game.settings && game.settings.fpsCap > 0 ? game.settings.fpsCap : 60;
+    const ms = GOV.frame(game.state, speed, intervalMs, busyMs, gpu, 1000 / Math.max(10, goal), typeof document !== 'undefined' && !!document.hidden);
+    // (on the title screen or in a pause the game's own frames may come slowly: a weak chip drawing the title's view.
+    // The grant then covers the frame's whole time on the clock: one piece for every sixtieth of a second of it, which
+    // the worker spaces out, so the work is never denser than a piece a frame at 60 frames a second)
+    aiGrant(ms, GOV.kind === 'idle' ? Math.max(1, Math.min(64, Math.floor(intervalMs / 16.7))) : 1);
+}
+// (the tests call the governor themselves and hand its answer over here)
+export function aiGrant(ms, pieces = 1) {
+    if (!(ms > 0)) return;
+
+    if (mainWaiters.length) { mainWaiters.shift()(); return; }
+    if (worker) worker.postMessage({ type: 'grant', ms: Math.min(ms, SLICE_MS), kind: GOV.kind, n: pieces });
+}
+// May a finished AI texture set go on the graphics card in this frame? (assets/hdstream.js)
+export function aiMayLoad() { return !governedRun || GOV.granted || AI.state !== 'running'; }
+
 function codecList() { try { const el = document.getElementById('nh-codecs'); return el ? JSON.parse(el.textContent) || {} : {}; } catch (e) { return {}; } }
 function aiMeta() { try { const el = document.getElementById('nh-ai'); return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } }
 function hash8(bytes) {         // FNV-1a over the weights (their identity in the cache's version)
@@ -136,6 +192,8 @@ export function aiMaps(settings) {
 export async function aiPlan(settings) {
     settingsRef = settings;
     if (typeof window !== 'undefined') window.__NH_AI = AI;
+    // (round 22: an installed HD texture pack is looked for first: its sets need no AI copy. assets/hdpack.js)
+    try { await hdPackInit(); } catch (e) { console.warn('HD texture pack:', e); }
     const why = aiEligible(settings);
     if (why) { AI.reason = why; AI.state = 'off'; return false; }
     const ix = assetIndex();
@@ -151,6 +209,7 @@ export async function aiPlan(settings) {
     let real = new Set();
     try { const el = document.getElementById('nh-hdpack'); if (el) real = new Set((JSON.parse(el.textContent).textures || []).map((t) => t.id)); } catch (e) { real = new Set(); }
     AI.jobs = [];
+    const kept = [];           // (copies made earlier for sets the HD texture pack now covers: kept for when it is removed)
     for (const s of ix.textures) {
         if (real.has(s.id)) continue;
         const list = [];
@@ -160,7 +219,7 @@ export async function aiPlan(settings) {
         }
         if (want.nor && s.nor >= 1024 && byName.has(`${s.id}_nor.webp`)) list.push({ map: 'nor', kind: 'nor', size: s.nor * 2, src: { name: `${s.id}_nor.webp`, fmt: 'image', h: hashOf(`${s.id}_nor.webp`) } });
         if (want.ar && s.ar >= 512 && byName.has(`${s.id}_ar.webp`)) list.push({ map: 'ar', kind: 'ar', size: s.ar * 2, src: { name: `${s.id}_ar.webp`, fmt: 'image', h: hashOf(`${s.id}_ar.webp`) } });
-        for (const j of list) { j.id = s.id; j.use = s.use; j.cls = s.cls; j.file = `${s.id}_${j.map}_${String(j.src.h).slice(0, 10)}.ktx2`; AI.jobs.push(j); }
+        for (const j of list) { j.id = s.id; j.use = s.use; j.cls = s.cls; j.file = `${s.id}_${j.map}_${String(j.src.h).slice(0, 10)}.ktx2`; if (hdPackHas(s.id)) kept.push(j.file); else AI.jobs.push(j); }
     }
     AI.total = AI.jobs.length;
     if (!AI.total) { AI.reason = 'nothing to enhance'; return false; }
@@ -175,7 +234,7 @@ export async function aiPlan(settings) {
     AI.cached = AI.jobs.filter((j) => j.state === 'cached').length;
     AI.done = AI.cached;
     // what the cache holds that this version no longer wants goes (a game update)
-    if (have.some((n) => !AI.jobs.find((j) => j.file === n))) cache.prune(AI.jobs.map((j) => j.file)).catch(() => {});
+    if (have.some((n) => !kept.includes(n) && !AI.jobs.find((j) => j.file === n))) cache.prune(AI.jobs.map((j) => j.file).concat(kept)).catch(() => {});
     // the full build: take copies of the sources the start reads (they leave the page once read)
     const need = new Set(AI.jobs.filter((j) => j.state === 'todo' && !j.src.url && !assetUrl(j.src.name)).map((j) => j.src.name));
     if (need.size) setAssetTap((name, bytes) => { if (need.has(name) && !sources.has(name)) { sources.set(name, new Blob([bytes])); AI.captured++; AI.capturedBytes += bytes.byteLength; } });
@@ -226,6 +285,7 @@ function startWorker() {
     worker.onmessage = (e) => {
         const m = e.data;
         if (m.type === 'progress') { AI.jobFrac = m.f; return; }
+        if (m.type === 'slice') { GOV.sliceDone(m.ms, m.dev); return; }
         const p = pending.get(m.id);
         if (!p) return;
         pending.delete(m.id);
@@ -239,20 +299,24 @@ export function aiPrefer(settings) {
     const d = (settings && settings.aiDevice) || 'auto';
     if (d === 'basic') return [];
     if (d === 'npu') return ['webnn-npu'];
-    if (d === 'gpu') return ['webnn-gpu', 'webgl2'];
+    // (round 22: on the graphics card only through the game's own WebGL2 engine, whose work can be cut into pieces of a
+    // few milliseconds; WebNN's graphics-card path runs a whole tile at a time and held the card for longer than a frame)
+    if (d === 'gpu') return ['webgl2'];
     if (d === 'cpu') return ['webnn-cpu'];
-    return ['webnn-npu', 'webnn-gpu', 'webgl2', 'webnn-cpu'];
+    return ['webnn-npu', 'webgl2', 'webnn-cpu'];
 }
-export async function aiInitWorker(prefer) {
+export async function aiInitWorker(prefer, governed = false) {
     if (!worker) startWorker();
+    governedRun = governed;
     const c = codecList();
     const basis = {};
-    const txt = (f) => new TextDecoder().decode(block(`nh-codec-${f}`));
-    if (c.basis) basis.tr = { js: txt('basis_transcoder.js'), wasm: block('nh-codec-basis_transcoder.wasm').buffer };
-    if (c.aienc) basis.enc = { js: txt('basis_encoder.js'), wasm: block('nh-codec-basis_encoder.wasm').buffer };
-    const weights = block('nh-ai-weights').buffer;
+    const get = governed ? blockSliced : async (id) => block(id);
+    const txt = async (f) => new TextDecoder().decode(await get(`nh-codec-${f}`));
+    if (c.basis) basis.tr = { js: await txt('basis_transcoder.js'), wasm: (await get('nh-codec-basis_transcoder.wasm')).buffer };
+    if (c.aienc) basis.enc = { js: await txt('basis_encoder.js'), wasm: (await get('nh-codec-basis_encoder.wasm')).buffer };
+    const weights = (await get('nh-ai-weights')).buffer;
     const transfer = [weights].concat(basis.tr ? [basis.tr.wasm] : [], basis.enc ? [basis.enc.wasm] : []);
-    const r = await post({ type: 'init', weights, basis, prefer, tileNN: TILE_NN, tileGL: TILE_GL, margin: MARGIN, duty: 0.35 }, transfer);
+    const r = await post({ type: 'init', weights, basis, prefer, tileNN: TEST.tile || TILE_NN, tileGL: TEST.tile || TILE_GL, margin: MARGIN, governed }, transfer);
     AI.engine = r.engine; AI.device = r.device; AI.tried = r.tried; AI.initMs = r.ms; AI.dataType = r.dataType;
     // (WebNN may hand out its CPU for deviceType 'npu' where there is no NPU driver: only a real NPU is named one,
     // which the browser does not tell; the desktop app knows the processor, see device note below)
@@ -268,34 +332,16 @@ export function aiDeviceWords() {
     return '';
 }
 
-// How much of the device we may take: little while playing on the graphics card, more on the title screen.
-function dutyFor(state) {
-    const shared = AI.engine === 'webgl2' || (AI.engine === 'webnn' && AI.device === 'gpu');
-    const playing = state === 'playing' || state === 'driving' || state === 'onfoot';
-    if (!shared) return 1;
-    return playing ? 0.25 : 0.85;
-}
-let dutyTimer = 0, lastDuty = -1;
-function watchDuty() {
-    if (dutyTimer) return;
-    dutyTimer = setInterval(() => {
-        if (!worker) return;
-        const st = (window.__NH && window.__NH.state) || '';
-        const d = dutyFor(st), paused = !!document.hidden && AI.engine === 'webgl2';
-        if (d !== lastDuty || paused) { lastDuty = d; worker.postMessage({ type: 'duty', duty: d, paused }); }
-    }, 1000);
-}
-
 // Starts the background work (after the world is up). Jobs run one at a time; the ones the HD slots want near the
 // camera first.
 export async function aiStart(needOrder) {
     if (!AI.on || stopped) return;
     if (AI.done >= AI.total) { AI.state = 'done'; return; }
     AI.state = 'starting'; AI.startedAt = performance.now();
-    try { await aiInitWorker(TEST.prefer || aiPrefer(settingsRef)); }
-    catch (e) { AI.state = 'error'; AI.errors.push(String(e.message || e)); return; }
-    watchDuty();
     AI.state = 'running';
+    try { await aiInitWorker(TEST.prefer || aiPrefer(settingsRef), TEST.ungoverned !== true); }
+    catch (e) { AI.state = 'error'; AI.errors.push(String(e.message || e)); governedRun = false; return; }
+    if (stopped) return;
     for (;;) {
         if (stopped) break;
         const todo = AI.jobs.filter((j) => j.state === 'todo');
@@ -312,7 +358,7 @@ export async function aiStart(needOrder) {
     AI.finishedAt = performance.now();
     AI.ms = Math.round(AI.finishedAt - AI.startedAt);
     if (worker) { worker.terminate(); worker = null; }
-    if (dutyTimer) { clearInterval(dutyTimer); dutyTimer = 0; }
+    governedRun = false;
 }
 async function sourceBytes(j) {
     if (j.src.url) return fetchBytes(j.src.url);
@@ -329,7 +375,12 @@ async function runJob(j) {
         const bytes = await sourceBytes(j);
         const r = await post({ type: 'job', kind: j.kind, src: { bytes: bytes.buffer, fmt: j.src.fmt, layout: 'rgb' }, encode: true, method: AI.engine === 'none' ? 'bicubic' : 'net' }, [bytes.buffer]);
         if (r.w !== j.size) throw new Error(`${r.w} px, wanted ${j.size}`);
-        await cache.put(j.file, r.bytes);
+        // (handing the file to the cache copies it on this thread: in a granted frame, and timed)
+        await mainSlot();
+        const tp = performance.now();
+        const put = cache.put(j.file, r.bytes);
+        GOV.sliceDone(performance.now() - tp, 'main');
+        await put;
         sources.delete(j.src.name);
         j.state = 'cached'; j.how = r.how; j.t = r.t; j.bytes = r.bytes.byteLength;
         const pm = AI.perMap[j.map] || (AI.perMap[j.map] = { n: 0, ms: 0, srMs: 0, encMs: 0 });
@@ -345,7 +396,7 @@ async function runJob(j) {
     AI.current = '';
 }
 // Settings: Off stops the work now (the copies made so far stay and are used next time if switched on again).
-export function aiStop() { stopped = true; if (worker) { worker.terminate(); worker = null; } for (const p of pending.values()) p.fail(new Error('stopped')); pending.clear(); AI.state = 'stopped'; }
+export function aiStop() { stopped = true; governedRun = false; if (worker) { worker.terminate(); worker = null; } for (const p of pending.values()) p.fail(new Error('stopped')); pending.clear(); for (const w of mainWaiters.splice(0)) w(); AI.state = 'stopped'; }
 // Settings: Re-run: the copies go, and the work starts again now (they are made again from the sources; the full
 // build keeps no sources after the start, so there it starts again at the next start of the game).
 export async function aiRerun() {
@@ -358,12 +409,34 @@ export async function aiRerun() {
     if (canNow) aiStart(); else AI.state = 'at the next start';
     return canNow;
 }
+// How far it is, and what it is doing or waiting for, in words (the progress line, Settings, the support report).
+export function aiStatusLine() {
+    if (!AI.on) return `off (${AI.reason || 'not in this build'})`;
+    const made = AI.done - AI.failed, pctDone = Math.floor(aiProgress() * 100);
+    if (AI.state === 'done' || AI.state === 'done with errors') return `ready: ${made} of ${AI.total} maps${AI.failed ? `, ${AI.failed} could not be made` : ''}`;
+    if (AI.state === 'running') return `${pctDone} % (${made} of ${AI.total} maps). ${AI.engine ? GOV.words() : 'starting: ' + GOV.words()}`;
+    return `${pctDone} % (${made} of ${AI.total} maps), ${AI.state}`;
+}
+// For "Copy a report for support": the state, the device, the governor's counts and the last errors. No file names of the user's.
+export function aiReport() {
+    const g = GOV.report();
+    const lines = [
+        `state: ${aiStatusLine()}`,
+        `engine: ${AI.engine || 'none yet'}${AI.device ? ` on ${AI.device}` : ''}${AI.dataType ? ` (${AI.dataType})` : ''}; tried: ${(AI.tried || []).map((t) => `${t.path} ${t.ok ? 'ok' : 'no'}${t.error ? ` (${t.error})` : ''}`).join(', ') || 'nothing yet'}`,
+        `kept in: ${AI.cache || 'nowhere yet'}; made this session: ${AI.madeNow || 0}; read from the cache: ${AI.cached}`,
+        `governor: ${g.grants} frames carried work out of ${g.frames} (${g.idleGrants} on the title screen or paused, ${g.roomGrants} with time to spare); refused: ${g.refusedMoving} moving, ${g.refusedRoom} no room, ${g.refusedLate} after a late frame; late frames right after work: ${g.lateAfterGrant}`,
+        `pieces of work: ${g.slices}, average ${g.sliceAvgMs} ms, longest on the graphics chip or the game's thread ${g.sliceMaxMs} ms, over ${SLICE_MS} ms: ${g.sliceOver}`,
+    ];
+    for (const e of AI.errors.slice(-5)) lines.push(`error: ${String(e).slice(0, 200)}`);
+    return lines.join('\n');
+}
+if (typeof window !== 'undefined') window.__NH_AI_REPORT = aiReport;
 export function aiProgress() { return AI.total ? (AI.done + (AI.state === 'running' && AI.current ? (AI.jobFrac || 0) * 0.8 : 0)) / AI.total : 1; }
 
 // For the tests: run one picture through a path and get the pixels back (worker started on demand).
 export async function aiTestRun(prefer, kind, bytes, fmt, opts = {}) {
     if (!worker) startWorker();
-    const r0 = await aiInitWorker(prefer);
+    const r0 = await aiInitWorker(prefer, false);
     const r = await post({ type: 'job', kind, src: { bytes: bytes.buffer, fmt, layout: opts.layout || 'rgb' }, encode: !!opts.encode, method: opts.method || 'net', backProject: opts.backProject }, [bytes.buffer]);
     if (opts.bench) r.bench = await post({ type: 'bench', n: opts.bench });
     r.init = r0;

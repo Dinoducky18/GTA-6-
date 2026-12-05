@@ -14,7 +14,7 @@
 //   impostorMaterial(texture, q)             their material (one for every kind)
 
 import * as THREE from 'three';
-import { LEAF_SEASON, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
+import { LEAF_SEASON, LEAF_SEASON2, markDeciduous, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
 
 const _box = new THREE.Box3();
 
@@ -141,10 +141,11 @@ export function impostorMaterial(texture, q, wind) {
     const m = new THREE.MeshStandardMaterial({ map: texture, alphaTest: 0.42, alphaToCoverage: !!q.antialias, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
     m.userData.uTime = wind.uTime;
     m.userData.uWindL = wind.uWindL;
+    m.userData.motionSway = { kind: 'card', from: q.treeNear || 0 };       // (round 22) render/motionsway.js: the cards stand beyond the near trees
     m.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = m.userData.uTime;
         sh.uniforms.uWindL = m.userData.uWindL;
-        sh.uniforms.uLeafSeason = LEAF_SEASON;
+        sh.uniforms.uLeafSeason = LEAF_SEASON; sh.uniforms.uLeafSeason2 = LEAF_SEASON2;
         sh.vertexShader = sh.vertexShader
             .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWindL;${FOLIAGE_ON ? TREE_TINT_DECL : ''}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>

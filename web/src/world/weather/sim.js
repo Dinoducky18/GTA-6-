@@ -39,7 +39,7 @@ export const KIND_IDS = ['clear', 'hazy', 'partly', 'overcast', 'drizzle', 'rain
 export const KIND_LABEL = {
     clear: 'Clear', hazy: 'Hazy heat', partly: 'Partly cloudy', overcast: 'Overcast', drizzle: 'Drizzle', rain: 'Rain',
     storm: 'Thunderstorm', fog: 'Fog', mist: 'Mist', windy: 'Strong wind', hail: 'Hail', snow: 'Snow', sleet: 'Sleet', dust: 'Dust storm',
-    hurricane: 'Hurricane', blizzard: 'Blizzard', tornado: 'Tornado', smoke: 'Smoke',
+    hurricane: 'Hurricane', blizzard: 'Blizzard', tornado: 'Tornado', smoke: 'Smoke', hotwind: 'Hot dry wind',
 };
 // settings saved by earlier versions
 export const KIND_ALIAS = { cloudy: 'overcast' };
@@ -64,6 +64,8 @@ export const FIXED = {
     sleet: { cloud: 0.95, precip: 0.5, fog: 0.08, wind: 6, thunder: 0, hail: 0, dust: 0, haze: 0, tset: 1.6 },
     dust: { cloud: 0.3, precip: 0, fog: 0, wind: 16, thunder: 0, hail: 0, dust: 1, haze: 0.3, tmin: 26 },
     hurricane: { cloud: 1, precip: 1, fog: 0.15, wind: 40, thunder: 0.45, hail: 0, dust: 0, haze: 0, tmin: 14, tmax: 25 },
+    // (round 22: the hot dry wind of a city's table, game/disasters/events.js; held by that event only, not a setting)
+    hotwind: { cloud: 0.06, precip: 0, fog: 0, wind: 18, thunder: 0, hail: 0, dust: 0.1, haze: 0.5, tmin: 31 },
     blizzard: { cloud: 1, precip: 1, fog: 0.6, wind: 23, thunder: 0, hail: 0, dust: 0, haze: 0, tmax: -6 },
 };
 
@@ -134,6 +136,8 @@ export class WeatherSim {
         this.height = this.env.height || (() => 5);
         this.dryLand = this.env.dryLand || (() => 0.3);
         this.season = opts.season || 'auto';
+        this.doy0 = opts.doy0 ?? 135;            // the day of the year the calendar starts on (round 22: a city starts on today's date)
+        this.snowFloor = 0;                      // cm of snow that lie by the season alone (round 22, world/season.js); 0: none
         this.t = opts.t0 ?? 9.3;                 // game hours since the sim began
         this.hour = 14;                          // hour of the day, given by the game
         this.rs = (this.seed * 2654435761 + 12345) >>> 0 || 1;
@@ -188,7 +192,7 @@ export class WeatherSim {
     // ------------------------------------------------------------ the air mass
     dayOfYear() {
         if (this.season !== 'auto' && SEASON_DAY[this.season] !== undefined) return SEASON_DAY[this.season];
-        return (135 + this.t / 24 * 6) % 365;      // the calendar moves six days in a game day
+        return (this.doy0 + this.t / 24 * 6) % 365;      // the calendar moves six days in a game day
     }
     updateSyn() {
         const s = this.syn, t = this.t, sd = this.seed;
@@ -197,11 +201,11 @@ export class WeatherSim {
         const miami = this.season === 'auto';
         s.tmean = miami ? 25 + 4 * Math.cos(TAU * (s.doy - 200) / 365) : 15 + 10 * Math.cos(TAU * (s.doy - 200) / 365);
         // (round 21: another city's own year, data/cities/<id>.js `weather`: the year's mean and how far summer and winter are from it)
-        if (miami && CITY_WX) s.tmean = (CITY_WX.tmeanYear ?? 15) + (CITY_WX.tswing ?? 10) * Math.cos(TAU * (s.doy - 200) / 365);
+        if (CITY_WX) s.tmean = (CITY_WX.tmeanYear ?? 15) + (CITY_WX.tswing ?? 10) * Math.cos(TAU * (s.doy - 200) / 365);
         const P = 1013 + 11 * n1(t / 56 + 3.1, sd + 1) + 5 * n1(t / 17 + 9.7, sd + 2);
         s.dP = P - s.P; s.P = P;
         s.unsettled = clamp((1017 - P) / 15, 0, 1);
-        s.H = clamp((miami ? (CITY_WX ? CITY_HUM : 0.45) : 0.52) + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
+        s.H = clamp((CITY_WX ? CITY_HUM : miami ? 0.45 : 0.52) + 0.24 * n1(t / 38 + 1.3, sd + 3) + 0.2 * (s.unsettled - 0.35), 0.12, 0.98);
         s.Ta = 5 * n1(t / 84 + 5.5, sd + 4);
         s.dir = 0.7 + 2.4 * n1(t / 64 + 2.2, sd + 5) + 0.5 * n1(t / 15, sd + 6);
         s.wx = Math.sin(s.dir); s.wz = Math.cos(s.dir);
@@ -518,6 +522,8 @@ export class WeatherSim {
             // snow in centimetres: settles below about one degree, melts in the warmth and in rain
             let sd = this.snowD[k] + (T < 1.2 ? snow * dtH * (9 + 14 * snow) : 0);
             if (T > 0.5) sd -= dtH * ((T - 0.5) * 1.1 + rain * 6 + sun * 1.5);
+            // (round 22) the season's own cover: in a city's deep winter a patchy few centimetres lie while it is not mild
+            if (this.snowFloor > 0 && T < 14) { const fl = this.snowFloor * (0.62 + 0.38 * this.dryK[k]) * (T < 9 ? 1 : (14 - T) / 5); if (sd < fl) sd = fl; }
             this.snowD[k] = ((q = sd) < 0 ? 0 : q > 70 ? 70 : q);
             // ice: wet ground that freezes, sleet; gone a little above freezing
             let ic = this.ice[k];

@@ -317,6 +317,8 @@ export class Figure {
             // the old fields other code reads (height, width, female, gait ...) describe the person shown
             this.look = fullLook({ ...(look || {}), female: entry.female, height: entry.height, gait: (look && look.gait) || entry.gait });
             this.h = pool.humans.look(entry, over);
+            // (round 22) an ordinary person's face is their own near the camera: a number of 1 or more says so (humans.js)
+            if (look && look.fseed !== undefined && !entry.playable) this.h.seed = 1 + (look.fseed % 1) * 0.999;
             this.dims = this.h.shape.dims;
             const hb = pool.humans.bone, nb = pool.humans.pack.bones.length + 2, f = this.f;
             this.bf = this.bf || new Float32Array(nb * 7);
@@ -528,7 +530,10 @@ export class Figure {
                     const sg = segs[m], o = sg.bone * 7;
                     _v.copy(sg.off).applyQuaternion(pq);
                     px += _v.x; py += _v.y; pz += _v.z;
-                    _q.copy(pq).multiply(sg.q).multiply(_q2.setFromAxisAngle(sg.axis, -t * curl * (m === 0 ? (k === 0 ? 0.5 : 0.8) : 1)));
+                    // (round 22) a hand at rest is not a rake: the knuckle bends least, the middle joint most, the tip follows;
+                    // and each finger breathes a little out of step with the next, so a hand held still is alive
+                    const live = 1 + 0.06 * Math.sin(this.pool.time * (0.7 + k * 0.13) + this.h.seed * 40 + k * 1.7);
+                    _q.copy(pq).multiply(sg.q).multiply(_q2.setFromAxisAngle(sg.axis, -t * curl * live * (m === 0 ? (k === 0 ? 0.5 : 0.7) : m === 1 ? 1.15 : 0.8)));
                     bf[o] = px; bf[o + 1] = py; bf[o + 2] = pz; bf[o + 3] = _q.x; bf[o + 4] = _q.y; bf[o + 5] = _q.z; bf[o + 6] = _q.w;
                     pq = _qf[m].copy(_q);
                 }
@@ -544,9 +549,14 @@ export class Figure {
         if (this.pool.humans) {
             // the face, from the pose's channels
             const a = this.pose, X = this.expr, br = a[P.BROW], mo = c01(a[P.MOUTH]);
-            const t = this.pool.time * 0.27 + (this.h.seed * 17.3), bl = t - Math.floor(t);      // a blink every few seconds
+            // (round 22) blinking: not on a clock. Each few seconds' stretch has its blink at a moment of its own, the lid
+            // comes down quickly and goes up more slowly, and one stretch in five has two
+            const t = this.pool.time * 0.27 + (this.h.seed * 17.3), bn = Math.floor(t), bh = Math.sin(bn * 12.9898 + this.h.seed * 78.233) * 43758.5453, bo = (bh - Math.floor(bh)) * 0.6;
+            let bl = (t - bn - bo) / 0.036;
+            if (bl > 1 && (bn % 5) === 2) bl -= 2.2;
+            const blink = bl > 0 && bl < 1 ? (bl < 0.32 ? bl / 0.32 : 1 - (bl - 0.32) / 0.68) : 0;
             X[0] = mo * 0.8; X[1] = c01(a[P.SMILE]); X[2] = c01(br) * (1 - mo * 0.5); X[3] = c01(-br);
-            X[4] = Math.max(c01(a[P.BLINK]), bl < 0.035 ? Math.sin(bl / 0.035 * Math.PI) : 0); X[5] = c01(a[P.PAIN]); X[6] = c01(br) * mo; X[7] = c01(a[P.PURSE]);
+            X[4] = Math.max(c01(a[P.BLINK]), blink); X[5] = c01(a[P.PAIN]); X[6] = c01(br) * mo; X[7] = c01(a[P.PURSE]);
             this.pool.list.push(this);
             return;
         }

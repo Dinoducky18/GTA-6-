@@ -145,6 +145,60 @@ function strip(gb, plan, e, bulbAt) {
     }
 }
 
+// (round 22) A freeway's one-way carriageway or a ramp (a city's map): a strip of asphalt e.off metres to the right of
+// the road's line (the traffic's lanes are there), mitred with the piece that runs on through each end, square at a
+// street junction; a white line along each edge and, on a carriageway, the broken line between its two lanes.
+function fwEnd(plan, e, node, dx, dz, atB) {
+    if (node.junction) return endCut(plan, e, node, dx, dz);
+    const rx = -dz, rz = dx;
+    const slot = node.arms.indexOf(e.id), pid = slot === 0 ? node.arms[2] : slot === 2 ? node.arms[0] : -1;
+    if (pid >= 0) {
+        const pe = plan.edges[pid], on = plan.nodes[pe.a === node.id ? pe.b : pe.a];
+        let ox = on.x - node.x, oz = on.z - node.z; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+        if (!atB) { ox = -ox; oz = -oz; }
+        if (ox * dx + oz * dz > 0.5) {
+            let mx = rx - oz, mz = rz + ox; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+            const k = 1 / Math.max(0.6, mx * rx + mz * rz);
+            return [node.x, node.z, mx * k, mz * k, 0];
+        }
+    }
+    // (a ramp's end on its carriageway, a dead end: square, a little past the point)
+    const s = atB ? 0.8 : -0.8;
+    return [node.x + dx * s, node.z + dz * s, rx, rz, 0];
+}
+const FW_WHITE = [[0, 0.83], [1, 0.83], [1, 0.88], [0, 0.88]];
+function fwStrip(gb, plan, e) {
+    const nodes = plan.nodes, A = nodes[e.a], B = nodes[e.b];
+    const dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+    const c0 = fwEnd(plan, e, A, dx, dz, false), c1 = fwEnd(plan, e, B, dx, dz, true);
+    const s0 = c0[4], s1 = e.len - c1[4];
+    if (s1 - s0 < 0.2) return;
+    const hw = e.hw, off = e.off, lift = e.ramp ? 0.05 : 0.03;
+    const rise = Math.abs(B.y - A.y);
+    const segs = rise < 0.25 ? 1 : Math.max(2, Math.ceil((s1 - s0) / 4));
+    const P = (f, o, y) => [c0[0] + c0[2] * o + (c1[0] + c1[2] * o - c0[0] - c0[2] * o) * f, y, c0[1] + c0[3] * o + (c1[1] + c1[3] * o - c0[1] - c0[3] * o) * f];
+    const L = RL_LEN[RL.ASPHALT];
+    const band = (fa, fb, o0, o1, ya, yb, layer, uv) => {
+        const q = [P(fa, o0, ya), P(fa, o1, ya), P(fb, o1, yb), P(fb, o0, yb)];
+        gb.quad(orderCCW(q), uv ? orderUV(q, uv) : orderCCW(q).map((p) => [p[0] / L, p[2] / L]), layer);
+    };
+    const H = (f) => plan.edgeHeight(e, (s0 + (s1 - s0) * f) / e.len);
+    for (let k = 0; k < segs; k++) {
+        const fa = k / segs, fb = (k + 1) / segs, ya = H(fa) + lift, yb = H(fb) + lift;
+        band(fa, fb, off - hw, off + hw, ya, yb, RL.ASPHALT, null);
+        band(fa, fb, off - hw + 0.75, off - hw + 0.93, ya + 0.012, yb + 0.012, RL.CROSS, FW_WHITE);
+        band(fa, fb, off + hw - 0.93, off + hw - 0.75, ya + 0.012, yb + 0.012, RL.CROSS, FW_WHITE);
+    }
+    if (!e.ramp) {
+        // the lane line: 3 m of line every 12 m, between the two lanes (3.6 m to the right of the road's line)
+        const span = s1 - s0, n = Math.floor(span / 12);
+        for (let k = 0; k < n; k++) {
+            const fa = (k * 12 + 4) / span, fb = (k * 12 + 7) / span;
+            band(fa, fb, 3.52, 3.68, H(fa) + lift + 0.012, H(fb) + lift + 0.012, RL.CROSS, FW_WHITE);
+        }
+    }
+}
+
 function junction(gb, plan, n) {
     if (!n.junction) return;
     const y = n.y - 0.06 + 0.09;
@@ -325,7 +379,7 @@ export function regionGround(plan, content, ch, part, out) {
             for (; st.i < end; st.i++) {
                 const e = ch.edges[st.i];
                 const A = plan.nodes[e.a], B = plan.nodes[e.b];
-                strip(gb, plan, e, isBulb(A) ? e.a : isBulb(B) ? e.b : -1);
+                if (e.fw) fwStrip(gb, plan, e); else strip(gb, plan, e, isBulb(A) ? e.a : isBulb(B) ? e.b : -1);
             }
             more = st.i < ch.edges.length;
         }

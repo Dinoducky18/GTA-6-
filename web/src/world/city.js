@@ -39,7 +39,7 @@ import { lampColour } from '../render/nightlights.js';
 import { makeNeonAtlas, neonMaterial, neonSigns } from '../render/neon.js';
 import { PBR, pbrTerrain, pbrGround, pbrFacade, pbrPlain, pbrCyl, pbrContainer, pbrGable, pbrTrunk, pbrLeaf, pbrSwapField, pbrDress, pbrUpdate, pbrChunk, pbrUnchunk } from './pbr/hooks.js';
 import { signAniso } from './pbr/surfq.js';     // (round 19: sharper signs by quality)
-import { LEAF_SEASON, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, LEAF_FLUTTER_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
+import { LEAF_SEASON, LEAF_SEASON2, markDeciduous, FOLIAGE_ON, TREE_TINT_DECL, TREE_TINT_VERT, LEAF_FLUTTER_VERT, TREE_TINT_FRAG_DECL, TREE_TINT_FRAG } from './foliage.js';     // (round 19)
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -297,10 +297,13 @@ export class City {
             m.userData.uTime = { value: 0 };
             // the wind (world/weather/weather.js sets it): x, z the way it blows, y its strength (0 calm, 1 a gale)
             m.userData.uWindL = { value: new THREE.Vector3(1, 0.2, 0) };
+            // (round 22) the motion pass draws these with the same sway, now and a frame ago (render/motionsway.js reads the block
+            // put after begin_vertex below: it must stay a function of uTime and uWindL)
+            m.userData.motionSway = { kind: 'leaf' };
             m.onBeforeCompile = (sh) => {
                 sh.uniforms.uTime = m.userData.uTime;
                 sh.uniforms.uWindL = m.userData.uWindL;
-                sh.uniforms.uLeafSeason = LEAF_SEASON;
+                sh.uniforms.uLeafSeason = LEAF_SEASON; sh.uniforms.uLeafSeason2 = LEAF_SEASON2;
                 sh.vertexShader = sh.vertexShader
                     .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWindL;${FOLIAGE_ON ? TREE_TINT_DECL : ''}`)
                     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -370,12 +373,14 @@ export class City {
             scene.add(trunk);
             const crownGeo = treeCrownNear(type);
             if (crownGeo) {
+                markDeciduous(crownGeo, type === TREE.BROAD);       // (round 22: broadleaf trees follow a city's season, world/season.js)
                 const crown = makeInstanced(crownGeo, leafMat(crownTex[type], crownTint[type]), q.treeNearCap);
                 crown.castShadow = true; crown.receiveShadow = true;
                 const cf = new NearField(crown, { radiusFn: (qq) => qq.treeNear, quality: q });
                 this.fields.push(cf); tf.push(cf);
                 crownGeo.computeBoundingBox();
                 this.crownFields.push({ field: cf, box: crownGeo.boundingBox.clone() });
+                if (type === TREE.BROAD) this.decidCrown = crown;      // (round 22: a bare crown throws no shadow: world/weather/weather.js)
                 scene.add(crown);
             }
             tf.parts = [{ geometry: trunk.geometry }];
@@ -398,6 +403,7 @@ export class City {
             delete tf.parts;
             const useImp = imp && imp.rects[type];
             const farGeo = useImp ? impostorGeometry(imp.rects[type]) : type === TREE.PALM || type === TREE.CACTUS || type === TREE.SABAL ? treeTrunk(type, true) : mergeFar(treeTrunk(type, true), treeCrownFar(type));
+            if (useImp) markDeciduous(farGeo, type === TREE.BROAD, Math.max(2, 1 / Math.max(0.02, imp.rects[type].side[0][2] - imp.rects[type].side[0][0])));      // (round 22: the far cards follow the season too)
             const far = makeInstanced(farGeo, useImp ? this.impostorMat : farMat, q.treeFarCap);
             far.castShadow = false; far.receiveShadow = false;
             const ring = new RingField(far, { radiusFn: (qq) => Math.min(qq.drawDistance * 0.85, silRadius(qq)), innerFn: (qq) => qq.treeNear, quality: q });

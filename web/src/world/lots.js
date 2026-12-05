@@ -32,6 +32,8 @@ import { toGame as regionToGame } from './miami/consts.js';
 import { makeRoadside } from './roadside.js';
 import { MINI } from '../core/edition.js';
 import { LC as MLC } from './miami/region.js';
+import { makeTidy } from './tidy.js';
+import { inMiami as inRegion } from './miami/consts.js';
 export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
 const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
@@ -413,6 +415,10 @@ export function populate(plan, seed, opts = {}) {
         signOf: (name) => Math.max(0, SIGN_NAMES.indexOf(name)), TREE, PROP, seed, special, bulbs: [], farmCellAt: (i, j) => farmCellAt(i, j),
         places, downtown: (r, o) => downtown(r, o), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), cellAt: (i, j) => cellAt(i, j), cellLand: (r) => cellLand(r),
     };
+    // (round 22, the clean-up: world/tidy.js keeps what is built on a real street map out of its streets; in Miami only
+    // inside the real-map quarter, so the invented land is built exactly as before)
+    const tidy = plan.miami && !MINI ? makeTidy(plan, ROAD_BY_ID, { inScope: CITYMAP ? null : (x, z) => inRegion(x, z, 0) }) : null;
+    G.tidy = tidy; plan.tidy = tidy; G.cityTidy = CITYMAP && !!tidy;
     const county = countyGenerators(G);
     dist = districtGenerators(G);
     dist.places(place);
@@ -443,9 +449,46 @@ export function populate(plan, seed, opts = {}) {
         const y = H(x, z);
         // (kept apart from the Miami land's own landmarks, C.landmarks.tower and the like, which world/landmarks.js builds by name:
         // a city's are C.cityLandmarks[id], and C.landmarks['city_' + id] for rules that ask for a landmark)
-        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L }); const rec = { x, z, y, name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
+        const nb0 = C.boxes.length, np0 = C.plain.length, nc0 = C.cyl.length, lid = L.id || L.build, onRoad = !!L.onRoad || ON_ROAD.test(`${L.id || ''} ${L.build || ''}`);
+        const len0 = {}; for (const k of Object.keys(C)) if (Array.isArray(C[k])) len0[k] = C[k].length;
+        try { fn({ G, x, z, y, yaw: L.yaw || 0, def: L });
+            // (round 22: what this landmark built is marked as its own, for the sweep and for clearing the map's buildings from under it)
+            for (let k = nb0; k < C.boxes.length; k++) { C.boxes[k].lm = lid; if (onRoad) C.boxes[k].onRoad = true; }
+            for (let k = np0; k < C.plain.length; k++) { C.plain[k].lm = lid; if (onRoad) C.plain[k].onRoad = true; }
+            for (let k = nc0; k < C.cyl.length; k++) { C.cyl[k].lm = lid; if (onRoad) C.cyl[k].onRoad = true; }
+            // (round 22) a landmark that is a building and still reaches into a roadway or over a pavement (the move above only knew
+            // its middle and a guessed half-width) is moved, with everything built with it, by the shortest way that clears its
+            // own boxes; and its boxes reach down to the lowest ground under their corners
+            if (tidy && !onRoad) {
+                const sh = tidy.landmarkShift(C.boxes.slice(nb0), C.plain.slice(np0));
+                if (sh) {
+                    if (typeof globalThis !== 'undefined' && globalThis.__NH_TIDY_LOG) globalThis.__NH_TIDY_LOG.push(`${L.name || lid}: moved ${Math.hypot(sh[0], sh[1]).toFixed(0)} m`);
+                    const dy = H(x + sh[0], z + sh[1]) - y;
+                    for (const k of Object.keys(len0)) for (let q = len0[k]; q < C[k].length; q++) {
+                        const o = C[k][q]; if (!o || typeof o !== 'object') continue;
+                        if (o.x0 !== undefined && o.x1 !== undefined) { o.x0 += sh[0]; o.x1 += sh[0]; o.z0 += sh[1]; o.z1 += sh[1]; }
+                        if (o.x !== undefined) { o.x += sh[0]; o.z += sh[1]; }
+                        if (o.y !== undefined) o.y += dy; if (o.y0 !== undefined && o.y1 === undefined) o.y0 += dy; else if (o.y0 !== undefined) { o.y0 += dy; o.y1 += dy; }
+                        if (o.gy !== undefined) o.gy += dy;
+                    }
+                    x += sh[0]; z += sh[1];
+                }
+                tidy.landmarkClean(C, len0);
+            }
+            if (tidy) {
+                tidy.seat(C, len0);
+                for (let k = nb0; k < C.boxes.length; k++) {
+                    const b = C.boxes[k]; if (b.y0 > H(b.x, b.z) + 1.5) continue;      // (an upper stage)
+                    const a = b.rot || 0, c = Math.cos(a), sn = Math.sin(a);
+                    let gm = 1e9; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) gm = Math.min(gm, H(b.x + u * b.w / 2 * c + v * b.d / 2 * sn, b.z - u * b.w / 2 * sn + v * b.d / 2 * c));
+                    if (b.y0 > gm - 0.4) { const d = b.y0 - (gm - 0.4); b.y0 -= d; b.h += d; b.bury = (b.bury || 0) + d; }
+                }
+            }
+            const rec = { x, z, y: H(x, z), name: L.name, city: true }; (C.cityLandmarks || (C.cityLandmarks = {}))[L.id || L.build] = rec; C.landmarks['city_' + (L.id || L.build)] = rec; }
         catch (e) { console.warn(`landmark ${L.name || L.build}: ${e && e.message}`); }
     }
+    // (round 22) the map's own buildings under a landmark's building or under one of its big standing pieces are left out
+    if (CITYMAP && tidy) tidy.setLandmarks(C.boxes.filter((b) => b.lm && !b.onRoad), C.plain.filter((p) => p.lm && !p.onRoad && p.h > 3 && Math.min(p.w, p.d) > 4 && p.y < H(p.x, p.z) + 1));
 
     const DT = { x: DISTRICTS[0].seed[0], z: DISTRICTS[0].seed[1], rad: 420, k: 1, tall: 1 };
     const OQ = { floors: [2, 5], shop: 0.65, ground: 'cobble', unit: [6, 10] };
@@ -548,6 +591,22 @@ export function populate(plan, seed, opts = {}) {
         if (plan.miami && plan.miami.chunks) plan.miami.survey(plan, ch, isBulb);
     };
     const MCTX = { crane: (x, z, g, out) => dist.M.crane(x, z, g, out), containerYard: (x0, z0, x1, z1, g) => containerYard(x0, z0, x1, z1, g), portId: DISTRICTS.findIndex((d) => d.miami && d.kind === 'port') };
+    const CELL_LISTS = ['boxes', 'plain', 'gables', 'cyl', 'trees', 'props', 'parked', 'signs', 'pools', 'cols', 'lights', 'tlights', 'containers', 'pads', 'kit'], cellN = {};
+    const fwMark = (e) => {
+        const A = plan.nodes[e.a], B = plan.nodes[e.b], dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, off = e.off || 0;
+        const hw = e.fw ? e.hw + 0.6 : e.tube ? plan.tubeHalf(e) + 5 : (e.deckW || 11) / 2, n = Math.max(1, Math.ceil(e.len / 3)), m = Math.max(1, Math.ceil(hw / 1.5));
+        for (let k = 0; k <= n; k++) for (let q = -m; q <= m; q++) { const x = A.x + dx * e.len * k / n - dz * (off + hw * q / m), z = A.z + dz * e.len * k / n + dx * (off + hw * q / m); mark(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1); }
+    };
+    const fwClear = (ch) => {
+        const M = plan.miami, onFw = (o) => M.fwAt(plan, o.x, o.z, o.y ?? o.y0 ?? H(o.x, o.z));
+        // (and what stood down in a freeway's cutting or a tunnel's approach, below the ground as it was: a street's lamp, bin or tree on the cutting's floor or side)
+        const low = (o) => { const g = H(o.x, o.z); return g < -0.2 && (o.y ?? o.y0 ?? g) < 0.2 && plan.lowAt(o.x, o.z) > 0; };
+        const on = (o) => onFw(o) || low(o);
+        const keep = (list) => { let any = false; for (let k = 0; k < list.length; k++) if (on(list[k])) { any = true; break; } return any ? list.filter((o) => !on(o)) : list; };
+        ch.props = keep(ch.props); ch.trees = keep(ch.trees); ch.parked = keep(ch.parked);
+        { let any = false; for (const l of ch.lights) if (l.kind === 'lamp' && M.fwAt(plan, l.x, l.z, l.gy ?? H(l.x, l.z))) { any = true; break; } if (any) ch.lights = ch.lights.filter((l) => !(l.kind === 'lamp' && M.fwAt(plan, l.x, l.z, l.gy ?? H(l.x, l.z)))); }
+        { let any = false; for (const c of ch.cols) if (c.t === 'circle' && c.r < 1 && M.fwAt(plan, c.x, c.z, c.y0 + 0.5)) { any = true; break; } if (any) ch.cols = ch.cols.filter((c) => !(c.t === 'circle' && c.r < 1 && M.fwAt(plan, c.x, c.z, c.y0 + 0.5))); }
+    };
     // One piece of stage 1; true when the stage is done.
     const stepChunk = (ch) => {
         C = ch;
@@ -555,12 +614,24 @@ export function populate(plan, seed, opts = {}) {
         G.bulbs = ch.nearBulbs;
         if (ch.k < ch.cells.length) {
             const end = Math.min(ch.cells.length, ch.k + 6);
-            for (; ch.k < end; ch.k++) buildCell(ch.cells[ch.k]);
+            for (; ch.k < end; ch.k++) {
+                if (!CITYMAP || !tidy) { buildCell(ch.cells[ch.k]); continue; }
+                // (round 22, a city's belt: a lot whose buildings, walls or hedges reach into a real street that crosses the belt,
+                // into a building of the map or a landmark, or lie buried in a hillside, is left open land)
+                for (let q = 0; q < CELL_LISTS.length; q++) cellN[CELL_LISTS[q]] = ch[CELL_LISTS[q]].length;
+                buildCell(ch.cells[ch.k]);
+                if (tidy.cellBad(ch, cellN, ch.cells[ch.k])) for (let q = 0; q < CELL_LISTS.length; q++) ch[CELL_LISTS[q]].length = cellN[CELL_LISTS[q]];
+            }
         } else if (ch.miami && !ch.miamiDone) {
             ch.miamiDone = miamiChunk(G, plan.miami, ch, MCTX);
         } else {
-            for (const e of ch.edges) { if (e.bridge) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
+            // (round 22, a city) a freeway's strip, a deck and a tunnel's lid are taken ground: no tree is planted there afterwards
+            if (CITYMAP) for (const e of ch.edges) if (e.fw || e.span || e.tube) fwMark(e);
+            for (const e of ch.edges) { if (e.bridge || e.fw || e.tube) continue; street(e); if (roadside) roadside(e); }      // (a bridge of the Keys is built whole: world/keys/bridges.js; round 20: the roadside, world/roadside.js)
             for (const n of ch.nodes) { if (n.signal) signals(n); if (n.edges.length === 1) barriers(n); }
+            // (round 22, a city) what a street beside a freeway's strip stood on it (a lamp post, a tree, a parked car) is taken off again
+            if (CITYMAP && plan.miami && plan.miami.fwCells) fwClear(ch);
+            if (tidy && (CITYMAP || ch.miami)) tidy.clean(ch);      // (round 22: nothing left standing in a roadway or inside a building)
             ch.stage = 1;
         }
         setLot(-1);
@@ -1174,8 +1245,11 @@ export function populate(plan, seed, opts = {}) {
             const mx = -ax, mz = -az;               // travel direction of cars arriving on this arm
             const rx = -mz, rz = mx;                 // their right
             const along = (k % 2 === 0 ? n.hz : n.hx) + 1.0;
-            const x = n.x + ax * along + rx * (cls.width / 2 + 0.7);
-            const z = n.z + az * along + rz * (cls.width / 2 + 0.7);
+            let x = n.x + ax * along + rx * (cls.width / 2 + 0.7);
+            let z = n.z + az * along + rz * (cls.width / 2 + 0.7);
+            // (round 22: where the streets of a real map meet at a slant the corner is in the next arm's roadway: the post
+            // moves back along its own kerb until it stands clear of every roadway)
+            if (tidy && (CITYMAP || n.miami)) for (let q = 0; q < 10 && !tidy.clearOf(x, z, 0.3); q++) { x += ax * 1.5; z += az * 1.5; }
             const yaw = Math.atan2(-mx, -mz);       // faces the arriving cars
             C.tlights.push({ x, z, y: H(x, z), yaw, node: n.id, arm: k, reach: cls.width / 2 - 1.5 });
             C.cols.push({ t: 'circle', x, z, r: 0.2, y0: H(x, z), y1: H(x, z) + 6 });
@@ -1372,6 +1446,7 @@ export function populate(plan, seed, opts = {}) {
                 tree(jx, jz, type, 0.75 + 0.6 * hash2(Math.round(jx), Math.round(jz), 10), !woods || hash2(Math.round(jx), Math.round(jz), 12) < (kind === 'ridge' ? 0.5 : 0.35));
             }
         }
+        if (tidy && (CITYMAP || ch.miami)) tidy.clean(ch, true);      // (round 22: the open land's trees too: none in a roadway or a building)
         C = C0;
         ch.stage = 2;
     };
@@ -1539,5 +1614,8 @@ export function populate(plan, seed, opts = {}) {
     };
     C0.forgetGrounds = () => { allGrounds = null; };
     Object.assign(C0, { newChunk, stepChunk, plantChunk, chunkHasLand, cellAt, cellGround, cellLand, nearestCell });
+    // (for the automated tests, like window.__NH: web/test/city_sweep.test.mjs --browser sweeps the page's own plan and content)
+    if (typeof window !== 'undefined') window.__NH_sweepEnv = () => ({ plan, C: C0, ROAD_BY_ID, DISTRICTS, SEA: D.SEA, bld: plan.miami && plan.miami.data.bld,
+        bounds: CITYMAP || !plan.miami ? { x0: WORLD.x0, z0: WORLD.z0, x1: WORLD.x1, z1: WORLD.z1 } : { x0: plan.miami.x0 - 100, z0: plan.miami.z0 - 100, x1: plan.miami.x0 + plan.miami.w + 100, z1: plan.miami.z0 + plan.miami.h + 100 } });
     return C0;
 }

@@ -118,7 +118,7 @@ export class FrameGraph {
         F.scale = pl ? pl.scale : 1;
         F.dyn = !!(g.dynRes && g.dynRes.on);
         this.text[0] = `${F.fps.toFixed(0)} fps avg  1% ${F.low1.toFixed(0)}  0.1% ${F.low01.toFixed(0)}  target ${fps.toFixed(0)}`;
-        this.text[1] = `${F.gpu >= 0 ? `gpu ${F.gpu.toFixed(1)} ms  ` : ''}drawn ${Math.round(F.scale * 100)} %${F.dyn ? ` (dynamic ${Math.round(g.dynRes.scale * 100)} %)` : ''}`;
+        this.text[1] = `${F.gpu >= 0 ? `gpu ${F.gpu.toFixed(1)} ms  ` : ''}drawn ${Math.round(F.scale * 100)} %${F.dyn ? (g.dynRes.lock ? `  picture size ${Math.round(g.dynRes.scale * 100)} % (held 50-100 % for the slowest frames)` : ` (dynamic ${Math.round(g.dynRes.scale * 100)} %)`) : ''}`;
         // (under the frame counter when it is shown: its height changes with its lines)
         const fm = typeof document !== 'undefined' ? document.getElementById('fpsmeter') : null;
         const top = fm && !fm.classList.contains('hidden') && fm.offsetHeight ? fm.offsetTop + fm.offsetHeight + 6 : 6;
