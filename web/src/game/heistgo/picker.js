@@ -38,6 +38,7 @@ export class CrewPicker {
     open(id, during = false) {
         const g = this.game, M = g.missions, def = M.defs.get(id);
         if (!def || def.kind !== 'heist') return false;
+        if (def.track === 'grand') { g.ui.message('All twenty-four are coming: the teams are set by their skills', 3); return false; }
         this.id = id; this.during = !!during;
         this.make();
         if (g.state === 'paused') { this.fromPause = true; }

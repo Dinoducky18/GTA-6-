@@ -262,7 +262,6 @@ export class AirTeam {
             if (this.phase === 'away' && this.t > 25) { this.hide(); return; }
         }
         try { h.syncVisual(1, dt); } catch (e) { /* the rotors stay still */ }
-        if (h.rotor) h.rotor.rotation.y += h.rpm01 * 40 * dt;
     }
     hide() { if (this.heli) this.heli.group.visible = false; this.phase = 'off'; }
 }
