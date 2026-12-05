@@ -169,7 +169,7 @@ export class Grand {
         m.points.carPt = { x: k.x, z: k.z, yaw: k.yaw || 0, y: g.world.groundAt(k.x, k.z, 500) };
         // the city's three others are already here, by the door
         const R = g.roster;
-        if (R) [0, 1, 2, 3].filter((i) => i !== g.who && !(M.state.lost || []).includes(i)).forEach((i, n) => M.placeChar(i, this.spotNear(m.points.hallFront, n, 3, 3.5)));
+        if (R) [0, 1, 2, 3].filter((i) => i !== g.who && !(M.state.lost || []).includes(i)).forEach((i, n) => this.placeHome(m, i, this.spotNear(m.points.hallFront, n, 3, 3.5)));
         // the air team's helicopter on open ground near the hall
         if (def.air) {
             const AS = g.airsea, h = this.air.ensure();
@@ -177,6 +177,14 @@ export class Grand {
             if (h && o && dist(o, spot) > 14) this.air.park({ x: o.x, y: o.y, z: o.z, yaw: Math.atan2(spot.x - o.x, spot.z - o.z) }), m.points.heli = { x: o.x, z: o.z };
             else m.points.heli = null;
         }
+    }
+    // one of this city's four waits right there (missions.js placeChar puts them at the nearest kerb, which can be far
+    // from a hall that stands back from the road)
+    placeHome(m, i, p) {
+        const g = this.game, M = this.M, R = g.roster;
+        M.placeChar(i, p);
+        const c = R && R.chars[i];
+        if (c && c.away) { c.away.x = p.x; c.away.z = p.z; c.away.yaw = Math.atan2(m.points.hallDoor.x - p.x, m.points.hallDoor.z - p.z); c.away.doing = 'on the grand heist with you'; c.shown = null; }
     }
     // a point among n round a centre (rings of 6)
     spotNear(c, n, r0 = 2, step = 1.6) { const ring = Math.floor(n / 6), k = n % 6, a = k / 6 * Math.PI * 2 + ring * 0.5, r = r0 + ring * step; return { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; }

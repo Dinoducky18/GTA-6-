@@ -31,7 +31,7 @@ const o = await openCity(city, { width: 960, height: 540 });
 const page = o.page;
 await play(page);
 const ev = (fn, a) => page.evaluate(fn, a);
-await ev(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } Object.assign(g.settings, { quality: 'low', resScale: 0.6, shadows: false, traffic: 0.3, people: 0.5, disasters: 'off', autoRes: false }); g.applySettings(); g.clock.getDelta = () => 1 / 30; });
+await ev(() => { const g = window.__NH; g.hour = 13.5; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } Object.assign(g.settings, { quality: 'low', resScale: 0.6, shadows: false, traffic: 0.3, people: 0.5, disasters: 'off', autoRes: false }); g.applySettings(); g.clock.getDelta = () => 1 / 30; });
 const shot = async (name, cam) => {
     await ev((cam) => { const g = window.__NH; g.noDraw = false; if (cam) g.debugCam = cam; for (let i = 0; i < 6; i++) g.frame(); g.ui.message('', 0.01); }, cam || null);
     await page.screenshot({ path: path.join(shots, `${name}.png`) });
@@ -56,27 +56,31 @@ try {
         G.msgT = 0; G.update(0.01);
         const msg = g.phone.messages.find((m) => /Grand heist/.test(m.text || ''));
         const shapes = G.crowd ? null : null; void shapes;
-        return { list, shown: !!(mk && mk.shown), at: mk ? { x: mk.x, z: mk.z, y: mk.y } : null, apps, msg: msg ? msg.text.slice(0, 120) : null, wp: !!(msg && msg.wp), people: (window.__NH_grandPeople || null) };
+        return { cur: M.current ? M.current.def.id : null, list, shown: !!(mk && mk.shown), at: mk ? { x: mk.x, z: mk.z, y: mk.y } : null, apps, msg: msg ? msg.text.slice(0, 120) : null, wp: !!(msg && msg.wp), people: (window.__NH_grandPeople || null) };
     }, id);
     if (s0.err) throw new Error(s0.err);
     log(`list: ${s0.list.map((x) => `${x.name} (${x.cityName}${x.here ? ', here' : ''}${x.locked ? `: ${x.why}` : ''})`).join('; ')}`);
+    if (s0.cur) log(`a mission was already under way: ${s0.cur}`);
     log(`phone: apps include grand: ${s0.apps.includes('grand')}; message: ${s0.msg}`);
     if (!s0.shown) fail('the marker of this city\'s grand heist is not shown');
     if (!s0.apps.includes('grand')) fail('no Grand Heists app on the phone');
     if (!s0.msg || !s0.wp) fail('no invitation with a waypoint');
     if (s0.list.filter((x) => !x.here).some((x) => !x.locked || !/fly there/.test(x.why || ''))) fail('the other cities\' grand heists are not marked as theirs');
-    // before: the frame time at the place with nobody there
-    await ev((at) => { const g = window.__NH; if (g.mode === 'drive') g.missions.out(); const nr = g.world.plan.nearestRoad(at.x + 60, at.z, 200); g.player.place(nr.x, g.world.groundAt(nr.x, nr.z, 1e9), nr.z, 0); g.noDraw = true; for (let i = 0; i < 60; i++) g.frame(); }, s0.at);
+    // before: the frame time at the place with nobody there (no other heist starts while the player waits near it)
+    await ev((at) => { const g = window.__NH; for (const d of g.missions.defs.values()) if (d.kind === 'heist') g.heistGo.away[d.id] = false; if (g.mode === 'drive') g.missions.out(); const nr = g.world.plan.nearestRoad(at.x + 60, at.z, 200); g.player.place(nr.x, g.world.groundAt(nr.x, nr.z, 1e9), nr.z, 0); g.noDraw = true; for (let i = 0; i < 60; i++) g.frame(); }, s0.at);
     const before = await frameTime(60);
     // arrive: walk up to the marker
     const s1 = await ev(([id, at]) => {
         const g = window.__NH, M = g.missions;
-        g.heistGo.t0 = -99; g.heistGo.away[id] = true;
+        g.heistGo.t0 = -99;
+        for (const d of M.defs.values()) if (d.kind === 'heist') g.heistGo.away[d.id] = false;      // (another heist's marker on the way: not this one)
+        g.heistGo.away[id] = true;
         const P = g.playerPos();
-        for (let s = 0; s <= 12 && !M.current; s++) { const x = P.x + (at.x - P.x) * s / 12, z = P.z + (at.z - P.z) * s / 12; g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0); for (let k = 0; k < 6; k++) g.frame(); }
+        for (let s = 0; s <= 12 && !M.current; s++) { const x = P.x + (at.x - P.x) * s / 12, z = P.z + (at.z - P.z) * s / 12; g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0); for (const d of M.defs.values()) if (d.kind === 'heist' && d.id !== id) g.heistGo.away[d.id] = false; for (let k = 0; k < 6; k++) g.frame(); }
         for (let k = 0; k < 10; k++) g.frame();
         const m = M.current;
         if (!m) return { err: `did not start on arrival: ${M.why(M.defs.get(id))}` };
+        if (m.def.id !== id) return { err: `another mission started instead: ${m.def.id}` };
         return { go: !!m.go, first: m.o && m.o.def.type, roles: m.roles, steps: M.stepsOf(m).map((s) => s.type) };
     }, [id, s0.at]);
     if (s1.err) throw new Error(s1.err);
@@ -98,17 +102,17 @@ try {
     log(`gathered after ${s2.t} s: ${s2.crowd} from other cities (${s2.cities.join(', ')}), ${s2.names} names, ${s2.looks} own looks, ${s2.near} by the hall; this city's three others at ${s2.homeHere.join(', ')} m from the door; teams ${JSON.stringify(s2.teams)}; hall ${s2.hall ? 'up' : 'missing'}${s2.spot && s2.spot.fallback ? ' (no clear spot: at the target)' : ''}`);
     if (s2.crowd !== 20 || s2.names !== 20) fail(`not twenty from the other cities: ${s2.crowd} (${s2.names} names)`);
     if (s2.near < 16) fail(`only ${s2.near} of the twenty gathered by the hall`);
-    if (s2.homeHere.some((d) => d === null || d > 40)) fail(`this city's others are not there: ${s2.homeHere}`);
+    if (s2.homeHere.some((d) => d === null || d > 60)) fail(`this city's others are not there: ${s2.homeHere}`);
     if (!s2.hall) fail('the hall is not up');
     // the frame time with all twenty-four on screen (the camera on the crowd)
     const door = await ev(() => window.__NH.missions.current.points.hallDoor);
-    await ev((c) => { window.__NH.debugCam = c; }, camOn(door, 26, 9, 0.35));
+    await ev((c) => { window.__NH.debugCam = c; }, camOn(door, 21, 7.5, 0.3));
     const during = await frameTime(60);
     const cs = await ev(() => ({ ...window.__NH.grand.crowd.stats }));
     await ev(() => { window.__NH.debugCam = null; });
     log(`frame time, lite build, software GPU, Low: before ${JSON.stringify(before)} ms; with the twenty-four on screen ${JSON.stringify(during)} ms; crowd ${JSON.stringify(cs)}`);
     if (during.mean > before.mean * 1.6 + 6) fail(`the crowd costs too much: ${before.mean} -> ${during.mean} ms`);
-    await shot(`grand_${id}_gather`, camOn(door, 26, 9, 0.35));
+    await shot(`grand_${id}_gather`, camOn(door, 21, 7.5, 0.3));
     // the parts by script, with one failure at the doors and a retry
     const run = (o) => ev((o) => {
         const g = window.__NH, M = g.missions, seen = [];

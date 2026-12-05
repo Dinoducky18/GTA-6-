@@ -225,6 +225,7 @@ export class HeistGo {
         if (g.state !== 'playing') return;
         const P = g.playerPos();
         const settled = (g.realTime || 0) - this.t0 > 4;
+        let offer = null, other = null;
         for (const mk of M.markers) {
             const d = mk.def;
             if (!mk.shown) continue;
@@ -233,19 +234,24 @@ export class HeistGo {
                 const R = g.mode === 'drive' ? 32 : 22;
                 if (d2 > (R * 2.2) ** 2) { this.away[d.id] = true; continue; }
                 if (d2 > R * R || Math.abs(P.y - mk.y) > 9) continue;
-                if (this.away[d.id] === false || !settled) { if (g.crimes) g.crimes.offer({ text: `${d.name}: E to start the job here`, e: () => this.go(d.id), pri: 5 }); break; }
+                // (a game that starts, or a heist called off, right at the place: E, not at once)
+                if (this.away[d.id] !== true || !settled) { if (!offer) offer = { text: `${d.name}: E to start the job here`, e: () => this.go(d.id), pri: 5 }; continue; }
                 const why = M.why(d);
-                if (why) { if (g.crimes) g.crimes.offer({ text: `${d.name}: ${why}`, pri: 5 }); else g.ui.hint(`${d.name}: ${why}`); break; }
+                if (why) { if (!offer) offer = { text: `${d.name}: ${why}`, pri: 5 }; continue; }
+                // (arriving is stopping there: a car driving past at speed does not start the job)
+                if (g.mode === 'drive' && g.vehicle && Math.abs(g.vehicle.speed || 0) > 4) { if (!offer) offer = { text: `${d.name}: stop here to start the job`, pri: 5 }; continue; }
                 this.go(d.id);
-                break;
+                return;
             }
-            if (d2 > (mk.r + 1) ** 2 || Math.abs(P.y - mk.y) > 6) continue;
-            const why = M.why(d), giver = CAST[d.giver] ? CAST[d.giver].name : '';
-            const tg = M.heistTag ? M.heistTag(d) : null;
-            if (why) { if (g.crimes) g.crimes.offer({ text: `${d.name}: ${why}`, pri: 5 }); else g.ui.hint(`${d.name}: ${why}`); }
-            else M.prompt(`E: ${d.name} (${giver}${d.kind === 'setup' ? `, ${tg ? tg.kind.toLowerCase() : 'heist set-up'}` : ''})`, () => M.start(d.id));
-            break;
+            if (other || d2 > (mk.r + 1) ** 2 || Math.abs(P.y - mk.y) > 6) continue;
+            other = mk;
         }
+        if (offer) { if (g.crimes) g.crimes.offer(offer); else g.ui.hint(offer.text); return; }
+        if (!other) return;
+        const d = other.def, why = M.why(d), giver = CAST[d.giver] ? CAST[d.giver].name : '';
+        const tg = M.heistTag ? M.heistTag(d) : null;
+        if (why) { if (g.crimes) g.crimes.offer({ text: `${d.name}: ${why}`, pri: 5 }); else g.ui.hint(`${d.name}: ${why}`); }
+        else M.prompt(`E: ${d.name} (${giver}${d.kind === 'setup' ? `, ${tg ? tg.kind.toLowerCase() : 'heist set-up'}` : ''})`, () => M.start(d.id));
     }
 
     // ------------------------------------------------------------------ what the phone says

@@ -2,8 +2,8 @@
 // (This city's own four are the roster's characters: game/roster.js draws them, missions.js placeChar puts them.)
 //
 // Twenty people in one place must not cost the frame rate, so the crowd is drawn by distance from the camera:
-//   - within 30 m: the full figure (face, hands), animated every frame
-//   - 30 to 150 m: the simple figure (fig.detail 0), animated on the people's own distance schedule (core/animlod.js:
+//   - within 18 m: the full figure (face, hands), animated every frame
+//   - 18 to 150 m: the simple figure (fig.detail 0), animated on the people's own distance schedule (core/animlod.js:
 //     the farther, the less often; between turns the last pose only moves with them)
 //   - beyond 150 m, or hidden (in a car, in a helicopter): not drawn at all
 // One of the twenty is the crowd's "lead" figure: the people's update calls its update, which moves and draws all the
@@ -17,7 +17,7 @@
 import { animLod, REACH } from '../../core/animlod.js';
 
 const EMPTY = {};
-const NEAR2 = 30 * 30, FAR2 = 150 * 150;
+const NEAR2 = 18 * 18, FAR2 = 150 * 150;
 
 export class GrandCrowd {
     constructor(game) {
