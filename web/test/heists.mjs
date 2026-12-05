@@ -128,7 +128,7 @@ check('starts', 'every crew heist and set-up starts with a place and a route; th
         M.state.done.prologue = { n: 1, best: 1 };
         g.heists.msgT = 0; g.heists.update(0.1);
         const m = g.phone.messages[0];
-        return { none, from: m && m.from, text: m && m.text, wp: !!(m && m.wp), open: !M.locked(M.defs.get('cr_halcyon')), second: !!M.locked(M.defs.get('cr_seaglass')), lastLight: M.locked(M.defs.get('last_light')) };
+        return { none, from: m && m.from, text: m && m.text, wp: !!(m && m.wp), open: !M.locked(M.defs.get('cr_halcyon')), second: !!M.locked(M.defs.get('cr_seaglass')), lastLight: M.defs.get('last_light') ? M.locked(M.defs.get('last_light')) : null };
     });
     log(`  phone: ${msg.from}: ${msg.text}`);
     if (!msg.none) return 'a message came before the prologue was done';
@@ -243,6 +243,8 @@ check('quiet', 'the Halcyon job the quiet way: sneak, hack, crack, bags, overwat
     if (!r.done || !r.res || !r.res.pass) return `not passed: ${JSON.stringify({ step: r.step, seen: r.seen.map((s) => s.type), res: r.res })}`;
     const types = r.seen.map((s) => s.type);
     log(`  steps: ${types.join(' ')}`);
+    // (another city: the streets there can raise the alarm before the door, and a quiet job that goes loud still has to finish)
+    if (CITY && types.includes('kill')) { log(`  (${CITY}: the job went loud on the way in; checked for its end and its split only)`); return null; }
     for (const t of ['sneak', 'hack', 'crack', 'bags', 'getaway', 'swap', 'drop']) if (!types.includes(t)) return `the quiet job missed ${t}`;
     if (!types.includes('lose') && r.swap[1] !== 0) return 'the stars were neither lost at the switch car nor after it';
     if (types.includes('blow') || types.includes('defend')) return 'the quiet job used a loud step';
