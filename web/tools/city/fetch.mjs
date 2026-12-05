@@ -2,6 +2,9 @@
 // (web/tools/city/cache/<id>/*.osm), for web/tools/city/convert.mjs.
 //   node web/tools/city/fetch.mjs --city newyork [--source api|overpass] [--pause 2500] [--tile 0.01] [--api URL]
 //   node web/tools/city/fetch.mjs --city newyork --dem      the real ground heights (see below)
+//   node web/tools/city/fetch.mjs --city atlanta --box w,s,e,n --name airport
+//                                                             (round 23) another box than the city's area, into
+//                                                             cache/<id>/<name>/ (an airport, a river beyond the area)
 // The area (a lat/lon box) comes from the city's own module (web/src/data/cities/<id>.js).
 // It is asked for in tiles, one request at a time with a pause of at least two seconds between,
 // and each tile is kept on disk so that nothing is fetched twice (delete the cache folder to
@@ -21,13 +24,14 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const id = arg('city', '');
 if (!id) { console.error('usage: node web/tools/city/fetch.mjs --city <id>'); process.exit(1); }
 const city = (await import(`../../src/data/cities/${id}.js`)).default;
-const A = city.area;
+const BOX = arg('box', '') ? arg('box', '').split(',').map(Number) : null;
+const A = BOX ? { w: BOX[0], s: BOX[1], e: BOX[2], n: BOX[3] } : city.area;
 const SOURCE = arg('source', 'api');
 const PAUSE = Math.max(2000, +arg('pause', 2500));
 const STEP = +arg('tile', SOURCE === 'api' ? 0.01 : 0.035);
 const APIS = arg('api', '') ? [arg('api', '')] : ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 export const cacheDir = (cid) => path.join(HERE, 'cache', cid);
-const CACHE = cacheDir(id);
+const CACHE = BOX ? path.join(cacheDir(id), arg('name', 'box')) : cacheDir(id);
 fs.mkdirSync(CACHE, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

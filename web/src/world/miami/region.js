@@ -22,6 +22,7 @@ import { miamiBytes } from './data.js';
 import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami, toGame } from './consts.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
+import { FIELDS as AIR_FIELDS, fieldLevel } from '../cities/airfield.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -247,6 +248,7 @@ export class MiamiRegion {
                 const x = WORLD.x0 + i * cell;
                 let v = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
                 if (this.flats) v = this.level(x, z, v, rawAt);
+                if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt);      // (round 23: a city's airport field, level)
                 hm[row + i] = v;
             }
         }

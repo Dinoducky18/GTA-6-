@@ -3,11 +3,13 @@
 // A builder is  name(ctx)  with ctx = { G, x, z, y, yaw, def } (G: world/lots.js's own primitives).
 import { LANDMARKS } from './landmarks.js';
 import { dress } from './look.js';
+import { buildAirport } from '../airport/build.js';
 import './people.js';      // (the street people's mix, clothes and lines, the radio hosts' lines: only when Los Angeles is played)
 
 export default {
     landmarks: {
         ...LANDMARKS,
+        airport: buildAirport,      // (round 23: the airport, world/cities/airport/)
         // (the city-wide dressing, billboards, murals and hill scrub, is laid once, with the first landmark; if it fails the
         // city is only plainer)
         hollywoodSign(ctx) {

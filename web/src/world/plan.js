@@ -30,6 +30,7 @@ import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES, setCityNames, CITY as MIAMI_NA
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
 import { MINI, MINI_ISLE, HD } from '../core/edition.js';
+import { inField as inCityField, FIELD_BOXES } from './cities/airfield.js';
 import { HDZ, HD_GRID_NZ, HD_DISTRICTS, HD_AIRPORT, HD_HIGHWAYS, HD_LINKS, hdInland, hdHeight, hdDistrictAt, hdGridWeight, hdHwy } from './hd/hdplan.js';
 
 export const D = {
@@ -259,6 +260,7 @@ export const KEEP_CLEAR = CITYMAP ? [] : [
     // Meridian International: the whole levelled field, its runway, taxiway, apron and the land round them
     { x0: AIRPORT.x - AIRPORT.len / 2 - 160, x1: AIRPORT.x + AIRPORT.len / 2 + 160, z0: AIRPORT.z - AIRPORT.b, z1: AIRPORT.z + AIRPORT.b },
 ];
+for (const b of FIELD_BOXES) KEEP_CLEAR.push(b);      // (round 23: a city's airport field)
 if (HD) KEEP_CLEAR.push({ x0: HD_AIRPORT.x - HD_AIRPORT.len / 2 - 160, x1: HD_AIRPORT.x + HD_AIRPORT.len / 2 + 160, z0: HD_AIRPORT.z - HD_AIRPORT.b, z1: HD_AIRPORT.z + HD_AIRPORT.b });
 // Where no tree is planted (rectangles): the off-road parks' and the raceway's fields (game/sidesites.js adds them before the land there is built).
 export const NO_TREES = [];
@@ -1137,6 +1139,7 @@ export class Plan {
             }
             if (inRunway(mx, mz) || inRunway(x0, z0) || inRunway(x1, z1)) return -1;
             if (!hwy && (inAirport(mx, mz) || inAirport(x0, z0) || inAirport(x1, z1))) return -1;
+            if (CITYMAP && (inCityField(mx, mz, 30) || inCityField(x0, z0, 30) || inCityField(x1, z1, 30))) return -1;      // (round 23: a city's airport field)
             if (inPark(mx, mz)) return -1;
             if (!cause && !bridge && !swampRoad) for (let t = 0.25; t < 1; t += 0.25) if (!this.landOK(lerp(x0, x1, t), lerp(z0, z1, t))) return -1;
             const len = Math.hypot(x1 - x0, z1 - z0);

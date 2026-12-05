@@ -12,6 +12,7 @@ import { LC } from '../../miami/region.js';
 import { CITY_DEF } from '../../../data/cities/index.js';
 import { landmarks } from './landmarks.js';
 import { counties } from './counties.js';
+import { buildAirport } from '../airport/build.js';
 
 const K = { GENERIC: 0, HOUSE: 1, FLATS: 2, SHOPS: 3, OFFICE: 4, HOTEL: 5, SHED: 6, CIVIC: 7, GARAGE: 8, CHURCH: 9 };
 const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -59,7 +60,7 @@ function chunk({ G, M, ch, offRoad, hsh }) {
 }
 
 export default {
-    landmarks: { ...landmarks, ...counties },
+    landmarks: { ...landmarks, ...counties, airport: buildAirport },
     style,
     chunk,
 };

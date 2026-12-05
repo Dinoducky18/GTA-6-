@@ -26,6 +26,7 @@ import { hdGenerators } from '../hd/hdcontent.js';
 import { HD } from '../../core/edition.js';
 
 import { FLAG } from './local.js';
+import { inField as inCityField } from '../cities/airfield.js';
 export { FLAG };
 
 const ROUTE12 = (HIGHWAYS.find((h) => h.name === 'Route 12') || { idx: -9999 }).idx;      // (round 21: another city has no Route 12)
@@ -130,6 +131,8 @@ export function districtGenerators(G) {
         if (HDG && ds.hd && HDG.claim(r, ds)) return true;
         // the airport's field, whatever the district (its edge may cross into the next)
         if (M.inField(r.cx, r.cz)) { M.airfield(r); return true; }
+        // (round 23) a city's airport field (world/cities/airfield.js): its own builder lays everything on it
+        if (inCityField(r.cx, r.cz, 22)) { G.ground(r.x0 - 0.6, r.z0 - 0.6, r.x1 + 0.6, r.z1 + 0.6, 'grass'); return true; }
         const sp = special.get(r.lot);
         if (sp) {
             if (sp.endsWith('-part')) { G.ground(r.x0, r.z0, r.x1, r.z1, sp.startsWith('airstrip') ? 'pasture' : sp.startsWith('stadium') ? 'plaza' : 'concrete'); return true; }

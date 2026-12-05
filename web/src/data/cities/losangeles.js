@@ -73,7 +73,19 @@ export default {
         depth: 1800,
         n: { name: 'Cahuenga Pass', kind: 'woods', color: '#b0a060', landmark: 'the dry ridges', rim: 'mountains' },
         e: { name: 'East Los Angeles', kind: 'suburb', color: '#b0a880', landmark: 'the long boulevards' },
-        s: { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets' },
+        // (round 23) the south side is deeper and holds the airport, brought near at 1:1 (`airport` below), with Westchester,
+        // Inglewood and El Segundo round it
+        s: {
+            name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets',
+            depth: 3500,
+            parts: [
+                { name: 'Westchester', kind: 'suburb', color: '#b0a880', landmark: 'the streets under the approach', at: [0.26, 0.07] },
+                { name: 'Los Angeles International Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways by the sea', at: [0.332, 0.52] },
+                { name: 'Inglewood', kind: 'suburb', color: '#b4a47c', landmark: 'the stadium lots', at: [0.6, 0.3] },
+                { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets', at: [0.86, 0.3] },
+                { name: 'El Segundo', kind: 'industry', color: '#8a8070', landmark: 'the refinery and the hangars', at: [0.12, 0.92] },
+            ],
+        },
         w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea' },
         // mountains to the north (the side's own rim, above); the flat basin fading into haze on the other three
         rim: 'plain',
@@ -123,10 +135,17 @@ export default {
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
     colors: { sign: '#1a4f9a', taxi: '#f2c200', police: ['#101012', '#f4f4f4'] },
     // no airport lies inside the area: flights leave from heliports, the main one Downtown
-    flights: [{ name: 'Downtown Heliport, Bunker Hill', lat: 34.0527, lon: -118.2520 }, { name: 'Hollywood Heliport', lat: 34.0985, lon: -118.3262 }],
+    // (round 23) flights leave from the airport (`airport` below: its terminal's kerb is the first flight point) and the heliports
+    flights: [{ name: 'Los Angeles International Airport', lat: 34.0365, lon: -118.3127 }, { name: 'Downtown Heliport, Bunker Hill', lat: 34.0527, lon: -118.2520 }, { name: 'Hollywood Heliport', lat: 34.0985, lon: -118.3262 }],
+    // (round 23) the airport: built from the map's own runways, taxiways, aprons and terminals (data/cities/airports/losangeles.js,
+    // web/tools/city/airport.mjs) by world/cities/airport/. It lies 15 km south-west of the area in life; here it is brought near, at
+    // 1:1 and with its real orientation, into the south belt: `at` is where its reference point stands. docs/ADDING-A-CITY.md 3.6
+    airport: { data: 'losangeles', name: 'Los Angeles International Airport', sign: 'LAX', at: { lat: 34.0247, lon: -118.3127 }, district: 'Los Angeles International Airport', hubLandmark: true },
     start: { lat: 34.1016, lon: -118.3267 },
     // the places people know (world/cities/losangeles/landmarks.js builds each at its real position)
     landmarks: [
+        // (round 23) the airport (world/cities/airport/ builds it from `airport` below; the hook stands at its landside)
+        { id: 'la_airport', name: 'Los Angeles International Airport', lat: 34.0365, lon: -118.3127, build: 'airport', onRoad: true },
         { id: 'la_sign', name: 'Hollywood Sign', lat: 34.13410, lon: -118.32165, build: 'hollywoodSign' },
         { id: 'la_observatory', name: 'Griffith Observatory', lat: 34.11825, lon: -118.30036, build: 'observatory' },
         { id: 'la_tower', name: 'U.S. Bank Tower', lat: 34.05106, lon: -118.25444, build: 'crownTower' },

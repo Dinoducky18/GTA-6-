@@ -92,7 +92,19 @@ export default {
             ],
         },
         e: { name: 'Druid Hills', kind: 'woods', color: '#5f8a50', landmark: 'the parkway under the oaks' },
-        s: { name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm' },
+        // (round 23) the south side is deep and holds the airport, brought near at 1:1 (`airport` below) with the
+        // airport towns round it
+        s: {
+            name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm',
+            depth: 5600,
+            parts: [
+                { name: 'East Point', kind: 'suburb', color: '#a8b07c', landmark: 'the old main street', at: [0.24, 0.05], county: 1 },
+                { name: 'Hapeville', kind: 'suburb', color: '#b0a87c', landmark: 'the airport hotels', at: [0.66, 0.05], county: 1 },
+                { name: 'Hartsfield-Jackson Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways', at: [0.485, 0.52], county: 1 },
+                { name: 'College Park', kind: 'village', color: '#c8b48a', landmark: 'the town square by the airport', at: [0.05, 0.6], county: 1 },
+                { name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm', at: [0.95, 0.6], county: 2 },
+            ],
+        },
         w: { name: 'Westside Woods', kind: 'forest', color: '#527a4a', landmark: 'the quarry woods' },
         rim: 'hills',
     },
@@ -128,11 +140,18 @@ export default {
     colors: { sign: '#0a6a3a', taxi: '#f4f4f0', taxis: ['#f4f4f0', '#f7c400'], police: ['#ffffff', '#1f4fa8', '#c8202a'] },
     // flights: the airport lies about 12 km south of the area, off the map; a flight point by rule stands
     // for it at the area's south edge on the freeway to it, and the heliports of the map are found too
-    flights: [{ name: 'Airport Connector (to Atlanta International)', lat: 33.7325, lon: -84.3920 }, { name: 'Peachtree Center Helistop', lat: 33.7605, lon: -84.3865 }],
+    // flights: (round 23) from the airport (`airport` below: its terminal's kerb is the first flight point), and the heliports
+    flights: [{ name: 'Atlanta International Airport', lat: 33.7244, lon: -84.3830 }, { name: 'Peachtree Center Helistop', lat: 33.7605, lon: -84.3865 }],
+    // (round 23) the airport: built from the map's own runways, taxiways, aprons and terminals (data/cities/airports/atlanta.js,
+    // web/tools/city/airport.mjs) by world/cities/airport/. It lies 12 km south of the area in life; here it is brought near, at
+    // 1:1 and with its real orientation, into the south belt: `at` is where its reference point stands. docs/ADDING-A-CITY.md 3.6
+    airport: { data: 'atlanta', name: 'Atlanta International Airport', sign: 'ATL', at: { lat: 33.7035, lon: -84.3830 }, district: 'Hartsfield-Jackson Airport' },
     start: { lat: 33.7590, lon: -84.3875 },
     // the places people know: world/cities/atlanta/ builds each at its real place. `clear`: the map's own
     // buildings within that many metres of the spot are left out (the landmark stands there instead)
     landmarks: [
+        // (round 23) the airport (world/cities/airport/ builds it from `airport` below; the hook stands at its landside)
+        { id: 'atl_airport', name: 'Atlanta International Airport', lat: 33.7244, lon: -84.3830, build: 'airport', onRoad: true },
         { id: 'atl_plaza', name: 'Bank of America Plaza', lat: 33.77085, lon: -84.38625, build: 'plaza', clear: 48, flat: 46 },
         { id: 'atl_westin', name: 'Westin Peachtree Plaza', lat: 33.75945, lon: -84.38825, build: 'westin', clear: 40, flat: 44 },
         { id: 'atl_capitol', name: 'Georgia State Capitol', lat: 33.74900, lon: -84.38820, build: 'capitol', clear: 66, flat: 70, yaw: -1.5708 },
