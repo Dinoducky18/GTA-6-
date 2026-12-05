@@ -134,6 +134,9 @@ export class MapActivities {
         this.sites = P.sites; this.cards = P.cards; this.packages = P.packages;
         // (the Mini edition: about half of the kinds of things to do, and no postcards or hidden packages: core/edition.js)
         if (MINI) { this.sites = this.sites.filter((s) => MINI_MAP_KINDS.has(s.kind) && inMini(s.x, s.z)); this.cards = []; this.packages = []; }
+        // (round 22, another city: a place the Miami land's rules put where this city has nothing was moved out of the world
+        // (world/plan.js); it is not a place here: no marker, no blip, nothing to play)
+        { const hm = this.plan, far = (o) => !(Math.abs(o.x) < 1e6 && Math.abs(o.z) < 1e6) || !Number.isFinite(hm.heightAt(o.x, o.z)); if (this.sites.some(far)) this.sites = this.sites.filter((o) => !far(o)); }
         for (const s of this.sites) {
             const k = MAPKIND[s.kind] || MAPKIND.bar;
             s.foot = FOOT.has(s.kind);

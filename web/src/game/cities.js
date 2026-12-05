@@ -149,7 +149,7 @@ export class Cities {
             const tw = DISTRICTS.find((d) => d.miami && d.kind === 'towers') || DISTRICTS.find((d) => d.miami);
             if (tw) rows.push({ id: 'city-roof', kind: 'heli', type: 2, x: tw.seed[0] + 40, z: tw.seed[1] - 60, yaw: 0, find: 'roof', r: 300, minH: 14, maxH: 160, minSize: 9, label: `News helicopter (${tw.name})` });
             const boats = (w.content.spots && w.content.spots.boats) || [];
-            boats.slice(0, 8).forEach((b, i) => rows.push({ id: `city-boat-${i}`, kind: 'boat', type: i % 2 ? 0 : 1, x: b.x, z: b.z, yaw: Math.PI, find: 'water', r: 160, label: i % 2 ? 'Jet ski' : 'Speedboat' }));
+            boats.filter((b) => { const p = this.game.fleet && this.game.fleet.findWater(b.x, b.z); return !this.game.fleet || (p && this.game.fleet.openWater(p.x, p.z)); }).slice(0, 8).forEach((b, i) => rows.push({ id: `city-boat-${i}`, kind: 'boat', type: i % 2 ? 0 : 1, x: b.x, z: b.z, yaw: Math.PI, find: 'water', r: 160, label: i % 2 ? 'Jet ski' : 'Speedboat' }));
             addVehicleSpawns(rows);
         }
         this.points = out;

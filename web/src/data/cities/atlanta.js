@@ -256,7 +256,7 @@ export default {
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, timing the lights on Peachtree with a stopwatch',
         },
         {
-            id: 'atl_otis', name: 'Otis Greer', short: 'Otis',
+            id: 'atl_otis', name: 'Amos Greer', short: 'Amos',      // (round 22: was Otis, the name of Las Vegas's second; the id stays, saves carry it)
             story: 'Twenty-two years throwing bags on the ramp at the world\'s busiest airport, on nights, in every thunderstorm; the contract changed hands and his badge stopped opening the gate.',
             face: 'A big man of fifty-two, dark skin, shaved head, a grey beard kept short, reading glasses pushed up on his forehead; barrel chest, forearms like fence posts.',
             person: { height: 1.07, tone: [0.8, 0.78, 0.76], hairStyle: 'bald', hairColor: 0x8a8a88, browColor: 0x5a5a58, beard: 'shortbeard', stubble: 0.8, voice: 0.94,
@@ -269,7 +269,7 @@ export default {
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, pricing a tailgate for the truck',
         },
         {
-            id: 'atl_june', name: 'June Ashby', short: 'June',
+            id: 'atl_june', name: 'Faye Ashby', short: 'Faye',      // (round 22: was June, the name Los Angeles's third goes by; the id stays)
             story: 'Grew up shooting pecans off fence rails in south Georgia, did two tours as an Army marksman, and came home to run a smoked-peach barbecue truck on the BeltLine; the permit office keeps finding new fees.',
             face: 'A woman of thirty-eight, sun-freckled fair skin, copper hair in a short ponytail under a faded cap, pale level eyes; compact and unhurried.',
             person: { height: 0.95, tone: [1.0, 0.92, 0.86], hairStyle: 'ponytail', hairColor: 0xa8501c, browColor: 0x8a4a20, beard: 'none', stubble: 0, voice: 0.96,

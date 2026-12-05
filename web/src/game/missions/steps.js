@@ -247,7 +247,14 @@ export const STEPS = {
             if (d >= need) return 'done';
         },
         end(M, m, o) { if (o.chasers) for (const c of o.chasers) if (c.car) M.cars.remove(c.car); },
-        auto(M, m, o) { const k = M.where.kerb(o.p.x + (o.def.dist || 300) + 60, o.p.z, 'lane', 900); if (k) teleport(M, k, M.game.mode === 'drive'); },
+        auto(M, m, o) {
+            // (round 22: a kerb that really is far enough: the nearest kerb to a point `dist + 60` away can be nearer than `dist`)
+            const need = (o.def.dist || 300) + 20;
+            for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const far of [60, 160, 300]) {
+                const k = M.where.kerb(o.p.x + ax * (need + far), o.p.z + az * (need + far), 'lane', 900);
+                if (k && dist(k, o.p) >= need) { teleport(M, k, M.game.mode === 'drive'); return; }
+            }
+        },
     },
 
     // Hold a place while they come at you (or until they are all down).

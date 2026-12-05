@@ -30,6 +30,20 @@ if (!process.env.NH_CITY_CHILD) {
         const r = spawnSync(process.execPath, ['--max-old-space-size=6000', fileURLToPath(import.meta.url)], { env: { ...process.env, NH_CITY_CHILD: id }, stdio: 'inherit' });
         if (r.status !== 0) code = 1;
     }
+    // (round 22) no two playable characters, in any two cities, share a first name or the name they go by
+    {
+        const seen = new Map(), clash = [];
+        for (const m of ['Mara', 'Dez', 'Lena', 'Tomas']) seen.set(m.toLowerCase(), 'miami');
+        for (const id of CITY_IDS) {
+            if (id === 'miami') continue;
+            const def = (await import(src(`data/cities/${id}.js`))).default;
+            for (const c of def.cast || []) for (const nm of new Set([String(c.name).split(' ')[0].toLowerCase(), String(c.short || '').toLowerCase()])) {
+                if (!nm) continue;
+                if (seen.has(nm) && seen.get(nm) !== id) clash.push(`${nm} (${seen.get(nm)} and ${id})`); else seen.set(nm, id);
+            }
+        }
+        if (clash.length) { console.log(`[cities] FAIL first names used in two cities: ${clash.join(', ')}`); code = 1; } else console.log(`[cities] ${seen.size} first names of playable characters, none used twice`);
+    }
     if (!n) { console.log('[cities] no city to check'); code = 1; }
     console.log(code ? '[cities] FAILED' : `[cities] all checks passed (${n} ${n === 1 ? 'city' : 'cities'})`);
     process.exit(code);

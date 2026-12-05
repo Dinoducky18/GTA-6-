@@ -38,6 +38,8 @@ function draw(cv, game, o) {
     if (img && maps.mapScale) {
         const ms = maps.mapScale, [mx, my] = maps.toMap(cx, cz), pw = span / ms.sx, ph = (span * H / W) / ms.sz;
         c.imageSmoothingEnabled = true;
+        // (round 22: a city's land beyond the world's edge, as on the other maps; nothing in Miami)
+        if (maps.rim) { const q = W / pw; try { maps.paintRim(c, -(mx - pw / 2) * q, -(my - ph / 2) * q, ms.W * q, ms.H * q, W + H, 1); } catch (e) { /* the picture is not ready */ } }
         try { c.drawImage(img, mx - pw / 2, my - ph / 2, pw, ph, 0, 0, W, H); } catch (e) { /* the picture is not ready */ }
     }
     // the route
