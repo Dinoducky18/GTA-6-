@@ -73,8 +73,34 @@ export default {
         depth: 1800,
         n: { name: 'Cahuenga Pass', kind: 'woods', color: '#b0a060', landmark: 'the dry ridges', rim: 'mountains' },
         e: { name: 'East Los Angeles', kind: 'suburb', color: '#b0a880', landmark: 'the long boulevards' },
-        s: { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets' },
-        w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea' },
+        // (round 23) the south side is deeper and holds the airport, brought near at 1:1 (`airport` below), with Westchester,
+        // Inglewood and El Segundo round it
+        s: {
+            name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets',
+            depth: 3500,
+            parts: [
+                { name: 'Westchester', kind: 'suburb', color: '#b0a880', landmark: 'the streets under the approach', at: [0.14, 0.03] },
+                { name: 'Los Angeles International Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways by the sea', at: [0.332, 0.45] },
+                { name: 'Inglewood', kind: 'suburb', color: '#b4a47c', landmark: 'the stadium lots', at: [0.6, 0.3] },
+                { name: 'South Los Angeles', kind: 'suburb', color: '#a89878', landmark: 'the bungalow streets', at: [0.86, 0.3] },
+                { name: 'El Segundo', kind: 'industry', color: '#8a8070', landmark: 'the refinery and the hangars', at: [0.12, 0.92] },
+            ],
+        },
+        w: { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea',
+            // (round 23) the coast: the real beach is 15 km further west than this map reaches, so the game lays one of its
+            // own in the west belt, 1,150 m beyond La Brea: sand 120 m deep, the sea beyond to the world's edge, from a
+            // little south of the Hollywood Hills (0.36 of the way down the map) to the map's south edge (0.93); the shore
+            // bends out to sea past both ends. The 200 m of shore is the beach's own (world/cities/losangeles/beach.js):
+            // no belt street or lot there. (shared code: world/miami/region.js applyCity)
+            coast: { out: 1150, from: 0.36, to: 0.93, beach: 120, top: 3.2, keep: 200 },
+            parts: [
+                { name: 'Fairfax', kind: 'suburb', color: '#a8b080', landmark: 'the basin running on to the sea', at: [0.3, 0.3] },
+                { name: 'Mid-City', kind: 'suburb', color: '#b0a878', landmark: 'the long streets down to the coast', at: [0.88, 0.28] },
+                // (midtown: the shore's own cells are left to the beach's builder; a 'deco' district would lay the Miami land's
+                // beach on them as well)
+                { name: 'Sunset Shores', kind: 'midtown', color: '#e8c87a', landmark: 'the beach, the boardwalk and Starlight Pier', at: [0.55, 0.62] },
+            ],
+        },
         // mountains to the north (the side's own rim, above); the flat basin fading into haze on the other three
         rim: 'plain',
     },
@@ -103,8 +129,9 @@ export default {
     // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
     night: {
         glows: [
-            { at: 'la_sign', off: [0, 8.5, 3], w: 128, h: 21, color: '#fff7e6', k: 0.34, mode: 'wash' },
-            { at: 'la_sign', off: [0, 12, 6], w: 190, h: 64, color: '#ffeccc', k: 0.28 },
+            // (round 23: the letters themselves are lit, world/cities/losangeles/runtime.js; only a soft glow of the
+            // floodlights on the hillside round them is left here, the wash that read as a white bar is gone)
+            { at: 'la_sign', off: [0, 7, 8], w: 150, h: 30, color: '#ffeccc', k: 0.05 },
             { at: 'la_cityhall', off: [0, 118, 0], w: 42, h: 64, color: '#fff0d0', k: 1.0 },
             { at: 'la_tower', off: [0, 300, 0], w: 50, h: 44, color: '#e2f0ff', k: 1.15 },
             { at: 'la_sail', off: [0, 322, 0], w: 40, h: 74, color: '#9fd0ff', k: 1.05 },
@@ -123,10 +150,17 @@ export default {
     // green street-name signs (blue in Downtown in life; one colour here), yellow taxis, black and white police cars
     colors: { sign: '#1a4f9a', taxi: '#f2c200', police: ['#101012', '#f4f4f4'] },
     // no airport lies inside the area: flights leave from heliports, the main one Downtown
-    flights: [{ name: 'Downtown Heliport, Bunker Hill', lat: 34.0527, lon: -118.2520 }, { name: 'Hollywood Heliport', lat: 34.0985, lon: -118.3262 }],
+    // (round 23) flights leave from the airport (`airport` below: its terminal's kerb is the first flight point) and the heliports
+    flights: [{ name: 'Los Angeles International Airport', lat: 34.0365, lon: -118.3127 }, { name: 'Downtown Heliport, Bunker Hill', lat: 34.0527, lon: -118.2520 }, { name: 'Hollywood Heliport', lat: 34.0985, lon: -118.3262 }],
+    // (round 23) the airport: built from the map's own runways, taxiways, aprons and terminals (data/cities/airports/losangeles.js,
+    // web/tools/city/airport.mjs) by world/cities/airport/. It lies 15 km south-west of the area in life; here it is brought near, at
+    // 1:1 and with its real orientation, into the south belt: `at` is where its reference point stands. docs/ADDING-A-CITY.md 3.6
+    airport: { data: 'losangeles', name: 'Los Angeles International Airport', sign: 'LAX', at: { lat: 34.0247, lon: -118.3127 }, district: 'Los Angeles International Airport', hubLandmark: true },
     start: { lat: 34.1016, lon: -118.3267 },
     // the places people know (world/cities/losangeles/landmarks.js builds each at its real position)
     landmarks: [
+        // (round 23) the airport (world/cities/airport/ builds it from `airport` below; the hook stands at its landside)
+        { id: 'la_airport', name: 'Los Angeles International Airport', lat: 34.0365, lon: -118.3127, build: 'airport', onRoad: true },
         { id: 'la_sign', name: 'Hollywood Sign', lat: 34.13410, lon: -118.32165, build: 'hollywoodSign' },
         { id: 'la_observatory', name: 'Griffith Observatory', lat: 34.11825, lon: -118.30036, build: 'observatory' },
         { id: 'la_tower', name: 'U.S. Bank Tower', lat: 34.05106, lon: -118.25444, build: 'crownTower' },
@@ -144,6 +178,9 @@ export default {
         // scenery that stood for its upper levels is no longer built; its builder, `stack`, stays in world/cities/losangeles/landmarks.js)
         { id: 'la_river', name: 'Los Angeles River channel', lat: 34.04900, lon: -118.22870, build: 'riverChannel' },
         { id: 'la_helipad', name: 'Downtown Heliport', lat: 34.05270, lon: -118.25200, build: 'heliport' },
+        // (round 23) the beach on the game's own coast in the west belt (belt.w.coast): only the latitude counts, the pier's
+        // root stands on the shore level with it (world/cities/losangeles/beach.js). An original beach and pier.
+        { id: 'la_beach', name: 'Sunset Shores and Starlight Pier', lat: 34.0870, lon: -118.3585, build: 'beach' },
     ],
     // the four people of Los Angeles (the shape of game/roster.js CAST; the game's order: a driver, a strong man, a
     // shot, a quiet hand; the first and third are women, the second and fourth men: the voices follow)

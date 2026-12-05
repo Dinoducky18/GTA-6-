@@ -30,6 +30,7 @@ export const NV_CITY = {
     atlanta: { mix: [0.9, 1, 1, 0.8, 1.6, 1.5, 1.7, 1, 0.7, 1.4], accent: 'south', share: 0.6, speed: 0.93 },
     losangeles: { mix: [0.8, 0.6, 1.7, 1.5, 1.1, 0.6, 0.6, 1.5, 1, 1.7], accent: 'west', share: 0.55, speed: 1.0 },
     lasvegas: { mix: [1.1, 1.5, 0.9, 1.5, 0.8, 0.9, 1.1, 1.6, 1.4, 0.8], accent: 'west', share: 0.35, speed: 1.02 },
+    houston: { mix: [1.0, 1.2, 1.1, 1.0, 1.3, 1.2, 1.5, 1.3, 1.0, 1.2], accent: 'south', share: 0.45, speed: 0.97 },
 };
 // The four who are played in Miami: Mara bright and quick, Lena lower and measured, Dez deep and quick, Tomas mid
 // and slow (as audio/speech.js CAST_TUNE has them for the present voices).

@@ -70,6 +70,7 @@ export default {
     ],
     // what the game makes round the real area (world/plan.js). The north side is deep and holds the
     // three counties, each one or two districts of its own kind (`parts`: where each stands on that side,
+    // (round 23: `along` measured over the wider world the deep west side makes; every place stands where it stood)
     // [along 0..1 from west to east, out 0..1 from the city's edge]; a spot takes the nearest); the other
     // sides are a shallower belt of wooded hills with a few roads that carry on and loop back.
     belt: {
@@ -79,28 +80,44 @@ export default {
             depth: 4200,
             // (the order matters to the rules that hand out one-off places: every third suburb or village gets the mall)
             parts: [
-                { name: 'Norcross', kind: 'suburb', color: '#9cc083', landmark: 'the strip centres on the highway', at: [0.86, 0.2], county: 1, countyName: 'Gwinnett County' },
-                { name: 'Marietta', kind: 'village', color: '#c8b48a', landmark: 'the town square', at: [0.2, 0.6], county: 1, countyName: 'Cobb County' },
-                { name: 'Duluth', kind: 'suburb', color: '#8fb878', landmark: 'the big mall', at: [0.8, 0.55], county: 1, countyName: 'Gwinnett County' },
-                { name: 'Lawrenceville', kind: 'suburb', color: '#a4c48c', landmark: 'the courthouse lawn', at: [0.9, 0.86], county: 1, countyName: 'Gwinnett County', dens: 0.6 },
-                { name: 'Cumberland', kind: 'civic', color: '#7fb0c8', landmark: 'the ballpark district', at: [0.14, 0.2], county: 1, countyName: 'Cobb County' },
-                { name: 'Kennesaw Woods', kind: 'woods', color: '#5f8a50', landmark: 'the mountain trail', at: [0.06, 0.92], county: 2, countyName: 'Cobb County' },
-                { name: 'Sope Creek Woods', kind: 'woods', color: '#6f8f55', landmark: 'the paper mill ruins', at: [0.42, 0.3], county: 2, countyName: 'Cobb County' },
-                { name: 'Woodstock', kind: 'town', color: '#b88a6a', landmark: 'Main Street by the rail line', at: [0.47, 0.6], county: 2, countyName: 'Cherokee County' },
-                { name: 'Lake Allatoona', kind: 'forest', color: '#3f6f45', landmark: 'the lake beyond the town', at: [0.5, 0.88], county: 2, countyName: 'Cherokee County' },
-                { name: 'Chattahoochee Woods', kind: 'woods', color: '#648c58', landmark: 'the river shoals', at: [0.64, 0.22], county: 2, countyName: 'Gwinnett County' },
+                { name: 'Norcross', kind: 'suburb', color: '#9cc083', landmark: 'the strip centres on the highway', at: [0.898, 0.2], county: 1, countyName: 'Gwinnett County' },
+                { name: 'Marietta', kind: 'village', color: '#c8b48a', landmark: 'the town square', at: [0.42, 0.6], county: 1, countyName: 'Cobb County' },
+                { name: 'Duluth', kind: 'suburb', color: '#8fb878', landmark: 'the big mall', at: [0.855, 0.55], county: 1, countyName: 'Gwinnett County' },
+                { name: 'Lawrenceville', kind: 'suburb', color: '#a4c48c', landmark: 'the courthouse lawn', at: [0.927, 0.86], county: 1, countyName: 'Gwinnett County', dens: 0.6 },
+                { name: 'Cumberland', kind: 'civic', color: '#7fb0c8', landmark: 'the ballpark district', at: [0.376, 0.2], county: 1, countyName: 'Cobb County' },
+                { name: 'Kennesaw Woods', kind: 'woods', color: '#5f8a50', landmark: 'the mountain trail', at: [0.318, 0.92], county: 2, countyName: 'Cobb County' },
+                { name: 'Sope Creek Woods', kind: 'woods', color: '#6f8f55', landmark: 'the paper mill ruins', at: [0.579, 0.3], county: 2, countyName: 'Cobb County' },
+                { name: 'Woodstock', kind: 'town', color: '#b88a6a', landmark: 'Main Street by the rail line', at: [0.616, 0.6], county: 2, countyName: 'Cherokee County' },
+                { name: 'Lake Allatoona', kind: 'forest', color: '#3f6f45', landmark: 'the lake beyond the town', at: [0.637, 0.88], county: 2, countyName: 'Cherokee County' },
+                { name: 'Chattahoochee Woods', kind: 'woods', color: '#648c58', landmark: 'the river shoals', at: [0.739, 0.22], county: 2, countyName: 'Gwinnett County' },
             ],
         },
         e: { name: 'Druid Hills', kind: 'woods', color: '#5f8a50', landmark: 'the parkway under the oaks' },
-        s: { name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm' },
-        w: { name: 'Westside Woods', kind: 'forest', color: '#527a4a', landmark: 'the quarry woods' },
+        // (round 23) the south side is deep and holds the airport, brought near at 1:1 (`airport` below) with the
+        // airport towns round it
+        s: {
+            name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm',
+            depth: 5600,
+            parts: [
+                { name: 'East Point', kind: 'suburb', color: '#a8b07c', landmark: 'the old main street', at: [0.449, 0.05], county: 1 },
+                { name: 'Hapeville', kind: 'suburb', color: '#b0a87c', landmark: 'the airport hotels', at: [0.753, 0.05], county: 1 },
+                { name: 'Hartsfield-Jackson Airport', kind: 'airport', color: '#d4c6a0', landmark: 'the runways', at: [0.627, 0.52], county: 1 },
+                { name: 'College Park', kind: 'village', color: '#c8b48a', landmark: 'the town square by the airport', at: [0.311, 0.6], county: 1 },
+                { name: 'South River Woods', kind: 'woods', color: '#6f8f55', landmark: 'the pines by the old prison farm', at: [0.964, 0.6], county: 2 },
+            ],
+        },
+        // (round 23) the west side is deep enough for the Chattahoochee at its real place (`creeks` below)
+        w: { name: 'Westside Woods', kind: 'forest', color: '#527a4a', landmark: 'the quarry woods and the river', depth: 4500 },
         rim: 'hills',
     },
-    // no open water in the area (the creeks are a few metres wide; the lakes are drawn by the city's own module)
-    waters: [],
+    // (round 23) the Chattahoochee River runs through the west side of the belt at its real place; the creeks of the map are
+    // water in their channels (world/cities/creeks.js, from data/cities/creeks/atlanta.js); the lakes are drawn by the city's own module
+    waters: [{ name: 'Chattahoochee River', lat: 33.8753, lon: -84.4486 }, { name: 'Chattahoochee River', lat: 33.8562, lon: -84.4570 }, { name: 'Chattahoochee River', lat: 33.8351, lon: -84.4587 }, { name: 'Chattahoochee River', lat: 33.8250, lon: -84.4571 }],
+    creeks: { data: 'atlanta' },
     police: 'Atlanta Police Department',
     // trees and ground: oaks and pines, no palms; red clay where the ground is bare
-    biome: { trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.62,
+    // (round 23: beach: the sand of a shore reaches only 0.9 m over the water: the river and the creeks have grassy banks)
+    biome: { beach: 0.9, trees: 'temperate', treeMap: { PALM: 'LIVEOAK', SABAL: 'PINE', MANGROVE: 'LIVEOAK', BALDCYPRESS: 'PINE', CACTUS: 'PINE', CYPRESS: 'PINE' }, ground: 'redclay', beyond: 'hills', canopy: 0.62,
         // red clay where the ground is bare: the yards, the rail land, the dirt roads and paths; deep green under the trees
         groundColors: { industry: [152, 98, 68], foundry: [148, 104, 78], blocks: [126, 132, 96], old: [140, 122, 104], woods: [76, 108, 58], forest: [68, 98, 54], civic: [98, 148, 70], villas: [100, 146, 70] },
         grounds: { dirt: [166, 90, 56], plough: [152, 86, 56], path: [188, 142, 106], gravel: [160, 140, 126] } },
@@ -128,11 +145,20 @@ export default {
     colors: { sign: '#0a6a3a', taxi: '#f4f4f0', taxis: ['#f4f4f0', '#f7c400'], police: ['#ffffff', '#1f4fa8', '#c8202a'] },
     // flights: the airport lies about 12 km south of the area, off the map; a flight point by rule stands
     // for it at the area's south edge on the freeway to it, and the heliports of the map are found too
-    flights: [{ name: 'Airport Connector (to Atlanta International)', lat: 33.7325, lon: -84.3920 }, { name: 'Peachtree Center Helistop', lat: 33.7605, lon: -84.3865 }],
+    // flights: (round 23) from the airport (`airport` below: its terminal's kerb is the first flight point), and the heliports
+    flights: [{ name: 'Atlanta International Airport', lat: 33.7244, lon: -84.3830 }, { name: 'Peachtree Center Helistop', lat: 33.7605, lon: -84.3865 }],
+    // (round 23) the airport: built from the map's own runways, taxiways, aprons and terminals (data/cities/airports/atlanta.js,
+    // web/tools/city/airport.mjs) by world/cities/airport/. It lies 12 km south of the area in life; here it is brought near, at
+    // 1:1 and with its real orientation, into the south belt: `at` is where its reference point stands. docs/ADDING-A-CITY.md 3.6
+    airport: { data: 'atlanta', name: 'Atlanta International Airport', sign: 'ATL', at: { lat: 33.7035, lon: -84.3830 }, district: 'Hartsfield-Jackson Airport' },
     start: { lat: 33.7590, lon: -84.3875 },
     // the places people know: world/cities/atlanta/ builds each at its real place. `clear`: the map's own
     // buildings within that many metres of the spot are left out (the landmark stands there instead)
     landmarks: [
+        // (round 23) the airport (world/cities/airport/ builds it from `airport` below; the hook stands at its landside)
+        { id: 'atl_airport', name: 'Atlanta International Airport', lat: 33.7244, lon: -84.3830, build: 'airport', onRoad: true },
+        // (round 23) the creeks as water (world/cities/creekbanks.js: their bridge walls and the trees on their banks); the hook stands on Peachtree Creek
+        { id: 'atl_creeks', name: 'Peachtree Creek', lat: 33.8165, lon: -84.4000, build: 'creeks', onRoad: true },
         { id: 'atl_plaza', name: 'Bank of America Plaza', lat: 33.77085, lon: -84.38625, build: 'plaza', clear: 48, flat: 46 },
         { id: 'atl_westin', name: 'Westin Peachtree Plaza', lat: 33.75945, lon: -84.38825, build: 'westin', clear: 40, flat: 44 },
         { id: 'atl_capitol', name: 'Georgia State Capitol', lat: 33.74900, lon: -84.38820, build: 'capitol', clear: 66, flat: 70, yaw: -1.5708 },

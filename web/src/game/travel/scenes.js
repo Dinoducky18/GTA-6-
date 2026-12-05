@@ -9,6 +9,7 @@
 // allocated while a scene runs.
 
 import * as THREE from 'three';
+import { makeAirliner } from '../../world/cities/airport/runtime.js';
 
 export const DEPART = 7, ARRIVE = 6;
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
@@ -69,7 +70,7 @@ export class FlightScene {
         this.onTap = () => { if (this.on && this.t > 0.4) this.skip(); };
     }
     mesh(craft) {
-        if (!this.crafts[craft]) { const m = craft === 'heli' ? makeHeli() : makeJet(); m.visible = false; m.name = `travel:${craft}`; this.game.scene.add(m); this.crafts[craft] = m; }
+        if (!this.crafts[craft]) { const m = craft === 'heli' ? makeHeli() : craft === 'liner' ? makeAirliner(0) : makeJet(); m.visible = false; m.name = `travel:${craft}`; this.game.scene.add(m); this.crafts[craft] = m; }
         return this.crafts[craft];
     }
     words(title, sub) {
@@ -93,6 +94,9 @@ export class FlightScene {
         if (g.state !== 'playing') { if (o.done) o.done(false); return false; }
         this.kind = o.kind; this.t = 0; this.dur = o.kind === 'depart' ? DEPART : ARRIVE; this.done = o.done || null; this.skipped = false;
         this.craftKind = o.craft === 'heli' ? 'heli' : 'jet';
+        // (round 23) a flight point at an airport with a runway: an airliner takes off from the runway, or lands on it
+        this.rw = o.craft !== 'heli' && o.point && o.point.runway ? o.point.runway : null;
+        if (this.rw) this.craftKind = 'liner';
         // the line the aircraft moves along: the street at the flight point
         const p = this.p; p.x = o.point.x; p.z = o.point.z; p.dx = 0; p.dz = 1;
         try {
@@ -144,6 +148,7 @@ export class FlightScene {
         if (this.t >= this.dur) { this.finish(); return; }
         // k: 0 on the ground at the flight point .. 1 away in the air (a departure runs it forward, an arrival back)
         const k = this.kind === 'depart' ? this.t / this.dur : 1 - this.t / this.dur;
+        if (this.rw) { this.runwayFrame(); return; }
         const sx = -p.dz, sz = p.dx;       // (to the side of the street)
         let x, y, z, pitch = 0, roll = 0;
         if (this.craftKind === 'heli') {
@@ -170,4 +175,32 @@ export class FlightScene {
         const C3 = g.camera;
         if (C3) { C3.up.set(0, 1, 0); C3.position.set(cx, cy, cz); C3.lookAt(x, y + 2, z); }
     }
+    // (round 23) on a runway: westbound, from its east threshold. A departure rolls toward the camera, lifts its nose
+    // and climbs past it; an arrival comes over the threshold, touches down near the camera and rolls out.
+    runwayFrame() {
+        const g = this.game, r = this.rw, c = this.craft, cam = this.cam, T = this.t;
+        const dx = -r.dx, dz = -r.dz, ox = r.bx, oz = r.bz, sx = -dz, sz = dx, y0 = r.y;
+        let u, h, pitch;
+        if (this.kind === 'depart') {
+            u = 350 + 45 * T + 4 * T * T;
+            const k = Math.max(0, T - 4.4); h = k * k * 6; pitch = -Math.min(0.2, k * 0.12);
+        } else {
+            const td = 4.4;
+            if (T < td) { u = 72 * T; h = 24 * (1 - T / td) * (1 - T / td * 0.3); pitch = -0.05; }
+            else { const k = T - td; u = 72 * td + 72 * k - 9 * k * k; h = 0; pitch = 0; }
+        }
+        const x = ox + dx * u, z = oz + dz * u, y = y0 + 0.05 + h;
+        c.position.set(x, y, z);
+        c.rotation.set(pitch, Math.atan2(dx, dz), 0, 'YXZ');
+        // the camera: beside the runway, 38 m off its edge, on a mast's height
+        // (a departure passes the camera as it lifts its nose; an arrival touches down just before it)
+        const uc = this.kind === 'depart' ? 660 : 400, side = r.w / 2 + 38;
+        const cx = ox + dx * uc + sx * side, cz = oz + dz * uc + sz * side, cy = y0 + 5.5;
+        cam.x = cx; cam.y = cy; cam.z = cz;
+        const ddx = x - cx, ddy = y + 4 - cy, ddz = z - cz;
+        cam.yaw = Math.atan2(ddx, ddz); cam.pitch = Math.atan2(ddy, Math.hypot(ddx, ddz));
+        const C3 = g.camera;
+        if (C3) { C3.up.set(0, 1, 0); C3.position.set(cx, cy, cz); C3.lookAt(x, y + 4, z); }
+    }
+
 }

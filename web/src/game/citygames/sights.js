@@ -191,6 +191,10 @@ export class Sights {
             const p = this.pavement(x, z, 900);
             if (p) add('landmark', h.id, p.x, p.z, h.name.replace(/\s*\(.*\)$/, ''), lines[h.id] || '', { gap: 40 });
         }
+        // 1b. (round 23) the city's own sights that are not landmark hooks (the world's content `citySights`, laid by the
+        // city's builders: a pier's end, a big wheel, a canopy): { key, x, z, name, text } each, where it stands
+        // (foot: reached on foot, on a pedestrian street or a pier, not from the kerb: the tests hold it to that)
+        for (const q of C.citySights || []) add('landmark', q.key, q.x, q.z, q.name, q.text || '', { gap: 30, foot: true });
         // 2. roofs: the tallest building of each district that has tall ones
         const M = plan.miami, B = M && M.data && M.data.bld;
         if (B) {
@@ -215,6 +219,7 @@ export class Sights {
         let nb = 0;
         for (const e of br) {
             if (nb >= 3) break;
+            if (e.fw || e.span) continue;      // (round 23: a freeway's deck, or a street carried over one, is no place to stand: Houston's longest bridges are those)
             const A = plan.nodes[e.a], Bn = plan.nodes[e.b], x = (A.x + Bn.x) / 2, z = (A.z + Bn.z) / 2;
             if (!far(x, z, 500)) continue;
             const cls = ROAD_BY_ID[e.cls], dx = (Bn.x - A.x) / e.len, dz = (Bn.z - A.z) / e.len, off = Math.max(1.5, cls.width / 2 - 1.2);

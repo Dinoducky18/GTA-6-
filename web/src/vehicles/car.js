@@ -54,6 +54,7 @@ export class Car {
         this.world = world;
         this.kind = kind;
         this.type = 'car';
+        this.lodI = undefined;      // (round 23: the animation schedule's number, core/animlod.js, made here so every car keeps one shape)
         this.opts = opts;
         const model = carGeometry(kind);
         this.model = model;

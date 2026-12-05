@@ -1,54 +1,54 @@
 {
  "html": "SBS-SandboxSimulator-lite.html",
- "secs": 45,
+ "secs": 60,
  "quality": "low",
  "phases": {
   "first drive": {
-   "frames": 293,
+   "frames": 954,
    "programs": 0,
-   "over50": 6,
-   "over100": 2,
+   "over50": 10,
+   "over100": 1,
    "worst": [
-    179,
-    167,
-    74,
-    60,
-    56
+    203,
+    87,
+    85,
+    76,
+    68
    ],
-   "median": 12,
+   "median": 8,
    "heavy": [
-    "38 ms: car bodies 15, hud 9, draw 7, vehicle physics 4, building kit 4",
-    "35 ms: Places 19, draw 6, car bodies 3, CarFx 2, People 2",
-    "34 ms: car bodies 21, draw 9, vehicle visuals 2, vehicle physics 2, hud 1",
-    "30 ms: draw 17, vehicle visuals 7, hud 7, Four 3, animals 2",
-    "29 ms: car bodies 12, draw 8, vehicle visuals 5, glass 2, animals 2",
-    "27 ms: glass 13, draw 6, car bodies 5, Traffic 2, hud 1"
+    "54 ms: vehicle visuals 22, hud 21, draw 8, building kit 4, vehicle physics 4",
+    "48 ms: buildings 40, draw 12, People 1, hud 1, soft body 1",
+    "38 ms: buildings 26, draw 15, building kit 3, CarFx 2, audio 2",
+    "36 ms: side life 17, everglades packages 5, Traffic 4, everglades 4, draw 3",
+    "31 ms: car bodies: skin 22, draw 4, vehicle visuals 3, People 1, hud 1",
+    "27 ms: hud 13, draw 11, crash 4, glass 3, car bodies: skin 1"
    ],
-   "over12": "draw x12 (worst 24), audio x1 (worst 13), vehicle physics x1 (worst 106), car bodies x3 (worst 21), vehicle visuals x1 (worst 13), Traffic x1 (worst 12), soft body x1 (worst 29), glass x1 (worst 13), landmarks and rain x1 (worst 13), Places x1 (worst 19)",
+   "over12": "draw x40 (worst 47), People x2 (worst 21), hud x2 (worst 21), car bodies: skin x2 (worst 22), vehicle visuals x1 (worst 22), buildings x3 (worst 40), soft body x1 (worst 15), crash x1 (worst 17), side life x1 (worst 17)",
    "speed": 0
   },
   "warm drive": {
-   "frames": 333,
+   "frames": 1002,
    "programs": 0,
    "over50": 0,
    "over100": 0,
    "worst": [
-    24,
-    23,
+    29,
+    22,
     18,
     18,
     17
    ],
-   "median": 9,
+   "median": 8,
    "heavy": [
-    "20 ms: audio 14, draw 4, weather 1, hud 1, CarFx 1",
-    "17 ms: draw 6, controls 5, stores 4, CarFx 2, hud 1 | autosave 3.7 ms",
-    "12 ms: vehicle physics 5, draw 4, hud 1, audio 1, CarFx 1",
-    "12 ms: People 6, draw 5, CarFx 1, hud 1, audio 1",
-    "11 ms: animals 5, draw 3, weather 1, hud 1, CarFx 1",
-    "11 ms: soft body 4, draw 3, CarFx 2, input 1, audio 1"
+    "24 ms: animals 16, draw 5, audio 4, hud 1, blobs 1",
+    "18 ms: hud 10, draw 5, car bodies: skin 2, reloads 2, audio 1",
+    "11 ms: draw 5, vehicle visuals 4, People 3, car bodies: skin 1, hud 0",
+    "11 ms: draw 6, ai director 5, car bodies: skin 2, audio 1, People 1",
+    "10 ms: draw 8, audio 6, car bodies: skin 1, Activities 1, People 1",
+    "10 ms: draw 8, People 5, audio 1, vehicle physics 0"
    ],
-   "over12": "audio x1 (worst 14)",
+   "over12": "draw x1 (worst 13), animals x1 (worst 16)",
    "speed": 0
   }
  }

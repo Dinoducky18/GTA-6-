@@ -39,8 +39,9 @@ import NEWYORK from './newyork/index.js';
 import ATLANTA from './atlanta/index.js';
 import LOSANGELES from './losangeles/index.js';
 import LASVEGAS from './lasvegas/index.js';
+import HOUSTON from './houston/index.js';
 
-const CITY_GAMES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS };
+const CITY_GAMES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS, houston: HOUSTON };
 const RANK = { GOLD: 3, SILVER: 2, BRONZE: 1 };
 const GUIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.600"/></svg>';
 export const fmtTime = (s) => { const m = Math.floor(s / 60), ss = Math.floor(s % 60); return `${m}:${ss < 10 ? '0' : ''}${ss}`; };

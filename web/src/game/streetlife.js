@@ -122,6 +122,7 @@ const FLAVOUR = {
     newyork: { w: { cab: 3, scaffold: 2.2, protest: 1.8, queue: 1.6, busk: 1.2, busstop: 1.3, jog: 0.7, wedding: 0.5, film: 1.3 }, acts: ['drum', 'guitar', 'statue', 'dance'], cart: [0x2a4a9a, 0xf2c230], signs: [0xf2f2ee, 0x1a1a1a, 0xd82a2a], crew: 1 },
     atlanta: { w: { film: 2.2, wedding: 1.5, jog: 1.4, busstop: 1.2, queue: 1.1, cab: 0.5, protest: 1.2 }, acts: ['guitar', 'guitar', 'dance', 'drum'], cart: [0xf29a6a, 0xfff0d8], signs: [0xf2f2ee, 0xf29a6a, 0x2a6a44], crew: 1 },
     losangeles: { w: { film: 3, photo: 1.5, jog: 1.6, dog: 1.5, busk: 1.4, queue: 1.3, cab: 0.4, busstop: 0.8 }, acts: ['statue', 'guitar', 'juggle', 'dance'], cart: [0xd83a2a, 0x2aa6b8], signs: [0xf2f2ee, 0xf2c230, 0x2aa6b8], crew: 2 },
+    houston: { w: { cab: 0.6, jog: 1.5, dog: 1.2, busstop: 1.1, scaffold: 1.5, queue: 1.3, film: 0.8, wedding: 1.2, protest: 0.8 }, acts: ['guitar', 'drum', 'guitar', 'dance'], cart: [0xe0702a, 0xfff4e0], signs: [0xf2f2ee, 0xe0702a, 0x1c2c58], crew: 1 },
     lasvegas: { w: { wedding: 3.5, photo: 2, busk: 1.8, cab: 1.5, queue: 1, jog: 0.5, dog: 0.6, protest: 0.5, scaffold: 0.8 }, acts: ['statue', 'juggle', 'dance', 'guitar'], cart: [0xe85aa0, 0xfff0f6], signs: [0xf2f2ee, 0xe85aa0, 0xf2c230], crew: 0 },
 };
 const HERE = FLAVOUR[CITY] || FLAVOUR.miami;
@@ -392,6 +393,13 @@ export class StreetLife {
         const r = p.scene;
         if (!r) return;
         const s = r.sc.site, peds = this.game.peds;
+        // (round 23: a site off the street, a city's own pedestrian place such as Las Vegas's Fremont Street, has no pavement
+        // to walk on along: whoever leaves its scene stays standing where they are, and goes when the player is far)
+        if (s.offStreet) {
+            p.scene = undefined; p.wave = 0;
+            if (!p.gone && p.mode === 'idle' && !p.cower) { p.idle = 1e7; (this.loiter || (this.loiter = [])).push(p); }
+            return;
+        }
         if (r.deck && !p.gone) { r.drop = p.y; r.dv = 0; r.up = null; r.body = null; r.held = null; (this.falling || (this.falling = [])).push(p); } else p.scene = undefined;
         if (p.gone) { p.scene = undefined; return; }
         p.wave = 0;
@@ -473,6 +481,13 @@ export class StreetLife {
         const P = game.playerPos(), A = this.active, hour = game.hour, w = game.world.weather || {}, rain = w.rain || 0;
         if (!this.sites) { this.plan(); this.makeProps(); }
         this.tick++;
+        // (round 23) the ones left standing at an off-street site go once the player is far
+        const LO = this.loiter;
+        if (LO && LO.length) for (let i = LO.length - 1; i >= 0; i--) {
+            const p = LO[i];
+            if (p.gone || p.scene || p.mode !== 'idle') { LO.splice(i, 1); continue; }
+            if ((p.x - P.x) ** 2 + (p.z - P.z) ** 2 > FAR * FAR) { const k = game.peds.list.indexOf(p); if (k >= 0) game.peds.remove(k); LO.splice(i, 1); }
+        }
         for (let i = A.length - 1; i >= 0; i--) {
             const sc = A[i], s = sc.site, d2 = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
             if (d2 > FAR * FAR) { this.drop(sc, true); s.cool = this.time + 20; continue; }
@@ -658,7 +673,7 @@ StreetLife.prototype.build = {
     },
     busstop(sc, s) {
         const B = sc.band, fy = this.yawOf(s, 0, -1);
-        this.prop(sc, 'busstop', 0, 0.25, fy, [0x2a6ad8, 0xd83a2a, 0x2a8a5a, 0xe8b830, 0x7a3aa0][['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas'].indexOf(CITY) % 5] || 0x2a6ad8);
+        this.prop(sc, 'busstop', 0, 0.25, fy, [0x2a6ad8, 0xd83a2a, 0x2a8a5a, 0xe8b830, 0x7a3aa0, 0xe0702a][['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'].indexOf(CITY) % 6] || 0x2a6ad8);
         // (traffic comes from the left of someone facing the road, where they drive on the right)
         const from = s.side > 0 ? -1 : 1;
         const sit = this.member(sc, 0.35, 1.0, fy, 'pensioner', this.rec(null, { role: 'wait', body: 'benchSit' }));

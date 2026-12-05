@@ -139,8 +139,10 @@ class Enc {
         const g = this.g, plan = g.world.plan, v = g.vehicle, P = g.playerPos();
         let fx = 0, fz = 1;
         if (v) { _d.set(0, 0, 1).applyQuaternion(v.group.quaternion); fx = _d.x; fz = _d.z; }
-        for (let k = 0; k < 6; k++) {
-            const d = d0 + (d1 - d0) * (k / 5), a = (k % 3 - 1) * 0.35;
+        // (round 23: ahead first, as before; where nothing ahead is a street, as on the long blocks of Las Vegas when the car
+        // stands across its street, the other ways round too, so that the job still starts)
+        for (let k = 0; k < 30; k++) {
+            const d = d0 + (d1 - d0) * ((k % 6) / 5), a = k < 6 ? (k % 3 - 1) * 0.35 : Math.floor(k / 6) * Math.PI / 2 + (k % 3 - 1) * 0.35;
             const x = P.x + (fx * Math.cos(a) - fz * Math.sin(a)) * d, z = P.z + (fz * Math.cos(a) + fx * Math.sin(a)) * d;
             const nr = plan.nearestRoad(x, z, 50);
             if (!nr) continue;

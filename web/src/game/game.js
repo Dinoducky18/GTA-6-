@@ -990,8 +990,9 @@ export class Game {
     // contents do (the minimap is drawn again only then, or when the player moves).
     blips() {
         const now = this.realTime;
-        // (round 20: six times a second, was ten: every system makes its blips as new objects each time, 17 KB a frame)
-        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.16 && now >= this._blipT) return this._blips;
+        // (round 20: six times a second, was ten: every system makes its blips as new objects each time, 17 KB a frame;
+        // round 23: four times a second)
+        if (this._blips && this._blipT >= 0 && now - this._blipT < 0.25 && now >= this._blipT) return this._blips;
         this._blipT = now;
         const out = this._blips || (this._blips = []);
         out.length = 0;

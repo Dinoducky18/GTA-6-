@@ -22,6 +22,8 @@ import { miamiBytes } from './data.js';
 import { MIAMI, MIAMI_DISTRICTS, MIAMI_D0, KEYS_Z1, inMiami, toGame } from './consts.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
+import { FIELDS as AIR_FIELDS, fieldLevel } from '../cities/airfield.js';
+import { CREEKS_ON, prepareCreeks, creekLevel, riverAt } from '../cities/creeks.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -226,27 +228,63 @@ export class MiamiRegion {
         const shaped = sideDepth.some((v) => v !== depth), ROLL = B.roll || 1;
         const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
             : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
+        // (round 23) a coast the map does not reach: data/cities/<id>.js belt.w.coast = { out, from, to, beach, top, keep }.
+        // On the belt's west side, `out` metres beyond the map's edge, the land ends in a sandy beach `beach` metres deep
+        // (rising from the water's edge to `top` metres) and the sea beyond it, along the part of the side from `from` to
+        // `to` (0 the map's north edge, 1 its south edge); past those ends the shore bends out to sea in a headland, so the
+        // belt's other sides keep their land. `keep` metres of shore are left to the city's own builder: no lattice street
+        // and no lot there (metres inland counts from `keep` in). coastE(x, z): metres inland from the water's edge
+        // (negative at sea), Infinity where there is no coast. Every city without the field: as it was.
+        const CO = B.w && B.w.coast;
+        const coastE = this.coastE = !CO ? () => Infinity : (x, z) => {
+            if (x >= X0) return Infinity;
+            const zA = Z0 + CO.from * this.h, zB = Z0 + CO.to * this.h, past = Math.max(zA - z, z - zB, 0);
+            const c = CO.out + past * past / 480 + 14 * fbm2(z / 900, 3.7, 2, seed + 331);
+            return c - (X0 - x);
+        };
+        const CB = (CO && CO.beach) || 120, CT = (CO && CO.top) || 3.2;
+        this.coastLine = !CO ? null : (z) => X0 - (CO.out + 14 * fbm2(z / 900, 3.7, 2, seed + 331));      // (where the water's edge is, inside the span)
+        this.coastSpan = !CO ? null : [Z0 + CO.from * this.h, Z0 + CO.to * this.h];
+        const coastH = (e, h) => {
+            if (e < 0) return Math.max(-16, -0.45 + e * 0.035);                 // the sea floor, shelving out
+            const top = 0.35 + (CT - 0.35) * Math.pow(Math.min(1, e / CB), 0.85);
+            return e < CB ? top : top + (h - top) * sstep(CB, CB + 450, e);    // (the beach meets the land behind it)
+        };
         // the height of the belt at a point outside the rectangle
+        // (round 23: the point on the map's edge a belt point is taken back to is the same for a whole row of the belt's sides east
+        // and west: its water and height are worked out once for it, not for every point of the row)
+        let mx = NaN, mz = NaN, ms = 0, mh = 0;
         const beltH = this.beltHeight = (x, z) => {
             edge(x, z, o);
-            const s = this.sdf(o[0] - X0, o[1] - Z0), d = o[2];
-            const h0 = this.heightAt(o[0], o[1]);
+            if (o[0] !== mx || o[1] !== mz) { mx = o[0]; mz = o[1]; ms = this.sdf(mx - X0, mz - Z0); mh = this.heightAt(mx, mz); }
+            const s = ms, d = o[2];
+            const h0 = mh;
             if (s < 0) return h0;                               // the water goes on
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
-            const roll = (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * sstep(120, 800, d) * ROLL;
-            const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313));
-            const rim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d) * (0.45 + 0.55 * rr * rr);      // (on the rectangle's own line: no side, no rim)
-            return h0 + (roll + rim) * land;
+            // (round 23: the noise is asked for only where its weight is not nought: the same heights, a third of the time.
+            // Within 120 m of the map's edge the land does not roll, and the rim rises only in the belt's outer part)
+            const kRoll = sstep(120, 800, d) * ROLL;
+            const roll = kRoll !== 0 ? (2.5 + 4 * (0.5 + 0.5 * fbm2(x / 620, z / 620, 3, seed + 311))) * kRoll : 0;
+            const kRim = (RIMK[this.beltSide(x, z)] || 0) * rimAt(x, z, d);      // (on the rectangle's own line: no side, no rim)
+            let rim = 0;
+            if (kRim !== 0) { const rr = 1 - Math.abs(fbm2(x / 430, z / 430, 4, seed + 313)); rim = kRim * (0.45 + 0.55 * rr * rr); }
+            const h = h0 + (roll + rim) * land;
+            if (CO) { const e = coastE(x, z); if (e < CB + 460) return coastH(e, h); }
+            return h;
         };
         // (a side with several districts: the nearest of their seeds)
         const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
         const rawAt = (x, z) => (x > X0 && x < X1 && z > Z0 && z < Z1 ? this.heightAt(x, z) : beltH(x, z));
+        // (round 23: the city's creeks and rivers, world/cities/creeks.js: their levels from the ground as it will be laid, level places included)
+        if (CREEKS_ON) prepareCreeks(WORLD, (x, z) => { let v = rawAt(x, z); if (this.flats) v = this.level(x, z, v, rawAt); if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt); return v; }, this);
         for (let j = 0; j < HM_NZ; j++) {
             const z = WORLD.z0 + j * cell, row = j * HM_NX, inZ = z > Z0 && z < Z1;
             for (let i = 0; i < HM_NX; i++) {
                 const x = WORLD.x0 + i * cell;
                 let v = inZ && x > X0 && x < X1 ? this.heightAt(x, z) : beltH(x, z);
                 if (this.flats) v = this.level(x, z, v, rawAt);
+                if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt);      // (round 23: a city's airport field, level)
+                if (CREEKS_ON) v = creekLevel(x, z, v);      // (round 23: the creeks' channels and a river's bed)
                 hm[row + i] = v;
             }
         }
@@ -265,9 +303,13 @@ export class MiamiRegion {
                     const s = this.sdf(o[0] - X0, o[1] - Z0), side = this.beltSide(x, z);
                     plan.smap[k] = s;
                     plan.dmap[k] = s < 4 || beltIds[side] < 0 ? D.SEA : partAt(side, x, z);
+                    // (round 23: the coast of belt.w.coast: the sea beyond the water's edge; the shore strip kept for the city)
+                    if (CO) { const e = coastE(x, z); if (e < Infinity) { if (e < 0) plan.dmap[k] = D.SEA; plan.smap[k] = Math.min(s, e - (CO.keep || 0)); } }
                     // (a side with no belt district: the map's own district carried out a little, then nothing)
                     if (s >= 4 && beltIds[side] < 0) { const d = this.districtAt(o[0], o[1]); plan.dmap[k] = d === 255 || o[2] > 60 ? D.SEA : d; }
                 }
+                // (round 23) a river of the city's creeks (world/cities/creeks.js) is water
+                if (CREEKS_ON) { const r = riverAt(x, z); if (r > 0) { plan.dmap[k] = D.SEA; plan.smap[k] = -r; } }
             }
         }
     }

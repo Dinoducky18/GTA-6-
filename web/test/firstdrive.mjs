@@ -35,7 +35,7 @@ try {
         const frame = g.frame.bind(g);
         g.frame = (stamp) => { const t = performance.now(); frame(stamp); if (g.state === 'playing') F.list.push(performance.now() - t); };
     });
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());     // (round 23: the title screen is taller than this small window)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     const ev = (fn, a) => page.evaluate(fn, a);
     await ev(() => {

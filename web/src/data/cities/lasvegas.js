@@ -107,6 +107,9 @@ export default {
         { id: 'lv_pawn1', name: 'Gateway Pawn', lat: 36.1489, lon: -115.1541, build: 'pawn', face: 'road', setback: 16, clear: 16, sign: 'GOLD · GUITARS · LOANS' },
         { id: 'lv_pawn2', name: 'Boulevard Pawn', lat: 36.1440, lon: -115.1566, build: 'pawn', face: 'road', setback: 16, clear: 16, sign: 'JEWELLERY · TOOLS · CASH' },
         // by rule, not by place: the sign towers along Las Vegas Boulevard, and the desert round the city
+        // (round 23) Fremont Street: at the real street's place; downtown is north of the map, so the game lays the street on
+        // the level open ground of the belt nearest it (world/cities/lasvegas/fremont.js). Original casino names.
+        { id: 'lv_fremont', name: 'Fremont Street', lat: 36.1705, lon: -115.1445, build: 'fremont' },
         { id: 'lv_stripsigns', name: 'The Strip', lat: 36.1100, lon: -115.1727, build: 'stripsigns' },
         { id: 'lv_desert', name: 'The desert', lat: 36.1150, lon: -115.1670, build: 'desert' },
     ],

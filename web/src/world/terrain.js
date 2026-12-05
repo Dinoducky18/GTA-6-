@@ -11,6 +11,8 @@ import { fbm2, clamp, smoothstep } from '../core/rng.js';
 // (round 21) a city's own ground: data/cities/<id>.js biome.groundColors = { <district kind or kind of ground>: [r, g, b] } in place of the
 // colours below for those, and biome.scree = [from, to] metres for where the high ground turns to rock (default 90 to 170)
 const CITY_BIOME = (CITYMAP && CITY_DEF.biome) || {}, CITY_GROUND = CITY_BIOME.groundColors || null, SCREE = CITY_BIOME.scree || [90, 170];
+// (round 23) how high over the water the beach's sand reaches (a city of rivers, not of beaches, says less: biome.beach)
+const BEACH = Number.isFinite(CITY_BIOME.beach) ? CITY_BIOME.beach : 3.6;
 
 const CHUNK = 64;   // cells of 4 m: 256 m chunks
 // The terrain's meshes reach no further than this (metres) whatever the draw distance:
@@ -103,8 +105,8 @@ export function paintAlbedo(plan, content, scale = 1) {
                 continue;
             }
             // beach sand near the water line, wet sand below it
-            if (h < 3.6 && kind !== 'docks') {
-                const t = smoothstep(3.6, 2.2, h);
+            if (h < BEACH && kind !== 'docks') {
+                const t = smoothstep(BEACH, BEACH - 1.4, h);
                 r = r + (214 - r) * t; g = g + (196 - g) * t; b = b + (154 - b) * t;
             }
             // the Keys' sea floor: white sand flats, sea grass, the reef (world/keys/)

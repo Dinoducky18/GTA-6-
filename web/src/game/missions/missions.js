@@ -106,7 +106,7 @@ export class Missions {
         this.reset();
         // a character the story has taken cannot be switched to (the "Last Light" ending)
         const R = game.roster;
-        if (R && R.refusal) { const ref = R.refusal.bind(R); R.refusal = (i) => (this.state.lost && this.state.lost.includes(i) && i !== game.who ? `${R.chars[i].name} did not come back from the port` : ref(i)); }
+        if (R && R.refusal) { const ref = R.refusal.bind(R); R.refusal = (i, phone = false) => (this.state.lost && this.state.lost.includes(i) && i !== game.who ? `${R.chars[i].name} did not come back from the port` : ref(i, phone)); }
     }
 
     // ------------------------------------------------------------------ progress

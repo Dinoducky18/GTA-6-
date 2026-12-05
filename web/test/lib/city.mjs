@@ -19,6 +19,7 @@ export async function openCity(city = CITY, opts = {}) {
     const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const ctx = await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } });
     const page = await ctx.newPage();
+    page.setDefaultNavigationTimeout(600000);      // (round 23: the Full edition's 126 MB page can take longer than 30 s to load on a busy machine)
     const errors = [], warnings = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });

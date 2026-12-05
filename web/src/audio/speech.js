@@ -35,7 +35,7 @@
 //   mouthAt(who) gives the mouth's openness 0..1 while a line is said (from the sound itself for a neural line).
 
 import { Deck } from './deck.js';
-import { speakable, chunks, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr, isFemaleVoice, isMaleVoice } from './speechtext.js';
+import { speakable, chunks, pauseAfter, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr, isFemaleVoice, isMaleVoice } from './speechtext.js';
 import { NeuralVoice, NV } from './neuralvoice/index.js';
 import { nvAgeClass } from './neuralvoice/voices.js';
 
@@ -43,6 +43,24 @@ import { nvAgeClass } from './neuralvoice/voices.js';
 // speaker should not change voice), how its pieces are cut (shorter than for the browser's voices: the first words
 // come sooner), how loud it is played, how a mood changes the playing speed (a little: pitch and pace together).
 const NV_HOLD = 0.3, NV_HOLD_STORY = 0.9, NV_WHOLE = 56, NV_MAX = 84, NV_LEVEL = 0.9, NV_NEXT_WAIT = 2.5, NV_WARM_REST = 2.4;
+// (round 23) the first piece of a line is made shorter when it can be: the first words are heard as soon as the model has
+// made them (its time grows with the length), and the rest is made while they are said. Cut at a comma, a semicolon, a ? or ! or a
+// dash within the first 60 %, else after the first NV_FIRST_WORDS words of a piece of more
+// than NV_FIRST_LONG letters, never leaving fewer than three words for the rest.
+const NV_FIRST_LONG = 34, NV_FIRST_WORDS = 4;
+export function nvFirstCut(parts) {
+    if (!parts.length) return parts;
+    const t = parts[0].text;
+    if (t.length <= NV_FIRST_LONG) return parts;
+    const words = t.split(/\s+/);
+    if (words.length < NV_FIRST_WORDS + 3) return parts;
+    let head = '', tail = '', pause = 0.06;
+    const m = /[,;?!](?=\s)|\s[-–—](?=\s)/.exec(t);
+    const rest = m ? t.slice(m.index + m[0].length).trim() : '';
+    if (m && m.index + 1 <= t.length * 0.6 && rest.split(/\s+/).length >= 3) { head = t.slice(0, m.index + m[0].length).trim(); tail = rest; pause = pauseAfter(head.slice(-1) === '?' || head.slice(-1) === '!' ? head.slice(-1) : ','); }
+    else { head = words.slice(0, NV_FIRST_WORDS).join(' '); tail = words.slice(NV_FIRST_WORDS).join(' '); }
+    return [{ text: head, pause }, { text: tail, pause: parts[0].pause }, ...parts.slice(1)];
+}
 const NV_EMO_RATE = { calm: 1, angry: 1, scared: 1.06, hurt: 1.03, joking: 1.02, whisper: 0.97, shout: 1.03, tired: 0.95, cold: 0.98 };
 
 // The named people who are given their voice first, in this order, so that two of them get two
@@ -282,7 +300,7 @@ export class Speech {
             if (!age && line.actor) { const L = line.actor.look, v = L && (typeof L.age === 'number' ? L.age : L.body && typeof L.body.age === 'number' ? L.body.age : undefined); if (v !== undefined) age = nvAgeClass(v > 1.5 ? (v - 18) / 60 : v); }
             const voice = nv.voice(line.who, p.female, age, line.kind === 'ped' || line.kind === 'greet');
             const pri = line.cls * 10 + line.pri;
-            const parts = chunks(line.text, NV_WHOLE, NV_MAX).map((c) => ({ text: c.text, pause: c.pause, e: null }));
+            const parts = nvFirstCut(chunks(line.text, NV_WHOLE, NV_MAX)).map((c) => ({ text: c.text, pause: c.pause, e: null }));
             for (let i = 0; i < parts.length; i++) parts[i].e = nv.request(speakable(parts[i].text), voice, pri + (i === 0 ? 3 : -i * 0.5));
             if (parts.length && parts[0].e) line.nv = { voice, parts };
         } catch (e) { line.nv = null; }

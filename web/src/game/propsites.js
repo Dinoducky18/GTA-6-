@@ -22,6 +22,8 @@
 // Ids are 'h:<district>:<n>' and 'b:<kind>'.
 
 import { DISTRICTS, ROAD, ROAD_BY_ID } from '../world/plan.js';
+import { MIAMI_D0 } from '../world/miami/consts.js';
+import { CITY, CITYMAP } from '../core/city.js';
 import { classify, partStoreys } from '../world/interiors/layout.js';
 
 const R = ROAD;
@@ -322,7 +324,40 @@ export function planProperty(plan, C, opts = {}) {
 
     // ---------------------------------------------------------------- homes
     const nth = {};
+    const homeAt = (d, ds, entry, id, price) => {
+        const [label, slots, , cls, pick] = entry;
+        const want = cls === 'any' ? () => true : cls === 'cabin' ? (b, c) => c === 'cabin' || c === 'house' : cls === 'house' ? (b, c) => c === 'house' || c === 'cabin' : (b, c) => c === 'flats' || (c === 'house' && pick === 'small');
+        const f = building(d, want, pick, 100 + d, 150) || (cls !== 'any' ? building(d, () => true, pick, 200 + d, 150) : null);
+        const s = f ? f.s : roadside(d, 300 + d, 150);
+        if (!s) return null;
+        return add({ id, type: 'home', kind: 'home', label, name: `${label}, ${ds.name}`, price, slots, building: f ? f.b.id : -1, bx: f ? f.b.x : s.x, bz: f ? f.b.z : s.z, county: ds.county, district: ds.name }, s);
+    };
+    if (CITYMAP) {
+        // (round 23) ANOTHER CITY: its own districts only (the Miami ones are `off` there, standing for the city's), a few homes
+        // spread over the kinds of district it has: one from each kind in turn, up to CITY_HOMES, each kind's own entries of
+        // HOMES in turn; the price is the kind's, times the city's level of prices, times a little of the district's own.
+        // Ids name the district ('h:c:<district>'), so a district added to the city later does not move them.
+        const byKind = new Map();
+        DISTRICTS.forEach((ds, d) => { if (ds && !ds.off && d >= MIAMI_D0 && HOMES[ds.kind]) { let l = byKind.get(ds.kind); if (!l) byKind.set(ds.kind, l = []); l.push(d); } });
+        for (const l of byKind.values()) l.sort((a, b) => hashE(a * 31 + 7) - hashE(b * 31 + 7));
+        const kinds = [...byKind.keys()].sort((a, b) => HOMES[b][0][2] - HOMES[a][0][2] || (a < b ? -1 : 1));
+        const level = CITY_PRICE[CITY] || 1, seen = new Set();
+        let placed = 0;
+        for (let round = 0; placed < CITY_HOMES && kinds.some((k) => byKind.get(k).length > round); round++) {
+            for (const k of kinds) {
+                if (placed >= CITY_HOMES) break;
+                const d = byKind.get(k)[round];
+                if (d === undefined) continue;
+                const ds = DISTRICTS[d], e0 = HOMES[k][round % HOMES[k].length], entry = [CITY_LABEL[e0[0]] || e0[0], ...e0.slice(1)];
+                let id = `h:c:${slug(ds.name)}`;
+                if (seen.has(id)) id += `:${d}`;
+                const price = Math.round(entry[2] * level * (0.85 + 0.3 * hashE(d * 13 + 5)) / 1000) * 1000;
+                if (homeAt(d, ds, entry, id, price)) { seen.add(id); placed++; }
+            }
+        }
+    }
     DISTRICTS.forEach((ds, d) => {
+        if (CITYMAP) return;
         if (!ds || !HOMES[ds.kind]) return;
         const list = HOMES[ds.kind], n = (nth[ds.kind] = (nth[ds.kind] || 0) + 1) - 1;
         if (n >= list.length) return;
@@ -361,5 +396,11 @@ export function planProperty(plan, C, opts = {}) {
     return out;
 }
 
+// (round 23) homes in another city: how many, and each city's level of prices against Miami's
+const CITY_HOMES = 9;
+const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75 };
+// (labels that only fit Miami's coast and old town)
+const CITY_LABEL = { 'Beach flat': 'Apartment', 'Old town flat': 'Walk-up flat', 'Waterside villa': 'Villa', 'Shore house': 'Large house', 'Lake house': 'Country house' };
+const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'home';
 const r1 = (v) => Math.round(v * 10) / 10;
 function hashE(n) { let h = Math.imul(n | 0, 2654435761) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; }

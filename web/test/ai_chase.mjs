@@ -112,7 +112,11 @@ try {
     ok(chase.maxSpeed < 48, 'no patrol car goes faster than a patrol car can', `(fastest ${chase.maxSpeed.toFixed(1)} m/s)`);
     ok(chase.minDist < 45, 'the cars get near him', `(nearest ${chase.minDist.toFixed(1)} m)`);
     ok(chase.seenFrames > chase.frames * 0.1, 'they have him in sight some of the time (he never stops or slows)', `(${(chase.seenFrames / chase.frames * 100).toFixed(0)} %)`);
-    ok(chase.counts.publicReports >= 1, 'the public phone in where he is', `(${chase.counts.publicReports} reports)`);
+    // (round 23: the public phone only while no officer sees him (ai/police.js); on the wide straight streets of Los Angeles and Las
+    // Vegas the cars often keep him in sight the whole minute, and there is then nothing for anyone to phone in. The check asks
+    // for a report when he was out of their sight for 3 s or more in all)
+    const unseenS = (chase.frames - chase.seenFrames) * (secs / Math.max(1, chase.frames));
+    ok(chase.counts.publicReports >= 1 || unseenS < 3, 'the public phone in where he is', `(${chase.counts.publicReports} reports; out of the cars' sight about ${unseenS.toFixed(0)} s)`);
     if (force && !noWorker && edition !== 'mini') ok(chase.threads['ai planning'].mode === 'worker' && chase.sight.rays > 50, 'the plan and the sight lines are the worker\'s', `(${chase.sight.rays} lines there, ${chase.sight.local} here)`);
     else if (noWorker || edition === 'mini') ok(chase.threads['ai planning'].mode === 'main' && chase.sight.rays === 0, 'without a worker the plan is made on the main thread');
     else console.log(`        (the worker: ${chase.threads['ai planning'].mode === 'worker' ? 'in use' : 'not in use: a message costs ' + chase.threads['traffic decisions'].messageMs + ' ms here, more than the work'}; ${chase.sight.rays} sight lines there, ${chase.sight.local} here)`);

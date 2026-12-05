@@ -9,6 +9,7 @@ export const CITY_LINES = {
     atlanta: ['Atlanta', 'A city in a forest, with the counties rolling out beyond the perimeter.'],
     losangeles: ['Los Angeles', 'The basin, the dry river, and the sign up on the hill.'],
     lasvegas: ['Las Vegas', 'A mile of light, and the desert standing right behind it.'],
+    houston: ['Houston', 'Towers on a bayou, freeways in loops, and a thunderstorm every afternoon.'],
 };
 
 // a small seeded generator, so a city's skyline is the same every time
@@ -77,6 +78,18 @@ const SHAPES = {
         l += lights(r, 382, 156, 48, 140) + lights(r, 442, 176, 42, 120) + 'M189 196l2-190h-4z';
         return [s, l, '#1c0f2e'];
     },
+    // a five-sided tower, a tower of gables, a slim tower far off with its beacon, a dome, cranes on the channel
+    houston(r) {
+        let [s, l] = blocks(r, 26, 40, 120, 140, 860);
+        s += 'M430 300V60l30-10 30 10V300z';
+        s += rect(520, 120, 52, 180) + 'M520 120l9-14 9 14 8-14 9 14 9-14 8 14z' + rect(530, 90, 32, 16) + 'M530 90l8-12 8 12 8-12 8 12z';
+        s += 'M610 300V80a24 18 0 0 1 48 0V300z';
+        s += rect(160, 70, 26, 230) + 'M160 70l13-22 13 22z' + rect(171.5, 30, 3, 18);
+        s += 'M250 300a60 26 0 0 1 120 0z';
+        for (let i = 0; i < 3; i++) { const x = 880 + i * 40; s += rect(x, 200, 4, 100) + rect(x + 16, 200, 4, 100) + rect(x - 30, 196, 70, 6); }
+        l += lights(r, 433, 70, 54, 220) + lights(r, 522, 126, 48, 170) + lights(r, 612, 90, 44, 200) + 'M172 30l-40-24h4l38 22z';
+        return [s, l, '#0d1830'];
+    },
     // slabs with rounded corners, a causeway on low arches, and palms
     miami(r) {
         let [s, l] = blocks(r, 26, 50, 150, 180, 1000);
@@ -88,7 +101,7 @@ const SHAPES = {
         return [s, l, '#06203c'];
     },
 };
-const SEEDS = { miami: 11, newyork: 23, atlanta: 37, losangeles: 41, lasvegas: 53 };
+const SEEDS = { miami: 11, newyork: 23, atlanta: 37, losangeles: 41, lasvegas: 53, houston: 59 };
 
 export function skylineSvg(city) {
     const fn = SHAPES[city] || SHAPES.miami;

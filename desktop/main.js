@@ -250,6 +250,10 @@ function resolveRequest(url) {
         if (rel.startsWith('/ai-cache/')) { const file = aicache.resolve(app, rel); return file ? { file } : null; }
         // (round 22: the neural voices' files, only below resources/voices/, for the Full and HD editions)
         if ((u.hostname === 'hd' || u.hostname === 'full') && rel.startsWith('/voices/')) {
+            // (round 23: a voice data file of an installed HD pack is preferred: a build may leave them out of the .exe;
+            // only the pack's five checked names, desktop/hdpack.js resolveVoice)
+            const packed = hdpack.resolveVoice(path.join(app.getPath('userData'), 'hd-pack'), rel.slice('/voices/'.length));
+            if (packed) return { file: packed, asset: true };
             const file = path.normalize(path.join(VOICES_DIR, rel.slice('/voices/'.length)));
             if (!file.startsWith(VOICES_DIR + path.sep)) return null;
             return { file, cacheable: true, asset: true };

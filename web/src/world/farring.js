@@ -235,7 +235,7 @@ export class FarRing {
         for (let i = 0; i < A.n; i++) {
             const d = Math.hypot(A.xz[i * 2] - cx, A.xz[i * 2 + 1] - cz) + A.reach[i];
             if (d < keep) continue;
-            dm.set(A.mats.subarray(i * 16, i * 16 + 16), k * 16);
+            { const Mt = A.mats, s0 = i * 16, d0 = k * 16; for (let q = 0; q < 16; q++) dm[d0 + q] = Mt[s0 + q]; }      // (round 23: no subarray() object per tree)
             db[k * 4] = A.box[i * 4]; db[k * 4 + 1] = A.box[i * 4 + 1]; db[k * 4 + 2] = A.box[i * 4 + 2]; db[k * 4 + 3] = A.box[i * 4 + 3];
             dt[k] = A.tint[i];
             k++;

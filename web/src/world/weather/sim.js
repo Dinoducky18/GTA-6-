@@ -89,16 +89,23 @@ function n1(t, seed) {
 // NS[0], NS[1] in, NS[2] out. A number handed to or back from a call that is not compiled into its caller is a new
 // object each time; an array's slot is not.
 const NS = new Float64Array(3);
+// (round 23: hashI() written out in them, the same numbers: its answer, a fraction handed back from a call the engine did not
+// compile in, was a new object, four to a noise, a dozen noises a place sampled)
 function n2s(seed) {
     const x = NS[0], y = NS[1];
     const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
     const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-    const a = hashI(xi + yi * 7919, seed), b = hashI(xi + 1 + yi * 7919, seed);
-    const c = hashI(xi + (yi + 1) * 7919, seed), d = hashI(xi + 1 + (yi + 1) * 7919, seed);
+    const sk = Math.imul(seed | 0, 668265263), i0 = (xi + yi * 7919) | 0, i1 = (xi + 1 + yi * 7919) | 0, i2 = (xi + (yi + 1) * 7919) | 0, i3 = (xi + 1 + (yi + 1) * 7919) | 0;
+    let h = Math.imul(i0, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const a = (h >>> 0) / 4294967296;
+    h = Math.imul(i1, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const b = (h >>> 0) / 4294967296;
+    h = Math.imul(i2, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const c = (h >>> 0) / 4294967296;
+    h = Math.imul(i3, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const d = (h >>> 0) / 4294967296;
     NS[2] = ((a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v) * 2 - 1;
 }
 function n1s(seed) {
-    const t = NS[0], i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f), a = hashI(i, seed), b = hashI(i + 1, seed);
+    const t = NS[0], i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f), sk = Math.imul(seed | 0, 668265263);
+    let h = Math.imul(i | 0, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const a = (h >>> 0) / 4294967296;
+    h = Math.imul((i + 1) | 0, 374761393) ^ sk; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; const b = (h >>> 0) / 4294967296;
     NS[2] = (a + (b - a) * u) * 2 - 1;
 }
 function n2(x, y, seed) {
@@ -121,6 +128,31 @@ export function makeSample() {
         temp: 15, humidity: 0.5, pressure: 1013, wind: 3, wx: 1, wz: 0, gust: 0, cloud: 0.2, precip: 0, rain: 0, snow: 0, hail: 0,
         thunder: 0, fog: 0, dust: 0, haze: 0, visibility: 20000, kind: 'clear', ptype: '',
     };
+}
+
+// (round 23) a weather system, one shape for every kind: made by add() and by fork()'s copies alike (a copy made with {...s}
+// was an object of another shape, and sample() then read every number of every system as a new number object)
+function sysOf(given, id, born) {
+    const sys = {
+            kind: given.kind, id, born, life: +given.life || 1,
+            x: +given.x || 0, z: +given.z || 0, vx: +given.vx || 0, vz: +given.vz || 0, v: +given.v || 0,
+            r: +given.r || 0, w: +given.w || 0, nx: +given.nx || 0, nz: +given.nz || 0,
+            peak: +given.peak || 0, dT: +given.dT || 0, shift: +given.shift || 0,
+            storms: !!given.storms, hail: given.hail ? 1 : 0, local: given.local ? 1 : 0,
+        };
+    for (const k in given) if (!(k in sys)) sys[k] = given[k];
+    return sys;
+}
+
+// (round 23) The ground grid's own sample: the same fields as makeSample()'s, but an object of its own kind, which no other code
+// gets hold of. The samples handed out to the rest of the game share one kind of object; a field of it given anything but a
+// number anywhere makes every fraction later written to that field, in every sample, a new number object: the ground grid
+// writes eighteen of them for each of its hundred places a frame.
+class GridSample {
+    constructor() {
+        this.temp = 15.5; this.humidity = 0.5; this.pressure = 1013.5; this.wind = 3.5; this.wx = 0.5; this.wz = 0.5; this.gust = 0.5; this.cloud = 0.2; this.precip = 0.5; this.rain = 0.5; this.snow = 0.5; this.hail = 0.5;
+        this.thunder = 0.5; this.fog = 0.5; this.dust = 0.5; this.haze = 0.5; this.visibility = 20000.5; this.kind = 'clear'; this.ptype = '';
+    }
 }
 
 export class WeatherSim {
@@ -229,15 +261,7 @@ export class WeatherSim {
     // showers, storms, fog and dust each a different shape of object, each of those reads made a new number object:
     // some 400 to 650 bytes a place, and the ground grid asks for 91 places a row.)
     add(given) {
-        const sys = {
-            kind: given.kind, id: this.nextId++, born: this.t, life: +given.life || 1,
-            x: +given.x || 0, z: +given.z || 0, vx: +given.vx || 0, vz: +given.vz || 0, v: +given.v || 0,
-            r: +given.r || 0, w: +given.w || 0, nx: +given.nx || 0, nz: +given.nz || 0,
-            peak: +given.peak || 0, dT: +given.dT || 0, shift: +given.shift || 0,
-            storms: !!given.storms, hail: given.hail ? 1 : 0, local: given.local ? 1 : 0,
-        };
-        // (anything else a caller gave it)
-        for (const k in given) if (!(k in sys)) sys[k] = given[k];
+        const sys = sysOf(given, this.nextId++, this.t);
         this.systems.push(sys);
         return sys;
     }
@@ -386,7 +410,11 @@ export class WeatherSim {
         let precip = 0, thunder = 0, hail = 0, fog = 0, dust = 0, dT = 0, gust = 0, shift = 0;
         const list = this.systems;
         for (let i = 0; i < list.length; i++) {
-            const sys = list[i], k = this.strength(sys);
+            // (round 23: strength() written out, as the helpers above: its answer was a new number object for every system at
+            // every place sampled)
+            const sys = list[i], su = (this.t - sys.born) / sys.life;
+            if (su <= 0 || su >= 1) continue;
+            const k = (q = su / 0.12) < 1 ? ((1 - su) / 0.18 < q ? (1 - su) / 0.18 : q) : (1 - su) / 0.18 < 1 ? (1 - su) / 0.18 : 1;
             if (k <= 0) continue;
             if (sys.kind === 'front') {
                 const d = (x - sys.x) * sys.nx + (z - sys.z) * sys.nz, w = sys.w;      // metres ahead of the front
@@ -503,7 +531,7 @@ export class WeatherSim {
     groundRow(j, dtH) {
         let q = 0;      // (round 20: scratch of the helpers written out below, as in sample())
         const A = this._arg || (this._arg = new Float64Array(3));
-        const b = this.bounds, gw = this.gw, o = this._g || (this._g = makeSample());
+        const b = this.bounds, gw = this.gw, o = this._g || (this._g = new GridSample());      // (round 23: a shape of its own, see GridSample)
         const sunUp = Math.max(0, Math.sin((this.hour - 6) / 12 * Math.PI));
         const z = b.z0 + (j + 0.5) * this.cell;
         for (let i = 0; i < gw; i++) {
@@ -607,7 +635,7 @@ export class WeatherSim {
     fork() {
         const f = Object.create(WeatherSim.prototype);
         Object.assign(f, this);
-        f.systems = this.systems.map((s) => ({ ...s }));
+        f.systems = this.systems.map((s) => sysOf(s, s.id, s.born));
         f.syn = { ...this.syn };
         f.focus = { ...this.focus };
         f._out = makeSample(); f._g = null;

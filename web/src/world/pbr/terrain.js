@@ -20,6 +20,8 @@ import { noteTexture } from '../../assets/textures.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 // (round 21) where a city's high ground turns to scree: data/cities/<id>.js biome.scree = [from, to] metres (default 90 to 170; ten metres lower here, as before)
 const SCREE = (CITYMAP && CITY_DEF.biome && CITY_DEF.biome.scree) || [90, 170];
+// (round 23) how high over the water the beach's sand reaches: data/cities/<id>.js biome.beach (default 3.6 m)
+const BEACH = CITYMAP && CITY_DEF.biome && Number.isFinite(CITY_DEF.biome.beach) ? CITY_DEF.biome.beach : 3.6;
 
 // weights per channel: A = dry grass, forest floor, sand; B = gravel, dirt, desert;
 // C = concrete, plaza paving, cobbles. What is left over is lawn.
@@ -98,8 +100,8 @@ export function paintSplat(plan, content, zones, size = 2048) {
             if (dk > 0 && zc !== ZONE.INDUSTRIAL) { desert = dk * (1 - forest) * (0.6 + 0.4 * smoothstep(-0.3, 0.2, n2)); sand = Math.max(sand, dk * (1 - forest) - desert); dry *= 1 - dk; }
             if (broad > 0.25 && zc === ZONE.OPEN) dry *= 1 - Math.min(1, broad) * 0.7;
             // beaches and the sea bed (quays stay as they are)
-            if (ht < 3.6 && zc !== ZONE.INDUSTRIAL) {
-                const t = smoothstep(3.6, 2.2, ht);
+            if (ht < BEACH && zc !== ZONE.INDUSTRIAL) {
+                const t = smoothstep(BEACH, BEACH - 1.4, ht);
                 dry *= 1 - t; forest *= 1 - t; gravel *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t);
             }
             if (ht < 0.3) { const t = smoothstep(0.3, -1, ht); dry *= 1 - t; forest *= 1 - t; dirt *= 1 - t; desert *= 1 - t; sand = Math.max(sand, t * (1 - gravel)); }

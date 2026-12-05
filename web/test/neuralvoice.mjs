@@ -100,7 +100,7 @@ const log = (...a) => console.log('[neuralvoice]', ...a);
 
     // ---- the voice table
     const cities = Object.keys(NV_CITY);
-    check(cities.length === 5, 'five cities');
+    check(cities.length === 6, 'six cities');      // (round 23: Houston)
     const v1 = nvVoiceFor('ped:123', true, 0.2, 'miami', true), v2 = nvVoiceFor('ped:123', true, 0.2, 'miami', true);
     check(v1.id === v2.id && v1.rate === v2.rate, 'the same speaker gets the same voice again');
     // sex: never a voice of the other sex

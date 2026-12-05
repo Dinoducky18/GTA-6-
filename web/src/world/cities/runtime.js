@@ -6,6 +6,7 @@
 // A city that has one adds its import line and its entry here (one line each; a city that needs none is not listed).
 import { CITY } from '../../core/city.js';
 import lasvegas from './lasvegas/runtime.js';
+import losangeles from './losangeles/runtime.js';
 
-const ALL = { lasvegas };
+const ALL = { lasvegas, losangeles };
 export const CITY_RUNTIME = ALL[CITY] || null;
