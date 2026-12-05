@@ -5,7 +5,7 @@
 | # | Item | Result |
 |---|------|--------|
 | 1.1 | What was asked | Add Houston as a fifth added city (the sixth in all), with the same depth as the others: a real street map with raised freeways, its landmarks, four playable characters, street people, a five-mission story, 40 sights, activities, a flight point, weather, night lighting, saves. |
-| 1.2 | What there is now | Houston is in the city chooser and the Flights app with its own saved games. A map of 89 square km made from OpenStreetMap with 95 km of freeway carriageway and 81 km of ramps on their own levels; Buffalo, White Oak and Brays Bayous as water; 25 landmarks built from the game's own parts; four new characters with their own faces; a story called "High Water" (five missions, two endings); 40 sights; three activities; hot, thundery weather with flash floods in the underpasses and hurricanes. |
+| 1.2 | What there is now | Houston is in the city chooser and the Flights app with its own saved games. A map of 89 square km made from OpenStreetMap with 95 km of freeway carriageway and 81 km of ramps on their own levels; Buffalo, White Oak and Brays Bayous as water; 23 landmarks built from the game's own parts; four new characters with their own faces; a story called "High Water" (five missions, two endings); 40 sights; three activities; hot, thundery weather with flash floods in the underpasses and hurricanes. |
 | 1.3 | The other cities and Miami | Unchanged. Every shared file that was touched has a new optional setting or one more row for Houston; with it absent everything behaves as before (section 9.2). |
 | 1.4 | Tests | Every Houston test asked for passes, apart from two parts that cannot pass on this machine for any city (section 11.3). Every other city's checks that were run pass as before. |
 | 1.5 | To decide | Section 13, each flagged (Needs Discussion). The first is the map's size: 89 square km instead of about 60. |
@@ -217,7 +217,7 @@ All browser tests on the tests' build (`node web/build.mjs --lite`), one browser
 | 11.1.1 | `cities.test.mjs` (node) | Passed, all five added cities | Houston: 203 square km of land with the belt, every junction reachable, 31 districts, flight points, places of each kind; 34 first names, none used twice |
 | 11.1.2 | `freeways.test.mjs` (node) | Passed, all five | 789 crossings on two levels; every ramp joins; 3 tight crossings (13.6) |
 | 11.1.3 | `city_sweep.test.mjs` (node) | Passed: zero for every map | Houston 5,250 chunks, 1.8 million things looked at: nothing in a road, a building or the water; the same zero for New York, Atlanta, Los Angeles, Las Vegas and Miami |
-| 11.1.4 | `faces.mjs words` (node) | Passed | 20 faces described, no two alike (nearest pair 0.113, limit 0.1) |
+| 11.1.4 | `faces.mjs words` (node) | Passed | 20 faces described, no two alike (nearest pair 0.12, limit 0.1) |
 | 11.1.5 | `city_boot.mjs` | Passed | title screen "Houston", a new game on Walker Street, Downtown; no page error |
 | 11.1.6 | `city_tour.mjs` | Passed | 3.3 km drive, ground all the way, 22 to 72 buildings, 3 to 9 cars, 3 to 14 people in view; script time a frame: median 2.8 ms |
 | 11.1.7 | `city_places.mjs` | Passed | hospital, police, gun shop, garage, bank, store, safehouse found and reached |
