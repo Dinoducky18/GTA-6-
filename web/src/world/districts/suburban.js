@@ -17,6 +17,7 @@
 import { ROAD } from '../plan.js';
 import { FAC } from '../styles.js';
 import { localTools, pick } from './local.js';
+import { CITYMAP } from '../../core/city.js';
 
 const ANCHORS = [['WALMART', 'TARGET'], ['TARGET', 'BEST BUY'], ['PUBLIX', 'HOME DEPOT'], ['WALMART', 'BEST BUY'], ['PUBLIX', 'TARGET']];
 const FOOD = ['BURGER BARN', 'TACO SHACK', 'CHICKEN COOP', "MCDONALD'S", 'BURGER KING', 'KFC', 'TACO BELL', "WENDY'S"];
@@ -162,7 +163,7 @@ export function suburbanGenerators(G) {
         const g = H(r.cx, r.cz), pw = Math.min(r.w - 12, 26), pd = Math.min(r.d - 12, 20);
         plain(r.cx, g - 0.25, r.cz, pw + 1.5, 0.3, pd + 1.5, 0x8a7a5a);
         G.C.pools.push({ x: r.cx, z: r.cz, y: g + 0.05, w: pw, d: pd });
-        { const dx = r.cx + pw / 2 - 3, dg = H(dx, r.cz); plain(dx, (Math.abs(dg - g) > 0.15 ? dg : g) + 0.25, r.cz, 6, 0.2, 1.6, 0x8a6a4a); }      // (round 23: on a slope, on the ground at its own place, not in the air)
+        { const dx = r.cx + pw / 2 - 3, dg = H(dx, r.cz); plain(dx, (CITYMAP && Math.abs(dg - g) > 0.15 ? dg : g) + 0.25, r.cz, 6, 0.2, 1.6, 0x8a6a4a); }      // (round 23, another city: on a slope, on the ground at its own place, not in the air; Miami's land as it was)
         cyl(r.cx - pw / 5, g - 0.2, r.cz - pd / 6, 2.2, 0.5, 0x5a7a3a, { collide: false, kind: 1 });
         for (let k = rng.int(5, 9); k > 0; k--) { const a = rng.float(0, 6.28); tree(r.cx + Math.cos(a) * (pw / 2 + rng.float(4, 9)), r.cz + Math.sin(a) * (pd / 2 + rng.float(4, 9)), rng.chance(0.3) ? TREE.CYPRESS : TREE.BROAD, rng.float(0.8, 1.3)); }
         for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.7; prop(PROP.BENCH, r.cx + Math.cos(a) * (pw / 2 + 3), r.cz + Math.sin(a) * (pd / 2 + 3), -a - Math.PI / 2); }

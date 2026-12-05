@@ -103,6 +103,9 @@ try {
         () => { const g = window.__NH; if (g.setHour) g.setHour(23); else if (g.clock) g.clock.hour = 23; else g.hour = 23; },
         () => { const g = window.__NH; g.settings.weather = 'clear'; g.ui.changed('weather'); const x = -4200, z = -4600; if (g.mode === 'drive') g.exitVehicle(); g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0); },
         () => { const g = window.__NH; const x = -2400, z = 8200; if (g.world.onLand(x, z)) g.player.place(x, g.world.groundAt(x, z, 1e9), z, 0); },
+        // (round 23) a city's airport (its ground, fence, airliners, landmark) and its creeks' water, so their materials are compiled too
+        () => { const g = window.__NH, A = g.airport; if (!A) return; const k = A.L.kerb; g.player.place(k.x, g.world.groundAt(k.x, k.z, 1e9), k.z, 0); A.nextEvent = 0; },
+        () => { const g = window.__NH, W = g.creeks; if (!W || !W.pieces.length) return; const p = W.pieces[0]; g.player.place(p.x + 15, g.world.groundAt(p.x + 15, p.z, 1e9), p.z, 0); },
     ];
     for (const st of steps) { await page.evaluate(st); await wait(90); }
     const info = await page.evaluate(() => {
