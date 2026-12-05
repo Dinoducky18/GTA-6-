@@ -42,9 +42,24 @@ const READ = `(() => {
             const v = ls.getItem(key);
             if (typeof v === 'string' && v.length > 1 && v.length <= 4194304) out[c + '/' + s] = v;
         }
+        const t = ls.getItem('sbs.traveller.v1');
+        if (typeof t === 'string' && t.length > 1 && t.length <= 524288) out['extra/traveller'] = t;
+        for (const c of cities) { const a = ls.getItem('sbs.album.v1.' + c); if (typeof a === 'string' && a.length > 1 && a.length <= 524288) out['extra/album/' + c] = a; }
     } catch (e) { out.error = 'storage'; }
     return out;
 })()`;
+
+// The traveller's record (all cities) and a city's album from what an origin gave: only texts that are a JSON object.
+function extrasOf(got, city) {
+    const out = {};
+    let any = false;
+    for (const [k, name] of [['traveller', 'extra/traveller'], ['album', 'extra/album/' + city]]) {
+        const v = got[name];
+        if (typeof v !== 'string' || v.length < 2 || v.length > 524288) continue;
+        try { const o = JSON.parse(v); if (o && typeof o === 'object') { out[k] = v; any = true; } } catch (e) { /* not JSON: left behind */ }
+    }
+    return any ? out : null;
+}
 
 // Who may ask, and whose saves are read. (configure() is for the automated tests only, called by test-hooks.js,
 // which is not in a shipped build: there the HD edition's asset pack is not built, so another edition stands in.)
@@ -126,7 +141,7 @@ function install(ipcMain, { BrowserWindow, session, scheme, getWin, log }) {
                 for (const city of CITIES) for (const slot of SLOTS) {
                     const text = got[`${city}/${slot}`];
                     const ok = check(text);
-                    if (ok) all.push({ edition, city, slot, savedAt: ok.savedAt, bytes: ok.bytes, text });
+                    if (ok) all.push({ edition, city, slot, savedAt: ok.savedAt, bytes: ok.bytes, text, extras: extrasOf(got, city) });
                 }
             }
             say(`old-saves read ${all.length}`);
@@ -162,7 +177,11 @@ function install(ipcMain, { BrowserWindow, session, scheme, getWin, log }) {
         let all = [];
         try { all = await load(); } catch (e) { all = []; }
         const e = all.find((x) => x.edition === edition && x.slot === slot && x.city === c);
-        return e ? e.text : null;
+        if (!e) return null;
+        // (what is kept beside the save, the traveller's record and the city's album, rides along in the game's own
+        // export form, which its import reads; without any, the save's own text as before)
+        if (!e.extras) return e.text;
+        try { return JSON.stringify({ format: 'sbs-save', version: 1, save: JSON.parse(e.text), extras: e.extras }); } catch (err) { return e.text; }
     };
     ipcMain.handle('sbs:old-saves-list', list);
     ipcMain.handle('sbs:old-saves-get', get);
