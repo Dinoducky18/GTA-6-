@@ -132,7 +132,17 @@ Measured by `grand.mjs`: 60 frames drawn on the lite build, Low quality, with th
 
 | City | Before: mean / 90th percentile (ms) | With the 24: mean / 90th percentile (ms) |
 | --- | --- | --- |
-| (filled in from the final run: 8.0) | | |
+| New York | 23.2 / 55.4 | 13.7 / 26.7 |
+| Miami | 18.7 / 35.6 | 13.6 / 23.0 |
+| Los Angeles | 13.7 / 28.2 | 20.8 / 30.2 |
+| Atlanta | 19.9 / 43.0 | 20.9 / 34.0 |
+| Las Vegas | 22.8 / 51.8 | 25.8 / 50.1 |
+
+| # | Reading |
+| --- | --- |
+| 7.7.1 | With the 24 in view, the frame time stays within the run-to-run spread of the empty street: up to 7 ms more in Los Angeles, less in New York and Miami (the crowd hides part of the scenery). |
+| 7.7.2 | Up to 20 figures were drawn in full, the rest as simple figures, and 19 were animated each frame (the 20th is the "lead" figure the people system animates itself). |
+| 7.7.3 | Single slow frames (the "worst" column, 42 to 164 ms) happen with and without the crowd: they come from the software driver and the street streaming in. |
 
 ## 8.0 Test results
 
