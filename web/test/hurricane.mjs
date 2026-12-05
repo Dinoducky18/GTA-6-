@@ -158,10 +158,17 @@ try {
     log(`at ${spot.x.toFixed(0)}, ${spot.z.toFixed(0)} in ${district}, ground ${spot.h.toFixed(2)} m`);
 
     // ------------------------------------------------------------ calm: what no storm costs
-    // (round 23: the draw calls depend on what the camera sees: "calm before" and "calm after" are counted from the same place
-    // and the same view, a fixed camera over the street; before, the player had been moved about by the storm in between)
-    const fixedView = async () => { await page.evaluate((sp) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(sp.x + 3, g.world.groundAt(sp.x + 3, sp.z), sp.z, 0); }, spot); await view(spot.x, spot.z, 35, 4, -0.1); await run(2); };
-    await fixedView();
+    // (round 23: the draw calls depend on what the camera sees and on what has streamed in: "calm before" and "calm after" are
+    // counted with the player and the camera where they were for "calm before", each once the streaming has nothing left to do.
+    // Before, the second count was made wherever the storm had left the player, and the first before the city round him had
+    // finished loading: 93 then 123, 95 then 47, 41 then 139 in three runs)
+    const settle = async () => { for (let k = 0; k < 300; k++) { await run(0, true, 2); if (await page.evaluate(() => { const w = window.__NH.world; return !w.stream || w.stream.idle; })) break; } await page.evaluate(() => { window.__NH.noDraw = true; }); };
+    const pose0 = await page.evaluate(() => { const g = window.__NH, P = g.playerPos(); return { px: P.x, py: P.y, pz: P.z }; });
+    // (the same camera both times: the test's own street view of where the player stood, window.__view)
+    const viewPose0 = () => page.evaluate((p) => window.__view(p.px, p.pz, 22, 3), pose0);
+    const backToPose0 = async () => { await page.evaluate((p) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(p.px, p.py, p.pz, 0); }, pose0); await viewPose0(); await settle(); };
+    await viewPose0();
+    await settle();
     const calm = await cost('calm before');
     await freeCam();
     const hidden = await page.evaluate(() => { const k = window.__NH.disasters.assets.hurricane; return [k.boards, k.debris, k.boats, k.trees].every((m) => !m.visible && m.count === 0); });
@@ -409,7 +416,7 @@ try {
     });
     log('ended', JSON.stringify(end));
     check(end.cuts === 0 && end.slots === 0 && end.sea === 0 && end.meshes.every((v) => !v), 'aftermath: the power is back everywhere, the water gone, nothing of the storm drawn');
-    await fixedView();
+    await backToPose0();
     const after = await cost('calm after');
     await freeCam();
     check(after.draws <= calm.draws + 2, `calm again: draw calls back where they were (${calm.draws} before, ${after.draws} after)`);
