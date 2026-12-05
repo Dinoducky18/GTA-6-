@@ -97,7 +97,7 @@ try {
         for (const d of todo) {
             const r = await ev(async (id) => {
                 const g = window.__NH, M = g.missions, T = window.__T, def = M.defs.get(id);
-                T.rest(); T.takeSaid();
+                await T.back(); T.takeSaid();
                 g.money = Math.max(g.money, 250000);
                 M.state.done.prologue = { n: 1, best: 1 };
                 if (def.kind === 'heist') for (const s of def.setups || []) M.state.done[s.id] = { n: 1, best: 1 };
@@ -115,7 +115,7 @@ try {
                         if (s.def.text) texts.push(s.def.text);
                         if (m.note) texts.push(String(m.note));
                         if (p && Number.isFinite(p.x)) {
-                            const water = /boat|sail|swim|dive|sea|water|dock/.test(t) || !!s.def.water || !!(g.vehicle && g.vehicle.type === 'boat');
+                            const water = /boat|sail|swim|dive|sea|water|dock/.test(t) || !!s.def.water || !!s.def.boat || s.def.what === 'boat' || !!(s.def.at && s.def.at.water) || g.world.plan.heightAt(p.x, p.z) < 0.2 && !!(g.vehicle && g.vehicle.type === 'boat');
                             const bad = T.place(p.x, p.z, p.y, { water, indoor: /inside|vault|room|floor|interior|rob|safe|crack|bags|loot|hack|guard|sneak|photo/.test(t) || !!s.def.inside || Number.isFinite(p.floor), high: /roof|heli|fly|air|jump|para/.test(t) });
                             let route = 0; try { route = g.nav.routeTo(p.x, p.z); } catch (e) { route = NaN; }
                             places.push({ t, bad: bad || (!water && !Number.isFinite(route) ? `no route to it (${Math.round(p.x)}, ${Math.round(p.z)})` : null), where: T.where(p.x, p.z) });

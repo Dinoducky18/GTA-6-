@@ -48,10 +48,10 @@ if (CITYMAP) {
 }
 
 // (round 22) Another city: a job that needs a place the city does not have is not offered there. The Everglades jobs and
-// the others at the Miami land's own one-off places (the swamp dock, the airstrip in the sawgrass, the fish camp...)
+// the others at the Miami land's own one-off places (the swamp dock, the airstrip in the sawgrass, the fish camp, the pier...)
 // are Miami's; a job that is done by boat is offered only in a city with open water to sail on (at least a square
 // kilometre of it on the map: New York has, Las Vegas has not). A heist whose set-up is left out goes with it.
-const CITY_ONLY_MIAMI = /"landmark":"(swamp[a-z]*|druglab|fishcamp|tradingpost)"|"spot":"airboats"/;
+const CITY_ONLY_MIAMI = /"landmark":"(swamp[a-z]*|druglab|fishcamp|tradingpost|pier)"|"spot":"airboats"/;
 const CITY_BY_BOAT = /"boat":true|"spot":"boats"|"what":"boat"|"water":true/;
 function cityLeavesOut(game) {
     const out = new Set();
