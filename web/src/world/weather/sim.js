@@ -130,6 +130,31 @@ export function makeSample() {
     };
 }
 
+// (round 23) a weather system, one shape for every kind: made by add() and by fork()'s copies alike (a copy made with {...s}
+// was an object of another shape, and sample() then read every number of every system as a new number object)
+function sysOf(given, id, born) {
+    const sys = {
+            kind: given.kind, id, born, life: +given.life || 1,
+            x: +given.x || 0, z: +given.z || 0, vx: +given.vx || 0, vz: +given.vz || 0, v: +given.v || 0,
+            r: +given.r || 0, w: +given.w || 0, nx: +given.nx || 0, nz: +given.nz || 0,
+            peak: +given.peak || 0, dT: +given.dT || 0, shift: +given.shift || 0,
+            storms: !!given.storms, hail: given.hail ? 1 : 0, local: given.local ? 1 : 0,
+        };
+    for (const k in given) if (!(k in sys)) sys[k] = given[k];
+    return sys;
+}
+
+// (round 23) The ground grid's own sample: the same fields as makeSample()'s, but an object of its own kind, which no other code
+// gets hold of. The samples handed out to the rest of the game share one kind of object; a field of it given anything but a
+// number anywhere makes every fraction later written to that field, in every sample, a new number object: the ground grid
+// writes eighteen of them for each of its hundred places a frame.
+class GridSample {
+    constructor() {
+        this.temp = 15.5; this.humidity = 0.5; this.pressure = 1013.5; this.wind = 3.5; this.wx = 0.5; this.wz = 0.5; this.gust = 0.5; this.cloud = 0.2; this.precip = 0.5; this.rain = 0.5; this.snow = 0.5; this.hail = 0.5;
+        this.thunder = 0.5; this.fog = 0.5; this.dust = 0.5; this.haze = 0.5; this.visibility = 20000.5; this.kind = 'clear'; this.ptype = '';
+    }
+}
+
 export class WeatherSim {
     // opts: { bounds: { x0, z0, x1, z1 }, seed, env: { height, dryLand }, season, ground: false to leave the ground grid out }
     constructor(opts = {}) {
@@ -236,15 +261,7 @@ export class WeatherSim {
     // showers, storms, fog and dust each a different shape of object, each of those reads made a new number object:
     // some 400 to 650 bytes a place, and the ground grid asks for 91 places a row.)
     add(given) {
-        const sys = {
-            kind: given.kind, id: this.nextId++, born: this.t, life: +given.life || 1,
-            x: +given.x || 0, z: +given.z || 0, vx: +given.vx || 0, vz: +given.vz || 0, v: +given.v || 0,
-            r: +given.r || 0, w: +given.w || 0, nx: +given.nx || 0, nz: +given.nz || 0,
-            peak: +given.peak || 0, dT: +given.dT || 0, shift: +given.shift || 0,
-            storms: !!given.storms, hail: given.hail ? 1 : 0, local: given.local ? 1 : 0,
-        };
-        // (anything else a caller gave it)
-        for (const k in given) if (!(k in sys)) sys[k] = given[k];
+        const sys = sysOf(given, this.nextId++, this.t);
         this.systems.push(sys);
         return sys;
     }
@@ -514,7 +531,7 @@ export class WeatherSim {
     groundRow(j, dtH) {
         let q = 0;      // (round 20: scratch of the helpers written out below, as in sample())
         const A = this._arg || (this._arg = new Float64Array(3));
-        const b = this.bounds, gw = this.gw, o = this._g || (this._g = makeSample());
+        const b = this.bounds, gw = this.gw, o = this._g || (this._g = new GridSample());      // (round 23: a shape of its own, see GridSample)
         const sunUp = Math.max(0, Math.sin((this.hour - 6) / 12 * Math.PI));
         const z = b.z0 + (j + 0.5) * this.cell;
         for (let i = 0; i < gw; i++) {
@@ -618,7 +635,7 @@ export class WeatherSim {
     fork() {
         const f = Object.create(WeatherSim.prototype);
         Object.assign(f, this);
-        f.systems = this.systems.map((s) => ({ ...s }));
+        f.systems = this.systems.map((s) => sysOf(s, s.id, s.born));
         f.syn = { ...this.syn };
         f.focus = { ...this.focus };
         f._out = makeSample(); f._g = null;

@@ -158,7 +158,12 @@ try {
     log(`at ${spot.x.toFixed(0)}, ${spot.z.toFixed(0)} in ${district}, ground ${spot.h.toFixed(2)} m`);
 
     // ------------------------------------------------------------ calm: what no storm costs
+    // (round 23: the draw calls depend on what the camera sees: "calm before" and "calm after" are counted from the same place
+    // and the same view, a fixed camera over the street; before, the player had been moved about by the storm in between)
+    const fixedView = async () => { await page.evaluate((sp) => { const g = window.__NH; if (g.mode === 'drive') g.exitVehicle(); g.player.place(sp.x + 3, g.world.groundAt(sp.x + 3, sp.z), sp.z, 0); }, spot); await view(spot.x, spot.z, 35, 4, -0.1); await run(2); };
+    await fixedView();
     const calm = await cost('calm before');
+    await freeCam();
     const hidden = await page.evaluate(() => { const k = window.__NH.disasters.assets.hurricane; return [k.boards, k.debris, k.boats, k.trees].every((m) => !m.visible && m.count === 0); });
     check(hidden, 'calm: none of the storm\'s meshes is drawn');
     if (doShots) { await view(spot.x, spot.z, 35, 4, -0.1); await shot('0_calm_street'); await freeCam(); }
@@ -404,7 +409,9 @@ try {
     });
     log('ended', JSON.stringify(end));
     check(end.cuts === 0 && end.slots === 0 && end.sea === 0 && end.meshes.every((v) => !v), 'aftermath: the power is back everywhere, the water gone, nothing of the storm drawn');
+    await fixedView();
     const after = await cost('calm after');
+    await freeCam();
     check(after.draws <= calm.draws + 2, `calm again: draw calls back where they were (${calm.draws} before, ${after.draws} after)`);
     check(after.stormMs < 0.25, `calm again: the storm code costs nothing (${after.stormMs} ms a frame)`);
     // property: buy a home in the game, run a short storm, the damage and the insurance

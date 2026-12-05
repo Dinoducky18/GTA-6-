@@ -111,7 +111,7 @@ export class Hurricane {
         this.buildupH = o.buildup ?? (o.natural ? 30 : 0);
         this.warn = this.buildupH > 0 ? this.buildupH * this.sph : 30;
         this.k = 0;
-        this.fallT = 4; this.hurtT = 3; this.cutT = 3; this.bldT = 2;
+        this.fallT = 4; this.hurtT = 3; this.cutT = 3; this.cutTried = false; this.bldT = 2;
         this.sirenOn = false;
         const ang = (o.heading ?? -0.6) + (Math.random() - 0.5) * 0.3;     // the way it travels: north-west (x east, z south)
         this.hx = Math.sin(ang); this.hz = -Math.cos(ang);
@@ -212,7 +212,11 @@ export class Hurricane {
     powerStep(h, game) {
         const mgr = this.mgr;
         this.cutT -= h;
-        if (this.cutT > 0) return;
+        // (round 23: the first district goes dark as soon as the wind is up, not up to a dozen game minutes later: the storm's
+        // first power cut came at a different moment every time, and some landfalls were over before it)
+        const first = this.phase === 'active' && this.k > 0.45 && !this.power.length && !this.cutTried;
+        if (this.cutT > 0 && !first) return;
+        if (first) this.cutTried = true;
         this.cutT = 6 + Math.random() * 6;
         if (this.phase === 'active' && this.k > 0.45) {
             // (round 12: round the landfall, not round the player)

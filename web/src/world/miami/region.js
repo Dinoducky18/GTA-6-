@@ -227,10 +227,14 @@ export class MiamiRegion {
         const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
             : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
         // the height of the belt at a point outside the rectangle
+        // (round 23: the point on the map's edge a belt point is taken back to is the same for a whole row of the belt's sides east
+        // and west: its water and height are worked out once for it, not for every point of the row)
+        let mx = NaN, mz = NaN, ms = 0, mh = 0;
         const beltH = this.beltHeight = (x, z) => {
             edge(x, z, o);
-            const s = this.sdf(o[0] - X0, o[1] - Z0), d = o[2];
-            const h0 = this.heightAt(o[0], o[1]);
+            if (o[0] !== mx || o[1] !== mz) { mx = o[0]; mz = o[1]; ms = this.sdf(mx - X0, mz - Z0); mh = this.heightAt(mx, mz); }
+            const s = ms, d = o[2];
+            const h0 = mh;
             if (s < 0) return h0;                               // the water goes on
             const land = sstep(0, 40, s);                       // (the bank keeps its slope)
             // (round 23: the noise is asked for only where its weight is not nought: the same heights, a third of the time.

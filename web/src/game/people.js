@@ -589,7 +589,7 @@ export class People {
                 e = { fig, anim: new Animator(fig), habit: hash(p.slot * 7.7 + p.x), partner: null, lookAt: 0, eyes: new THREE.Vector3(),
                     seen: false, rag: null, ragTried: false, carry: null, night: false, dancing: false, kickUntil: 0, hitAt: 0, hitUntil: 0,
                     speakUntil: 0, speakMood: '', lip: null, lipT0: 0, lipSecs: 0, lipT: 0, kept: null, blend: 0, frozen: false, dying: null, cover: null,
-                    impSum: 0, impT: 0, lodI: undefined };
+                    impSum: 0, impT: 0, lodI: undefined, ped: p };      // (ped: the townsperson this record draws, for the loops over the records)
                 this.carryFor(p, e);
                 live.set(p, e);
             }

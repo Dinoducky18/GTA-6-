@@ -101,8 +101,9 @@ export class WxPeople {
         const game = this.game, figs = game.people.pedFigs, humans = !!pool.humans;
         let ups = 0, coats = 0;
         this.n = 0;
-        for (const [p, e] of figs) {
-            const fig = e.fig, x = p.wx;
+        // (round 23: a plain loop over the records, not for..of with [p, e]: a two-element array for every person, every frame)
+        for (const e of figs.values()) {
+            const fig = e.fig, x = e.ped ? e.ped.wx : null;
             if (!x || !fig.visible || !fig.f) continue;
             const h = fig.look.height;
             if (x.coatOn) coats++;

@@ -32,6 +32,7 @@
 
 import { inWedge } from './visibility.js';
 import { MINI } from '../core/edition.js';
+const byPri = (a, b) => (a.pri < b.pri ? -1 : a.pri > b.pri ? 1 : 0);
 
 // (r15 polish) Loading ahead of travel (Full and Light): the camera's speed and direction, smoothed, give a lead point
 // LEAD_S seconds ahead (at most LEAD_MAX metres); chunks near it are built first and to full detail as if the camera were
@@ -185,7 +186,7 @@ export class Stream {
             r.pri = d < near ? d * 0.5 : seen ? d : d * 2 + S * 2;
             want.push(r);
         }
-        want.sort((a, b) => a.pri - b.pri);
+        want.sort(byPri);      // (round 23: an answer of -1, 0 or 1, not a fraction: no number object for each comparison)
         this.cursor = 0;
         // (round 20) the chunks whose ground comes first: near the camera or the lead point, in the same order
         const gw = this.gwant || (this.gwant = []);
