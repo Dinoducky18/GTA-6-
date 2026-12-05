@@ -61,6 +61,7 @@ export class Police {
         this.onPlan = (units, n, out, paths, pn) => this.applyPlan(units, n, out, paths, pn);
         this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0, publicReports: 0, stillReports: 0 };
         this.publicStill = 0;
+        this.stillTally = 0;      // (round 23) people who passed the standing car since the last call
         this.pinT = 0;            // (round 23) seconds the plan still takes a stopped car phoned in as where he is (ai/director.js)
         this.publicT = 0;
     }
@@ -262,14 +263,18 @@ export class Police {
             if (this.pinT > 0) this.pinT -= dt;
             if (this.publicT <= 0) {
                 this.publicT = PT.publicEvery;
-                // (round 23: a car standing or crawling is phoned in too, every publicStillEvery seconds while the chase is fresh)
-                const fast = game.vehicle.speed > PT.publicSpeed, still = !fast && this.publicStill >= PT.publicStillEvery && this.lostFor < PT.publicStillFor && (P.x - this.lastSeen.x) ** 2 + (P.z - this.lastSeen.z) ** 2 < PT.publicStillReach * PT.publicStillReach;
-                if (fast || still) {
+                // (round 23: a car standing or crawling is phoned in too, while the chase is fresh: the people who pass it are counted
+                // over the stand, publicMin of them in all make a call, every publicStillEvery seconds at most)
+                const fast = game.vehicle.speed > PT.publicSpeed;
+                const fresh = this.lostFor < PT.publicStillFor && (P.x - this.lastSeen.x) ** 2 + (P.z - this.lastSeen.z) ** 2 < PT.publicStillReach * PT.publicStillReach;
+                if (fast || fresh) {
                     const r2 = PT.publicRange * PT.publicRange, rc = PT.publicRange * PT.publicCarRange, rc2 = rc * rc;
                     let n = 0, k = ai.pedsNear(P.x, P.z, PT.publicRange);
                     for (let i = 0; i < k && n < PT.publicMin; i++) { const p = ai.pedRef[ai.near[i]]; if (!p.gone && p.mode !== 'dead' && p.mode !== 'down' && (p.x - P.x) ** 2 + (p.z - P.z) ** 2 < r2) n++; }
                     if (n < PT.publicMin) { k = ai.carsNear(P.x, P.z, rc); for (let i = 0; i < k && n < PT.publicMin; i++) { const a = ai.carRef[ai.near[i]]; if (a.tick >= 0 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < rc2) n++; } }
-                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; if (still) { this.counts.stillReports++; this.pinT = PT.publicStillEvery + 1; } this.publicStill = 0; }
+                    if (fast) this.stillTally = 0; else this.stillTally = Math.min(PT.publicMin, this.stillTally + n);
+                    const still = !fast && this.publicStill >= PT.publicStillEvery && this.stillTally >= PT.publicMin;
+                    if (fast ? n >= PT.publicMin : still) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; if (still) { this.counts.stillReports++; this.pinT = PT.publicStillEvery + PT.publicEvery + 1; } this.publicStill = 0; this.stillTally = 0; }      // (pinT: until the next call can come, no gap in which the plan falls back on searching)
                 }
             }
         }
