@@ -156,7 +156,7 @@ export class FremontScene {
         if (k >= 1) {
             // set down on the landing deck, then the steps: the ground at its foot
             const LD = this.layout.zip.land, s = this.site, x = s.x + LD.x - 7, z = s.z + LD.z + 6;
-            if (P) { P.place(x, g.world.groundAt(x, z), z, -Math.PI / 2); P.vel.set(0, 0, 0); }
+            if (P) { P.groundOverride = undefined; P.place(x, g.world.groundAt(x, z), z, -Math.PI / 2); P.vel.set(0, 0, 0); }
             this.ride = null; this.done = (this.done || 0) + 1;
             g.ui.message('Down! The Skyline Zip Line', 3);
         }

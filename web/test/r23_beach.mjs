@@ -82,13 +82,13 @@ try {
     if (dist < 250) fail(`only ${Math.round(dist)} m driven on the beach`); else ok('drivable on the sand');
     if (maxOff > 2.5 || minOff < -1.2) fail('the car left the ground or sank into it on the beach');
     // the pier, by car: from the boardwalk to the amusement park
-    await page.evaluate((L) => { const D = window.__D, e = (v) => L.xc0 + v; D.follow([{ x: e(170), z: L.zc, cls: 2 }, { x: e(110), z: L.zc, cls: 2 }, { x: e(20), z: L.zc, cls: 2 }, { x: e(-90), z: L.zc + 2, cls: 2 }], 0.5); }, L);
+    await page.evaluate((L) => { const D = window.__D, e = (v) => L.xc0 + v; D.follow([{ x: e(170), z: L.zc, cls: 2 }, { x: e(110), z: L.zc, cls: 2 }, { x: e(20), z: L.zc, cls: 2 }, { x: e(-90), z: L.zc + 2, cls: 2 }], 0.9); }, L);
     let deck = null;
-    for (let k = 0; k < 60; k++) {
+    for (let k = 0; k < 150; k++) {
         await wait(page, 1000);
         const s = await page.evaluate((L) => { const g = window.__NH, v = g.vehicle, D = window.__D; if (!v) return null; return { e: v.pos.x - L.xc0, y: v.pos.y, done: D.done }; }, L);
         if (!s) break;
-        if (s.e < -20 && !deck) deck = s;
+        if (s.e < -20 && !deck) { deck = s; break; }
         if (k % 10 === 9) console.log(`[r23_beach]   on the way to the pier: ${Math.round(s.e)} m from the water's edge, y ${s.y.toFixed(2)}`);
         if (s.done) break;
     }

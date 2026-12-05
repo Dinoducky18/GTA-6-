@@ -126,6 +126,7 @@ try {
         await new Promise((r) => setTimeout(r, 1500));
         const started = !!fr.ride, samples = [];
         for (let k = 0; k < 40 && fr.ride; k++) { await new Promise((r) => setTimeout(r, 1000)); const P = g.playerPos(); samples.push({ x: P.x, y: P.y, g: w.groundAt(P.x, P.z) }); }
+        await new Promise((r) => setTimeout(r, 1500));
         const P = g.playerPos();
         return { started, samples, end: { x: P.x, y: P.y, g: w.groundAt(P.x, P.z, P.y + 1) }, rides: fr.done || 0 };
     }, F);
