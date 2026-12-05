@@ -6,7 +6,7 @@
 //               ./fabric.js: stoops, fire escapes up the fronts, sidewalk sheds and scaffolds, subway stairs, steam
 // Everything is built with the shared primitives (world/lots.js G), so it is drawn in the same instanced batches.
 import { landmarks } from './landmarks.js';
-import { fabricChunk } from './fabric.js';
+import { fabricChunk, noTreeByDeck } from './fabric.js';
 
 const K = { GENERIC: 0, HOUSE: 1, FLATS: 2, SHOPS: 3, OFFICE: 4, HOTEL: 5, SHED: 6, CIVIC: 7, GARAGE: 8, CHURCH: 9 };
 const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -51,4 +51,7 @@ function chunk(o) {
     }
 }
 
-export default { landmarks, style, chunk };
+// (round 23) no tree under or into a deck (fabric.js)
+const noTree = noTreeByDeck;
+
+export default { landmarks, style, chunk, noTree };

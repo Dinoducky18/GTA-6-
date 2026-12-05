@@ -8,6 +8,7 @@
 //     above or below it), or a fire escape's ladder hangs below the ground;
 //   - any part of a piece's footprint lies in a roadway (a street's carriageway at ground level, or a junction) or inside
 //     another building;
+//   - a tree stands under a bridge's or a viaduct's deck, or beside one with its crown at the deck's height;
 //   - there are fewer of each kind than a city of this size should show (the rules are not running).
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,6 +79,8 @@ for (let cj = Math.floor(W.z0 / S); cj <= Math.floor(W.z1 / S); cj++) for (let c
             if ((o.ny === 'fire' || o.ny === 'scaffold') && (o.y < gfoot || o.y > b.y0 + b.h)) fail(`${o.ny} of building ${b.id} outside its height`);
         }
     }
+    // ---- no tree under a deck or beside one with its crown at the deck's height
+    for (const t of ch.trees || []) for (const [dx, dz] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) { const d = plan.deckAt(t.x + dx, t.z + dz); if (d > t.y - 2.5 && d < t.y + 13 * (t.s || 1)) { fail(`a tree reaches a deck at (${t.x.toFixed(1)}, ${t.z.toFixed(1)}): its foot ${t.y.toFixed(1)} m, the deck ${d.toFixed(1)} m`); add('treeUnderDeck'); break; } }
     // ---- the pieces on the pavement
     for (const r of ch.kit || []) {
         if (!r.ny) continue;

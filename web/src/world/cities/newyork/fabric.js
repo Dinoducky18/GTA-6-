@@ -233,6 +233,19 @@ const SUBWAY_KINDS = new Set(['towers', 'midtown', 'old', 'blocks']);
 const STEAM_KINDS = new Set(['towers', 'midtown']);
 const ROAD_W = [18.4, 11.6, 6, 8, 17, 6, 8.4];
 
+// (round 23, a fix) No tree reaches into a deck: none is planted under a bridge's or a viaduct's deck, or beside one with
+// its crown at the deck's height (the tree by New York's longest bridge stood at deck height). world/lots.js tree() asks this
+// of every tree it plants (index.js noTree). DECK_TREES.n: how many were left out (for the tests).
+export const DECK_TREES = { n: 0 };
+export function noTreeByDeck(plan, x, z, y, s = 1) {
+    if (!plan.deckAt) return false;
+    const top = y + 13 * s;
+    for (let k = 0; k < 5; k++) {
+        const dx = k === 1 ? 2.5 : k === 2 ? -2.5 : 0, dz = k === 3 ? 2.5 : k === 4 ? -2.5 : 0, d = plan.deckAt(x + dx, z + dz);
+        if (d > y - 2.5 && d < top) { DECK_TREES.n++; return true; }
+    }
+    return false;
+}
 // The steam sources of the chunks built so far, by the chunk's key: [{ x, y, z, k: 0 vent, 1 stack }] (runtime.js lets the steam out)
 export const STEAM = new Map();
 

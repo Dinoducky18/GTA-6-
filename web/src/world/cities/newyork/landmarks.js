@@ -156,6 +156,18 @@ export const landmarks = {
         const mid = (e) => { const a = plan.nodes[e.a], b = plan.nodes[e.b]; return ax ? (a.x + b.x) / 2 : (a.z + b.z) / 2; };
         E.sort((p, q) => mid(p) - mid(q));
         const total = E.reduce((s, e) => s + e.len, 0), stone = def.stone !== false, col = stone ? BRIDGE_STONE : def.color || BLUE, top = def.height || 84;
+        // (round 23) lamp posts along both edges of the deck, every 40 m, just inside the barriers: the deck was dark at night
+        {
+            let next = 20;
+            for (const e of E) {
+                const a = plan.nodes[e.a], b = plan.nodes[e.b], dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, hw = (e.deckW || 11) / 2 - 0.35;
+                for (; next < e.len; next += 40) {
+                    const t = next / e.len, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = plan.edgeHeight(e, t);
+                    for (const sd of [-1, 1]) { const lx = x - dz * hw * sd, lz = z + dx * hw * sd; G.cyl(lx, y, lz, 0.13, 8, COL.dark, { collide: false, kind: 3 }); G.C.lights.push({ x: lx - dz * 0.9 * sd * -1, y: y + 8, z: lz + dx * 0.9 * sd * -1, kind: 'lamp', gy: y }); }
+                }
+                next -= e.len;
+            }
+        }
         for (const f of [0.3, 0.7]) {
             let s = f * total, e = E[0];
             for (const q of E) { e = q; if (s <= q.len) break; s -= q.len; }
