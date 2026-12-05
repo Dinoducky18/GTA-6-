@@ -256,11 +256,11 @@ export class Police {
         }
         // escalation over a long chase
         if (this.seen && this.chaseTime > 50 * this.wanted && this.wanted < 3) { this.wanted++; this.chaseTime = 0; }
+        if (this.pinT > 0) this.pinT -= dt;      // (round 23: counted down whatever he is doing: on foot, or seen, it must still run out)
         // (round 20) the public: a wanted car driven fast past people is phoned in (where it is, which way it is going)
         if (!this.seen && game.mode === 'drive' && game.vehicle && this.wanted > 0) {
             this.publicT -= dt;
             this.publicStill += dt;
-            if (this.pinT > 0) this.pinT -= dt;
             if (this.publicT <= 0) {
                 this.publicT = PT.publicEvery;
                 // (round 23: a car standing or crawling is phoned in too, while the chase is fresh: the people who pass it are counted
