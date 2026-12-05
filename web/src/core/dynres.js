@@ -182,7 +182,7 @@ export class DynRes {
                 const k = (LOCK_AIM - FIXED * w) / ((1 - FIXED) * w);
                 want = Math.min(this.scale - STEP, this.scale * Math.sqrt(Math.max(0.2, k)));
                 why = 'chip busy (slowest frames)';
-            } else if (w < LOCK_LO && !lateLoad && this.gN >= 30 && this.t - this.changeAt >= this.hold) {
+            } else if (w < LOCK_LO && this.gN >= 30 && this.t - this.changeAt >= this.hold) {       // (with the chip's own time known, late frames on the clock are another matter: the main thread's)
                 const next = Math.min(top, this.scale + STEP), r = (next / this.scale) ** 2;
                 if (this.t - this.upAt >= UP_GAP && next > this.scale + 0.001 && w * (FIXED + (1 - FIXED) * r) < LOCK_FIT) { want = next; why = 'room'; }
             }
