@@ -1433,7 +1433,9 @@ export class Plan {
             const ox = x - A.x - sx - ex * t, oz = z - A.z - sz - ez * t, hw = this.tubeHalf(e) + 9;
             if (ox * ox + oz * oz > hw * hw) continue;
             const tc = clamp(t, 0, 1), g = (A.gy ?? A.y) + ((Bn.gy ?? Bn.y) - (A.gy ?? A.y)) * tc;
-            if (g > 0.4) return 1;
+            // (round 23: a city whose module says `cutsDry: true` (Houston, a freeway's cutting beside a bayou's crossing) keeps
+            // every open cutting dry whatever the ground beside it; a tunnel under the water as before; every other city as before)
+            if (g > 0.4 || (CUTS_DRY && !e.tube)) return 1;
             r = 2;
         }
         return r;
@@ -1612,6 +1614,7 @@ export class Plan {
 // on the plan itself.
 // (round 22) for nearestRoad: every road; streets only (the default in a city)
 export const ANY_ROAD = () => false;
+const CUTS_DRY = CITYMAP && CITY_DEF.cutsDry === true;
 const STREETS_ONLY = (e) => !!(e.fw || e.tube || e.cut || e.span);
 export const OLD_Z1 = 14200;
 export function oldView(plan) {

@@ -27,6 +27,8 @@ export default {
     // (a street along a bayou's concrete channel can have its kerb over the water's edge: what would stand in the water
     // there, a lamp, a bin, a hydrant, a tree, is left out; world/lots.js)
     kerbsDry: true,
+    // (a freeway's open cutting is always dry, even where it runs out beside a bayou's crossing; world/plan.js lowAt)
+    cutsDry: true,
     districts: [
         // Downtown and round it
         { name: 'Downtown', lat: 29.7575, lon: -95.3650, kind: 'towers', color: '#3f6fb8', landmark: 'the towers on Louisiana Street', more: [[29.7535, -95.3655], [29.7610, -95.3625], [29.7560, -95.3610]] },
@@ -120,7 +122,7 @@ export default {
     // (the cloudburst: the flood sheet in the lowest street), hurricanes in the late summer (Miami's, reused), no
     // snow to speak of; the seasons move the light and little else
     weather: { climate: 'humid', rain: 0.72, tmeanYear: 21, tswing: 8, hurricanes: true, cloudburst: true, flood: true, tornado: false, wildfire: false, snow: false,
-        seasons: { leaf: 0.15, snow: 0, light: true } },
+        seasons: { leaf: 0, snow: 0, light: true } },
     // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
     night: {
         glows: [
