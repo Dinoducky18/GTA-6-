@@ -114,6 +114,7 @@ try {
         await page.evaluate(([k, SPEED, DRAW]) => {
             const D = window.__D, g = window.__NH, FD = window.__FD, dr = FD.drives[k], plan = g.world.plan;
             D.car();
+            if (g.ownCar && g.ownCar.repair) g.ownCar.repair();      // (each leg starts with a whole car: the carried legs before it may have knocked it about)
             const p0 = dr.pts[0]; g.vehicle.place(p0.x, g.world.groundAt(p0.x, p0.z, p0.y + 1), p0.z, Math.atan2(dr.pts[1].x - p0.x, dr.pts[1].z - p0.z));
             D.fixedStep(30); D.record(DRAW); D.outs = 0; D.replaced = 0; D.repairs = 0; D.unstuck = 0;
             if (dr.kind === 'driven') { D.follow(dr.pts, 1, true); D.railS = 0; } else { D.rail(dr.pts, dr.kind === 'street' ? 12 : SPEED); D.railI = 0; }
