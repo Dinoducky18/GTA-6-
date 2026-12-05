@@ -866,6 +866,11 @@ export class Missions {
     auto() {
         const m = this.current;
         if (!m || !m.o) return false;
+        // (round 23f) a bar under way (a drill, a safe, a bag) is finished at once for the stand-in player: in a heavy city
+        // the figure put by a vault wall was nudged a metre by the physics, which called the job off ("moved away") again
+        // and again until the test's time ran out (the heists that "stopped at the safe")
+        const C = this.game.crimes;
+        if (C && C.action && !C.action.manual && C.stopAction) { try { C.stopAction(true); } catch (e) { console.error('missions: auto bar', e); } return true; }
         const T = STEPS[m.o.def.type];
         try { if (T && T.auto) T.auto(this, m, m.o); } catch (e) { console.error('missions: auto', e); }
         return true;
