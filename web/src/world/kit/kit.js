@@ -308,7 +308,10 @@ export class BuildingKit {
         const t0 = performance.now();
         let late = false;
         // (round 9) the rings by the size the pieces have on the screen and the frame floor (world/lod.js)
-        const q = this.q, S = lodK() * LOD.veg, R0 = q.r0 * S, R1 = q.r1 * S, near = [], change = [];
+        // (round 23: the two lists are kept from plan to plan, and sorted with a comparison that answers -1, 0 or 1: a difference of
+        // two distances is a fresh number object each time the sort asks, thousands of times a plan)
+        const q = this.q, S = lodK() * LOD.veg, R0 = q.r0 * S, R1 = q.r1 * S, near = this._near || (this._near = []), change = this._change2 === this.queue ? (this._change2 = []) : (this._change2 || (this._change2 = []));
+        near.length = 0; change.length = 0;
         this.R1 = R1;
         const w1 = Math.max(6, R1 * FADE), wn = Math.max(6, R1 * NEAR_ONLY * FADE);
         KIT_BAND.value.set(R1 - w1, R1, R1 * NEAR_ONLY - wn, R1 * NEAR_ONLY);
@@ -326,7 +329,7 @@ export class BuildingKit {
                 if (!this.on || d > R1 || u.dead) { u.want = -1; if (u.lod >= 0) change.push(u); } else near.push(u);
             }
         }
-        near.sort((a, b) => a.lastD - b.lastD);
+        near.sort(byLastD);
         let budget = q.tris;
         for (const u of near) {
             // (a big tower's placements take a few milliseconds to work out: what is left waits for the next frame)
@@ -342,8 +345,8 @@ export class BuildingKit {
             if (u.want !== u.lod) change.push(u);
         }
         // the nearest first
-        change.sort((a, b) => a.lastD - b.lastD);
-        this.queue = change;
+        change.sort(byLastD);
+        if (this.queue !== change) { const old = this.queue; this.queue = change; this._change2 = old; }
         if (late) { this.lastX = 1e9; }        // (planned again next frame)
     }
 
@@ -477,9 +480,11 @@ export class BuildingKit {
 // Copies the pieces of a list of placements, placed, into the arrays from vertex v (gi: the level of detail; skipNear: leave
 // out the pieces marked near). Normals, colours and material numbers are scaled by ns, cs, ms (the integer formats).
 // tagNear (round 9): aMat.x = 1 on the pieces marked near (the kit's fade, kitMaterial); 0 otherwise, as before
+const byLastD = (a, b) => (a.lastD < b.lastD ? -1 : a.lastD > b.lastD ? 1 : 0);
+
 export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, lim = 1e9, from = 0, end = Infinity, tagNear = false) {
     const pieces = KIT.pieces;
-    const round = ns > 1 ? Math.round : (x) => x;
+    const rnd = ns > 1;      // (round 23: no function in a variable: a number passed to one that is not inlined is a new object)
     let i = from;
     for (; i < list.length; i++) {
         if ((i & 7) === 7 && end !== Infinity && performance.now() > end) break;
@@ -507,9 +512,10 @@ export function writePieces(list, gi, skipNear, pa, na, ca, ma, v, ns, cs, ms, l
             let nx = gn[k3] * ix, ny = gn[k3 + 1] * iy, nz = gn[k3 + 2] * iz;
             const l = ns / (Math.hypot(nx, ny, nz) || 1);
             nx *= l; ny *= l; nz *= l;
-            na[v * 3] = round(nx * cy + nz * sy);
-            na[v * 3 + 1] = round(ny);
-            na[v * 3 + 2] = round(-nx * sy + nz * cy);
+            const ex = nx * cy + nz * sy, ez = -nx * sy + nz * cy;
+            na[v * 3] = rnd ? Math.round(ex) : ex;
+            na[v * 3 + 1] = rnd ? Math.round(ny) : ny;
+            na[v * 3 + 2] = rnd ? Math.round(ez) : ez;
             const m = gm[k4 + 3];
             ca[v * 3] = Math.min(cs, gc[k3] * (1 + (tr - 1) * m) * cs);
             ca[v * 3 + 1] = Math.min(cs, gc[k3 + 1] * (1 + (tg - 1) * m) * cs);

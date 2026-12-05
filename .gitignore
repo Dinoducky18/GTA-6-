@@ -15,5 +15,6 @@ web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
 web/tools/.cache/
+web/tools/voices/.cache/
 web/test/shots/playthrough/
 web/tools/city/cache/

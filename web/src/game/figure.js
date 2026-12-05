@@ -232,6 +232,10 @@ export class FigurePool {
         const a = this.mesh.geometry.attributes.aFx.array;
         a[i * 2] = fx; a[i * 2 + 1] = ghost;
     }
+    // (round 23) the blocks of Figure.blocks(), noted as numbers: n of them, nine numbers each (the arguments of box() after q, p)
+    boxes(Q, P, N, n) {
+        for (let i = 0; i < n; i++) { const o = i * 9; this.box(Q[i], P[i], N[o], N[o + 1], N[o + 2], N[o + 3], N[o + 4], N[o + 5], N[o + 6], N[o + 7], N[o + 8]); }
+    }
     end() {
         if (this.humans) {
             // every pool of the page hands its figures to the one renderer
@@ -782,51 +786,56 @@ export class Figure {
         if (this.look.style && this.look.style.blk) { this.styledBlocks(this.look.style.blk); return; }
         const pl = this.pool, f = this.f, L = this.look, h = L.height, w = L.width * L.build, a = this.pose;
         const g = this.ghost ? 1 : 0;
+        // (round 23: the blocks are noted in BN and handed over at the end in one call: about twenty calls with seven fractions
+        // each, too many for the engine to compile into this function, made a new number object of every fraction, every frame)
+        let bn = 0;
         const wet = Math.min(1, this.wet), soak = -Math.min(1, Math.max(0, this.wet - 0.25) * 1.3);
         const skin = L.skin, shirt = L.shirt, pants = L.pants;
         const fem = L.female;
         const tw = (fem ? 0.34 : 0.38) * h * w, td = 0.2 * h * L.build * L.belly;
         // trunk
-        pl.box(f.pelvis.q, f.pelvis.p, 0, 0.03 * h, 0, (fem ? 0.33 : 0.31) * h * w, 0.2 * h, 0.19 * h * L.build * L.belly, pants, 0, g);
-        pl.box(f.chest.q, f.chest.p, 0, 0.21 * h, 0.005, tw, 0.46 * h, td, shirt, soak, g);
-        pl.box(f.chest.q, f.chest.p, 0, 0.47 * h, 0, 0.1 * h, 0.08 * h, 0.1 * h, skin, wet, g);
+        (BQ[bn] = f.pelvis.q, BP[bn] = f.pelvis.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.03 * h, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = (fem ? 0.33 : 0.31) * h * w, BN[bn * 9 + 4] = 0.2 * h, BN[bn * 9 + 5] = 0.19 * h * L.build * L.belly, BN[bn * 9 + 6] = pants, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+        (BQ[bn] = f.chest.q, BP[bn] = f.chest.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.21 * h, BN[bn * 9 + 2] = 0.005, BN[bn * 9 + 3] = tw, BN[bn * 9 + 4] = 0.46 * h, BN[bn * 9 + 5] = td, BN[bn * 9 + 6] = shirt, BN[bn * 9 + 7] = soak, BN[bn * 9 + 8] = g, bn++);
+        (BQ[bn] = f.chest.q, BP[bn] = f.chest.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.47 * h, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = 0.1 * h, BN[bn * 9 + 4] = 0.08 * h, BN[bn * 9 + 5] = 0.1 * h, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
         // head: skull, hair, face
         const hq = f.head.q, hp = f.head.p, hs = h;
-        pl.box(hq, hp, 0, 0.12 * hs, 0.01 * hs, 0.19 * hs, 0.235 * hs, 0.21 * hs, skin, wet, g);
+        (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.12 * hs, BN[bn * 9 + 2] = 0.01 * hs, BN[bn * 9 + 3] = 0.19 * hs, BN[bn * 9 + 4] = 0.235 * hs, BN[bn * 9 + 5] = 0.21 * hs, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
         if (L.hairStyle !== 2) {
             const hc = L.hairStyle >= 3 ? L.hat : L.hair;
-            pl.box(hq, hp, 0, 0.225 * hs, -0.005 * hs, 0.205 * hs, 0.07 * hs, 0.225 * hs, hc, 0, g);
-            if (L.hairStyle < 3) pl.box(hq, hp, 0, 0.15 * hs, -0.085 * hs, 0.2 * hs, 0.15 * hs, 0.06 * hs, L.hair, 0, g);
-            if (L.hairStyle === 1) pl.box(hq, hp, 0, 0.03 * hs, -0.09 * hs, 0.21 * hs, 0.2 * hs, 0.07 * hs, L.hair, 0, g);
-            if (L.hairStyle >= 3) pl.box(hq, hp, 0, 0.2 * hs, 0.13 * hs, 0.17 * hs, 0.018 * hs, 0.1 * hs, L.hairStyle === 4 ? 0x0a0a0c : hc, 0, g);
+            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.225 * hs, BN[bn * 9 + 2] = -0.005 * hs, BN[bn * 9 + 3] = 0.205 * hs, BN[bn * 9 + 4] = 0.07 * hs, BN[bn * 9 + 5] = 0.225 * hs, BN[bn * 9 + 6] = hc, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            if (L.hairStyle < 3) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.15 * hs, BN[bn * 9 + 2] = -0.085 * hs, BN[bn * 9 + 3] = 0.2 * hs, BN[bn * 9 + 4] = 0.15 * hs, BN[bn * 9 + 5] = 0.06 * hs, BN[bn * 9 + 6] = L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            if (L.hairStyle === 1) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.03 * hs, BN[bn * 9 + 2] = -0.09 * hs, BN[bn * 9 + 3] = 0.21 * hs, BN[bn * 9 + 4] = 0.2 * hs, BN[bn * 9 + 5] = 0.07 * hs, BN[bn * 9 + 6] = L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            if (L.hairStyle >= 3) (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.2 * hs, BN[bn * 9 + 2] = 0.13 * hs, BN[bn * 9 + 3] = 0.17 * hs, BN[bn * 9 + 4] = 0.018 * hs, BN[bn * 9 + 5] = 0.1 * hs, BN[bn * 9 + 6] = L.hairStyle === 4 ? 0x0a0a0c : hc, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
         }
         if (this.detail > 0) {
             const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]);
             for (let s = 1; s >= -1; s -= 2) {
-                pl.box(hq, hp, s * 0.045 * hs, 0.14 * hs, 0.116 * hs, 0.032 * hs, 0.026 * hs + Math.max(0, brow) * 0.008, 0.01, 0x101014, 0, g);
+                (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = s * 0.045 * hs, BN[bn * 9 + 1] = 0.14 * hs, BN[bn * 9 + 2] = 0.116 * hs, BN[bn * 9 + 3] = 0.032 * hs, BN[bn * 9 + 4] = 0.026 * hs + Math.max(0, brow) * 0.008, BN[bn * 9 + 5] = 0.01, BN[bn * 9 + 6] = 0x101014, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
                 // brows: up for fright, down and inwards for anger
-                _q2.copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
-                pl.box(_q2, hp, s * 0.045 * hs, (0.168 + brow * 0.014) * hs, 0.118 * hs, 0.05 * hs, 0.012 * hs, 0.012, L.hairStyle === 2 ? 0x2a1a10 : L.hair, 0, g);
+                _qbr[s > 0 ? 0 : 1].copy(hq).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), s * (brow < 0 ? brow * 0.5 : brow * -0.18)));
+                (BQ[bn] = _qbr[s > 0 ? 0 : 1], BP[bn] = hp, BN[bn * 9 + 0] = s * 0.045 * hs, BN[bn * 9 + 1] = (0.168 + brow * 0.014) * hs, BN[bn * 9 + 2] = 0.118 * hs, BN[bn * 9 + 3] = 0.05 * hs, BN[bn * 9 + 4] = 0.012 * hs, BN[bn * 9 + 5] = 0.012, BN[bn * 9 + 6] = L.hairStyle === 2 ? 0x2a1a10 : L.hair, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
             }
-            pl.box(hq, hp, 0, 0.105 * hs, 0.125 * hs, 0.028 * hs, 0.045 * hs, 0.03 * hs, skin, wet, g);
-            pl.box(hq, hp, 0, (0.058 - mouth * 0.012) * hs, 0.117 * hs, (0.07 - mouth * 0.02) * hs, (0.012 + mouth * 0.04) * hs, 0.01, mouth > 0.3 ? 0x3a1010 : 0x7a3a34, 0, g);
+            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = 0.105 * hs, BN[bn * 9 + 2] = 0.125 * hs, BN[bn * 9 + 3] = 0.028 * hs, BN[bn * 9 + 4] = 0.045 * hs, BN[bn * 9 + 5] = 0.03 * hs, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
+            (BQ[bn] = hq, BP[bn] = hp, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = (0.058 - mouth * 0.012) * hs, BN[bn * 9 + 2] = 0.117 * hs, BN[bn * 9 + 3] = (0.07 - mouth * 0.02) * hs, BN[bn * 9 + 4] = (0.012 + mouth * 0.04) * hs, BN[bn * 9 + 5] = 0.01, BN[bn * 9 + 6] = mouth > 0.3 ? 0x3a1010 : 0x7a3a34, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
         }
         // arms
         const aw = 0.092 * h * L.build, fw = 0.078 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const ua = k ? f.uaR : f.uaL, fa = k ? f.faR : f.faL, hd = k ? f.hR : f.hL;
-            pl.box(ua.q, ua.p, 0, -B.upper * h * 0.5, 0, aw, B.upper * h + 0.04, aw, shirt, soak * 0.6, g);
-            pl.box(fa.q, fa.p, 0, -B.fore * h * 0.5, 0, fw, B.fore * h + 0.03, fw, L.sleeves ? shirt : skin, L.sleeves ? 0 : wet, g);
-            if (this.detail > 0) pl.box(hd.q, hd.p, 0, -0.045 * h, 0.005, 0.045 * h, 0.1 * h, 0.085 * h, skin, wet, g);
+            (BQ[bn] = ua.q, BP[bn] = ua.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.upper * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = aw, BN[bn * 9 + 4] = B.upper * h + 0.04, BN[bn * 9 + 5] = aw, BN[bn * 9 + 6] = shirt, BN[bn * 9 + 7] = soak * 0.6, BN[bn * 9 + 8] = g, bn++);
+            (BQ[bn] = fa.q, BP[bn] = fa.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.fore * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = fw, BN[bn * 9 + 4] = B.fore * h + 0.03, BN[bn * 9 + 5] = fw, BN[bn * 9 + 6] = L.sleeves ? shirt : skin, BN[bn * 9 + 7] = L.sleeves ? 0 : wet, BN[bn * 9 + 8] = g, bn++);
+            if (this.detail > 0) (BQ[bn] = hd.q, BP[bn] = hd.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -0.045 * h, BN[bn * 9 + 2] = 0.005, BN[bn * 9 + 3] = 0.045 * h, BN[bn * 9 + 4] = 0.1 * h, BN[bn * 9 + 5] = 0.085 * h, BN[bn * 9 + 6] = skin, BN[bn * 9 + 7] = wet, BN[bn * 9 + 8] = g, bn++);
         }
         // legs
         const lw = 0.125 * h * L.build, sw = 0.1 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const th = k ? f.thR : f.thL, sh = k ? f.shR : f.shL, ft = k ? f.ftR : f.ftL;
-            pl.box(th.q, th.p, 0, -B.thigh * h * 0.5, 0, lw, B.thigh * h + 0.05, lw, pants, 0, g);
-            pl.box(sh.q, sh.p, 0, -B.shin * h * 0.5, 0, sw, B.shin * h + 0.03, sw, L.shorts ? skin : pants, L.shorts ? wet : 0, g);
-            pl.box(ft.q, ft.p, 0, -0.025 * h, 0.055 * h, 0.095 * h, 0.07 * h, 0.25 * h, L.shoes, 0, g);
+            (BQ[bn] = th.q, BP[bn] = th.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.thigh * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = lw, BN[bn * 9 + 4] = B.thigh * h + 0.05, BN[bn * 9 + 5] = lw, BN[bn * 9 + 6] = pants, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
+            (BQ[bn] = sh.q, BP[bn] = sh.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -B.shin * h * 0.5, BN[bn * 9 + 2] = 0, BN[bn * 9 + 3] = sw, BN[bn * 9 + 4] = B.shin * h + 0.03, BN[bn * 9 + 5] = sw, BN[bn * 9 + 6] = L.shorts ? skin : pants, BN[bn * 9 + 7] = L.shorts ? wet : 0, BN[bn * 9 + 8] = g, bn++);
+            (BQ[bn] = ft.q, BP[bn] = ft.p, BN[bn * 9 + 0] = 0, BN[bn * 9 + 1] = -0.025 * h, BN[bn * 9 + 2] = 0.055 * h, BN[bn * 9 + 3] = 0.095 * h, BN[bn * 9 + 4] = 0.07 * h, BN[bn * 9 + 5] = 0.25 * h, BN[bn * 9 + 6] = L.shoes, BN[bn * 9 + 7] = 0, BN[bn * 9 + 8] = g, bn++);
         }
+        pl.boxes(BQ, BP, BN, bn);
     }
 }
 const _qf = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+const BQ = [], BP = [], BN = new Float64Array(64 * 9), _qbr = [new THREE.Quaternion(), new THREE.Quaternion()];   // (_qbr: the two brows' turns, kept until boxes())

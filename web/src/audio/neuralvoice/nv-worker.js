@@ -34,7 +34,9 @@ async function nvInit(m) {
     nvOrt.env.wasm.numThreads = threads;
     nvOrt.env.wasm.proxy = false;
     nvOrt.env.logLevel = 'error';
-    const [model, vb, lex] = await Promise.all([nvBytes(base + 'nv-model.onnx'), nvBytes(base + 'nv-voices.bin'), fetch(base + 'nv-lexicon.json').then((r) => { if (!r.ok) throw new Error('the dictionary is missing'); return r.json(); })]);
+    // (round 23: the data files may be elsewhere than the code: the optional HD pack, audio/neuralvoice/index.js)
+    const data = m.data || base;
+    const [model, vb, lex] = await Promise.all([nvBytes(data + 'nv-model.onnx'), nvBytes(data + 'nv-voices.bin'), fetch(data + 'nv-lexicon.json').then((r) => { if (!r.ok) throw new Error('the dictionary is missing'); return r.json(); })]);
     nvSetLexicon(lex.words); nvWords = Object.keys(lex.words).length;
     nvVocab = man.vocab; nvEnd = man.endToken || 10;
     nvRows = man.rows; nvDim = man.dim; nvSR = man.sampleRate || 24000;

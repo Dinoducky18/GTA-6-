@@ -233,9 +233,11 @@ export class CityNight {
         for (let i = 0; i < E.length && n < cap; i++) {
             const e = E[i], d2 = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2;
             if (d2 > (R + e.reach) ** 2 || d2 > cut) continue;
-            const o = n * 13, I = 1500.0 * night * e.k;      // (the lights fall off with the square of the distance: about 6 at 15 m; a car's paint and a person take it clearly, a matt road less)
-            C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = Math.min(e.reach, 36);
-            C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -2;
+            // (round 23: a screen is a wide light, cone -3 (render/pbr.glsl.js): it falls off as 1 / (0.04 d² + 1), about 25 times
+            // this strength at 15 m, 10 at 25 m, where a point light of round 22 gave 6 and 2.4: the road takes the colour now)
+            const o = n * 13, I = 250.0 * night * e.k;
+            C[o] = e.x; C[o + 1] = e.y; C[o + 2] = e.z; C[o + 3] = Math.min(e.reach * 1.3, 48);
+            C[o + 4] = I; C[o + 5] = I; C[o + 6] = I; C[o + 7] = -3;
             C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
             // (a screen counts as nearer than a small sign at the same distance: it is the light of the place)
             D[n] = Math.max(0, Math.sqrt(d2) - e.reach * 0.6) ** 2; S[n] = i; n++;

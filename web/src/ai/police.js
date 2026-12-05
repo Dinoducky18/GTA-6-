@@ -59,7 +59,8 @@ export class Police {
         this.lostFor = 0;                        // seconds since any car saw him (a star lost does not start it again)
         this.known = new THREE.Vector3();        // where they think he is: where he is when seen, else where he was last seen, carried on a moment
         this.onPlan = (units, n, out, paths, pn) => this.applyPlan(units, n, out, paths, pn);
-        this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0, publicReports: 0 };
+        this.counts = { plans: 0, cutoffs: 0, boxes: 0, searches: 0, gaveUp: 0, spawnedUnseen: 0, yielded: 0, routes: 0, publicReports: 0, stillReports: 0 };
+        this.publicStill = 0;
         this.publicT = 0;
     }
 
@@ -254,16 +255,19 @@ export class Police {
         // escalation over a long chase
         if (this.seen && this.chaseTime > 50 * this.wanted && this.wanted < 3) { this.wanted++; this.chaseTime = 0; }
         // (round 20) the public: a wanted car driven fast past people is phoned in (where it is, which way it is going)
-        if (!this.seen && game.mode === 'drive' && game.vehicle) {
+        if (!this.seen && game.mode === 'drive' && game.vehicle && this.wanted > 0) {
             this.publicT -= dt;
+            this.publicStill += dt;
             if (this.publicT <= 0) {
                 this.publicT = PT.publicEvery;
-                if (game.vehicle.speed > PT.publicSpeed) {
-                    const r2 = PT.publicRange * PT.publicRange;
+                // (round 23: a car standing or crawling is phoned in too, every publicStillEvery seconds while the chase is fresh)
+                const fast = game.vehicle.speed > PT.publicSpeed, still = !fast && this.publicStill >= PT.publicStillEvery && this.lostFor < PT.publicStillFor && (P.x - this.lastSeen.x) ** 2 + (P.z - this.lastSeen.z) ** 2 < PT.publicStillReach * PT.publicStillReach;
+                if (fast || still) {
+                    const r2 = PT.publicRange * PT.publicRange, rc = PT.publicRange * PT.publicCarRange, rc2 = rc * rc;
                     let n = 0, k = ai.pedsNear(P.x, P.z, PT.publicRange);
                     for (let i = 0; i < k && n < PT.publicMin; i++) { const p = ai.pedRef[ai.near[i]]; if (!p.gone && p.mode !== 'dead' && p.mode !== 'down' && (p.x - P.x) ** 2 + (p.z - P.z) ** 2 < r2) n++; }
-                    if (n < PT.publicMin) { k = ai.carsNear(P.x, P.z, PT.publicRange); for (let i = 0; i < k && n < PT.publicMin; i++) { const a = ai.carRef[ai.near[i]]; if (a.tick >= 0 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < r2) n++; } }
-                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; }
+                    if (n < PT.publicMin) { k = ai.carsNear(P.x, P.z, rc); for (let i = 0; i < k && n < PT.publicMin; i++) { const a = ai.carRef[ai.near[i]]; if (a.tick >= 0 && (a.x - P.x) ** 2 + (a.z - P.z) ** 2 < rc2) n++; } }
+                    if (n >= PT.publicMin) { this.lastSeen.copy(P); this.reported(); this.counts.publicReports++; if (still) this.counts.stillReports++; this.publicStill = 0; }
                 }
             }
         }

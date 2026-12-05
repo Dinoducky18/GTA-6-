@@ -31,15 +31,27 @@ export const HDPACK_DEFAULT = `SBS-HD-Texture-Pack.${core.EXT}`;
 // start, and a "not found" answer would be an error line in the browser's console.
 export const HDPACK_EMPTY = JSON.stringify({ format: core.FORMAT, version: core.VERSION, empty: true });
 
+// (round 23) the neural voices' data files a pack may carry (desktop/hdpack.js VOICE_PATH_RE); the code files stay in the .exe
+export const HDPACK_VOICE_FILES = ['nv.json', 'nv-model.onnx', 'nv-voices.bin', 'nv-lexicon.json', 'LICENSES.md'];
+
 // textures: [{ id, use, cls, col, nor, ar }] (ar 0 when its file is not wanted); fileOf(id, map) -> path on disk.
-// Writes outFile and returns { id, sets, files, bytes, size } (size: the pack file's length).
-export function writeHdPack(outFile, textures, fileOf) {
+// voicesDir (round 23, optional): a folder with the voices' files (web/assets/voices/): its data files go into voices/.
+// Writes outFile and returns { id, sets, files, bytes, size, voices } (size: the pack file's length).
+export function writeHdPack(outFile, textures, fileOf, voicesDir = null) {
     const sets = textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col | 0, nor: t.nor | 0, ar: t.ar | 0 })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const files = [];
     for (const t of sets) for (const k of ['col', 'nor', 'ar']) {
         if (!t[k]) continue;
         const from = fileOf(t.id, k), buf = fs.readFileSync(from);
         files.push({ path: `tex/${t.id}_${k}.ktx2`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from });
+    }
+    let voices = 0;
+    if (voicesDir) for (const n of HDPACK_VOICE_FILES) {
+        const from = path.join(voicesDir, n);
+        if (!fs.existsSync(from)) continue;
+        const buf = fs.readFileSync(from);
+        files.push({ path: `voices/${n}`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from });
+        voices++;
     }
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
@@ -63,7 +75,7 @@ export function writeHdPack(outFile, textures, fileOf) {
         }
     } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, outFile);
-    return { id: header.id, indexHash, sets: sets.length, files: files.length, bytes, size: 12 + hbuf.length + bytes };
+    return { id: header.id, indexHash, sets: sets.length, files: files.length, bytes, size: 12 + hbuf.length + bytes, voices };
 }
 
 // The browser HD build: <assets>/hdpack/ beside the page.

@@ -386,7 +386,11 @@ export class WeatherSim {
         let precip = 0, thunder = 0, hail = 0, fog = 0, dust = 0, dT = 0, gust = 0, shift = 0;
         const list = this.systems;
         for (let i = 0; i < list.length; i++) {
-            const sys = list[i], k = this.strength(sys);
+            // (round 23: strength() written out, as the helpers above: its answer was a new number object for every system at
+            // every place sampled)
+            const sys = list[i], su = (this.t - sys.born) / sys.life;
+            if (su <= 0 || su >= 1) continue;
+            const k = (q = su / 0.12) < 1 ? ((1 - su) / 0.18 < q ? (1 - su) / 0.18 : q) : (1 - su) / 0.18 < 1 ? (1 - su) / 0.18 : 1;
             if (k <= 0) continue;
             if (sys.kind === 'front') {
                 const d = (x - sys.x) * sys.nx + (z - sys.z) * sys.nz, w = sys.w;      // metres ahead of the front

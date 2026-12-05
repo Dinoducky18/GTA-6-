@@ -65,6 +65,11 @@ export const AI = {
         // over `publicSpeed` with at least `publicMin` people or drivers within `publicRange`, the cars are told where he
         // is and which way he is going (the stars still only hold while an officer sees him)
         publicEvery: 3, publicSpeed: 10, publicRange: 35, publicMin: 2,
+        // (round 23) drivers count from further off than people on foot (Los Angeles and Las Vegas have few walkers: whole chases went
+        // unreported there); a wanted car that has stopped, out of the cars' sight, is phoned in too, less often (people take a moment
+        // to notice it), while the chase is fresh and near: within `publicStillFor` seconds and `publicStillReach` metres of the last
+        // sight or report (where the sirens were). Getting well away first, or hiding long enough in a quiet place, still loses them.
+        publicCarRange: 1.6, publicStillEvery: 5, publicStillFor: 40, publicStillReach: 300,
         hotFor: 12,               // out of sight for less than this, a fast player is chased along the road he was on (a hot pursuit);
                                   // after it the search begins
         aheadShare: 0.7,          // of the cars sent after a fast player, this share come from ahead of him (out of view)

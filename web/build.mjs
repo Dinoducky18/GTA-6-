@@ -18,7 +18,7 @@
 //                                 (web/assets/hd/, from web/tools/fetch_hd_assets.mjs) is listed in the page and
 //                                 streamed while the game runs (src/assets/hdstream.js). Served by the desktop app
 //                                 from app://hd/ (desktop/main.js); a page opened from a file cannot read them.
-//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path]
+//   node web/build.mjs --hd --hd-ai --hd-real N --hd-pack-file [path] [--hd-pack-voices]
 //                                 (round 22) also writes the optional HD texture pack: ONE file with the 2048 px
 //                                 texture sets that --hd-ai / --hd-real leave OUT of the build (default path
 //                                 web/dist/SBS-HD-Texture-Pack.sbshdpack; format and checks: desktop/hdpack.js,
@@ -341,9 +341,13 @@ function hdPackFile(index, real) {
         if (['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
     }
     if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete 2048 px files here and are left out of the pack`);
-    if (!sets.length) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
-    const r = writeHdPack(out, sets, fileOf);
-    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+    // (round 23) --hd-pack-voices: the neural voices' data files go into the pack too (web/assets/voices/), so that the
+    // desktop build may leave them out of the .exe (desktop/build-app.mjs --voices-in-pack)
+    const vdir = process.argv.includes('--hd-pack-voices') ? path.join(WEB, 'assets', 'voices') : null;
+    if (vdir && !fs.existsSync(path.join(vdir, 'nv.json'))) console.warn('warning: --hd-pack-voices: web/assets/voices/ is not here (run node web/tools/voices/fetch_voices.mjs): the pack has no voices');
+    if (!sets.length && !vdir) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
+    const r = writeHdPack(out, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null);
+    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
 }
 function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
