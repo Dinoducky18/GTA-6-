@@ -17,8 +17,12 @@ let code = 0;
 const o = await openCity('newyork');
 const page = o.page;
 try {
-    await page.evaluate((q) => { const g = window.__NH; g.settings.quality = q; g.settings.weather = 'clear'; g.settings.autoRes = false; g.settings.resScale = 1; if (g.applySettings) g.applySettings('quality'); }, arg('quality', 'high'));
+    // (the quality held where it is asked for: the automatic tuner would take a software-drawn page down to Very low, where
+    // the building kit is off; as web/test/city_landmarks.mjs does)
+    const hold = (q) => page.evaluate((q) => { const g = window.__NH; g.settings.quality = q; g.settings.weather = 'clear'; g.settings.autoRes = false; g.settings.resScale = 1; if (g.applySettings) g.applySettings('quality'); if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (g.dynRes && g.dynRes.set) g.dynRes.set(1); }, q);
+    await hold(arg('quality', 'high'));
     await play(page);
+    await hold(arg('quality', 'high'));
     const n = {};
     for (const s of spots) {
         n[s.kind] = (n[s.kind] || 0) + 1;
@@ -32,11 +36,11 @@ try {
                 g.noDraw = false;
                 // (frames until the streamed chunks and the kit's pieces round the spot are in)
                 for (let i = 0; i < 160; i++) { g.frame(); if (i % 20 === 19) await new Promise((r) => setTimeout(r, 0)); }
-                const kit = g.city && g.city.kit ? g.city.kit.stats() : null;
+                const K = g.world.city && g.world.city.kit, kit = K ? { ...K.stats(), ny: [...K.units.values()].reduce((n, u) => n + (u.list && u.lod >= 0 ? u.list.filter((o) => o.ny).length : 0), 0), q: g.settings.quality } : null;
                 return { kit };
             }, { s, when });
-            await page.screenshot({ path: path.join(dir, `fabric_${s.kind}_${n[s.kind]}_${when}.jpg`), quality: 82 });
-            console.log(`[ny_fabric_shots] ${s.kind} ${n[s.kind]} (${s.district}) ${when}: kit ${r.kit ? `${r.kit.units} buildings, ${r.kit.tris} triangles` : 'not found'}`);
+            await page.screenshot({ path: path.join(dir, `fabric_${s.kind}_${n[s.kind]}_${when}.jpg`), quality: 82, timeout: 300000 });
+            console.log(`[ny_fabric_shots] ${s.kind} ${n[s.kind]} (${s.district}) ${when}: kit ${r.kit ? `${r.kit.on ? 'on' : 'off'} (${r.kit.q}), ${r.kit.units} buildings, ${r.kit.tris} triangles, ${r.kit.ny} New York pieces drawn` : 'not found'}`);
         }
     }
     if (o.errors.length) { console.log(`[ny_fabric_shots] page errors: ${o.errors.slice(0, 3).join(' | ')}`); code = 1; }

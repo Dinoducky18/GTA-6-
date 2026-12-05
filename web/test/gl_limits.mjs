@@ -90,7 +90,7 @@ try {
         s.manual = { quality: true, shadows: true, resScale: true, drawDistance: true, autoRes: true };
         localStorage.setItem('sbs.settings.v1', JSON.stringify(s));
     }, quality);
-    await page.reload();
+    await page.reload({ timeout: 1800000 });      // (round 23: the Full file takes more than the default 30 s to read again on a slow machine)
     await page.waitForFunction(() => (window.__NH_started && window.__NH && window.__NH.state === 'title') || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 1800000, polling: 500 });
     await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } });
     await page.click('#btn-play', { force: true, timeout: 400000 });

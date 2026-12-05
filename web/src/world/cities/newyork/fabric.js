@@ -325,6 +325,7 @@ export function fabricChunk({ G, ch, hsh }) {
         if (wShed && !ny.stoop && W >= 8 && W <= 70 && roomy(b, front, shedSpan(W)[0] - W / 2 - 0.1, shedSpan(W)[1] - W / 2 + 0.1, SHED.out + 0.4, foot)) {
             ny.shed = true;
             if (hsh(k, 64) < 0.5 && Hh > 14) ny.scaf = 2 + Math.floor(hsh(k, 65) * 3);
+            delete ny.fire;      // (a front fire escape's ladder would come down through the shed)
         }
         if (ny.stoop || ny.fire || ny.shed) b.ny = ny; else delete b.ny;
     }

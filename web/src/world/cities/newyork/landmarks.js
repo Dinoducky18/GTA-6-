@@ -263,11 +263,13 @@ export const landmarks = {
         for (let k = 0; k < 7; k++) { const a = (k - 3) * 0.42; T.pbox(Math.sin(a) * 3.3, y + 79.2 + Math.cos(a) * 1.4, 0.6 + Math.cos(a) * 0.4, 0.45, 3.2, 0.45, COPPER); }
         T.pbox(-5.2, y + 58, 2.4, 3.2, 7.4, 1.2, COPPER_D, { turn: 0.3 });
         T.pbox(-4.6, y + 60, 0.4, 1.8, 7, 1.8, COPPER);
-        T.cyl(5.4, y + 68, 0.4, 1.35, 6, COPPER, { kind: 1 });
-        T.cyl(5.5, y + 74, 0.4, 1.15, 12, COPPER, { kind: 1 });
-        T.cyl(5.5, y + 86, 0.4, 1.9, 1.2, COPPER, { kind: 1 });
-        T.cyl(5.5, y + 87.2, 0.4, 1.0, 2.6, 0xe8b830, { kind: 1 });
-        T.light(5.5, y + 90.4, 0.4, 'beacon');
+        // (the right arm raised clear of the body: shoulder, upper arm, forearm, the torch)
+        T.pbox(4.2, y + 66.5, 0.3, 4.2, 3.2, 3.0, COPPER);
+        T.cyl(6.6, y + 68, 0.4, 1.3, 9, COPPER, { kind: 1 });
+        T.cyl(6.9, y + 77, 0.4, 1.05, 9, COPPER, { kind: 1 });
+        T.cyl(6.9, y + 86, 0.4, 1.9, 1.2, COPPER, { kind: 1 });
+        T.cyl(6.9, y + 87.2, 0.4, 1.0, 2.6, 0xe8b830, { kind: 1 });
+        T.light(6.9, y + 90.4, 0.4, 'beacon');
         for (const [a, b] of [[-20, 20], [20, 20], [20, -20], [-20, -20]]) T.light(a, y + 9, b, 'flood');
         T.text('LIBERTY ISLAND', 0, y + 3.5, 32.3, 1.2, 0, 1, 30);
     },
