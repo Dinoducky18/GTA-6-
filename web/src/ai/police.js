@@ -276,6 +276,7 @@ export class Police {
             const u = this.units[i];
             // (round 20: a car far from the chase leaves it; lost, the chase is where he was last seen)
             if (u.dist > 450 && (this.lostFor < 2.5 || Math.hypot(u.car.group.position.x - this.lastSeen.x, u.car.group.position.z - this.lastSeen.z) > 450)) { this.retire(i, P); continue; }
+            if (u.wedged && (tick + u.id) % 16 === 0 && this.unseen(u)) u.gaveUp = true;
             if (u.gaveUp) { this.giveUp(i); continue; }
             this.driveUnit(u, dt, K, kv);
             // (round 20) the traffic ahead of the siren makes way
@@ -597,6 +598,9 @@ export class Police {
                     ai.routeTo(u, c.x, c.z, P.x + (P.x - c.x) * k, P.z + (P.z - c.z) * k);
                     this.counts.rounds = (this.counts.rounds || 0) + 1;
                 }
+                // (round 22) wedged for good (four times stuck running: against another patrol car, under a viaduct): it stays
+                // where it is with its lights on, the plan stops counting on it, and it is taken away once nobody sees it
+                if (u.stuckN >= 4 && !u.foreign) { u.hold = true; u.wedged = true; this.counts.wedged = (this.counts.wedged || 0) + 1; }
                 if (u.stuckN >= PT.stuckRetire && this.unseen(u)) u.gaveUp = true;
                 else if (this.clearBehind(car)) u.reverse = 1.0;
                 else if (!(u.ownWay > 0)) { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; }
