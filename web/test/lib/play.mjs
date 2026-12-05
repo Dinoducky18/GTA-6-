@@ -33,7 +33,7 @@ export async function startGame(opts = {}) {
         // (the tuner is stopped so that it does not change the quality being measured; NH_TUNER=1 or opts.tuner leave it on: the 30 fps floor then works)
         if (g.tuner && !keepTuner) { g.tuner.bench = null; g.tuner.tick = () => {}; }
     }, { quality, resScale: opts.resScale || 0.6, keepTuner: !!(opts.tuner || process.env.NH_TUNER) });
-    await page.click('#btn-play', { force: true, timeout: 400000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 400000 }); await page.evaluate(() => document.getElementById('btn-play').click());     // (round 23: the title screen can be taller than a small test window)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     const frames = () => page.evaluate(() => window.__NH.stats.frames);
     const wait = async (n = 1) => { const f0 = await frames(); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 300000 }); };
