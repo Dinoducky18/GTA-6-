@@ -5,6 +5,10 @@
 // and every question here answers "no".
 
 let index;      // undefined: not looked yet; null: a lite build
+// (round 24) the Look pack (assets/lookpack.js): a function that takes the page's index (or null) and returns the one to
+// use, laid over it before anything reads an asset. Its files carry their bytes (data) and lp: true. Never set without a pack.
+let overlay = null;
+export function setAssetOverlay(fn) { overlay = fn; index = undefined; }
 
 export function assetIndex() {
     if (index !== undefined) return index;
@@ -17,6 +21,10 @@ export function assetIndex() {
         }
     } catch (e) {
         index = null;
+    }
+    if (overlay) {
+        try { const o = overlay(index); if (o) { index = o; index.byName = new Map(index.files.map((f) => [f.name, f])); } } catch (e) { console.warn('Look pack not used: ' + (e && e.stack || e)); }
+        overlay = null;
     }
     return index;
 }
@@ -91,6 +99,13 @@ export function assetBytes(name) {
         f.data = null;
         return d;
     }
+    // (round 24: a Look pack file is handed over once, like a block of the page)
+    if (f.lp) {
+        if (!f.data) throw new Error(`asset ${name}: already read`);
+        const d = f.data;
+        f.data = null;
+        return d;
+    }
     if (f.data) return f.data;
     const el = document.getElementById(f.id);
     if (!el) throw new Error(`asset ${name}: its block has already been released`);
@@ -112,7 +127,7 @@ export function releaseAssets(keep = null) {
     if (!ix) return;
     for (const f of ix.files) {
         if (keep && keep.has(f.name)) continue;
-        if (f.url) { f.data = null; continue; }
+        if (f.url || f.lp) { f.data = null; continue; }
         const el = document.getElementById(f.id);
         if (el) el.remove();
     }
