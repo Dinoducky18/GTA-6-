@@ -399,7 +399,7 @@ export class Roster {
     refusal(i, phone = false) {
         const g = this.game, W = g.weapons, pol = g.police;
         if (i === g.who) return `You are ${this.cur.name}`;
-        if (MINI && !phone) return 'One character in the Mini edition';      // (round 15: no switching; round 23: the phone is not a switch)
+        if (MINI && !CITYMAP && !phone) return 'One character in the Mini edition';      // (round 15: no switching; round 23: the phone is not a switch; round 24: in a Content pack city the four switch, as its story and heists need)
         if (!this.chars[i]) return 'Nobody there';
         if (g.noSwitch) return typeof g.noSwitch === 'string' ? g.noSwitch : 'Not during this mission';
         if (W && W.down) return 'Not now';

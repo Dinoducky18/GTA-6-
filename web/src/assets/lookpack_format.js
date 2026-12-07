@@ -6,7 +6,9 @@
 // The file (numbers little-endian):
 //   bytes 0-7     "SBSLOOK1"
 //   bytes 8-11    N, the length of the header in bytes (uint32)
-//   bytes 12-...  the header, UTF-8 JSON: { format: 'sbs-look-pack', version: 1, id, indexHash, index }
+//   bytes 12-...  the header, UTF-8 JSON: { format: 'sbs-look-pack', version: 1, kind, id, indexHash, index }
+//                 kind: 'look' (the Look pack: pictures, props, car shading) or 'content' (the Content pack: the other
+//                 cities' map data and the people pack); both kinds share this layout, these checks and one store
 //                 indexHash = SHA-256 (hex) of JSON.stringify(index); id = its first 16 characters
 //   then          the files' bytes, one after the other, in the order of index.files
 //
@@ -20,18 +22,26 @@
 //   detail:  { id, res, ... } | null         a/<id>.webp
 //   cars:    [id]                            ao/<id>.ao, the baked shading of the generated car bodies
 // }
+// Content pack: index = { bytes, files, cities: [id], people: [name] }
+//   city/<id>.bin.gz          a city's map data (gzip), id one of CONTENT_CITIES
+//   people/<name>.<webp|glb|json|bin>   the people pack's files (the build's web/assets/people and web/models/people)
 // Every file must belong to an entry and every entry's files must be there: nothing unlisted is ever stored.
 
 export const LOOK = {
     MAGIC: 'SBSLOOK1', FORMAT: 'sbs-look-pack', VERSION: 1, EXT: 'sbslook', FILE: 'SBS-Look-Pack.sbslook',
+    CONTENT_EXT: 'sbscontent', CONTENT_FILE: 'SBS-Content-Pack.sbscontent',
     CAP: 22000000,                 // the whole file, bytes (Gmail takes 25 MB a message; the owner's limit)
-    MAX_HEADER: 2 * 1048576, MAX_FILE: 8 * 1048576, MIN_FILE: 12, MAX_FILES: 1200,
+    MAX_HEADER: 2 * 1048576, MAX_FILE: 16 * 1048576, MIN_FILE: 12, MAX_FILES: 1200,
 };
 const NAME_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const USE_RE = /^[A-Za-z0-9]{1,40}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const SIZES = new Set([0, 64, 128, 256, 512, 1024, 2048]);
 export const PATH_RE = /^(a\/[A-Za-z0-9_-]{1,80}\.(webp|glb)|ao\/[A-Za-z0-9_-]{1,80}\.ao)$/;
+export const CONTENT_PATH_RE = /^(city\/[a-z]{1,20}\.bin\.gz|people\/[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin))$/;
+// the cities a Content pack may carry (core/city.js CITY_IDS without Miami, which Light carries and Mini never draws)
+export const CONTENT_CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
+export const KINDS = { look: 'Look pack', content: 'Content pack' };
 
 export function lookError(msg) { const e = new Error(msg); e.lookpack = true; return e; }
 const fail = lookError;
@@ -43,7 +53,7 @@ export function headerLength(head, fileSize) {
     if (fileSize < 14 || head.length < 12) throw fail('the file is too short to be a Look pack');
     let m = '';
     for (let i = 0; i < 8; i++) m += String.fromCharCode(head[i]);
-    if (m !== LOOK.MAGIC) throw fail(m.startsWith('SBSHDPK') ? 'this is the desktop HD texture pack, not the Look pack (the HD pack is for the desktop app only)' : 'this is not an SBS Look pack');
+    if (m !== LOOK.MAGIC) throw fail(m.startsWith('SBSHDPK') ? 'this is the desktop HD texture pack, not a Look or Content pack (the HD pack is for the desktop app only)' : 'this is not an SBS Look or Content pack');
     const n = head[8] | (head[9] << 8) | (head[10] << 16) | (head[11] * 16777216);
     if (n < 2 || n > LOOK.MAX_HEADER || 12 + n > fileSize) throw fail('the header length is wrong');
     if (fileSize > LOOK.CAP) throw fail(`the file is larger than ${LOOK.CAP / 1e6} MB`);
@@ -60,10 +70,13 @@ function sizes(o, what) {
 // (the browser's is asynchronous). Returns the index. Throws with the reason in plain words.
 export function checkHeader(h, indexHash) {
     if (!h || typeof h !== 'object' || Array.isArray(h)) throw fail('the header is not an object');
-    if (h.format !== LOOK.FORMAT) throw fail('this is not an SBS Look pack');
+    if (h.format !== LOOK.FORMAT) throw fail('this is not an SBS Look or Content pack');
     if (h.version !== LOOK.VERSION) throw fail(`pack version ${String(h.version).slice(0, 12)}: this game reads version ${LOOK.VERSION}`);
+    if (h.kind !== 'look' && h.kind !== 'content') throw fail('this pack is of a kind this game does not know');
+    const content = h.kind === 'content';
     const ix = h.index;
-    if (!ix || typeof ix !== 'object' || !Array.isArray(ix.files) || !Array.isArray(ix.sets) || !Array.isArray(ix.atlases) || !Array.isArray(ix.models) || !Array.isArray(ix.cars)) throw fail('the index is missing');
+    if (!ix || typeof ix !== 'object' || !Array.isArray(ix.files)) throw fail('the index is missing');
+    if (content ? (!Array.isArray(ix.cities) || !Array.isArray(ix.people)) : (!Array.isArray(ix.sets) || !Array.isArray(ix.atlases) || !Array.isArray(ix.models) || !Array.isArray(ix.cars))) throw fail('the index is missing');
     if (typeof h.indexHash !== 'string' || !SHA_RE.test(h.indexHash)) throw fail('the index hash is missing');
     if (indexHash !== h.indexHash) throw fail('the index does not match its hash');
     if (h.id !== h.indexHash.slice(0, 16)) throw fail('the pack id does not match the index');
@@ -73,7 +86,7 @@ export function checkHeader(h, indexHash) {
     let total = 0;
     for (const f of ix.files) {
         if (!f || typeof f.path !== 'string') throw fail('a file has no path');
-        if (!PATH_RE.test(f.path)) throw fail(`file name refused: ${JSON.stringify(f.path.slice(0, 120))} (only a/<name>.webp, a/<name>.glb and ao/<name>.ao are allowed)`);
+        if (!(content ? CONTENT_PATH_RE : PATH_RE).test(f.path)) throw fail(`file name refused: ${JSON.stringify(f.path.slice(0, 120))} (${content ? 'only city/<name>.bin.gz and people/<name>.webp|glb|json|bin' : 'only a/<name>.webp, a/<name>.glb and ao/<name>.ao'} are allowed)`);
         const key = f.path.toLowerCase();
         if (byPath.has(key)) throw fail(`file ${f.path} is listed twice`);
         if (!isInt(f.bytes, LOOK.MIN_FILE, LOOK.MAX_FILE)) throw fail(`file ${f.path}: size ${String(f.bytes).slice(0, 20)} is outside ${LOOK.MIN_FILE} bytes to ${LOOK.MAX_FILE / 1048576} MB`);
@@ -84,6 +97,20 @@ export function checkHeader(h, indexHash) {
     if (total > LOOK.CAP) throw fail(`the files add up to more than ${LOOK.CAP / 1e6} MB`);
     if (ix.bytes !== total) throw fail('the total size does not match the files');
     const need = (p, what) => { const e = byPath.get(p.toLowerCase()); if (!e) throw fail(`${what}: its file ${p} is missing`); e.used = true; };
+    if (content) {
+        const seen = new Set();
+        for (const c of ix.cities) {
+            if (typeof c !== 'string' || !CONTENT_CITIES.includes(c) || seen.has(c)) throw fail(`a city entry is bad: ${JSON.stringify(String(c).slice(0, 30))}`);
+            seen.add(c); need(`city/${c}.bin.gz`, `city ${c}`);
+        }
+        for (const n of ix.people) {
+            if (typeof n !== 'string' || !/^[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin)$/.test(n) || seen.has('p:' + n)) throw fail('a people entry is bad');
+            seen.add('p:' + n); need(`people/${n}`, 'the people pack');
+        }
+        if (ix.people.length && !(ix.people.includes('people.json') && ix.people.includes('people.bin'))) throw fail('the people pack is incomplete (people.json and people.bin are needed)');
+        for (const { f, used } of byPath.values()) if (!used) throw fail(`file ${f.path} belongs to nothing in the index`);
+        return ix;
+    }
     // the entries
     const ids = new Set(), uses = new Set();
     for (const s of ix.sets) {
@@ -135,6 +162,9 @@ export function checkContent(path, b) {
     const s = (i, n) => { let o = ''; for (let k = 0; k < n; k++) o += String.fromCharCode(b[i + k]); return o; };
     if (path.endsWith('.webp')) { if (b.length < 16 || s(0, 4) !== 'RIFF' || s(8, 4) !== 'WEBP') throw fail(`file ${path} is not a WebP picture`); return; }
     if (path.endsWith('.glb')) { if (b.length < 20 || s(0, 4) !== 'glTF') throw fail(`file ${path} is not a glTF model`); return; }
+    if (path.endsWith('.gz')) { if (b.length < 18 || b[0] !== 0x1f || b[1] !== 0x8b || b[2] !== 8) throw fail(`file ${path} is not gzip map data`); return; }
+    if (path.endsWith('.json')) { if (b.includes(0)) throw fail(`file ${path} is not text`); try { JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch (e) { throw fail(`file ${path} is not JSON that reads`); } return; }
+    if (path.endsWith('.bin')) return;      // (raw numbers: only its SHA-256 can be checked)
     if (path.endsWith('.ao')) { if (b.length < 4 || (b[0] & 0x0f) !== 8 || ((b[0] << 8) | b[1]) % 31 !== 0) throw fail(`file ${path} is not car shading data`); return; }
     throw fail(`file ${path}: unknown kind`);
 }

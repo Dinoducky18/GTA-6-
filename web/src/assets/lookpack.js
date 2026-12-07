@@ -23,10 +23,11 @@
 //       Mini skips the parts in MINI_SKIP.
 // Without a pack nothing here runs and the game is exactly as it was.
 
-import { LOOK, headerLength, checkHeader, checkContent, sha256Hex, lookError } from './lookpack_format.js';
+import { LOOK, KINDS, headerLength, checkHeader, checkContent, sha256Hex, lookError } from './lookpack_format.js';
 import { setAssetOverlay } from './store.js';
+import { CITY, chooseCity, PACK_CITIES_KEY } from '../core/city.js';
 
-const DB = 'sbs-look-pack', STORE = 'pack', KEY = 'current';
+const DB = 'sbs-look-pack', STORE = 'pack';        // (one store; the key is the pack's kind: 'look' or 'content')
 const ED = typeof window !== 'undefined' ? window.__NH_EDITION : '';
 export const LOOK_EDITIONS = ['light', 'mini'];
 export const lookEdition = () => LOOK_EDITIONS.includes(ED);
@@ -40,7 +41,9 @@ export const LP = {
     edition: lookEdition(), stored: false, on: false, id: '', sets: 0, files: 0, bytes: 0, size: 0, verified: false, problem: '',
     startMs: 0, applied: null, cars: 0,
 };
-if (typeof window !== 'undefined') window.__NH_LOOKPACK = LP;
+// The Content pack's state (window.__NH_CONTENTPACK).
+export const CP = { stored: false, on: false, id: '', files: 0, bytes: 0, size: 0, verified: false, problem: '', startMs: 0, cities: [], city: '', people: false, peopleOn: false, back: false };
+if (typeof window !== 'undefined') { window.__NH_LOOKPACK = LP; window.__NH_CONTENTPACK = CP; }
 
 let attempts = 0;           // finished Choose file attempts (the row's data-n: the tests wait on it)
 let packFiles = null;       // path -> Uint8Array (this start's pack, until the textures are read)
@@ -108,12 +111,14 @@ export async function checkPack(buf, progress = null) {
 }
 const readFile = (file) => (file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer());
 
-// ---- Settings: install and remove. Each resolves to { ok, error?, ...status }.
+// ---- Settings: install and remove. Each resolves to { ok, error?, kind?, ...status }.
+// One Choose file takes either kind: the pack's own header says which it is, and it is stored under that kind
+// (a second pack of the same kind replaces the first only once it has passed every check).
 export async function lookInstall(file, progress = null) {
     if (!file) return { ok: false, cancelled: true };
-    if (!lookEdition()) return { ok: false, error: 'the Look pack is for the Light and Mini editions' };
+    if (!lookEdition()) return { ok: false, error: 'the packs are for the Light and Mini editions' };
     if (typeof indexedDB === 'undefined') return { ok: false, error: storeWords(null) };
-    if (file.size > LOOK.CAP) return { ok: false, error: `this file is ${(file.size / 1e6).toFixed(1)} MB: a Look pack is at most ${LOOK.CAP / 1e6} MB` };
+    if (file.size > LOOK.CAP) return { ok: false, error: `this file is ${(file.size / 1e6).toFixed(1)} MB: a pack is at most ${LOOK.CAP / 1e6} MB` };
     let checked, buf;
     try {
         buf = new Uint8Array(await readFile(file));
@@ -121,54 +126,93 @@ export async function lookInstall(file, progress = null) {
     } catch (e) {
         return { ok: false, error: e && e.lookpack ? e.message : `the file could not be read (${(e && e.message) || e})` };
     }
-    const rec = { id: checked.header.id, size: buf.length, sets: checked.index.sets.length, files: checked.index.files.length, bytes: checked.index.bytes, added: Date.now(), blob: new Blob([buf]) };
+    const kind = checked.header.kind, ix = checked.index;
+    const rec = { kind, id: checked.header.id, size: buf.length, sets: kind === 'look' ? ix.sets.length : 0, cities: kind === 'content' ? ix.cities.slice() : [], people: kind === 'content' ? ix.people.length > 0 : false,
+        files: ix.files.length, bytes: ix.bytes, added: Date.now(), blob: new Blob([buf]) };
     try {
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-        await idbDo('readwrite', (s) => s.put(rec, KEY));
+        await idbDo('readwrite', (s) => s.put(rec, kind));
     } catch (e) {
         return { ok: false, error: `not installed: ${storeWords(e)}` };
     }
-    return { ok: true, ...await lookStatus() };
+    if (kind === 'content') setPackCities(rec.cities);
+    return { ok: true, kind, status: await lookStatus() };
 }
-export async function lookRemove() {
-    try { await idbDo('readwrite', (s) => s.delete(KEY)); } catch (e) { return { ok: false, error: storeWords(e) }; }
-    return { ok: true, ...await lookStatus() };
+export async function lookRemove(kind = 'look') {
+    try { await idbDo('readwrite', (s) => s.delete(kind)); } catch (e) { return { ok: false, error: storeWords(e) }; }
+    if (kind === 'content') setPackCities([]);
+    return { ok: true, kind, status: await lookStatus() };
 }
-// What is stored now (not what this start uses: LP.on / LP.id).
+// (core/city.js reads the Content pack's cities before any code runs: the list is kept beside the pack)
+function setPackCities(list) {
+    try { if (list.length) localStorage.setItem(PACK_CITIES_KEY, JSON.stringify(list)); else localStorage.removeItem(PACK_CITIES_KEY); } catch (e) { /* storage refused: the cities stay out */ }
+}
+// What is stored now, by kind (not what this start uses: LP / CP). { look: {...}, content: {...} }
 export async function lookStatus() {
-    if (typeof indexedDB === 'undefined') return { installed: false, note: storeWords(null) };
+    const none = (note) => ({ look: { installed: false, note }, content: { installed: false, note } });
+    if (typeof indexedDB === 'undefined') return none(storeWords(null));
     try {
-        const r = await idbDo('readonly', (s) => s.get(KEY));
-        if (!r || !r.blob) return { installed: false };
-        return { installed: true, id: r.id, sets: r.sets, files: r.files, bytes: r.bytes, size: r.size };
-    } catch (e) { return { installed: false, note: storeWords(e) }; }
+        const out = {};
+        for (const kind of ['look', 'content']) {
+            const r = await idbDo('readonly', (s) => s.get(kind));
+            out[kind] = r && r.blob ? { installed: true, id: r.id, sets: r.sets, cities: r.cities || [], people: !!r.people, files: r.files, bytes: r.bytes, size: r.size } : { installed: false };
+        }
+        return out;
+    } catch (e) { return none(storeWords(e)); }
 }
 
 // ---- start
-// main.js, before the car shading and the textures are read. Never throws: any trouble leaves the game as without a pack.
-export async function lookStart() {
+// main.js, before the people, the car shading, the map and the textures are read. Never throws: any trouble leaves the
+// game as without that pack. settings: core/settings.js (packPeople: the Content pack's people On or Off).
+export async function lookStart(settings = {}) {
     if (!lookEdition() || typeof indexedDB === 'undefined') return LP;
-    const t0 = performance.now();
-    let rec = null;
-    try { rec = await idbDo('readonly', (s) => s.get(KEY)); } catch (e) { return LP; }
-    if (!rec || !rec.blob) return LP;
-    LP.stored = true; LP.id = rec.id || ''; LP.size = rec.size || 0;
-    try {
-        const buf = new Uint8Array(await readFile(rec.blob));
-        const c = await checkPack(buf);
-        // (each file copied out on its own: the 22 MB buffer goes as soon as this returns, and each file's bytes go
-        // once its one reader has taken them)
-        packFiles = new Map();
-        for (const [p, b] of c.files) packFiles.set(p, b.slice());
-        packIndex = c.index;
-        Object.assign(LP, { on: true, verified: true, id: c.header.id, sets: c.index.sets.length, files: c.index.files.length, bytes: c.index.bytes, size: buf.length });
-    } catch (e) {
-        LP.problem = e && e.lookpack ? e.message : `could not be read (${(e && e.message) || e})`;
-        packFiles = null; packIndex = null;
+    for (const [kind, S] of [['look', LP], ['content', CP]]) {
+        const t0 = performance.now();
+        let rec = null;
+        try { rec = await idbDo('readonly', (s) => s.get(kind)); } catch (e) { rec = null; }
+        if (rec && rec.blob) {
+            S.stored = true; S.id = rec.id || ''; S.size = rec.size || 0;
+            try {
+                const buf = new Uint8Array(await readFile(rec.blob));
+                const c = await checkPack(buf);
+                if (c.header.kind !== kind) throw lookError('the stored pack is of the wrong kind');
+                // (each file copied out on its own: the 22 MB buffer goes as soon as this returns, and each file's bytes go
+                // once its one reader has taken them)
+                const files = new Map();
+                for (const [p, b] of c.files) files.set(p, b.slice());
+                Object.assign(S, { on: true, verified: true, id: c.header.id, files: c.index.files.length, bytes: c.index.bytes, size: buf.length });
+                if (kind === 'look') { packFiles = files; packIndex = c.index; LP.sets = c.index.sets.length; applyCars(); } else applyContent(c.index, files, settings);
+            } catch (e) {
+                S.problem = e && e.lookpack ? e.message : `could not be read (${(e && e.message) || e})`;
+            }
+        }
+        S.startMs = Math.round(performance.now() - t0);
     }
-    if (LP.on) applyCars();
-    LP.startMs = Math.round(performance.now() - t0);
+    // the Content pack's cities: the list core/city.js read must be what the pack holds; a city this start needs and
+    // the pack does not give (removed, damaged) sends the game back to Miami (the page loads again there)
+    if (!CP.on) setPackCities([]); else setPackCities(CP.cities);
+    if (CITY !== 'miami' && !(typeof window !== 'undefined' && window.__NH_PACK_CITY && window.__NH_PACK_CITY.id === CITY) && !document.getElementById('nh-city-' + CITY)) {
+        CP.back = true;
+        chooseCity('miami');
+        return new Promise(() => {});            // (the page is loading again)
+    }
     return LP;
+}
+
+// The Content pack at the start: this start's city (only the one played is kept) and, unless switched off, the people.
+function applyContent(ix, files, settings) {
+    CP.cities = ix.cities.slice();
+    if (CITY !== 'miami' && ix.cities.includes(CITY)) { window.__NH_PACK_CITY = { id: CITY, gz: files.get(`city/${CITY}.bin.gz`) }; CP.city = CITY; }
+    CP.people = ix.people.length > 0;
+    // (people: 'on' or 'off' by hand; 'auto' is on in Light and off in Mini, where they cost about 200 MB of script memory and
+    // 170 MB of graphics memory for no change in frame time: REPORT-sbs-r24-lookpack.md 13.6)
+    const want = settings.packPeople === 'on' || settings.packPeople === true || ((settings.packPeople === 'auto' || settings.packPeople === undefined) && ED !== 'mini');
+    if (CP.people && want && !document.getElementById('nh-people')) {
+        const m = new Map();
+        for (const n of ix.people) m.set(n, files.get(`people/${n}`));
+        window.__NH_PACK_PEOPLE = m;
+        CP.peopleOn = true;
+    }
 }
 
 // The baked shading of the generated car bodies (vehicles/carao.js reads window.__NH_CAR_AO as id -> base64 or bytes).
@@ -292,50 +336,66 @@ export function mergeIndex(page, pack, files, tier, T, edition, skip = new Set()
     return { index: { ...extra, ...out, totalBytes: out.files.reduce((n, f) => n + (f.bytes || 0), 0) }, dropBlocks, report };
 }
 
-// ---- Settings (ui/ui.js): one row, in Light and Mini only.
+// ---- Settings (ui/ui.js): the "Packs" area, in Light and Mini only. One Choose file for both kinds, then a line for each
+// kind with its own status and Remove, Restart now when a change waits for the next start, and the people switch.
 const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
-function words(st) {
+function words(kind, st) {
     if (!st || !st.installed) return st && st.note ? `not installed (${st.note})` : 'not installed';
-    return `installed: ${st.sets} texture sets, ${st.files} files, ${mb(st.size || st.bytes)}, verified`;
+    const what = kind === 'look' ? `${st.sets} texture sets` : `${st.cities.length} cities${st.people ? ' and the people' : ''}`;
+    return `installed: ${what}, ${st.files} files, ${mb(st.size || st.bytes)}, verified`;
 }
-// (the Settings screen is rebuilt whenever a setting changes: the row's state lives here, and every copy of the row
-// still in the page is repainted, so an install that finishes after a rebuild shows in the row on screen)
+// (the Settings screen is rebuilt whenever a setting changes: the area's state lives here, and every copy of it still in
+// the page is repainted, so an install that finishes after a rebuild shows in the one on screen)
 const ROW = { shown: null, extra: '', busy: false, painters: new Set() };
 const repaint = () => { for (const p of ROW.painters) p(); };
-export function lookSettingsRows(row, button, restart) {
+export function lookSettingsRows(row, button, restart, select = null) {
     if (!lookEdition() || typeof document === 'undefined') return;
     const wrap = document.createElement('div');
     wrap.id = 'lookpackrow';
-    wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center';
-    const text = document.createElement('span');
-    text.id = 'lookpack-status';
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:0.35rem';
+    const line = (id) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center'; const t = document.createElement('span'); t.id = id; d.appendChild(t); return [d, t]; };
+    const [lookLine, lookText] = line('lookpack-status');
+    const [contLine, contText] = line('contentpack-status');
+    const [topLine, note] = line('packs-note');
     const input = document.createElement('input');
-    input.type = 'file'; input.id = 'lookpack-file'; input.accept = `.${LOOK.EXT}`; input.style.display = 'none';
-    const now = () => (LP.on ? `In use since this start (${LP.applied ? `${LP.applied.added} texture sets added, ${LP.applied.sharper} sharper` : 'car shading only'}).` : LP.problem ? `Not used at this start: ${LP.problem}.` : '');
-    const later = () => {
-        const st = ROW.shown;
-        if (!st) return '';
-        const pending = (st.installed && st.id !== (LP.on ? LP.id : '')) || (!st.installed && LP.on);
-        return pending ? ' Takes effect from the next start.' : '';
+    input.type = 'file'; input.id = 'lookpack-file'; input.accept = `.${LOOK.EXT},.${LOOK.CONTENT_EXT}`; input.style.display = 'none';
+    const now = (kind) => {
+        const S = kind === 'look' ? LP : CP;
+        if (S.on) return kind === 'look' ? `In use since this start (${LP.applied ? `${LP.applied.added} texture sets added, ${LP.applied.sharper} sharper` : 'car shading only'}).`
+            : `In use since this start (${CP.cities.length} cities to travel to${CP.city ? `, playing ${CP.city}` : ''}; people ${CP.peopleOn ? 'on' : CP.people ? 'switched off' : 'not in it'}).`;
+        return S.problem ? `Not used at this start: ${S.problem}.` : '';
+    };
+    const pending = (kind) => {
+        const st = ROW.shown && ROW.shown[kind], S = kind === 'look' ? LP : CP;
+        if (!st) return false;
+        return (st.installed && st.id !== (S.on ? S.id : '')) || (!st.installed && S.on);
     };
     const restartBtn = button('Restart now', () => { if (restart) restart(); }, 'btn small');
     restartBtn.id = 'lookpack-restart';
     const choose = button('Choose file…', () => { if (!ROW.busy) input.click(); }, 'btn small');
     choose.id = 'lookpack-choose';
-    const remove = button('Remove', async () => {
-        if (ROW.busy) return;
-        ROW.busy = true; ROW.extra = ' Removing…'; repaint();
-        const r = await lookRemove();
-        ROW.shown = r; ROW.extra = r.ok ? '' : ` Not removed: ${r.error}.`; ROW.busy = false; repaint();
-    }, 'btn small');
-    remove.id = 'lookpack-remove';
+    const remover = (kind, id) => {
+        const b = button('Remove', async () => {
+            if (ROW.busy) return;
+            ROW.busy = true; ROW.extra = 'Removing…'; repaint();
+            const r = await lookRemove(kind);
+            if (r.ok) ROW.shown = r.status;
+            ROW.extra = r.ok ? '' : `Not removed: ${r.error}.`; ROW.busy = false; repaint();
+        }, 'btn small');
+        b.id = id;
+        return b;
+    };
+    const removeLook = remover('look', 'lookpack-remove'), removeCont = remover('content', 'contentpack-remove');
     const paint = () => {
         if (!wrap.isConnected && wrap.dataset.shown) { ROW.painters.delete(paint); return; }
-        const st = ROW.shown;
-        text.textContent = `${words(st)}.${ROW.extra} ${now()}${later()}`.replace(/\s+/g, ' ').trim();
-        remove.style.display = st && st.installed ? '' : 'none';
-        restartBtn.style.display = later() ? '' : 'none';
-        choose.disabled = remove.disabled = ROW.busy;
+        const st = ROW.shown || {};
+        lookText.textContent = `Look pack: ${words('look', st.look)}. ${now('look')}${pending('look') ? ' Takes effect from the next start.' : ''}`.replace(/\s+/g, ' ').trim();
+        contText.textContent = `Content pack: ${words('content', st.content)}. ${now('content')}${pending('content') ? ' Takes effect from the next start.' : ''}`.replace(/\s+/g, ' ').trim();
+        note.textContent = ROW.extra;
+        removeLook.style.display = st.look && st.look.installed ? '' : 'none';
+        removeCont.style.display = st.content && st.content.installed ? '' : 'none';
+        restartBtn.style.display = pending('look') || pending('content') ? '' : 'none';
+        choose.disabled = removeLook.disabled = removeCont.disabled = ROW.busy;
         wrap.dataset.n = String(attempts);
         if (wrap.isConnected) wrap.dataset.shown = '1';
     };
@@ -344,17 +404,20 @@ export function lookSettingsRows(row, button, restart) {
         const f = input.files && input.files[0];
         input.value = '';
         if (!f || ROW.busy) return;
-        ROW.busy = true; ROW.extra = ' Checking every file…'; repaint();
-        const r = await lookInstall(f, (p) => { ROW.extra = ` Checking every file: ${Math.floor(p * 100)} %…`; repaint(); });
+        ROW.busy = true; ROW.extra = 'Checking every file…'; repaint();
+        const r = await lookInstall(f, (p) => { ROW.extra = `Checking every file: ${Math.floor(p * 100)} %…`; repaint(); });
         ROW.busy = false;
-        if (r.ok) { ROW.shown = r; ROW.extra = ''; } else if (!r.cancelled) ROW.extra = ` Refused, nothing changed: ${r.error}.`;
+        if (r.ok) { ROW.shown = r.status; ROW.extra = `${KINDS[r.kind]} installed.`; } else if (!r.cancelled) ROW.extra = `Refused, nothing changed: ${r.error}.`;
         attempts++; LP.attempts = attempts;
         repaint();
     });
-    wrap.append(text, choose, remove, restartBtn, input);
+    topLine.prepend(choose, restartBtn);
+    lookLine.appendChild(removeLook); contLine.appendChild(removeCont);
+    wrap.append(topLine, lookLine, contLine, input);
     paint();
     if (!ROW.shown) lookStatus().then((st) => { if (!ROW.shown) ROW.shown = st; repaint(); }).catch(() => {});
-    row('Look pack', wrap, `Optional: one extra file (${LOOK.FILE}, at most ${LOOK.CAP / 1e6} MB) with photographic textures, trees and props for this edition, and the shading of the cars. Choose file… checks every file in it before anything is kept; it stays in this browser and is never downloaded. It is used from the next start. The game is complete without it.`);
+    row('Packs', wrap, `Optional extra files for this edition, each at most ${LOOK.CAP / 1e6} MB: the Look pack (${LOOK.FILE}: photographic textures, trees, props and the cars' shading) and the Content pack (${LOOK.CONTENT_FILE}: the other five cities to travel to, and realistic people). Choose file… takes either and checks every file in it before anything is kept; they stay in this browser and are never downloaded. Each is used from the next start. The game is complete without them.`);
+    if (select) row('Realistic people (Content pack)', select('packPeople', ['auto', 'on', 'off'], ['Automatic (on in Light; off in Mini, to save memory)', 'On', 'Off: the game\'s own simple figures']), 'Used from the next start, when the Content pack is installed. They need about 200 MB more memory.');
 }
 
 // (for the pack builder, web/tools/lookpack.mjs) The sharper ('std') pictures of a pack that Light would really draw

@@ -276,8 +276,8 @@ export class UI {
             row('Neon and headlight lighting', select('xLights', ['auto', 'on', 'off'], ['By quality (more lights at higher levels)', 'On', 'Off']),
                 'At night neon signs light the walls and pavement round them and the traffic\'s headlights light the road.');
         }
-        // (round 24: the optional Look pack, src/assets/lookpack.js; Light and Mini only)
-        lookSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls), () => { if (this.handlers.restart) this.handlers.restart(); });
+        // (round 24: the optional Look and Content packs, src/assets/lookpack.js; Light and Mini only)
+        lookSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls), () => { if (this.handlers.restart) this.handlers.restart(); }, select);
         row('Wet-road reflections', select('reflections', ['auto', 'planar', 'env'], ['By quality', 'The street mirrored', 'The sky only']));
         row('Speed effects', select('motionFx', [true, false], ['On: vignette and colour fringes at speed', 'Off']));
         row('Motion blur', select('motionBlur', ['auto', 'on', 'off'], ['By quality (Medium and up)', 'On (light, from the camera\'s movement)', 'Off']));

@@ -35,7 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { LOOK, headerLength, checkHeader, checkContent } from '../src/assets/lookpack_format.js';
+import { LOOK, CONTENT_CITIES, headerLength, checkHeader, checkContent } from '../src/assets/lookpack_format.js';
 import { TEXTURES } from './assets.config.mjs';
 import { usefulSharper } from '../src/assets/lookpack.js';
 // the sizes each texture tier asks for (src/assets/textures.js TEXTURE_TIERS; web/test/lookpack.test.mjs checks they match)
@@ -131,7 +131,7 @@ export function writeLookPack(outFile, opts = {}) {
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
     const index = { bytes, files: files.map(({ path: p, bytes: b, sha256: h }) => ({ path: p, bytes: b, sha256: h })), ...plan.index };
     const indexHash = sha256(Buffer.from(JSON.stringify(index), 'utf8'));
-    const header = { format: LOOK.FORMAT, version: LOOK.VERSION, id: indexHash.slice(0, 16), indexHash, index };
+    const header = { format: LOOK.FORMAT, version: LOOK.VERSION, kind: 'look', id: indexHash.slice(0, 16), indexHash, index };
     checkHeader(header, indexHash);                  // (the writer may not make what the reader refuses)
     const hbuf = Buffer.from(JSON.stringify(header), 'utf8');
     const size = 12 + hbuf.length + bytes;
@@ -153,7 +153,65 @@ export function writeLookPack(outFile, opts = {}) {
     return { id: header.id, size, files: files.length, sets: index.sets.length, bytes, header: hbuf.length, byPart, dropped: plan.dropped };
 }
 
-// Reads and checks a pack file the way the game does. Returns { header, index }.
+
+// ---- the Content pack (round 24, second part): the other five cities' map data and the people pack, for Light and Mini.
+//   cities   web/models/cities/<id>.bin.gz (OpenStreetMap, ODbL; what Full embeds as nh-city-<id>)
+//   people   web/assets/people/ (from fetch_assets.mjs --profile standard) and web/models/people/*.webp|glb (what Full embeds as nh-people)
+// Left out: the neural voices (web/assets/voices, about 40 MB: they do not fit in 22 MB and are read beside the page,
+// not from it); Miami's map data (Light has it; Mini never loads it: its map is a 1 km island, world/plan.js).
+export const CONTENT_DEFAULT = path.join(WEB, 'dist', LOOK.CONTENT_FILE);
+export const CONTENT_PARTS = ['cities', 'people'];
+export function planContentPack({ parts = CONTENT_PARTS, cap = LOOK.CAP } = {}) {
+    const items = [], want = new Set(parts), cities = [], people = [];
+    if (want.has('cities')) for (const id of CONTENT_CITIES) {
+        const f = path.join(WEB, 'models', 'cities', `${id}.bin.gz`);
+        if (fs.existsSync(f)) { items.push({ part: 'cities', path: `city/${id}.bin.gz`, from: f, bytes: fs.statSync(f).size }); cities.push(id); }
+    }
+    if (want.has('people')) {
+        const ix = path.join(WEB, 'assets', 'people', 'index.json');
+        if (!fs.existsSync(ix)) throw new Error('web/assets/people/index.json is missing: run node web/tools/fetch_assets.mjs --profile standard');
+        const list = JSON.parse(fs.readFileSync(ix, 'utf8')).files.map((f) => ({ name: f.name, from: path.join(WEB, f.file) }));
+        const md = path.join(WEB, 'models', 'people');
+        for (const n of fs.existsSync(md) ? fs.readdirSync(md).filter((x) => /\.(webp|glb)$/.test(x)).sort() : []) list.push({ name: n, from: path.join(md, n) });
+        for (const f of list) { items.push({ part: 'people', path: `people/${f.name}`, from: f.from, bytes: fs.statSync(f.from).size }); people.push(f.name); }
+    }
+    const total = 12 + 20000 + items.reduce((n, x) => n + x.bytes, 0);
+    if (total > cap) throw new Error(`the Content pack would be about ${total} bytes, over the cap of ${cap}: leave a part out (--only cities)`);
+    items.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    return { index: { cities, people: people.sort() }, list: items };
+}
+function writePack(outFile, kind, plan, cap) {
+    const files = plan.list.map((it) => { const b = fs.readFileSync(it.from); checkContent(it.path, b); return { path: it.path, bytes: b.length, sha256: sha256(b), from: it.from, part: it.part }; });
+    const bytes = files.reduce((n, f) => n + f.bytes, 0);
+    const index = { bytes, files: files.map(({ path: p, bytes: b, sha256: h }) => ({ path: p, bytes: b, sha256: h })), ...plan.index };
+    const indexHash = sha256(Buffer.from(JSON.stringify(index), 'utf8'));
+    const header = { format: LOOK.FORMAT, version: LOOK.VERSION, kind, id: indexHash.slice(0, 16), indexHash, index };
+    checkHeader(header, indexHash);
+    const hbuf = Buffer.from(JSON.stringify(header), 'utf8');
+    const size = 12 + hbuf.length + bytes;
+    if (size > cap) throw new Error(`the pack would be ${size} bytes, over the cap of ${cap}`);
+    const head = Buffer.alloc(12);
+    head.write(LOOK.MAGIC, 0, 'latin1');
+    head.writeUInt32LE(hbuf.length, 8);
+    fs.mkdirSync(path.dirname(outFile), { recursive: true });
+    const tmp = `${outFile}.part`;
+    const fd = fs.openSync(tmp, 'w');
+    try {
+        fs.writeSync(fd, head); fs.writeSync(fd, hbuf);
+        for (const f of files) { const b = fs.readFileSync(f.from); if (b.length !== f.bytes) throw new Error(`${f.from} changed while the pack was written`); fs.writeSync(fd, b); }
+    } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, outFile);
+    const byPart = {};
+    for (const f of files) byPart[f.part] = (byPart[f.part] || 0) + f.bytes;
+    return { id: header.id, size, files: files.length, bytes, header: hbuf.length, byPart };
+}
+export function writeContentPack(outFile, opts = {}) {
+    const cap = opts.cap || LOOK.CAP;
+    const r = writePack(outFile, 'content', planContentPack({ ...opts, cap }), cap);
+    return { ...r, cities: planContentPack({ ...opts, cap }).index.cities };
+}
+
+// Reads and checks a pack file the way the game does (either kind). Returns { header, index }.
 export function verifyLookPack(file) {
     const buf = new Uint8Array(fs.readFileSync(file));
     const n = headerLength(buf.subarray(0, 12), buf.length);
@@ -183,15 +241,25 @@ async function cli() {
         if (r.dropped.length) console.log(`  left out for room: ${r.dropped.length} file(s), e.g. ${r.dropped.slice(0, 3).join('; ')}`);
         return;
     }
+    if (cmd === 'build-content') {
+        const parts = opt('only') ? opt('only').split(',') : CONTENT_PARTS;
+        for (const p of parts) if (!CONTENT_PARTS.includes(p)) throw new Error(`unknown part ${p} (${CONTENT_PARTS.join(', ')})`);
+        const out = path.resolve(a || CONTENT_DEFAULT);
+        const r = writeContentPack(out, { parts, cap: opt('cap') ? Number(opt('cap')) : LOOK.CAP });
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${mb(r.size)}; cap ${LOOK.CAP}), ${r.files} files, cities ${r.cities.join(', ')}, header ${r.header} bytes, id ${r.id}`);
+        for (const p of CONTENT_PARTS) if (r.byPart[p]) console.log(`  ${p.padEnd(8)} ${mb(r.byPart[p])}`);
+        return;
+    }
     if (cmd === 'info' || cmd === 'verify') {
         if (!a) throw new Error(`usage: lookpack.mjs ${cmd} <pack>`);
         const r = verifyLookPack(a);
         const ix = r.index;
+        if (r.header.kind === 'content') { console.log(`Content pack ${r.header.id}: ${r.size} bytes, ${ix.files.length} files, cities ${ix.cities.join(', ') || 'none'}, people ${ix.people.length ? `${ix.people.length} files` : 'no'}`); console.log('verified: every check passed, every file matches its SHA-256'); return; }
         console.log(`Look pack ${r.header.id}: ${r.size} bytes, ${ix.files.length} files, ${ix.sets.length} texture sets (${ix.sets.filter((s) => s.maps.col === 'std').length} sharper colour maps), ${ix.atlases.length} sheets, ${ix.models.length} props and trees, ${ix.cars.length} car shadings, detail masks ${ix.detail ? 'yes' : 'no'}`);
         console.log('verified: every check passed, every file matches its SHA-256');
         return;
     }
-    console.log('usage: node web/tools/lookpack.mjs build [path] [--only parts] [--skip parts] [--cap bytes] | info <pack> | verify <pack>');
+    console.log('usage: node web/tools/lookpack.mjs build [path] [--only parts] [--skip parts] [--cap bytes] | build-content [path] [--only cities,people] | info <pack> | verify <pack>');
     process.exit(cmd ? 2 : 0);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli().catch((e) => { console.error(e.message); process.exit(1); });

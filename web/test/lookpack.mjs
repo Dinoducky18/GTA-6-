@@ -37,7 +37,7 @@ page.on('console', (m) => { if (/look pack|Look pack|lookpack/i.test(m.text())) 
 const ok = (cond, what) => { console.log(`[lookpack] ${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) problems.push(what); };
 const title = () => page.waitForFunction(() => (window.__NH_started && window.__NH && window.__NH.state === 'title') || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 900000, polling: 250 });
 const fatal = () => page.evaluate(() => (document.getElementById('fatal').classList.contains('hidden') ? '' : document.getElementById('fatal').innerText.slice(0, 300)));
-const status = () => page.evaluate(() => (document.getElementById('lookpack-status') || {}).textContent || '');
+const status = () => page.evaluate(() => { const g = (id) => (document.getElementById(id) || {}).textContent || ''; return `${g('lookpack-status')} ${g('packs-note')}`; });
 const state = () => page.evaluate(() => {
     const L = window.__NH_LOOKPACK, P = window.__NH_PBR;
     return { look: L && { on: L.on, stored: L.stored, id: L.id, sets: L.sets, files: L.files, size: L.size, verified: L.verified, problem: L.problem, applied: L.applied, cars: L.cars, ms: L.startMs },
@@ -74,7 +74,7 @@ try {
     ok(!await fatal(), `starts without a pack (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     const before = await state();
     ok(before.look && !before.look.on && !before.look.stored, 'no pack in use before');
-    ok(/not installed/.test(await choose(wrong)) && /Refused, nothing changed: this is not an SBS Look pack/.test(await status()), `a file that is not a pack is refused ("${(await status()).slice(0, 110)}")`);
+    ok(/not installed/.test(await choose(wrong)) && /Refused, nothing changed: this is not an SBS Look or Content pack/.test(await status()), `a file that is not a pack is refused ("${(await status()).slice(0, 110)}")`);
     let st = await choose(bad);
     ok(/Refused, nothing changed: .*damaged or altered/.test(st) && /not installed/.test(st), `a damaged pack is refused, nothing stored ("${st.slice(0, 150)}")`);
     await shot(`${before.ed}-without.png`);

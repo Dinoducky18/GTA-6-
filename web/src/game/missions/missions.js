@@ -31,7 +31,8 @@ import { CITYMAP, CITY_NAME } from '../../data/cities/index.js';
 
 // sbs-mini: the Mini edition's shorter campaign (core/edition.js), the same array changed in place so that every
 // reader of ACTS (screens.js, story/) sees it; and only its missions and heists are kept (in HEISTS too)
-if (MINI) {
+// (round 24: not in another city, which the Content pack can bring to Mini: there the city's own jobs and heists are offered)
+if (MINI && !CITYMAP) {
     ACTS.splice(0, ACTS.length, ...MINI_ACTS);
     for (let i = HEISTS.length - 1; i >= 0; i--) if (!MINI_MISSIONS.has(HEISTS[i].id)) HEISTS.splice(i, 1);
 }
@@ -84,7 +85,7 @@ export class Missions {
         this.cityLeftOut = [...leftOut]; this.cityOut = leftOut;      // (nothing waits for a job that is not offered)
         for (let i = HEISTS.length - 1; i >= 0; i--) if (leftOut.has(HEISTS[i].id)) HEISTS.splice(i, 1);      // (every reader of HEISTS sees the same list)
         for (const d of [STORY_MISSIONS[0], ...MISSIONS, STORY_MISSIONS[1]]) {
-            if (MINI && !MINI_MISSIONS.has(d.id)) continue;      // (the Mini edition: 30 % of them)
+            if (MINI && !CITYMAP && !MINI_MISSIONS.has(d.id)) continue;      // (the Mini edition: 30 % of them; round 24: a Content pack city, all of the city's)
             if (CITYMAP && (CITY_STORY.has(d.id) || leftOut.has(d.id))) continue;       // (round 21: Miami's story is not told in another city; round 22: nor a job that needs a place the city lacks)
             const def = { ...d, group: 'mission' };
             if (d.id === (MINI ? MINI_TRUST_MISSION : 'grain_truth')) def.steps = [...d.steps, TRUST_CHOICE];

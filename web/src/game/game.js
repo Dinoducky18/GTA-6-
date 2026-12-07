@@ -387,7 +387,7 @@ export class Game {
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
         installHeistGo(this);     // (round 23f) every heist starts by going to its place; the crew turns up (heistgo/)
-        if (!MINI) installGrand(this);       // (round 23f) the five grand heists with all twenty-four characters (grand/; not in Mini)
+        if (!MINI || CITYMAP) installGrand(this);       // (round 23f) the five grand heists with all twenty-four characters (grand/; not in Mini's own map; round 24: in a city the Content pack brings to Mini, yes)
         // ---- WAVE C STORY (sbs-c1-story): Acts 5 and 6, the final heist and its board, the phone's Story app (story/, finale/)
         if (!miniOff('story') && !CITYMAP) installStory(this);      // (round 21: Miami's story stays in Miami)
         // ---- end WAVE C STORY
@@ -399,10 +399,11 @@ export class Game {
         if (!MINI) installHdActivities(this);   // sbs-hd-activities: courier, street-racing ladder, job summaries, Performance tab and nitrous, rent and inspections (hdact/; not in Mini)
         if (!MINI) installAchieve(this);     // SBS r14 ACHIEVEMENTS: statistics, achievements, their screens (achieve.js; after everything it reads; not in Mini)
         installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
-        if (!MINI) installPlay22(this);      // (round 22) a story in each new city, the wallet and the flight scenes, city collectables and activities (r22play.js)
+        if (!MINI || CITYMAP) installPlay22(this);      // (round 24: and in a city the Content pack brings to Mini)
+        // (round 22, before round 24:)      // (round 22) a story in each new city, the wallet and the flight scenes, city collectables and activities (r22play.js)
         installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
-        if (MINI) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js)
+        if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
             // (round 15: two settings of the Mini edition's own: no sound at all, and a HUD without the minimap and the extras)

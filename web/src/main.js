@@ -91,7 +91,7 @@ async function main() {
         try { if (game && game.resumeLoop()) game.ui.message('The picture is back.', 3); } catch (x) { /* only a message */ }
     });
 
-    await lookStart();          // (round 24) the Look pack, Light and Mini only, if one is installed (assets/lookpack.js)
+    await lookStart(settings);  // (round 24) the Look and Content packs, Light and Mini only, if installed (assets/lookpack.js)
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
     loadCarAo();                // shading baked in Blender for the generated cars (vehicles/carao.js)
     await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)

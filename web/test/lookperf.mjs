@@ -2,7 +2,7 @@
 // Light and Mini share Downtown's coordinates, so the spots are the same in both. Every frame is 1/60 s of game time
 // (software drawing is slow here) and every frame is drawn.
 //
-//   NH_HTML=<Light or Mini> node web/test/lookperf.mjs [--pack <file>] [--quality low] [--frames 400] [--shots dir] [--tag name] [--out file.json]
+//   NH_HTML=<Light or Mini> node web/test/lookperf.mjs [--pack <file>[,<file>]] [--quality low] [--frames 400] [--shots dir] [--tag name] [--out file.json]
 //
 // --pack: the pack is installed through the Settings row's file input, then the page is started again (the timing is of
 // that second start). Prints and writes: time to the title screen, the pack's own start time, frame times (median, 95th
@@ -20,7 +20,8 @@ const playwright = require('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-Light.html'));
-const pack = arg('pack', '') ? path.resolve(arg('pack')) : null;
+const packs = arg('pack', '') ? arg('pack').split(',').map((p) => path.resolve(p)) : [];
+const pack = packs.length ? packs.join(',') : null;
 const quality = arg('quality', 'low'), frames = +arg('frames', 400), shots = arg('shots', '') ? path.resolve(arg('shots')) : null;
 const tag = arg('tag', pack ? 'with' : 'without');
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -34,21 +35,23 @@ const page = await context.newPage();
 let code = 0;
 page.on('pageerror', (e) => { console.error('[lookperf] page error', e.message); code = 1; });
 const title = () => page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 250 });
-const out = { html: path.basename(html), pack: pack ? path.basename(pack) : null, quality, frames };
+const out = { html: path.basename(html), pack: packs.map((p) => path.basename(p)), quality, frames };
 try {
     let t0 = Date.now();
     await page.goto(pathToFileURL(html).href);
     await title();
     if (pack) {
-        const n0 = await page.evaluate(() => window.__NH_LOOKPACK.attempts || 0);
-        await page.setInputFiles('#lookpack-file', pack);
-        await page.waitForFunction((n) => (window.__NH_LOOKPACK.attempts || 0) > n, n0, { timeout: 300000 });
+        for (const one of packs) {
+            const n0 = await page.evaluate(() => window.__NH_LOOKPACK.attempts || 0);
+            await page.setInputFiles('#lookpack-file', one);
+            await page.waitForFunction((n) => (window.__NH_LOOKPACK.attempts || 0) > n, n0, { timeout: 300000 });
+        }
         t0 = Date.now();
         await page.reload();
         await title();
     }
     out.titleS = +((Date.now() - t0) / 1000).toFixed(1);
-    out.look = await page.evaluate(() => { const L = window.__NH_LOOKPACK; return { on: L.on, ms: L.startMs, applied: L.applied, problem: L.problem }; });
+    out.look = await page.evaluate(() => { const L = window.__NH_LOOKPACK, C = window.__NH_CONTENTPACK; return { on: L.on, ms: L.startMs, applied: L.applied, problem: L.problem, content: C.on, contentMs: C.startMs, people: C.peopleOn }; });
     out.ed = await page.evaluate(() => window.__NH_EDITION);
     out.settings = await page.evaluate(() => { const s = window.__NH.settings; return { quality: s.quality, resScale: s.resScale, shadows: s.shadows, drawDistance: s.drawDistance }; });
     await page.evaluate(() => document.getElementById('btn-play').click());
@@ -112,7 +115,7 @@ try {
         scriptMs: { p50: pct(r.sc, 0.5), p95: pct(r.sc, 0.95) }, drawMs: { p50: pct(r.dr, 0.5), p95: pct(r.dr, 0.95), mean: +(r.dr.reduce((a, b) => a + b, 0) / r.dr.length).toFixed(1) },
         heapMB: Math.round(r.heapMB), gpuMB: Math.round(r.gpuMB), textures: r.textures, geometries: r.geometries, calls: r.calls, tris: r.tris, programs: r.programs, n: r.tot.length,
     });
-    console.log(`[lookperf] ${out.ed} ${tag} (${out.settings.quality}): title ${out.titleS} s (pack start ${out.look.ms} ms), frame to frame ${out.frameMs.p50} / ${out.frameMs.p95} / ${out.frameMs.p99} ms (median / 95 % / 99 %, mean ${out.frameMs.mean}), the frame's own call ${out.callMs.p50} ms, drawing ${out.drawMs.p50} ms median (mean ${out.drawMs.mean}), script ${out.scriptMs.p50} ms, heap ${out.heapMB} MB, graphics ${out.gpuMB} MB, ${out.textures} textures, ${out.calls} draws, ${out.programs} programs, ${out.n} frames on a ${out.routeM} m route`);
+    console.log(`[lookperf] ${out.ed} ${tag} (${out.settings.quality}): title ${out.titleS} s (look pack start ${out.look.ms} ms, content pack ${out.look.content ? `${out.look.contentMs} ms, people ${out.look.people ? 'on' : 'off'}` : 'off'}), frame to frame ${out.frameMs.p50} / ${out.frameMs.p95} / ${out.frameMs.p99} ms (median / 95 % / 99 %, mean ${out.frameMs.mean}), the frame's own call ${out.callMs.p50} ms, drawing ${out.drawMs.p50} ms median (mean ${out.drawMs.mean}), script ${out.scriptMs.p50} ms, heap ${out.heapMB} MB, graphics ${out.gpuMB} MB, ${out.textures} textures, ${out.calls} draws, ${out.programs} programs, ${out.n} frames on a ${out.routeM} m route`);
 } catch (e) { console.error('[lookperf] failed:', String(e.message).split('\n')[0]); code = 1; }
 await browser.close();
 const of = arg('out', '');

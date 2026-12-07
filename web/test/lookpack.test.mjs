@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LOOK, headerLength, checkHeader, sha256Hex } from '../src/assets/lookpack_format.js';
 import { checkPack, mergeIndex } from '../src/assets/lookpack.js';
-import { writeLookPack, verifyLookPack, TIER_SIZES } from '../tools/lookpack.mjs';
+import { writeLookPack, verifyLookPack, TIER_SIZES, writeContentPack } from '../tools/lookpack.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.dirname(here);
@@ -40,13 +40,27 @@ const rehash = (h) => { h.indexHash = crypto.createHash('sha256').update(JSON.st
 await refused(buf.subarray(0, buf.length - 10), /not as long/, 'cut short');
 await refused(Buffer.concat([buf, Buffer.from('extra')]), /not as long/, 'added to');
 await refused(Buffer.from('SBSHDPK1' + 'x'.repeat(100)), /desktop HD texture pack/, 'the desktop HD pack');
-await refused(Buffer.from('hello, not a pack at all'), /not an SBS Look pack/, 'a text file');
+await refused(Buffer.from('hello, not a pack at all'), /not an SBS Look or Content pack/, 'a text file');
 { const h = structuredClone(header); h.index.files[0].path = '../../evil.webp'; await refused(rebuild(rehash(h)), /file name refused/, 'a path with ".."'); }
 { const h = structuredClone(header); h.index.files[0].path = 'a/evil.js'; await refused(rebuild(rehash(h)), /file name refused/, 'a script file'); }
 { const h = structuredClone(header); h.index.files[0].sha256 = 'f'.repeat(64); await refused(rebuild(rehash(h)), /damaged or altered/, 'a wrong SHA-256 in a re-hashed index'); }
 { const h = structuredClone(header); h.index.sets[0].use = 'x'.repeat(50); await refused(rebuild(h), /does not match its hash/, 'an index changed without its hash'); }
 { const h = structuredClone(header); const f = h.index.files.find((x) => x.path.startsWith('ao/')); h.index.cars = h.index.cars.filter((id) => `ao/${id}.ao` !== f.path); await refused(rebuild(rehash(h)), /belongs to nothing/, 'a file that belongs to nothing'); }
 { const h = structuredClone(header); h.version = 2; await refused(rebuild(h), /version/, 'a later version'); }
+{ const h = structuredClone(header); h.kind = 'toString'; await refused(rebuild(h), /kind/, 'an unknown kind'); }
+// the Content pack: same layout, checks and store
+{
+    const cfile = path.join(tmp, LOOK.CONTENT_FILE), cr = writeContentPack(cfile);
+    const cb = fs.readFileSync(cfile), cc = await checkPack(new Uint8Array(cb));
+    ok(cb.length <= LOOK.CAP && cc.header.kind === 'content' && cc.index.cities.length === 5 && cc.index.people.includes('people.bin'), `Content pack: ${cb.length} bytes, cities ${cc.index.cities.join(', ')}, ${cc.index.people.length} people files`);
+    const cn = headerLength(cb.subarray(0, 12), cb.length), ch = JSON.parse(cb.subarray(12, 12 + cn).toString('utf8'));
+    const crebuild = (h2) => { const hb = Buffer.from(JSON.stringify(h2)); const head = Buffer.alloc(12); head.write(LOOK.MAGIC, 0, 'latin1'); head.writeUInt32LE(hb.length, 8); return Buffer.concat([head, hb, cb.subarray(12 + cn)]); };
+    { const h2 = structuredClone(ch); h2.index.files[0].path = 'city/../x.bin.gz'; await refused(crebuild(rehash(h2)), /file name refused/, 'Content pack: a path trick'); }
+    { const h2 = structuredClone(ch); h2.index.cities[0] = 'miami'; await refused(crebuild(rehash(h2)), /city entry is bad/, 'Content pack: a city it may not carry'); }
+    { const h2 = structuredClone(ch); h2.kind = 'look'; await refused(crebuild(rehash(h2)), /index is missing/, 'Content pack: claims to be a Look pack'); }
+    { const b2 = Buffer.from(cb); b2[b2.length - 50] ^= 1; await refused(b2, /damaged or altered/, 'Content pack: one byte changed'); }
+    ok(!!cr.id, 'Content pack written by the builder');
+}
 ok(sha256Hex(new Uint8Array(0)) === 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'the plain SHA-256 is right');
 
 // merging (store.js's index shape)
