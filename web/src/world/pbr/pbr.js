@@ -16,6 +16,7 @@ import { isStreamedBuild, prefetchAssets } from '../../assets/store.js';
 import { hdInit, hdWantOrder } from '../../assets/hdstream.js';
 import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js';
 import { aiIndicator } from '../../assets/aiupscale/ui.js';
+import { lookApply } from '../../assets/lookpack.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
 
@@ -26,6 +27,8 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 // unpacked is dropped, PBR.ready stays false and the island is built with the painted
 // look, as in a lite build.
 export async function loadPbr(renderer, settings, progress) {
+    // (round 24: the Look pack, if one was read at this start, is laid over the page's assets first; nothing without one)
+    { const tier = textureTier(settings); lookApply(tier, TEXTURE_TIERS[tier]); }
     if (!hasAssets()) return PBR;
     try {
         return await readPbr(renderer, settings, progress);

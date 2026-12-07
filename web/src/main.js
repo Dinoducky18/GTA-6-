@@ -17,6 +17,7 @@ import { runStudio } from './game/studio.js';
 import { loadPeoplePack } from './game/humanpack.js';
 import { loadCarModels } from './vehicles/carglb.js';
 import { loadCarAo } from './vehicles/carao.js';
+import { lookStart } from './assets/lookpack.js';
 import { loadVehicleModels } from './vehicles/vehglb.js';
 import { loadWorldModels } from './world/worldmodels.js';
 import { loadBuildingKit } from './world/kit/pieces.js';
@@ -90,6 +91,7 @@ async function main() {
         try { if (game && game.resumeLoop()) game.ui.message('The picture is back.', 3); } catch (x) { /* only a message */ }
     });
 
+    await lookStart(settings);  // (round 24) the Look and Content packs, Light and Mini only, if installed (assets/lookpack.js)
     await loadPeoplePack();     // the human meshes, clothes and skins, if the build embedded them (game/humanpack.js)
     loadCarAo();                // shading baked in Blender for the generated cars (vehicles/carao.js)
     await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)

@@ -25,9 +25,13 @@ const TYPES = { f32: Float32Array, u16: Uint16Array, i16: Int16Array, u8: Uint8A
 export async function loadPeoplePack(progress = () => {}) {
     if (PACK) return PACK;
     const el = typeof document !== 'undefined' && document.getElementById('nh-people');
-    if (!el) return null;
-    const index = JSON.parse(el.textContent);
+    // (round 24: Light and Mini with the Content pack: the same files, checked, from the pack: assets/lookpack.js)
+    const packed = !el && typeof window !== 'undefined' && window.__NH_PACK_PEOPLE instanceof Map ? window.__NH_PACK_PEOPLE : null;
+    if (!el && !packed) return null;
+    if (packed) window.__NH_PACK_PEOPLE = null;
+    const index = packed ? { files: [...packed.keys()].map((name) => ({ name })) } : JSON.parse(el.textContent);
     const bytes = (name) => {
+        if (packed) { const d = packed.get(name); if (!d) throw new Error(`people pack: ${name} is missing`); packed.delete(name); return d; }
         const f = index.files.find((x) => x.name === name);
         if (!f) throw new Error(`people pack: ${name} is missing`);
         const b = document.getElementById(f.id);
@@ -68,6 +72,7 @@ export async function loadPeoplePack(progress = () => {}) {
         try { P.r10Outfits = await addOutfits(P, bytes('outfits_r10.glb')); } catch (e) { console.warn('people: outfits_r10.glb not used:', e.message); }
     }
     PACK = P;
+    if (packed) window.__NH_PACK_PEOPLE_READ = true;      // (round 24: for the tests)
     return P;
 }
 

@@ -169,6 +169,7 @@ export const DEFAULTS = {
     upscaling: 'auto',     // (round 9) temporal upscaling: 'auto' (the level's) | 'off' | 'quality' | 'balanced' | 'performance' (render/taa.js) | (round 15) 'sharp' (edge-adaptive, no temporal pass)
     motionFx: true,        // vignette and colour fringes at speed
     motionBlur: 'auto',    // (r15 polish) a light camera motion blur: 'auto' (Medium and up), 'on', 'off' (never in Mini)
+    packPeople: 'auto',    // (round 24) the Content pack's realistic people: 'auto' (on in Light, off in Mini: +200 MB of memory there), 'on', 'off' (assets/lookpack.js)
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
     frameFloor: 'gentle',  // the frame floor (core/floor.js): 'gentle' | 'strict' | 'off'

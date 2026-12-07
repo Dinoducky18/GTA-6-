@@ -30,7 +30,8 @@ export const POTATO = MINI;
 // island's coast is cut to MINI_ISLE in world/plan.js, so the sea is the edge all round)
 export const MINI_ISLE = { x0: -600, x1: 400, z0: 250, z1: 1250 };
 export const MINI_BOUNDS = { x0: -700, x1: 500, z0: 150, z1: 1350 };
-export const inMini = (x, z) => x >= MINI_BOUNDS.x0 && x <= MINI_BOUNDS.x1 && z >= MINI_BOUNDS.z0 && z <= MINI_BOUNDS.z1;
+// (round 24: in another city, brought to Mini by the Content pack, the city's own map is the land: nothing is cut to the island)
+export const inMini = (x, z) => CITYMAP || (x >= MINI_BOUNDS.x0 && x <= MINI_BOUNDS.x1 && z >= MINI_BOUNDS.z0 && z <= MINI_BOUNDS.z1);
 
 // The missions and heists kept (16 of 55): the story of Acts 1-4 that happens on the island, a few
 // side jobs and three of the heists (with their set-up jobs). Off-island places they named are

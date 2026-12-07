@@ -20,11 +20,17 @@ export async function preloadMiami() {
     // no memory while another city is played; a flight loads the page again, with all of them)
     try { for (const o of document.querySelectorAll('script[id^="nh-city-"]')) if (o.id !== ELEMENT) o.remove(); if (ELEMENT !== 'nh-miami') { const m = document.getElementById('nh-miami'); if (m) m.remove(); } } catch (e) { /* they stay */ }
     const el = document.getElementById(ELEMENT);
-    if (!el) { tried = true; return; }
+    // (round 24: Light and Mini with the Content pack: the city's file comes from the checked pack, assets/lookpack.js)
+    const packed = !el && CITYMAP && typeof window !== 'undefined' && window.__NH_PACK_CITY && window.__NH_PACK_CITY.id === CITY ? window.__NH_PACK_CITY.gz : null;
+    if (!el && !packed) { tried = true; return; }
     try {
-        const bin = atob(el.textContent.trim());
-        const u8 = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        let u8 = packed;
+        if (!u8) {
+            const bin = atob(el.textContent.trim());
+            u8 = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        }
+        if (packed) window.__NH_PACK_CITY = null;
         const ds = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
         bytes = new Uint8Array(await new Response(ds).arrayBuffer());
     } catch (e) { console.warn('Miami data could not be read:', e); }

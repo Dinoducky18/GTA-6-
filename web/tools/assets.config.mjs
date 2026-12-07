@@ -46,6 +46,19 @@ export const PROFILES = {
         // game transcodes them for the card (BC7 / ASTC). The same memory on the card, a larger file.)
         uastc: { cls: ['hero', 'hero2'], uses: ['plaster', 'concrete', 'brickPainted'], q: 1.5 },
     },
+    // (round 24, the Look pack for Light and Mini: web/tools/lookpack.mjs) "look" is small's sizes and qualities with the
+    // extra sets and props of round 10 (x: 1) and the detail masks, all WebP (Light and Mini carry no KTX2 decoder);
+    // "lookstd" is standard's sizes with the same extras. Neither is ever embedded by web/build.mjs itself.
+    look: {
+        sets: { hero: [1024, 512, 512], hero2: [1024, 512, 512], std: [512, 512, 256], minor: [256, 256, 128], x: [256, 256, 128] },
+        q: { col: 72, nor: 66, ar: 62, atlas: 72, model: 72, modelNor: 64, modelArm: 60 }, atlas: 0.5, modelTex: 0.5, modelTris: 0.6, pano: 1024,
+        extra: true,
+    },
+    lookstd: {
+        sets: { hero: [2048, 1024, 1024], hero2: [1024, 1024, 512], std: [1024, 1024, 512], minor: [512, 512, 256], x: [512, 512, 256] },
+        q: { col: 78, nor: 74, ar: 70, atlas: 78, model: 78, modelNor: 72, modelArm: 68 }, atlas: 1, modelTex: 1, modelTris: 1, pano: 2048,
+        extra: true,
+    },
     // (the HD edition, desktop only: the models of web/tools/assets_hd.config.mjs, converted the same way into
     // web/assets/hdmodels/; web/tools/fetch_hd_assets.mjs runs this profile and makes its own texture sets)
     hdmodels: {

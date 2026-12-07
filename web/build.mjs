@@ -5,6 +5,10 @@
 //   node web/build.mjs --lite     writes web/dist/SBS-SandboxSimulator-lite.html (no assets, about
 //                                 2.5 MB: the game then paints its own textures, as it always could)
 // Each file is also written as a copy under its old name (NeonHarbor.html, NeonHarbor-lite.html ...).
+//   node web/build.mjs --look-pack [path]  (round 24) writes web/dist/SBS-Look-Pack.sbslook, the optional Look pack for Light
+//                                 and Mini (at most 22,000,000 bytes; web/tools/lookpack.mjs, src/assets/lookpack.js)
+//   node web/build.mjs --content-pack [path]  (round 24) writes web/dist/SBS-Content-Pack.sbscontent: the other five cities and
+//                                 the people for Light and Mini (at most 22,000,000 bytes; web/tools/lookpack.mjs)
 //   node web/build.mjs --light    (round 12) writes web/dist/SBS-SandboxSimulator-Light.html: the Light
 //                                 edition for weaker computers (the small textures and models, no people
 //                                 pack; the automatic settings suggest it on a weak machine)
@@ -58,6 +62,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
 import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
+import { writeLookPack, LOOK_DEFAULT, writeContentPack, CONTENT_DEFAULT } from './tools/lookpack.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -541,6 +546,22 @@ function safeForScriptTag(js) {
 
 async function main() {
     const t0 = Date.now();
+    // (round 24) --look-pack [path]: only the Look pack for Light and Mini (web/tools/lookpack.mjs), no page
+    const lp = process.argv.indexOf('--look-pack');
+    if (lp >= 0) {
+        const arg = process.argv[lp + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : LOOK_DEFAULT;
+        const r = writeLookPack(out);
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files, ${r.sets} texture sets, id ${r.id}`);
+        return;
+    }
+    // (round 24) --content-pack [path]: only the Content pack for Light and Mini (the other cities and the people)
+    const cp = process.argv.indexOf('--content-pack');
+    if (cp >= 0) {
+        const arg = process.argv[cp + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : CONTENT_DEFAULT;
+        const r = writeContentPack(out);
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files, cities ${r.cities.join(', ')}, id ${r.id}`);
+        return;
+    }
     const three = await threeSource();
     const { js, modules } = bundle(path.join(SRC, 'main.js'), wrapThree(three.text));
     let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');

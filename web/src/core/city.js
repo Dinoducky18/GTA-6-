@@ -8,7 +8,7 @@
 //     ?city=<id> in the address    the reload after a flight or the title screen's chooser; the tests
 //     localStorage 'sbs.city'      what was chosen last time
 //     'miami'                      the default: the game exactly as it was before the cities
-//   The Light and Mini editions are Miami only, whatever is asked for.
+//   The Light and Mini editions are Miami only, whatever is asked for, unless the Content pack is installed (round 24).
 //
 // This file imports nothing (core/settings.js and the workers read it).
 
@@ -19,8 +19,26 @@ const KEY = 'sbs.city';
 function edition() {
     return (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
 }
-// can this edition leave Miami? (Full, HD and the tests' lite build)
-export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite'; })();
+// (round 24) The Content pack (assets/lookpack.js) brings the other cities' map data to Light and Mini. Whether one is
+// installed has to be known before any code runs, so installing it also writes the list of its cities here
+// (localStorage 'sbs.packs.cities'); the data itself only ever comes from the checked pack, read at the start (and when
+// it is not there the game goes back to Miami: lookpack.js). A worker is told its city by the page.
+export const PACK_CITIES_KEY = 'sbs.packs.cities';
+export const PACK_CITIES = (() => {
+    const e = edition();
+    if (e !== 'light' && e !== 'mini') return [];
+    try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+            const v = JSON.parse(window.localStorage.getItem(PACK_CITIES_KEY) || '[]');
+            return Array.isArray(v) ? v.filter((id) => typeof id === 'string' && id !== 'miami' && CITY_IDS.includes(id)) : [];
+        }
+        if (typeof self !== 'undefined' && self.__NH_CITY && self.__NH_CITY !== 'miami') return [String(self.__NH_CITY)];
+    } catch (e2) { /* storage refused: no pack cities */ }
+    return [];
+})();
+if (PACK_CITIES.length && typeof window !== 'undefined' && Array.isArray(window.__NH_CITIES)) for (const id of PACK_CITIES) if (!window.__NH_CITIES.includes(id)) window.__NH_CITIES.push(id);
+// can this edition leave Miami? (Full, HD and the tests' lite build; Light and Mini with the Content pack)
+export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite' || PACK_CITIES.length > 0; })();
 
 function pick() {
     try {
@@ -38,7 +56,7 @@ function carried(id) {
     if (id === 'miami') return true;
     if (typeof globalThis !== 'undefined' && globalThis.__NH_FORCE_CITY) return true;
     const list = (typeof window !== 'undefined' && window.__NH_CITIES) || (typeof self !== 'undefined' && self.__NH_CITIES);
-    return Array.isArray(list) && list.includes(id);
+    return (Array.isArray(list) && list.includes(id)) || PACK_CITIES.includes(id);
 }
 export const cityCarried = carried;
 const asked = pick();

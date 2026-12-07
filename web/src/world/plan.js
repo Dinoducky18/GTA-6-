@@ -404,7 +404,7 @@ export class Plan {
         this.nodes = [];
         this.edges = [];
         this._sp = new Float64Array(4);     // [the peninsula's own value, both, the land north's alone, the Keys' alone]
-        this.miami = MINI ? null : loadMiami();           // (null without the map data: the land is then as it was; never in the Mini edition)
+        this.miami = MINI && !CITYMAP ? null : loadMiami();           // (null without the map data: the land is then as it was; never in the Mini edition's Miami; round 24: another city in Mini comes from the Content pack)
     }
 
     // ---------------------------------------------------------------- shape
