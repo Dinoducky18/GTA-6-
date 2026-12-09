@@ -193,6 +193,7 @@ Reading: single readings swing by about ±10 % here, so every "before against af
 | 8.4 | Day | Small: the sea and sky a little less saturated, the far distance a little bluer |
 | 8.5 | Golden hour | Small: a little less orange over everything |
 | 8.6 | Rain | Streaks fainter; the fog is still milky white (not changed: 12.8) |
+| 8.6a | In git | `web/test/shots/` is ignored by the project's `.gitignore`; this round's folder (3.1 MB) was added on purpose so the pictures travel with the branch (Needs Discussion: keep or drop at the merge) |
 | 8.7 | Not checked | The Full and HD editions' photo textures with the new grade (the pictures are of the test build) (Needs Discussion: 12.9) |
 
 ## 9.0 Tests
