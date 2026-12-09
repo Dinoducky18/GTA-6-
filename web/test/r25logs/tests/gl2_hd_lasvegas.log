@@ -1,0 +1,12 @@
+[gl_limits] SBS-SandboxSimulator-HD.html: edition hd, quality high, normal maps on, HD arrays on, shared noise/detail array on
+[gl_limits] this machine allows 32 textures a pixel shader; Windows (Direct3D 11) allows 16
+[gl_limits] 185 shaders; the most textures read by one: 15
+[gl_limits] uniform vectors: pixel stage 455 at most (Windows: 1024), vertex stage 62 (4096)
+[gl_limits] varyings: 376 shader sources were given 3 more rows each; 0 of 185 programs did not link (this machine allows 31 rows, Windows 30)
+    15  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr uMark uZone envMap nhProbeMap nhPlanarMap directionalShadowMap
+    14  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr uAlbedo uSplat uRegion envMap directionalShadowMap
+    13  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr uTiles envMap nhProbeMap directionalShadowMap
+    11  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr envMap directionalShadowMap
+    11  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr envMap directionalShadowMap
+    11  (unnamed)          uWxMap uSCol uSHero uSNor uSAr uND uHCol uHNor uHAr envMap directionalShadowMap
+[gl_limits] passed

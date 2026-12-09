@@ -18,9 +18,9 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 | 1.3 | HD reaching 45 at 1440p on that class of chip | **Not shown.** The HD trims (listed in 3.2.9) cut 2 of 3 shadow maps' sizes, the mirror and the drawn pixels (3.6 to 2.0 million), but in this machine's measurement HD with the trims was no cheaper (+2.5 %, inside the noise): here HD's cost is its draw distance and density, which the trims keep. Whether it reaches 45 on an Arc 140V is open (12.3) |
 | 1.4 | Hitches, 1 % and 0.1 % lows | **Partly.** Garbage per frame at High down 41 % (629 to 373 KB, same profiler, back to back; target 100 KB not met). Shaders are already all compiled at load (0 new programs in play, before and after). Textures already go to the chip one a frame. The countryside's worst drawn frames at Low and Ultra fell sharply (Ultra 1 % low 1,037 to 55 ms; Low 107 to 30 ms) but the Ultra one could not be shown to be caused by this round. Averages moved within the noise (+4 to +5 % at High in an alternating repeat). Sections 3.3, 6.0 |
 | 1.5 | Realism: light, colour, haze, night, rain | **Done, all at no cost** (numbers only): a natural, photographic grade; warmer LED street lamps (about 4500 K); darker, more neutral nights; blue-grey daytime distance; fainter rain. Frame time at Low, High, Ultra and HD within ±3 % (two runs each, inside the noise); graphics memory unchanged. Section 3.4, 7.0 |
-| 1.6 | Windows 16-texture limit, Full and HD at High, six cities | {{GLSUM}} |
+| 1.6 | Windows 16-texture limit, Full and HD at High, six cities | **Passed in all six cities on Full and HD** (13 and 15 textures at most of 16). No texture was added to any shader this round. Section 9.1.9 |
 | 1.7 | Light and Mini not slower | **Not slower.** Light −8.7 % (two runs each), Mini +0.5 % (six runs each, alternated: the same within the noise); graphics memory unchanged (248 MB, 97 MB). Both boot (`boot.mjs` passed on each). Section 7.0 |
-| 1.8 | Tests | {{TESTSUM}} |
+| 1.8 | Tests | All asked-for tests **pass**: boot, reload, missions, heistgo, city_boot and city_story (New York, Los Angeles), weather (after a fix of a fault this round caused: 9.1.7), r22events (Las Vegas), gl_limits; new: `bestpick.test.mjs`, `r25pick.mjs`. Section 9.0 |
 | 1.9 | Pictures | Day, golden hour, night and rain at downtown, freeway and beach, before and after, plus four side-by-side sheets: `web/test/shots/r25render/` |
 
 ## 2.0 Purpose, scope, assumptions, constraints
@@ -28,7 +28,7 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 | # | Kind | Item |
 |---|------|------|
 | 2.1 | Purpose | "As realistic and as smooth as possible": every gain in realism paid for, so that smoothness does not drop |
-| 2.2 | Scope | The renderer's settings and passes (`web/src/core/settings.js`, `autotune.js`, new `bestpick.js`), the frame's culling and occlusion (`render/instcull.js`, `world/visibility.js`, `world/nearfield.js`), the colour grade and haze (`render/grade.js`, `world/pbr/post.js`), the night lamps (`render/nightlights.js`), the rain streaks (`world/rain.js`), one Settings row (`ui/ui.js`), one line in `main.js`. Tests in `web/test/` |
+| 2.2 | Scope | The renderer's settings and passes (`web/src/core/settings.js`, `autotune.js`, new `bestpick.js`), the frame's culling and occlusion (`render/instcull.js`, `world/visibility.js`, `world/nearfield.js`), the colour grade and haze (`render/grade.js`, `world/pbr/post.js`), the night lamps (`render/nightlights.js`), the rain streaks (`world/rain.js`), one Settings row (`ui/ui.js`), one line in `main.js`, one line in `game/game.js` (9.1.7). Tests in `web/test/` |
 | 2.3 | Out of scope | Characters (skin, faces, hair, clothes), `web/src/people`, character shaders and the asset/pack tools: the other session of this round (`sbs-r25-people`) works there. None of those files was edited |
 | 2.4 | Assumption | The test machine's software drawing stands in for a graphics chip only as a relative measure (see the warning above) |
 | 2.5 | Assumption | "Before" is main at `9534341` built the same way (a copy kept at the start of the round), measured on the same machine, one run after the other |
@@ -209,7 +209,7 @@ Reading: single readings swing by about ±10 % here, so every "before against af
 | 9.1.6 | `city_story.mjs` New York, Los Angeles | **Passed** (5 of 5), **passed** (5 of 5) | |
 | 9.1.7 | `weather.mjs` | **Failed once, then fixed and passed.** The first run on this branch failed "snow does not settle"; main passed; this branch failed again. Cause (this round's): the picker's last settings apply (a few seconds after the title) put back the settings' weather over the snow the test had set. Fix: applying the settings now puts back the weather only when the weather setting itself changed (`game/game.js`, one line). Re-run: **all checks passed** | |
 | 9.1.8 | `r22events.mjs`, Las Vegas | **Passed** | |
-| 9.1.9 | `gl_limits.mjs`, Full and HD at High, six cities | {{GLTEST}} | |
+| 9.1.9 | `gl_limits.mjs`, Full and HD at High, six cities | **Passed, all twelve** (with the downloaded assets: normal maps and HD arrays on). Full: at most 13 textures in one shader, HD: at most 15 (Windows allows 16); every program links with 3 spare varying rows. Miami 187 shaders, New York 179, Atlanta 182 (Full) / 181 (HD), Los Angeles 183, Las Vegas 185, Houston 178. (A first set of twelve without the assets downloaded was within the limits too, at 8, but each stopped on the test's own condition that normal maps be read.) The HD edition was built plainly (`--hd`, the full build's assets beside it), not with `--hd-ai --hd-real 140` (Needs Discussion: 12.13) | |
 | 9.1.10 | New: `bestpick.test.mjs` (rules, nine simulated machines, laptop preset, 1440p output) | **Passed** | |
 | 9.1.11 | New: `r25pick.mjs` (the picker and the laptop preset in the running game at 1440 x 900, pixel ratio 2) | **Passed** (on the second run; the first found three faults, all fixed: the "why" missing when everything missed, the laptop mirror trim overridden, a re-measure after a reload; and a test-side reload timeout) | |
 
@@ -236,6 +236,7 @@ Reading: single readings swing by about ±10 % here, so every "before against af
 | 10.8 | `web/src/render/nightlights.js` | The LED lamps' colour |
 | 10.9 | `web/src/world/rain.js` | The streaks' opacity |
 | 10.10 | `web/src/render/instcull.js`, `web/src/world/visibility.js`, `web/src/world/nearfield.js` | Garbage (3.3) |
+| 10.10a | `web/src/game/game.js` | One line: the settings' weather is put back only when it changed (9.1.7) |
 | 10.11 | Tests (new): `bestpick.test.mjs`, `r25pick.mjs`, `r25shots.mjs`, `r25cost.mjs`, `r25hitch.mjs`, `r25crash.mjs`, `r25matprobe.mjs`, `lib/lows.mjs` | |
 | 10.12 | Tests (changed): `firstdrive.mjs`, `drive_stutter.mjs` | Average, 1 % and 0.1 % lows; `drive_stutter` names the passes of drawn frames over 150 ms |
 | 10.13 | Results: `web/test/r25perf/` (drive runs, before and after), `web/test/r25logs/` (probes, costs, test logs) | |
@@ -266,5 +267,6 @@ Not touched: `web/src/people`, character shaders, the asset and pack tools, `des
 | 12.8 | Still unlike photographs: the rain's fog is a milky white (photographs of rain in a city are grey and contrasty, with dark wet roads); sand and pale walls under the moon read as light grey. Both need tuning of the weather's fog and the moon's light. (Needs Discussion) |
 | 12.9 | The new grade was looked at in the test build only; the Full and HD editions' photo textures with it were not looked at. (Needs Discussion) |
 | 12.10 | The picker runs on every first start behind the title screen: 13 to 18 seconds on this slow machine (a few seconds with a real chip). Play is not blocked meanwhile; if it is pressed, the remaining measurements run in the first seconds of play and the settings may change then. Acceptable, or hold Play until it is done? (Needs Discussion) |
-| 12.11 | `weather.mjs` reports one failure (snow "does not settle": the weather's kind read "clear" at 6.6 C with 31 cm lying). None of this round's changes touches the weather. {{WXMAIN}} (Needs Discussion) |
+| 12.11 | Applying the settings now puts back their weather only when the weather setting changed (the fix of 9.1.7). A weather set by the game itself (a city event, a disaster) is therefore no longer reset by an unrelated settings change or a frame-floor step, which is the intent, but it is a change of behaviour in a shared file (`game/game.js`). (Needs Discussion) |
 | 12.12 | The Windows .exe and real Windows drivers were not run. (Needs Discussion) |
+| 12.13 | gl_limits ran on the HD edition built with the full build's assets; the HD pack's own 2048 px sets (`--hd-ai --hd-real 140`, 217 MB beside the page) were not downloaded this round. Round 22 measured that build at 15 of 16, as here. (Needs Discussion) |
