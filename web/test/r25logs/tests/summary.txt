@@ -44,3 +44,7 @@
 == gl_full_houston exit 1 20:57:50
 == gl_hd_houston start 20:57:50
 == gl_hd_houston exit 1 21:00:56
+boot_light exit 0
+boot_mini exit 0
+weather_main exit 0
+weather_rerun exit 1
