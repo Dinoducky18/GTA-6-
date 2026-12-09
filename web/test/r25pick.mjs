@@ -69,7 +69,7 @@ try {
     const off = await page.evaluate(() => { const g = window.__NH, s = g.settings; s.quality = 'high'; g.tuner.manual('quality'); g.applySettings('quality'); return { preset: s.preset, shadow: g.post.fx.shadowSize }; });
     check(off.preset === '' && off.shadow[0] === 2048 && off.shadow[2] === 1024, `a quality chosen by hand ends the preset (High's own shadow maps: ${off.shadow.join(', ')})`);
     await page.evaluate(() => { const g = window.__NH; g.tuner.laptop(); });
-    await page.reload();
+    await page.reload({ timeout: 600000 });
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.waitForTimeout(3000);
     const re = await page.evaluate(() => { const g = window.__NH, s = g.settings; return { preset: s.preset, quality: s.quality, out: s.outputRes, note: document.getElementById('titlenote').textContent, picking: g.tuner.picking, canvas: [g.renderer.domElement.width, g.renderer.domElement.height] }; });

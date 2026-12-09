@@ -57,12 +57,12 @@ import { upload } from '../world/nearfield.js';
 const RUN = 64;
 const MOVE_PAD = 1.0;       // (round 20) metres added to a single mesh's or a small set's sphere for the occlusion test
 const CAM_MARGIN = THREE.MathUtils.degToRad(14), CAM_PAD = 4;      // (round 20) the camera-only test's widened frustum
-const PASSES = 5;
+const PASSES = 5;           // the camera, three cascades, the wet-road mirror
 // (round 25) the six planes of the frustum being tested, as numbers (nx, ny, nz, constant): build() reads these instead of
 // the plane objects, which come in more than one shape (the camera's frustum, the shadow cascades' own) and made the hot loops
 // read boxed numbers from objects (with the view's own culling, 81 KB of garbage a frame at High while driving: the largest
 // single source in round 25's allocation profile)
-const PL = new Float64Array(24);           // the camera, three cascades, the wet-road mirror
+const PL = new Float64Array(24);
 const noRaycast = () => {};
 const _m = new THREE.Matrix4(), _cam = new THREE.PerspectiveCamera(), _f = new THREE.Frustum(), _f2 = new THREE.Frustum(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
