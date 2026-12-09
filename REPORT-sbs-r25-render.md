@@ -19,7 +19,7 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 | 1.4 | Hitches, 1 % and 0.1 % lows | **Partly.** Garbage per frame at High down 41 % (629 to 373 KB, same profiler, back to back; target 100 KB not met). Shaders are already all compiled at load (0 new programs in play, before and after). Textures already go to the chip one a frame. The countryside's worst drawn frames at Low and Ultra fell sharply (Ultra 1 % low 1,037 to 55 ms; Low 107 to 30 ms) but the Ultra one could not be shown to be caused by this round. Averages moved within the noise (+4 to +5 % at High in an alternating repeat). Sections 3.3, 6.0 |
 | 1.5 | Realism: light, colour, haze, night, rain | **Done, all at no cost** (numbers only): a natural, photographic grade; warmer LED street lamps (about 4500 K); darker, more neutral nights; blue-grey daytime distance; fainter rain. Frame time at Low, High, Ultra and HD within ±3 % (two runs each, inside the noise); graphics memory unchanged. Section 3.4, 7.0 |
 | 1.6 | Windows 16-texture limit, Full and HD at High, six cities | {{GLSUM}} |
-| 1.7 | Light and Mini not slower | {{EDSUM}} |
+| 1.7 | Light and Mini not slower | **Not slower.** Light −8.7 % (two runs each), Mini +0.5 % (six runs each, alternated: the same within the noise); graphics memory unchanged (248 MB, 97 MB). Both boot (`boot.mjs` passed on each). Section 7.0 |
 | 1.8 | Tests | {{TESTSUM}} |
 | 1.9 | Pictures | Day, golden hour, night and rain at downtown, freeway and beach, before and after, plus four side-by-side sheets: `web/test/shots/r25render/` |
 
@@ -173,7 +173,8 @@ One fixed view (Miami's starting street, noon, clear, no traffic or people), 640
 | HD (HD edition) | 462.0 / 472.9 | 468.6 / 495.6 | +3.1 % | 953-954 / 954 MB |
 | Ultra + Temporal HQ, without / with the laptop trims | 434.3 / 412.9 | 319.1 / 334.9 | **-22.8 %** | 688-689 / **528 MB** |
 | HD + Temporal HQ, without / with the laptop trims | 433.5 / 422.8 | 440.7 / 436.6 | +2.5 % (no gain) | 952-954 / 953 MB |
-{{EDROWS}}
+| Light edition, Low | 130.3 / 121.1 | 121.0 / 108.5 | -8.7 % | 248 / 248 MB |
+| Mini edition, Very low (six runs each, alternated) | 45.4 / 37.9 / 49.6 / 41.6 / 39.9 / 38.6 | 52.3 / 41.9 / 41.9 / 39.0 / 40.1 / 39.0 | +0.5 % (median 40.8 to 41.0) | 97 / 97 MB |
 
 Reading: single readings swing by about ±10 % here, so every "before against after" row except the laptop trims at Ultra is the same within the noise. The realism changes are numbers in the last pass and in the lamps' colour, so no cost was expected. The draw calls in the view vary from run to run (227 to 337) with what streamed in, and say nothing either way.
 

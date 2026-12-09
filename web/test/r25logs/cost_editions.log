@@ -9,3 +9,8 @@
 [cost] after-mini verylow median 41.9 p95 68.3 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
 [cost] before-mini verylow median 49.6 p95 59.2 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
 [cost] after-mini verylow median 39.0 p95 60.7 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 41.6 p95 76.0 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 40.1 p95 56.1 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 39.9 p95 58.3 gpu 97 MB draws 85 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 39.0 p95 60.3 gpu 98 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 38.6 p95 71.7 gpu 97 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
