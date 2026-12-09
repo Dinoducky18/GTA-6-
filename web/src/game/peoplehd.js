@@ -51,7 +51,7 @@ export class PeopleHD {
         const big = !!this.list && (q === 'high' || q === 'ultra');
         const has = big || !!this.small || (!!this.list && q !== 'low' && q !== 'verylow');
         const size = !has || q === 'low' || q === 'verylow' ? 0 : big ? (this.list.size || 2048) : 1024;
-        const slots = big ? (HD_POOL[q] || 0) : 0;
+        const slots = big && this.list.skins && this.list.skins.length ? (HD_POOL[q] || 0) : 0;      // (a build without the 2048 px skins: no pool)
         if (this.want && this.want.size === size && this.want.slots === slots) return;
         this.want = { size, slots, q };
         this.dirty = true;

@@ -3,7 +3,7 @@
 // Every frame is 1/60 s of game time and every frame is drawn (software drawing is slow here: compare, do not read
 // the milliseconds as a graphics card's).
 //
-//   NH_HTML=<page> node web/test/people_crowd_perf.mjs [--quality high] [--frames 160] [--crowd 40] [--tag name] [--out file.json]
+//   NH_HTML=<page> node web/test/people_crowd_perf.mjs [--quality high] [--frames 160] [--warm 240] [--crowd 40] [--tag name] [--out file.json]
 //
 // The page is served over http (the HD edition's files beside it). Prints and writes: drawing time per frame (median,
 // mean, 95th percentile) and the game's own script time, the graphics memory ledger (all, people's textures, People HD),
@@ -21,7 +21,7 @@ const playwright = require('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator.html'));
-const quality = arg('quality', 'high'), frames = +arg('frames', 160), crowd = +arg('crowd', 40), tag = arg('tag', path.basename(html));
+const quality = arg('quality', 'high'), frames = +arg('frames', 160), crowd = +arg('crowd', 40), warmN = +arg('warm', 240), tag = arg('tag', path.basename(html));
 const dir = path.dirname(html);
 const server = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '');
@@ -36,6 +36,9 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info', '--js-flags=--max-old-space-size=4096'] });
 const context = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
 await context.addInitScript(SEED, seedFor(quality, { resScale: 0.6 }));
+// (the same crowd every run: who is spawned, their looks and clothes come from Math.random, which is made repeatable
+// here, so that a before and an after draw the same people; NH_SEED=0 leaves it as it is)
+if (process.env.NH_SEED !== '0') await context.addInitScript((seed) => { let a = seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +(process.env.NH_SEED || 2025));
 const page = await context.newPage();
 page.setDefaultNavigationTimeout(600000);
 let code = 0;
@@ -59,6 +62,10 @@ try {
         const pv = { x: 0, y: 0, z: 0 };
         P.pave(e, 1, t0, pv);
         g.player.pos.set(pv.x, g.world.groundAt(pv.x, pv.z) + 1, pv.z);
+        // (the game starts the player in a car, and the town's people are kept round the player, the car if driving:
+        // the car is parked in the street beside the camera)
+        const v = g.vehicle || g.ownCar;
+        if (v && v.place) { const cx = A.x + (B.x - A.x) * (t0 / len), cz = A.z + (B.z - A.z) * (t0 / len); v.place(cx, g.world.groundAt(cx, cz), cz, yaw); if (v.vel) v.vel.set(0, 0, 0); }
         const y = g.world.groundAt(pv.x, pv.z) + 1.7;
         g.debugCam = { x: pv.x - Math.sin(yaw) * 0.5, y, z: pv.z - Math.cos(yaw) * 0.5, yaw, pitch: -0.06 };
         let made = 0;
@@ -81,26 +88,28 @@ try {
     const warm = Date.now();
     await page.waitForFunction(() => window.__NH.stats.frames > 0, null, { timeout: 60000 });
     const f0 = await page.evaluate(() => window.__NH.stats.frames);
-    await page.waitForFunction((f) => window.__NH.stats.frames >= f + 240, f0, { timeout: 3600000, polling: 1000 });
+    await page.waitForFunction(([f, n]) => window.__NH.stats.frames >= f + n, [f0, warmN], { timeout: 3600000, polling: 1000 });
     out.warmS = Math.round((Date.now() - warm) / 1000);
     await page.evaluate(() => { window.__D.rows = []; window.__D.stamps = []; window.__D.on = true; });
     await page.waitForFunction((n) => window.__D.rows.length / 5 >= n, frames, { timeout: 3600000, polling: 1000 });
     const r = await page.evaluate(() => {
         const D = window.__D, g = window.__NH; D.on = false;
-        const rows = D.rows, sc = [], dr = [];
+        const rows = D.rows, sc = [], dr = [], iv = [];
         for (let i = 0; i < rows.length; i += 5) { sc.push(rows[i]); dr.push(rows[i + 1]); }
+        // (frame to frame: the drawing finishes in the browser's graphics process, outside the frame's own call)
+        for (let i = 1; i < D.stamps.length; i++) iv.push(D.stamps[i] - D.stamps[i - 1]);
         const gm = g.gpuMem && g.gpuMem.report ? g.gpuMem.report() : null, info = g.renderer.info;
         const H = g.people && g.people.pool && g.people.pool.humans, hd = H && H.hd;
         const cats = gm ? Object.fromEntries(Object.entries(gm.categories || {}).map(([k, v]) => [k, Math.round(v.bytes / 1048576 * 10) / 10])) : {};
-        return { sc, dr, gpuMB: gm ? gm.total / 1048576 : 0, cats, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0,
+        return { sc, dr, iv, gpuMB: gm ? gm.total / 1048576 : 0, cats, heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0,
             calls: info.render.calls, tris: info.render.triangles, programs: info.programs.length, peds: g.peds.list.length,
             lv: H ? [H.stats.l0, H.stats.l1, H.stats.l2] : null, hd: hd ? { size: hd.stats.size, layers: hd.stats.layers, gpuMB: +(hd.stats.gpuBytes / 1048576).toFixed(1), used: hd.stats.used, loads: hd.stats.loads, ready: hd.stats.ready, maxUpMs: +hd.stats.maxUpMs.toFixed(1), info: hd.info.toArray(), reason: hd.stats.reason } : null };
     });
     const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1); };
     const mean = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
-    Object.assign(out, { drawMs: { p50: pct(r.dr, 0.5), mean: mean(r.dr), p95: pct(r.dr, 0.95) }, scriptMs: { p50: pct(r.sc, 0.5), mean: mean(r.sc) }, frameMs: { p50: pct(r.dr.map((d, i) => d + r.sc[i]), 0.5), mean: mean(r.dr.map((d, i) => d + r.sc[i])) },
+    Object.assign(out, { frameMs: { p50: pct(r.iv, 0.5), mean: mean(r.iv), p95: pct(r.iv, 0.95) }, callMs: { p50: pct(r.dr.map((d, i) => d + r.sc[i]), 0.5), mean: mean(r.dr.map((d, i) => d + r.sc[i])) }, drawMs: { p50: pct(r.dr, 0.5), mean: mean(r.dr), p95: pct(r.dr, 0.95) }, scriptMs: { p50: pct(r.sc, 0.5), mean: mean(r.sc) },
         gpuMB: Math.round(r.gpuMB), gpuCats: r.cats, heapMB: Math.round(r.heapMB), calls: r.calls, tris: r.tris, programs: r.programs, peds: r.peds, levels: r.lv, hd: r.hd, n: r.dr.length });
-    console.log(`[crowd] ${tag} ${out.ed} ${quality}: frame ${out.frameMs.p50} ms median (drawing ${out.drawMs.p50} median, ${out.drawMs.mean} mean, ${out.drawMs.p95} p95; script ${out.scriptMs.p50}), graphics memory ${out.gpuMB} MB, people at levels ${JSON.stringify(out.levels)}, ${out.peds} people, ${out.calls} draw calls, People HD ${JSON.stringify(out.hd)}`);
+    console.log(`[crowd] ${tag} ${out.ed} ${quality}: frame to frame ${out.frameMs.p50} ms median (${out.frameMs.mean} mean, ${out.frameMs.p95} p95; in the frame's call ${out.callMs.p50}: script ${out.scriptMs.p50}, drawing ${out.drawMs.p50}), graphics memory ${out.gpuMB} MB, people at levels ${JSON.stringify(out.levels)}, ${out.peds} people, ${out.calls} draw calls, People HD ${JSON.stringify(out.hd)}`);
 } catch (e) { console.error('[crowd] failed:', String(e.message).split('\n')[0]); code = 1; }
 await browser.close(); server.close();
 const of = arg('out', '');

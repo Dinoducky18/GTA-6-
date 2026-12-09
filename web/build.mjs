@@ -514,10 +514,13 @@ function peopleHdFiles() {
     const index = JSON.parse(fs.readFileSync(ix, 'utf8'));
     const out = path.join(DIST, 'hd', 'assets', 'peoplehd');
     fs.rmSync(out, { recursive: true, force: true });
-    const names = [...Object.values(index.detail), ...Object.values(index.fabric), ...index.skins];
+    // (--people-hd-no-skins: the sixteen 2048 px skins stay out, 11.7 MB less beside the page: the nearest keep the
+    // 1024 px skins with the 2048 px detail; for a desktop app that must stay under its size limit)
+    const skins = process.argv.includes('--people-hd-no-skins') ? [] : index.skins;
+    const names = [...Object.values(index.detail), ...Object.values(index.fabric), ...skins];
     let bytes = 0;
     for (const n of names) { const f = path.join(dir, n); linkOrCopy(f, path.join(out, n)); bytes += fs.statSync(f).size; }
-    const list = { base: 'assets/peoplehd/', size: index.big, detail: index.detail, fabric: index.fabric, skins: index.skins, skinNames: index.skinNames };
+    const list = { base: 'assets/peoplehd/', size: index.big, detail: index.detail, fabric: index.fabric, skins, skinNames: index.skinNames };
     return { html: `<script type="application/json" id="nh-peoplehd">${JSON.stringify(list).replace(/</g, '\u003c')}</script>
 `, bytes, count: names.length };
 }
