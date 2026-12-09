@@ -44,6 +44,14 @@ try {
         return V;
     });
     console.log(`[r25shots] views: ${V.map((v) => v.name).join(', ')}`);
+    // dusk: the hour of this day when the sun stands just above the horizon (golden hour's end), found from the game's sky
+    HOUR.dusk = await page.evaluate(async () => {
+        const g = window.__NH, sky = g.world.sky, f2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        let best = 19.4, bv = -1;
+        for (let h = 17; h <= 21.01; h += 0.2) { g.hour = h; await f2(); const n = sky.night || 0, gd = sky.golden || 0; const v = gd * (1 - n); if (v > bv && n < 0.25) { bv = v; best = h; } }
+        return +best.toFixed(1);
+    });
+    console.log(`[r25shots] dusk at ${HOUR.dusk} h`);
     for (const c of CONDS) {
         await page.evaluate((c) => { const g = window.__NH, k = c === 'rain' ? 'rain' : 'clear'; g.settings.weather = k; g.world.weather.setting = k; g.world.weather.set(k, true); }, c);
         for (const v of V) {

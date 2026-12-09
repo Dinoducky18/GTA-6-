@@ -453,7 +453,7 @@ export class Grade {
         // at night the picture may be lifted well above what it is by itself (an eye that
         // has got used to the dark): streets readable, the darkest corners still dark
         const rate = this.snap ? 1 : flash > 0.01 ? 0 : 1 - Math.exp(-Math.min(dt, 0.25) * 1.6);
-        u.uK.value.set(rate, this.key, 0.72, 1.55 + 0.55 * night);
+        u.uK.value.set(rate, this.key, 0.72, 1.55 + 0.3 * night);       // (round 25: the night lifted less, 0.55 before: dark asphalt between the lamps' pools, as in night photographs of the cities)
         this.snap = false;
         fs.draw(this.mAdapt, next);
         this.flip = 1 - this.flip;

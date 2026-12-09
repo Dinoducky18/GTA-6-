@@ -59,7 +59,7 @@ export class Rain {
             fragmentShader: /* glsl */`
                 uniform vec3 uColor; uniform float uAmount;
                 varying float vA;
-                void main() { gl_FragColor = vec4(uColor, 0.5 * vA * uAmount); }`,
+                void main() { gl_FragColor = vec4(uColor, 0.34 * vA * uAmount); }      // (round 25: fainter, as rain shows in a photograph at a normal shutter: 0.5 before)`,
             transparent: true,
             depthWrite: false,
             fog: false,
