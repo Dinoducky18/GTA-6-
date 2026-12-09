@@ -1,0 +1,6 @@
+[city_boot] SBS-SandboxSimulator-lite.html newyork: edition lite, cities in the file ["atlanta","houston","lasvegas","losangeles","newyork"], title screen in 21.1 s ("An open-world sandbox · New York")
+[city_boot] world build: plan 1037ms, content 1147ms, city 3024ms, sky+water+landmarks 3426ms
+[city_boot] in play: {"city":"newyork","state":"playing","x":402,"z":-2677,"y":15.6,"ground":15,"district":"Midtown","cars":8,"peds":8,"vehicles":1}
+[city_boot] memory: {"heapMB":468,"totalMB":497,"heightMapMB":24,"junctions":18094,"roads":22042,"gpuMB":196}
+[city_boot] warnings from the game (8, 5 different): [#WebGL#x#cb#e#]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels | [#WebGL#x#cb#e#]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) | THREE#WebGLRenderer: KHR_parallel_shader_compile extension not supported# | BiquadFilter#frequency#value # outside nominal range [#, #]; value will be clamped# | BiquadFilter#frequency#setTargetAtTime value # outside nominal range [#, #]; value will be clamped#
+[city_boot] passed

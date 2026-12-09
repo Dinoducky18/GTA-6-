@@ -1,3 +1,13 @@
 == boot start 20:02:18
 == boot exit 0 20:02:43
 == reload start 20:02:43
+== reload exit 0 20:06:17
+== missions start 20:06:17
+== missions exit 0 20:08:17
+== heistgo start 20:08:17
+== heistgo exit 0 20:09:16
+== city_boot_newyork start 20:09:16
+== city_boot_newyork exit 0 20:09:49
+== city_boot_losangeles start 20:09:49
+== city_boot_losangeles exit 0 20:10:30
+== city_story_newyork start 20:10:30
