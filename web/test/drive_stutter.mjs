@@ -76,6 +76,18 @@ try {
         D.fixedStep(60);
         D.record(drawEvery);
         D.start = { x: g.vehicle.pos.x, z: g.vehicle.pos.z };
+        // (round 25) a drawn frame over 150 ms: which passes of the frame took the time (render/pipeline.js report), and what
+        // the renderer gained in it
+        D.slow = []; let tx = 0, ge = 0;
+        D.onFrame = () => {
+            const n = D.rows.length, i = g.renderer.info;
+            const draw = D.rows[n - 4], drawn = D.rows[n - 3];
+            if (drawn && draw > 150 && D.slow.length < 30 && g.post && g.post.pipeline) {
+                const r = g.post.pipeline.report();
+                D.slow.push({ draw: Math.round(draw), leg: D.leg, passes: r.passes.filter((p) => p.ran && p.cpuMs > 5).map((p) => `${p.name} ${p.cpuMs.toFixed(0)}`).join(', '), tex: i.memory.textures - tx, geo: i.memory.geometries - ge, calls: i.render.calls, tris: i.render.triangles, sp: Math.round(g.vehicle ? g.vehicle.speed : 0), at: [Math.round(g.vehicle.pos.x), Math.round(g.vehicle.pos.z)] });
+            }
+            tx = i.memory.textures; ge = i.memory.geometries;
+        };
     }, drawEvery);
     const wait = (s, until) => ev(([s, until]) => new Promise((res) => {
         const g = window.__NH, D = window.__D, t0 = g.realTime;
@@ -157,6 +169,8 @@ try {
         console.log(`  parts over 12 ms: ${leg.over12 || 'none'}`);
         for (const h of leg.heavy.slice(0, 8)) console.log(`  ${h.script} ms at ${h.sp} m/s${h.gc ? ` [collection, ${h.freedMB} MB]` : ''}: ${h.parts.map((p) => `${p[0]} ${p[1]}`).join(', ')}${h.note ? ' | ' + h.note : ''}`);
     }
+    out.slow = await ev(() => window.__D.slow);
+    if (out.slow.length) { console.log(`[drive] drawn frames over 150 ms: ${out.slow.length}`); for (const x of out.slow.slice(0, 12)) console.log(`  ${x.draw} ms (${x.leg}) at ${x.sp} m/s ${x.at}: ${x.passes}; +${x.tex} tex +${x.geo} geo; ${x.calls} calls ${Math.round(x.tris / 1000)}k tris`); }
     if (flag('gc')) {
         const buf = await browser.stopTracing();
         if (process.env.NH_TRACE) fs.writeFileSync(process.env.NH_TRACE, buf);
