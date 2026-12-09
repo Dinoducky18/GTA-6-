@@ -25,3 +25,11 @@
 == gl_hd_miami start 20:22:26
 == gl_hd_miami exit 1 20:25:06
 == gl_full_newyork start 20:25:06
+== gl_full_newyork exit 1 20:30:16
+== gl_hd_newyork start 20:30:16
+== gl_hd_newyork exit 1 20:35:08
+== gl_full_atlanta start 20:35:08
+== gl_full_atlanta exit 1 20:40:20
+== gl_hd_atlanta start 20:40:20
+== gl_hd_atlanta exit 1 20:44:30
+== gl_full_losangeles start 20:44:30
