@@ -65,7 +65,10 @@ for (const M of MACHINES) {
     const text = describe(pick, M.screen, tables, M.name);
     console.log(`     "${text}"`);
     if (M.tier > 0) check(truth.p95 <= (1000 / pick.rate) * VERIFY * 1.05, `${M.name}: the choice kept fits its frame time (${truth.p95.toFixed(1)} of ${(1000 / pick.rate).toFixed(1)} ms)`);
-    else check(pick.cand.quality === 'verylow' || pick.cand.quality === 'low', `${M.name}: the lightest choices (${pick.cand.quality})`);
+    else {
+        check(pick.cand.quality === 'verylow' || pick.cand.quality === 'low', `${M.name}: the lightest choices (${pick.cand.quality})`);
+        check(pick.measured && /Why: /.test(text) && /did not hold its rate/.test(text), `${M.name}: nothing holds its rate: the lightest is measured too and the words say it missed`);
+    }
     if (M.expect.cls) check(pick.cls === M.expect.cls, `${M.name}: rate class ${M.expect.cls} (got ${pick.cls}, ${Math.round(pick.rate)} a second)`);
     if (M.expect.max) check(levelIndex(pick.cand.quality) <= levelIndex(M.expect.max), `${M.name}: no higher than ${M.expect.max} (got ${pick.cand.quality})`);
     if (M.expect.min) check(levelIndex(pick.cand.quality) >= levelIndex(M.expect.min), `${M.name}: at least ${M.expect.min} (got ${pick.cand.quality})`);

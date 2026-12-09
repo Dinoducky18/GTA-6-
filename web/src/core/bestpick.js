@@ -151,8 +151,15 @@ export async function runPick(o, tryIt) {
         skip.add(candKey(pick.cand));
         ref = { ...st, cand: pick.cand };
         if (i === MAX_VERIFY - 1) {
-            const last = choose({ ...o, ref, skip });
-            if (candKey(last.cand) !== candKey(pick.cand)) { pick = last; measured = null; pick.unchecked = true; await tryIt(pick, true); }
+            // every check missed: the cheapest choice there is, at the lowest rate, measured too (so the words can say what it took)
+            const rates = ratesOf(o.ladder), r = rates[rates.length - 1];
+            const list = (o.allowed || CANDIDATES).filter((c) => o.tables.QUALITY[c.quality]);
+            const c = list[list.length - 1];
+            if (candKey(c) !== candKey(pick.cand) || pick.rate !== r.rate) {
+                pick = { cand: c, rate: r.rate, target: r.target, cls: r.cls, predicted: predict(c, ref, o.screen, o.tables), budget: 1000 / r.rate, tries: [], none: true };
+                const st2 = await tryIt(pick);
+                measured = st2 || null; if (!st2) pick.unchecked = true;
+            }
         }
     }
     pick.measured = measured; pick.steps = steps;

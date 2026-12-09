@@ -122,7 +122,8 @@ export class Post {
         fx.extras = fx.taa > 0 && (lvl === 'high' || lvl === 'ultra' || lvl === 'hd') && this.extrasOn();
         if (fx.extras) {
             fx.contact = lvl === 'ultra' || lvl === 'hd' ? 6 : 4;
-            if (fx.reflections === 'planar') { fx.reflScale = Math.min(0.5, (fx.reflScale || 0.25) + 0.09); fx.reflEvery = 1; }
+            // (round 25: not under the laptop preset, whose mirror is drawn every second frame at its own size)
+            if (fx.reflections === 'planar' && !fx.laptop) { fx.reflScale = Math.min(0.5, (fx.reflScale || 0.25) + 0.09); fx.reflEvery = 1; }
         }
         return fx;
     }

@@ -410,7 +410,7 @@ export function qualityOf(settings) {
     // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (round 25) the laptop preset's trims, while it is on and the level is the one it set
-    if (settings.preset === 'laptop1440' && LAPTOP_TRIM[settings.quality]) Object.assign(fx, LAPTOP_TRIM[settings.quality]);
+    if (settings.preset === 'laptop1440' && LAPTOP_TRIM[settings.quality]) { Object.assign(fx, LAPTOP_TRIM[settings.quality]); fx.laptop = true; }
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
     if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;

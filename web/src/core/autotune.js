@@ -301,7 +301,8 @@ export class AutoTune {
             const d = drawnSize(pick.cand, screen, tables);
             s.picked = { v: PICK_VERSION, at: Date.now(), quality: pick.cand.quality, upscaling: pick.cand.upscaling, fps: pick.target, rate: Math.round(pick.rate), drawn: `${d.w}x${d.h}`, text,
                 measuredMs: measured ? +measured.p95.toFixed(1) : -1, steps: steps.map((x) => `${x.cand.quality}/${x.cand.upscaling} at ${Math.round(1000 / x.budget)}: ${x.p95.toFixed(1)} ms`) };
-            if (s.device) { const chosen = {}; for (const k of TUNED_KEYS) chosen[k] = s[k]; s.device.chosen = chosen; }
+            // (the device stays measured: the first measurement is kept with it, so a reload does not measure again)
+            if (s.device) { const chosen = {}; for (const k of TUNED_KEYS) chosen[k] = s[k]; s.device.chosen = chosen; if (!(s.device.ms > 0)) s.device.ms = Math.round(ref.ms * 10) / 10; }
             saveSettings(s);
             this.apply();
             this.status(text);
