@@ -1,0 +1,2 @@
+[cost] before-light low median 130.3 p95 202.6 gpu 248 MB draws 127 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-light low median 121.0 p95 160.0 gpu 248 MB draws 128 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}

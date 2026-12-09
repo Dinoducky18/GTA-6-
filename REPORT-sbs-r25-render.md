@@ -11,7 +11,17 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 
 ## 1.0 Summary
 
-{{SUMMARY}}
+| # | Item asked for | Result |
+|---|----------------|--------|
+| 1.1 | Auto-best settings (first start and a Settings button) | **Built and tested.** A short benchmark picks the level, upscaling and frame cap that hold 60, else the screen's even rate near 45, else 30, from the chip's name and measured frames; a choice that misses is dropped for the next one down; the reason is said in plain words. Browser test `r25pick.mjs` passed; rules test `bestpick.test.mjs` passed (nine simulated machines). Section 3.1 |
+| 1.2 | "Laptop: 1440p at 45" preset | **Built and tested.** On a 2880 x 1800 screen at 200 %: output 2560 x 1600, Ultra look, Temporal HQ, the scene drawn at 1715 x 1072 (1.84 million pixels), dynamic resolution and a cap of 45. Its trims made Ultra 23 % cheaper and 160 MB smaller here. **Not measured on an Arc 140V** (12.1). On the owner's 120 Hz screen the cap shows as an even 40 (12.2). Section 3.2 |
+| 1.3 | HD reaching 45 at 1440p on that class of chip | **Not shown.** The HD trims (listed in 3.2.9) cut 2 of 3 shadow maps' sizes, the mirror and the drawn pixels (3.6 to 2.0 million), but in this machine's measurement HD with the trims was no cheaper (+2.5 %, inside the noise): here HD's cost is its draw distance and density, which the trims keep. Whether it reaches 45 on an Arc 140V is open (12.3) |
+| 1.4 | Hitches, 1 % and 0.1 % lows | **Partly.** Garbage per frame at High down 41 % (629 to 373 KB, same profiler, back to back; target 100 KB not met). Shaders are already all compiled at load (0 new programs in play, before and after). Textures already go to the chip one a frame. The countryside's worst drawn frames at Low and Ultra fell sharply (Ultra 1 % low 1,037 to 55 ms; Low 107 to 30 ms) but the Ultra one could not be shown to be caused by this round. Averages moved within the noise (+4 to +5 % at High in an alternating repeat). Sections 3.3, 6.0 |
+| 1.5 | Realism: light, colour, haze, night, rain | **Done, all at no cost** (numbers only): a natural, photographic grade; warmer LED street lamps (about 4500 K); darker, more neutral nights; blue-grey daytime distance; fainter rain. Frame time at Low, High, Ultra and HD within ±3 % (two runs each, inside the noise); graphics memory unchanged. Section 3.4, 7.0 |
+| 1.6 | Windows 16-texture limit, Full and HD at High, six cities | {{GLSUM}} |
+| 1.7 | Light and Mini not slower | {{EDSUM}} |
+| 1.8 | Tests | {{TESTSUM}} |
+| 1.9 | Pictures | Day, golden hour, night and rain at downtown, freeway and beach, before and after, plus four side-by-side sheets: `web/test/shots/r25render/` |
 
 ## 2.0 Purpose, scope, assumptions, constraints
 
@@ -58,7 +68,18 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 
 ### 3.3 Smoothness: hitches and garbage
 
-{{SMOOTH_BUILT}}
+| # | Cause found (plain words) | Where | Fix | Effect (KB of garbage a frame at High) |
+|---|---------------------------|-------|-----|------|
+| 3.3.1 | Three.js empties the list of "parts of this buffer to send to the chip" by setting its length to 0; the engine then throws the list's storage away, and the game's next entry makes a new one. This happened for every buffer of every culled copy of the instanced objects (trees, props, cars' parts), every frame. Shown in node: 85 KB per 600 such updates with `length = 0`, 0 KB with removing entries one by one | `world/nearfield.js` (one function, set on three.js's buffer classes from the game's code; the vendor file is unchanged) | Empties the list entry by entry (the same result, the storage kept), for every buffer in the game, including the people, hair and animals code (none of their files edited) | The culler's 81 to 88 KB a frame: gone from the profile |
+| 3.3.2 | The occlusion test handed four fractions (a sphere) to two large helper functions; each fraction passed to a function the engine does not build into its caller becomes a new object | `world/visibility.js` wallsHide, terrainHides | The helpers read the sphere from the array by position | (part of 3.3.1's line) |
+| 3.3.3 | The terrain horizon's height helper took three fractions and gave one back, per step of every column | `world/visibility.js` groundMinA | Numbers in and out through a kept scratch array | 13.6 to 0 |
+| 3.3.4 | The occluders were sorted with a comparison answering a fraction, in lists emptied and refilled every frame | `world/visibility.js` draw | Kept typed arrays, comparison answers -1, 0 or 1 | 19.7 to 0 |
+| 3.3.5 | Every building's "stands on the ground?" asked the height map each time | `world/visibility.js` gather | Worked out once per chunk and kept | 14.4 to 10.4 |
+| 3.3.6 | The culler read its six frustum planes from objects of two shapes in its innermost loops; its object gained two fields after it was made | `render/instcull.js` | Planes copied once into a typed array per pass; every field made in the constructor | (part of 3.3.1's line) |
+| 3.3.7 | Shader compiles in play | Checked | Already warmed at load since round 12: 0 new programs during every drive, before and after | - |
+| 3.3.8 | Texture uploads | Checked | Already one texture a frame since round 10 (`world/pbr/stream.js`) | - |
+| 3.3.9 | The first collision of a drive: one frame of 90 to 99 ms in "vehicle physics" (every run, same moment). The crash effects themselves take 3.8 ms the first time (`r25crash.mjs`): the time is in the collision step | Not fixed | (Needs Discussion: 12.4) | - |
+| 3.3.10 | One material drawn by an ordinary mesh and an instanced one (28 such materials, `r25matprobe.mjs`): three.js works out its program's parameters again at each switch (19 KB a frame) | Not fixed: needs a copy of each such material, and many carry custom shader hooks that a copy may not keep | (Needs Discussion: 12.5) | 19 (unchanged) |
 
 ### 3.4 Realism (compared with photographs of the cities, not with any game)
 
@@ -97,15 +118,81 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 
 ## 6.0 Measurements: smoothness
 
-{{SMOOTH_MEAS}}
+### 6.1 Average, 1 % low and 0.1 % low, before (main) and after, three levels
+
+Milliseconds per frame (lower is better; 16.7 ms is 60 a second). "1 % low" is the mean of the slowest 1 % of frames, "0.1 % low" of the slowest 0.1 %. `firstdrive`: the whole frame on the main thread, the first 40 seconds of driving after Play, then 40 seconds more ("warm"). `drive_stutter`: the frames that were drawn (script plus drawing), three legs of a route: out of the city on the highway, into the countryside, back. Software drawing at 480 x 270, so the drawing share is far larger than on a real chip.
+
+| Level | Test | Part | Before: avg / 1 % / 0.1 % | After: avg / 1 % / 0.1 % |
+|-------|------|------|---------------------------|--------------------------|
+| Low | firstdrive | first drive | 12.0 / 81.0 / 161.2 | 15.2 / 106.5 / 191.4 |
+| Low | firstdrive | warm drive | 8.5 / 23.7 / 30.1 | 10.5 / 29.6 / 44.2 |
+| Low | drive_stutter | out: city and highway | 16.5 / 56.2 / 64.1 | 16.8 / 49.1 / 53.7 |
+| Low | drive_stutter | on: countryside | 16.7 / 107.3 / 113.7 | 10.8 / 30.1 / 42.5 |
+| Low | drive_stutter | back: warm | 12.2 / 37.5 / 61.0 | 9.4 / 20.8 / 24.2 |
+| High | firstdrive | first drive | 20.2 / 135.6 / 144.5 | 24.1 / 156.9 / 177.0 |
+| High | firstdrive | warm drive | 11.6 / 27.7 / 34.3 | 15.4 / 42.3 / 50.5 |
+| High | drive_stutter | out: city and highway | 23.9 / 62.3 / 70.1 | 26.8 / 82.8 / 136.0 |
+| High | drive_stutter | on: countryside | 17.3 / 50.0 / 60.2 | 19.4 / 48.2 / 57.4 |
+| High | drive_stutter | back: warm | 15.4 / 34.7 / 48.4 | 17.1 / 35.2 / 37.6 |
+| Ultra | firstdrive | first drive | 20.6 / 147.3 / 195.4 | 25.6 / 171.0 / 185.6 |
+| Ultra | firstdrive | warm drive | 12.8 / 30.1 / 39.5 | 13.7 / 39.3 / 54.4 |
+| Ultra | drive_stutter | out: city and highway | 26.7 / 75.0 / 84.0 | 30.2 / 75.4 / 86.7 |
+| Ultra | drive_stutter | on: countryside | 66.0 / 1036.7 / 1157.2 | 23.3 / 54.6 / 61.4 |
+| Ultra | drive_stutter | back: warm | 24.9 / 67.3 / 93.6 | 21.9 / 97.8 / 288.3 |
+
+### 6.2 How much of that is noise
+
+| # | Check | Result |
+|---|-------|--------|
+| 6.2.1 | `firstdrive` at High, before and after alternated twice (two runs each, one after another) | First drive average 19.1 to 20.0 ms (+5 %), warm drive 12.2 to 12.7 ms (+4 %); 1 % low first drive 121.9 to 122.6 ms (the same), warm 33.2 to 29.5 ms (better), 0.1 % low warm 45.0 to 33.2 ms (better) |
+| 6.2.2 | The single runs of 6.1 | The first-drive rows of 6.1 read 20 to 30 % slower after; the alternated repeat (6.2.1) shows +4 to +5 %. **The single runs of 6.1 swing by up to 30 %: read them for large changes only** |
+| 6.2.3 | Large changes in 6.1 | The countryside leg at Low (1 % low 107 to 30 ms) and Ultra (1,037 to 55 ms: frames of over a second gone) and the warm leg at Low (37.5 to 20.8 ms). The Ultra one could not be traced: the run before had the test's car stuck several times and a 1.2 GB heap, and the second-long frames did not come back in two later runs (Needs Discussion: 12.7). Against: the warm leg at Ultra has a worse 0.1 % low (93.6 to 288.3 ms: one frame) |
+
+### 6.3 Garbage (what the game leaves for the collector each frame)
+
+| # | Measure (`drive_stutter.mjs --alloc`, High, three legs, about 8,100 frames) | Main | Now | Target |
+|---|-------------------------------------------------------------------------------|------|-----|--------|
+| 6.3.1 | KB a frame, all of it (run back to back) | 629 | **373** (-41 %) | 100 |
+| 6.3.2 | The culler (`build`) | 88 | not in the list | - |
+| 6.3.3 | The terrain horizon (`horizonCol`) | 15 | not in the list | - |
+| 6.3.4 | Buildings' occluders (`gather`) | 14 | 10 | - |
+| 6.3.5 | Three.js re-working a program's parameters (12.5) | 22 | 19 | - |
+| 6.3.6 | Car bodies following a crash (`skinStep`) | 19 | 9 | - |
+
+What is left is a long tail (the weather's ground grid 8 KB, people's movement 5 to 7 KB, the HUD's map 5 KB, and more under 5 KB each). Round 23's "231 KB" came from a different instrument (`drive_garbage.mjs`, heap differences) and is not comparable with these figures (Needs Discussion: 12.6).
 
 ## 7.0 Measurements: cost and graphics memory of the changes
 
-{{COST_MEAS}}
+One fixed view (Miami's starting street, noon, clear, no traffic or people), 640 x 360 window, each frame waited for until drawing finished, median of 60 frames after a settle; two runs each, before and after alternated. Graphics memory as the game counts it (`render/gpumem.js`).
+
+| Level | Before: frame (ms), run 1 / run 2 | After: run 1 / run 2 | Change (mean) | Graphics memory before / after |
+|-------|----------------------------------|----------------------|---------------|-------------------------------|
+| Low | 114.5 / 119.8 | 124.9 / 112.3 | +1.2 % | 247 / 247 MB |
+| High | 306.4 / 315.4 | 325.7 / 301.1 | +0.8 % | 486-488 / 489 MB |
+| Ultra | 481.2 / 450.6 | 450.9 / 454.7 | -2.8 % | 688-689 / 688 MB |
+| HD (HD edition) | 462.0 / 472.9 | 468.6 / 495.6 | +3.1 % | 953-954 / 954 MB |
+| Ultra + Temporal HQ, without / with the laptop trims | 434.3 / 412.9 | 319.1 / 334.9 | **-22.8 %** | 688-689 / **528 MB** |
+| HD + Temporal HQ, without / with the laptop trims | 433.5 / 422.8 | 440.7 / 436.6 | +2.5 % (no gain) | 952-954 / 953 MB |
+{{EDROWS}}
+
+Reading: single readings swing by about ±10 % here, so every "before against after" row except the laptop trims at Ultra is the same within the noise. The realism changes are numbers in the last pass and in the lamps' colour, so no cost was expected. The draw calls in the view vary from run to run (227 to 337) with what streamed in, and say nothing either way.
 
 ## 8.0 Pictures
 
-{{PICTURES}}
+`web/test/shots/r25render/`, Miami, test build (no photo textures), High, 1280 x 720, scene at 75 %:
+
+| # | File | Shows |
+|---|------|-------|
+| 8.1 | `miami_<downtown|freeway|beach>_<day|dusk|night|rain>_<before|after>.jpg` | 24 pictures: three places, four conditions, before (main) and after. "Dusk" is found from the game's sky: the hour of that day when the sun is lowest while it is still day (17.4 h in June) |
+| 8.2 | `compare_<condition>_top-before_bottom-after.jpg` | The three places side by side, before on top, after below |
+
+| # | What to look for | Seen |
+|---|------------------|------|
+| 8.3 | Night | The clearest change: street-lamp pools warm white instead of blue-white; the asphalt between pools darker; the beach's sand still pale under the moon (Needs Discussion: 12.8) |
+| 8.4 | Day | Small: the sea and sky a little less saturated, the far distance a little bluer |
+| 8.5 | Golden hour | Small: a little less orange over everything |
+| 8.6 | Rain | Streaks fainter; the fog is still milky white (not changed: 12.8) |
+| 8.7 | Not checked | The Full and HD editions' photo textures with the new grade (the pictures are of the test build) (Needs Discussion: 12.9) |
 
 ## 9.0 Tests
 
@@ -113,7 +200,23 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 
 ## 10.0 Files changed
 
-{{FILES}}
+| # | File | Change |
+|---|------|--------|
+| 10.1 | `web/src/core/bestpick.js` (new) | The picker's rules, the laptop preset |
+| 10.2 | `web/src/core/autotune.js` | `pickBest()`, `laptop()`, the measurement's slowest 5 % and script time, the two buttons, the words in Settings, a first start picks |
+| 10.3 | `web/src/core/settings.js` | `outputRes`, `preset`, `LAPTOP_TRIM`, `OUTPUT_PX`, `outputDpr()` |
+| 10.4 | `web/src/main.js` | The canvas's pixel ratio through `outputDpr()` (one line and the import) |
+| 10.5 | `web/src/ui/ui.js` | One Settings row, "Output" |
+| 10.6 | `web/src/world/pbr/post.js` | The laptop preset keeps its mirror every second frame; the daytime haze less warm |
+| 10.7 | `web/src/render/grade.js` | The three looks (day, golden hour, night), the night's exposure lift |
+| 10.8 | `web/src/render/nightlights.js` | The LED lamps' colour |
+| 10.9 | `web/src/world/rain.js` | The streaks' opacity |
+| 10.10 | `web/src/render/instcull.js`, `web/src/world/visibility.js`, `web/src/world/nearfield.js` | Garbage (3.3) |
+| 10.11 | Tests (new): `bestpick.test.mjs`, `r25pick.mjs`, `r25shots.mjs`, `r25cost.mjs`, `r25hitch.mjs`, `r25crash.mjs`, `r25matprobe.mjs`, `lib/lows.mjs` | |
+| 10.12 | Tests (changed): `firstdrive.mjs`, `drive_stutter.mjs` | Average, 1 % and 0.1 % lows; `drive_stutter` names the passes of drawn frames over 150 ms |
+| 10.13 | Results: `web/test/r25perf/` (drive runs, before and after), `web/test/r25logs/` (probes, costs, test logs) | |
+
+Not touched: `web/src/people`, character shaders, the asset and pack tools, `desktop/` (security unchanged: no new IPC, no change to the content security policy, no `unsafe-eval`), `play/`, the vendor files. No npm package was added.
 
 ## 11.0 What was not measured on real hardware
 
@@ -127,4 +230,17 @@ Whether the "Laptop: 1440p at 45" preset really holds 45 on that laptop is not p
 
 ## 12.0 Open questions
 
-{{OPEN}}
+| # | Question |
+|---|----------|
+| 12.1 | The laptop preset holding 45 on the owner's Arc 140V is not measured. A run on that laptop with F3 (frame graph) at downtown, the freeway and the countryside would settle it; the performance report (pause menu) gives the chip's own time. (Needs Discussion) |
+| 12.2 | 45 frames a second cannot be shown evenly on a 60 or 120 Hz screen. On the owner's 120 Hz screen the preset runs at an even 40 (every third refresh); an uneven 45 would judder. Keep 40 there, or allow uneven 45? (A screen with variable refresh would show 45 evenly; the browser cannot tell whether it has one.) (Needs Discussion) |
+| 12.3 | HD at 1440p on Arc 140V: the trims did not make HD cheaper in this machine's measurement. Cutting HD's own draw distance and density for the laptop would, but changes its look. Which matters more on the laptop: HD's distance and density, or 45? (Needs Discussion) |
+| 12.4 | The first collision of a drive costs one frame of 90 to 99 ms in the collision step (not the crash effects). Not traced further this round. (Needs Discussion) |
+| 12.5 | 28 materials are drawn by both ordinary and instanced meshes, which costs 19 KB of garbage a frame in three.js. Fixing it means a copy of each such material that keeps its custom shader hooks. (Needs Discussion) |
+| 12.6 | Garbage: 373 KB a frame at High against a target of 100. What is left is many small pieces (none over 10 KB except 12.5). A one-instrument target (this profiler, or `drive_garbage.mjs`) would make rounds comparable. (Needs Discussion) |
+| 12.7 | The second-long drawn frames at Ultra in the countryside (main, one run) did not come back after this round's changes, but were not traced to a cause. (Needs Discussion) |
+| 12.8 | Still unlike photographs: the rain's fog is a milky white (photographs of rain in a city are grey and contrasty, with dark wet roads); sand and pale walls under the moon read as light grey. Both need tuning of the weather's fog and the moon's light. (Needs Discussion) |
+| 12.9 | The new grade was looked at in the test build only; the Full and HD editions' photo textures with it were not looked at. (Needs Discussion) |
+| 12.10 | The picker runs on every first start behind the title screen: 13 to 18 seconds on this slow machine (a few seconds with a real chip). Play is not blocked meanwhile; if it is pressed, the remaining measurements run in the first seconds of play and the settings may change then. Acceptable, or hold Play until it is done? (Needs Discussion) |
+| 12.11 | `weather.mjs` reports one failure (snow "does not settle": the weather's kind read "clear" at 6.6 C with 31 cm lying). None of this round's changes touches the weather. {{WXMAIN}} (Needs Discussion) |
+| 12.12 | The Windows .exe and real Windows drivers were not run. (Needs Discussion) |

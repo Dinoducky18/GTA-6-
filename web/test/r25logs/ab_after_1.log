@@ -1,0 +1,18 @@
+[firstdrive] first drive lows: avg 19.51 ms (51.3/s), 1 % low 109.95 ms (9.1/s), 0.1 % low 131.9 ms (7.6/s) over 364 frames
+[firstdrive] first drive: 364 frames, median 15 ms, over 50 ms 11, over 100 ms 2, worst 132 121 95 92 74, 0 new shader programs
+  parts over 12 ms: draw x62 (worst 39), audio x2 (worst 13), vehicle physics x2 (worst 72), animals x1 (worst 20), weather x1 (worst 13), soft body x1 (worst 14), Activities x1 (worst 32), Traffic x1 (worst 17)
+  50 ms: Activities 32, draw 10, audio 4, car bodies: skin 4, hud 2
+  36 ms: draw 16, weather 13, People 6, car bodies: skin 5, hud 2
+  33 ms: Traffic 17, draw 9, car bodies: skin 4, vehicle physics 4, audio 2
+  28 ms: achieve 8, draw 8, People 5, car bodies: skin 4, audio 2
+  27 ms: animals 20, draw 7, People 2, hud 1, vehicle physics 1
+  27 ms: WeatherGame 11, social 10, draw 6, People 2, audio 1
+[firstdrive] warm drive lows: avg 13.17 ms (75.9/s), 1 % low 31.15 ms (32.1/s), 0.1 % low 34.5 ms (29/s) over 392 frames
+[firstdrive] warm drive: 392 frames, median 12 ms, over 50 ms 0, over 100 ms 0, worst 35 32 29 29 28, 0 new shader programs
+  parts over 12 ms: draw x13 (worst 22)
+  22 ms: draw 12, audio 7, soft body 5, weather 5, hud 2
+  16 ms: draw 11, audio 5, controls 3, People 2, hud 1 | autosave 3.2 ms
+  14 ms: draw 15, audio 9, hud 1, People 1, CarFx 0
+  14 ms: draw 7, hud 4, Ordnance 3, reflection probe 1, People 1
+  14 ms: draw 14, audio 7, hud 1, People 1, weather 1
+  13 ms: draw 10, animals 4, People 2, car bodies: skin 2, hud 1
