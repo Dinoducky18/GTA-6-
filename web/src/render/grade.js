@@ -374,9 +374,12 @@ void main() {
 // cool and deep at night. Mixed by weights that follow the sun.
 const LOOKS = {
     // sh / hi: added to the shadows / the highlights of the picture (split toning); roll: the shoulder's pull of bright colours to white
-    day: { lift: [0.000, 0.003, 0.008], gamma: [1.0, 1.0, 0.985], gain: [1.04, 1.0, 0.955], sat: 1.16, con: 0.12, sh: [-0.006, 0.004, 0.014], hi: [0.016, 0.009, -0.012], roll: 0.18 },
-    sunset: { lift: [0.012, 0.000, 0.016], gamma: [1.02, 0.99, 0.96], gain: [1.08, 0.985, 0.88], sat: 1.14, con: 0.17, sh: [0.004, -0.006, 0.020], hi: [0.030, 0.012, -0.024], roll: 0.22 },
-    night: { lift: [0.000, 0.004, 0.016], gamma: [0.98, 1.0, 1.03], gain: [0.95, 0.99, 1.07], sat: 1.06, con: 0.12, sh: [-0.008, 0.002, 0.016], hi: [0.010, 0.004, -0.002], roll: 0.30 },
+    // (round 25, toward photographs of the cities rather than a graded film: about half the saturation boost, a nearly neutral
+    // white balance by day (the sky's blue in the shade and the sun's warmth come from the lighting itself), softer split
+    // toning, a slightly longer shoulder on bright colours, and deeper, less blue blacks at night. Numbers only: no cost)
+    day: { lift: [0.000, 0.002, 0.005], gamma: [1.0, 1.0, 0.992], gain: [1.02, 1.0, 0.975], sat: 1.07, con: 0.09, sh: [-0.003, 0.002, 0.008], hi: [0.008, 0.005, -0.006], roll: 0.22 },
+    sunset: { lift: [0.008, 0.000, 0.010], gamma: [1.015, 0.995, 0.97], gain: [1.06, 0.99, 0.91], sat: 1.08, con: 0.13, sh: [0.003, -0.004, 0.014], hi: [0.022, 0.009, -0.018], roll: 0.24 },
+    night: { lift: [0.000, 0.002, 0.008], gamma: [0.99, 1.0, 1.02], gain: [0.97, 0.99, 1.04], sat: 1.0, con: 0.12, sh: [-0.005, 0.001, 0.010], hi: [0.010, 0.004, -0.002], roll: 0.30 },
     neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0, sh: [0, 0, 0], hi: [0, 0, 0], roll: 0 },
 };
 

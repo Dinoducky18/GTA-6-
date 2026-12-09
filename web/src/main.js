@@ -4,7 +4,7 @@
 import { installDrawSort } from './render/drawsort.js';
 import './core/fastmath.js';      // (Math.hypot without garbage: before anything runs)
 import * as THREE from 'three';
-import { loadSettings, qualityOf, hasSave, storageReady } from './core/settings.js';
+import { loadSettings, qualityOf, hasSave, storageReady, outputDpr } from './core/settings.js';
 import { AutoTune } from './core/autotune.js';
 import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
@@ -112,7 +112,8 @@ async function main() {
     let lastRatio = 0, lastW = 0, lastH = 0;
     const resize = () => {
         const w = window.innerWidth, h = window.innerHeight;
-        const dpr = Math.min(window.devicePixelRatio || 1, quality.dprCap);
+        // (round 25: Settings, Output '1440' holds the canvas at 1440p class whatever the display scaling: core/settings.js outputDpr)
+        const dpr = outputDpr(settings, w, h, window.devicePixelRatio || 1, quality.dprCap);
         const post = game && game.post, dyn = post && post.dynamicResolution;
         // the canvas keeps the screen's size; the resolution scale (the setting, automatic
         // resolution, the quality level's own share) only sets how much of the pipeline's

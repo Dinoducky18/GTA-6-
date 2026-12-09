@@ -438,7 +438,9 @@ export class Post {
         a.desat = 0.18 + 0.15 * gold;
         // the haze's colour: the fog's (the horizon's), warmed and lit by the sun on the sun's side
         const fc = sky.fog.color, sc = sky.sun.color, si = Math.min(3.5, sky.sun.intensity) * (sky.useMoon ? 0 : 1);
-        a.color.set(fc.r, fc.g, fc.b).multiplyScalar(0.8 + 0.1 * day).addScaledVector(this._v3.set(sc.r, sc.g, sc.b), si * (0.02 + 0.045 * gold));
+        // (round 25: by day the distance in photographs of the cities goes blue-grey, the sky's colour, not warm; the sun warms
+        // the haze only as it gets low)
+        a.color.set(fc.r, fc.g, fc.b).multiplyScalar(0.8 + 0.1 * day).addScaledVector(this._v3.set(sc.r, sc.g, sc.b), si * (0.006 + 0.055 * gold));
         // the grade: greens toward olive a little all day, more at golden hour; warm shadows and bleached highlights at golden hour
         f.gold.set(L * day * (0.14 + 0.22 * gold) * (1 - 0.6 * w.overcast), L * (0.06 * day + 0.3 * gold), L * (0.03 * day + 0.12 * gold));
     }

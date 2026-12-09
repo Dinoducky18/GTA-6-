@@ -257,6 +257,9 @@ export class UI {
                 'How much the last pass sharpens the picture (contrast-adaptive: edges, not noise). The middle is the level\'s own amount.');
             row('Supersampling', select('supersample', [1, 1.25, 1.5, 2], ['Off', '125 % (more pixels than the screen)', '150 %', '200 % (four times the pixels: strong graphics cards only)']),
                 'The picture is drawn larger than the window and scaled down: the cleanest edges and finest detail, at up to four times the drawing cost.');
+            // (round 25) the canvas's own size (core/settings.js outputDpr): 1440p class on a sharp laptop screen
+            row('Output', select('outputRes', ['auto', '1080', '1440'], ['By quality (the level\'s own pixel density)', '1080p class (at most 1920 x 1200)', '1440p class (at most 2560 x 1600)']),
+                'How many pixels the finished picture has. On a 2880 x 1800 laptop screen 1440p class is sharp and costs far less than every pixel; the scene inside it is drawn at the upscaling share.');
             row('Texture filtering', select('aniso', ['auto', 1, 4, 8, 16], ['By quality (Low 4x, Medium 8x, High and Ultra 16x)', 'Off (1x)', '4x', '8x', '16x']),
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
             // (round 20: AI texture enhancement, src/assets/aiupscale)
