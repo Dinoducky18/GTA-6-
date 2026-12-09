@@ -1,0 +1,16 @@
+[city_story losangeles]   {"missing":[],"nostart":[],"miami":[],"open1":null,"locked2":"First: Dead Rig","act":1,"app":true,"contacts":[],"next":{"id":"la_rig","from":"Dot Okamura","text":"Dead Rig (for Sol). The car Sol crashed is still in a wrecker's yard, held as evidence nobody has looked at. Dot wants it looked at before it is crushed."},"whos":"0123","title":"The Gag","inList":[],"chip":true,"side":15,"sideLocked":1,"heists":15,"state":"playing"}
+[city_story losangeles] ok   register: the five missions, markers, act, Story app and contacts are there; nothing of Miami's campaign (0.8 s)
+[city_story losangeles]   la_rig (Marisol Quintero): passed in 5 s of game time, paid 1800; failed at step 3, retried from 2; reloaded done; next: la_candy; steps scene goto steal escape escape deliver scene
+[city_story losangeles]   la_candy (Hector Villalobos): passed in 5 s of game time, paid 2400; failed at step 4, retried from 3; reloaded done; next: la_sixth; steps scene enter kill lose lose scene
+[city_story losangeles]   la_sixth (Eunji Bak): passed in 4 s of game time, paid 2600; failed at step 3, retried from 2; reloaded done; next: la_burglar; steps scene follow photo escape escape scene
+[city_story losangeles]   la_burglar (Caleb Ashworth): passed in 7 s of game time, paid 3000; failed at step 3, retried from 2; reloaded done; next: la_gag; steps scene steal enter crack crack escape deliver scene
+[city_story losangeles]   la_gag (Marisol Quintero): passed in 14 s of game time, paid 9000; failed at step 3, retried from 2; reloaded done; next: the story is told; steps scene switch plant switch switch kill switch hack switch dash scene choice chase lose scene
+[city_story losangeles] ok   play: each mission: the character it needs, a failure and a retry, played to the end, saved and reloaded (39.5 s)
+[city_story losangeles]   expose: passed: "Print It"
+[city_story losangeles]   payout: passed: "The Payout"
+[city_story losangeles] ok   ending: each side of the last mission's choice gives its ending, kept in the save and shown in the list (10.0 s)
+[city_story losangeles]   {"cp":3,"had":{"id":"la_candy","i":3,"name":"Candy Paint"},"none":null,"back":{"id":"la_candy","i":3,"name":"Candy Paint"},"ok":true,"now":3,"id":"la_candy"}
+[city_story losangeles] ok   resume: a checkpoint saved in the middle of a mission is carried on from after a reload (3.7 s)
+[city_story losangeles]   {"offered":"Dot Okamura","said":"Mr Villalobos? Dot Okamura. I am told you can tell a part that broke from a part that was helped. There is a house in the hills full of both.","way":true,"rows":["la_rig","la_candy","la_sixth","la_burglar","la_gag"],"ok":true,"cur":"la_rig","replay":true,"list":"1d 2o 3l 4l 5l"}
+[city_story losangeles] ok   phone: ringing a giver offers the next mission and sets the way; the Story app lists the five and replays one (0.0 s)
+[city_story losangeles] 5 of 5 checks passed

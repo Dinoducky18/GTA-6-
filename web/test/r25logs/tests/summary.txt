@@ -11,3 +11,9 @@
 == city_boot_losangeles start 20:09:49
 == city_boot_losangeles exit 0 20:10:30
 == city_story_newyork start 20:10:30
+== city_story_newyork exit 0 20:11:55
+== city_story_losangeles start 20:11:55
+== city_story_losangeles exit 0 20:13:18
+== weather start 20:13:18
+== weather exit 1 20:17:10
+== r22events start 20:17:10
