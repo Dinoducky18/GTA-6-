@@ -48,3 +48,7 @@ boot_light exit 0
 boot_mini exit 0
 weather_main exit 0
 weather_rerun exit 1
+weather_fix exit 0
+boot_fix exit 0
+reload_fix exit 0
+gl2_full_miami exit 0

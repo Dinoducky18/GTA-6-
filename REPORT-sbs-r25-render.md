@@ -197,7 +197,30 @@ Reading: single readings swing by about ±10 % here, so every "before against af
 
 ## 9.0 Tests
 
-{{TESTS}}
+### 9.1 Tests asked for (test build unless named; software drawing; one browser at a time)
+
+| # | Test | Result | Note |
+|---|------|--------|------|
+| 9.1.1 | `boot.mjs` | **Passed** | Also on the Light and Mini editions (passed), and again after the weather fix (passed). A first start here now picks Very low (the picker) |
+| 9.1.2 | `reload.mjs` | **Passed** | Again after the weather fix: passed |
+| 9.1.3 | `missions.mjs` | **Passed** (6 of 6) | |
+| 9.1.4 | `heistgo.mjs` | **Passed** (3 of 3 heists started by arriving and finished) | |
+| 9.1.5 | `city_boot.mjs` New York, Los Angeles | **Passed**, passed | |
+| 9.1.6 | `city_story.mjs` New York, Los Angeles | **Passed** (5 of 5), **passed** (5 of 5) | |
+| 9.1.7 | `weather.mjs` | **Failed once, then fixed and passed.** The first run on this branch failed "snow does not settle"; main passed; this branch failed again. Cause (this round's): the picker's last settings apply (a few seconds after the title) put back the settings' weather over the snow the test had set. Fix: applying the settings now puts back the weather only when the weather setting itself changed (`game/game.js`, one line). Re-run: **all checks passed** | |
+| 9.1.8 | `r22events.mjs`, Las Vegas | **Passed** | |
+| 9.1.9 | `gl_limits.mjs`, Full and HD at High, six cities | {{GLTEST}} | |
+| 9.1.10 | New: `bestpick.test.mjs` (rules, nine simulated machines, laptop preset, 1440p output) | **Passed** | |
+| 9.1.11 | New: `r25pick.mjs` (the picker and the laptop preset in the running game at 1440 x 900, pixel ratio 2) | **Passed** (on the second run; the first found three faults, all fixed: the "why" missing when everything missed, the laptop mirror trim overridden, a re-measure after a reload; and a test-side reload timeout) | |
+
+### 9.2 Probes (no pass or fail)
+
+| # | Probe | What it found |
+|---|-------|---------------|
+| 9.2.1 | `r25hitch.mjs` | The longest frames of the first 40 s of driving and what they are made of (3.3.9) |
+| 9.2.2 | `r25crash.mjs` | The crash effects take 3.8 ms the first time, 0.8 ms after |
+| 9.2.3 | `r25matprobe.mjs` | 28 materials drawn by both ordinary and instanced meshes (12.5) |
+| 9.2.4 | `drive_stutter.mjs` (new: the passes of drawn frames over 150 ms) | No drawn frame over 150 ms at Ultra after this round (the run before had frames over a second) |
 
 ## 10.0 Files changed
 
