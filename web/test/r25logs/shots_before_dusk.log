@@ -1,1 +1,0 @@
-[r25shots] page.waitForFunction: Target page, context or browser has been closed     at openAt (/home/user/GTA-6-/web/test/lib/r22.mjs:24:16)     at async file:///home/user/GTA-6-/web/test/r25shots.mjs:20:9

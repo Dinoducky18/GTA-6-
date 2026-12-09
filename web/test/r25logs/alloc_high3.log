@@ -1,0 +1,148 @@
+[drive] out: city and highway lows, script: avg 6.39 ms (156.5/s), 1 % low 30.99 ms (32.3/s), 0.1 % low 43.53 ms (23/s) over 2705 frames; script + drawing (drawn frames): avg 29.03 ms (34.4/s), 1 % low 85.64 ms (11.7/s), 0.1 % low 107 ms (9.3/s) over 451 frames
+[drive] out: city and highway: 8957 m planned, 2705 frames (45 s), script median 5.3 p95 12.9 p99 26.2 worst 48.6 ms; over 8 ms 543, over 16.7 ms 70, over 33 ms 6, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 20 p99 60 worst 94 ms; streaming longest step 8.8 ms (state 5, step 25/6/9), over budget 12; heap 1263 MB, 1368 geometries, 312 textures; ended at -762,218 at 8 m/s, traffic cars cleared 10, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 4 over 8 ms, 3 over 16.7 ms, 1 over 33 ms
+    worker 2: ok,id,lod,ms,data: 313 times, 275.4 ms in all, worst 42.3 ms
+    sbs-soft body worker: state: 2705 times, 110.6 ms in all, worst 7.8 ms
+  average parts: draw 3.74, People 1.55, audio 0.64, animals 0.41, hud 0.37, traffic visuals 0.24, buildings 0.23, Traffic 0.21, vehicle visuals 0.21, instances 0.20
+  parts over 12 ms: draw x440 (worst 94), People x6 (worst 15), audio x3 (worst 32), animals x1 (worst 25), hud x4 (worst 21), input x1 (worst 14), soft body x1 (worst 13), Peds x1 (worst 17), vehicle physics x1 (worst 20), landmarks and rain x1 (worst 17), car bodies: skin x2 (worst 24), Roster x1 (worst 30)
+  48.6 ms at 32 m/s: Roster 29.6, input 10.5, audio 4.9, People 1.3, soft body 0.6
+  42.1 ms at 13 m/s: animals 24.6, hud 5.6, People 3.2, audio 2.8, input 0.5
+  39.9 ms at 12 m/s: hud 15.4, soft body 13.1, input 2.2, audio 1.7, People 1.5
+  36.9 ms at 11 m/s: audio 32.4, instances 0.8, People 0.8, Parked 0.4
+  34.2 ms at 10 m/s: Peds 17, audio 5.6, vehicle visuals 3.8, hud 3.4, People 1.5
+  33.3 ms at 0 m/s: instances 9.3, building kit 8.5, vehicle visuals 5.5, Parked 3.2, People 1.3
+  33.3 ms at 6 m/s: audio 13.2, People 5.1, traffic visuals 4, hud 2.9, Traffic 2.1
+  32 ms at 9 m/s: draw 39, Peds 8.6, Traffic 6.2, audio 4.9, People 4.8
+[drive] on: countryside lows, script: avg 5.09 ms (196.4/s), 1 % low 23.35 ms (42.8/s), 0.1 % low 53.47 ms (18.7/s) over 2705 frames; script + drawing (drawn frames): avg 21.3 ms (47/s), 1 % low 53.54 ms (18.7/s), 0.1 % low 59.3 ms (16.9/s) over 450 frames
+[drive] on: countryside: 8968 m planned, 2705 frames (45.1 s), script median 4.5 p95 8.8 p99 14.4 worst 86.2 ms; over 8 ms 197, over 16.7 ms 17, over 33 ms 3, over 50 ms 1; 0 new shader programs
+  draw (every 6th frame): median 15 p99 41 worst 51 ms; streaming longest step 3.9 ms (state 5, step 16/6/9), over budget 3; heap 1201 MB, 1471 geometries, 366 textures; ended at -763,-196 at 0 m/s, backed out 9x, put back 5x, traffic cars cleared 11, repairs 1
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+    sbs-soft body worker: state: 2706 times, 108.3 ms in all, worst 2.6 ms
+  average parts: draw 2.73, People 1.07, audio 0.47, animals 0.36, car bodies: skin 0.26, hud 0.25, traffic visuals 0.22, vehicle visuals 0.21, input 0.16, Traffic 0.16
+  parts over 12 ms: draw x328 (worst 51), People x1 (worst 22), audio x1 (worst 17), car bodies: skin x3 (worst 15), buildings x1 (worst 22), vehicle physics x1 (worst 23), soft body x2 (worst 19), streaming x1 (worst 79)
+  86.2 ms at 0 m/s: streaming 79.3, audio 1.3, People 1.1, hud 0.7, Activities 0.6
+  40.5 ms at 27 m/s: buildings 22.3, audio 10.1, input 2.8, vehicle physics 1.3, People 1
+  33.7 ms at 12 m/s: People 22, hud 6.5, audio 1.8, Activities 0.8
+  33.1 ms at 27 m/s: sky 7.5, People 7.1, car bodies: skin 6.3, soft body 4.4, streaming 4.1
+  30.3 ms at 0 m/s: audio 16.7, building kit 3.7, streaming 2.5, People 1.3, Parked 1.2
+  29.1 ms at 1 m/s: soft body 18.9, car bodies: skin 3.8, vehicle physics 3.1, People 0.6, audio 0.5
+  27 ms at 6 m/s: vehicle physics 22.5, draw 15.1, car bodies: skin 1, People 0.8, hud 0.4
+  22.2 ms at 20 m/s: CarFx 8.4, car bodies: skin 3.8, People 2, weather 1.5, vehicle physics 1.5
+[drive] back: warm lows, script: avg 5.08 ms (196.9/s), 1 % low 15.27 ms (65.5/s), 0.1 % low 34.83 ms (28.7/s) over 2703 frames; script + drawing (drawn frames): avg 22.57 ms (44.3/s), 1 % low 60.92 ms (16.4/s), 0.1 % low 102.6 ms (9.7/s) over 451 frames
+[drive] back: warm: 1485 m planned, 2703 frames (45 s), script median 4.7 p95 8.2 p99 10.8 worst 40.6 ms; over 8 ms 142, over 16.7 ms 5, over 33 ms 1, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 16 p99 39 worst 98 ms; streaming longest step 4.8 ms (state 5, step 25/6/9), over budget 2; heap 1220 MB, 1483 geometries, 380 textures; ended at -768,37 at 5 m/s, backed out 15x, put back 9x, traffic cars cleared 11, repairs 3
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 7 times, 6.6 ms in all, worst 2.1 ms
+  average parts: draw 2.97, People 1.38, audio 0.44, animals 0.35, traffic visuals 0.25, vehicle visuals 0.21, hud 0.21, input 0.17, Traffic 0.16, vehicle physics 0.15
+  parts over 12 ms: draw x380 (worst 98), vehicle visuals x1 (worst 22), input x1 (worst 26), weather x1 (worst 28), WeatherGame x1 (worst 17)
+  40.6 ms at 0 m/s: weather 28.2, audio 5.8, People 1.6, Activities 1, traffic visuals 0.6
+  33.2 ms at 1 m/s: input 25.9, People 1.6, soft body 1.3, audio 1.1, hud 0.6
+  30.7 ms at 14 m/s: vehicle visuals 21.9, People 2.7, car bodies: skin 0.8, city other 0.6, hud 0.6
+  25.6 ms at 4 m/s: WeatherGame 16.9, ai director 2, People 1.2, weather 1, hud 1
+  21.1 ms at 2 m/s: People 7.1, input 6.1, bodyshop 3, audio 0.9
+  14.4 ms at 4 m/s: People 3.9, audio 2.6, ai director 1.7, weather 0.9, hud 0.7
+  13.4 ms at 13 m/s: audio 3.3, People 2.5, Peds 1.3, hud 1, crash 0.7
+  12.9 ms at 15 m/s: car bodies: skin 5, People 1.6, vehicle visuals 1.5, Traffic 1.5
+[drive] allocation by part (KB a frame):
+  89.9  render > render > beginView
+  78.6  render > render > render
+  35.7  updatePlay > update > updatePeds
+  18.7  frame > flushSoftCages > skinStep
+  16.6  updatePlay > update > work
+  14.8  updatePlay > update
+  10.2  updatePlay > update > step
+  9.9  updatePlay > update > update
+  8.4  updatePlay > update > draw
+  8.2  frame > update > update > update > work > attachFull
+  7.9  frame > update > update > stepGround > groundRow > sampleArg
+  6.9  frame > updateHud > blips
+  6.3  frame > update > update
+  5.1  (anonymous) > evaluate
+  4.6  updatePlay > update > drive
+  4.0  frame > update > update > update > work > attachSil
+  4.0  updatePlay > car.syncVisual > car.bindCage
+  3.7  (anonymous) > w.onmessage
+  3.0  updatePlay > update > updatePlayer
+  2.8  frame > update > update > update > work > build
+  2.7  updatePlay
+  2.7  updatePlay > update > refresh
+  2.6  updatePlay > softbodyFrame > props
+  2.6  frame > g.input.poll
+  2.5  updatePlay > update > updateSitters
+  2.4  updatePlay > car.syncVisual > groundBody
+  2.4  frame > g.input.poll > input.poll
+  2.3  frame > update > update > update > attachFull > add
+  2.1  frame > update > update > judge
+  2.0  frame > fpsMeter > sort
+  2.0  updatePlay > update > thinkGroup
+  2.0  updatePlay > update > updateDrivers
+  2.0  (anonymous) > makeLoops
+  1.8  updatePlay > step > collideStatic
+  1.8  frame > update > update > update > plan
+  1.7  updatePlay > car.syncVisual > groundWheels
+  1.6  frame > update > update > update > compact
+  1.6  frame > update > update > pumpGround > stepGround > groundRow
+  1.5  updatePlay > step
+  1.5  frame > update
+[drive] allocation: 455 KB a frame over 8113 frames; by the function that allocated (KB a frame):
+  71.6  build:182835 < beginView:182987 < render:181890 < render:184813
+  19.2  getParameters:1289 < qt:1289 < (anonymous):1289 < renderBufferDirect:1289
+  10.6  skinStep:66762 < flushSoftCages:66749 < frame:177257 < g.frame:194
+  10.6  gather:41297 < prepare:41264 < beginView:182987 < render:181890
+  7.9  sampleArg:56556 < groundRow:56692 < stepGround:56730 < update:57493
+  7.1  uo:1289 < setValue:1289 < setValue:1289 < (anonymous):1289
+  5.8  solve:79544 < updatePeds:102887 < update:102588 < updatePlay:177420
+  5.6  uo:1289 < setValue:1289 < setValue:1289 < upload:1289
+  5.5  update:131293 < updatePlay:177420 < frame:177257 < g.frame:194
+  5.1  smoothNormals:68760 < skinStep:66762 < flushSoftCages:66749 < frame:177257
+  4.6  gaze:99421 < update:99300 < updatePeds:102887 < update:102588
+  4.1  update:89154 < updatePlay:177420 < frame:177257 < g.frame:194
+  3.9  update:99300 < updatePeds:102887 < update:102588 < updatePlay:177420
+  3.9  _collect:181394 < _drawAll:181429 < _job._jobFn._jobFn:181419 < Motion._disp.onBeforeRender:181379
+  3.5  go:1289 < (anonymous):1289 < renderBufferDirect:1289 < Xt:1289
+  3.4  gait:98900 < update:99300 < updatePeds:102887 < update:102588
+  3.3  draw:72122 < update:71555 < updatePlay:177420 < frame:177257
+  3.2  (anonymous):80475 < forEach:-1 < addChunk:80473 < add:80467
+  3.1  idleHabit:103027 < updatePeds:102887 < update:102588 < updatePlay:177420
+  3.1  join:-1 < qt:1289 < (anonymous):1289 < renderBufferDirect:1289
+  2.7  step:74190 < update:74119 < updatePlay:177420 < frame:177257
+  2.7  updatePlay:177420 < frame:177257 < g.frame:194 < loop:177155
+  2.6  g.input.poll:64 < frame:177257 < g.frame:194 < loop:177155
+  2.5  blips:177024 < updateHud:177626 < frame:177257 < g.frame:194
+  2.4  updatePeds:102887 < update:102588 < updatePlay:177420 < frame:177257
+  2.3  w.onmessage:70698 < (anonymous):12 < (root):-1
+  2.2  (anonymous):1289 < qt:1289 < (anonymous):1289 < renderBufferDirect:1289
+  2.1  judge:56113 < update:56093 < update:58357 < frame:177257
+  2.0  bindLattice:66613 < bindSoftCage:66677 < car.bindCage:67304 < car.syncVisual:98294
+  2.0  additive:99374 < update:99300 < updatePeds:102887 < update:102588
+  2.0  measure:99359 < update:99300 < updatePeds:102887 < update:102588
+  2.0  step:110804 < doors:110802 < work:110630 < update:114750
+  1.9  makeNoise:28090 < renderLoop:30843 < makeLoops:30639 < (anonymous):-1
+  1.9  _cullSmall:183156 < beginView:182987 < render:181890 < render:184813
+  1.9  blips:86868 < blips:89237 < blips:177024 < updateHud:177626
+  1.8  plan:51134 < update:51102 < update:54753 < update:58357
+  1.8  groundAtA:58199 < groundBody:68873 < car.syncVisual:98294 < updatePlay:177420
+  1.7  _cullBig:183196 < beginView:182987 < render:181890 < render:184813
+  1.6  compact:51261 < update:51102 < update:54753 < update:58357
+  1.6  (anonymous):66635 < seg:66625 < bindLattice:66613 < bindSoftCage:66677
+  1.6  setup:1289 < renderBufferDirect:1289 < Xt:1289 < Wt:1289
+  1.6  move:99272 < updatePeds:102887 < update:102588 < updatePlay:177420
+  1.5  styledBlocks:79854 < blocks:80012 < draw:79732 < Figure.draw:158131
+  1.5  step:68368 < updatePlay:177420 < frame:177257 < g.frame:194
+  1.5  sampleArg:56556 < groundRow:56692 < stepGround:56730 < pumpGround:56764
+  1.5  (anonymous):177408 < sort:-1 < fpsMeter:177396 < frame:177257
+  1.5  photoFrame:4516 < pollGamepad:4427 < poll:4389 < input.poll:64663
+  1.5  floorCar:66323 < skinStep:66762 < flushSoftCages:66749 < frame:177257
+  1.5  groundAtA:58199 < fitGround:66276 < draw:72122 < update:71555
+  1.4  getPoint:1289 < (anonymous):55723 < update:55868 < update:58357
+  1.4  setup:1289 < renderBufferDirect:1289 < Xt:1289 < Ht:1289
+  1.4  groundAtA:58199 < groundWheels:68905 < car.syncVisual:98294 < updatePlay:177420
+  1.4  updateDrivers:103077 < update:102588 < updatePlay:177420 < frame:177257
+  1.2  join:-1 < getProgramCacheKey:1289 < qt:1289 < (anonymous):1289
+  1.2  refresh:35290 < refreshFields:54733 < update:54753 < update:58357
+  1.2  refresh:86720 < update:86764 < update:89154 < updatePlay:177420
+  1.2  update:158062 < frame:177257 < g.frame:194 < loop:177155
+  1.2  collideVehicles:69770 < updatePlay:177420 < frame:177257 < g.frame:194
+  1.2  strip:38386 < regionGround:38658 < attachSil:54526 < work:41801
+  1.1  doors:110802 < work:110630 < update:114750 < updatePlay:177420

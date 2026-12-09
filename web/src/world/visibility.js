@@ -317,13 +317,16 @@ export class Occlusion {
     // (about 120 KB of garbage a frame while driving). An array and an index cost nothing.
     hiddenAt(S, o) {
         if (!this.ready) return false;
-        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         this._t++;
-        if (this.wallsHide(x, y, z, r) || (this.tUsable && this.terrainHides(x, y, z, r))) { this._h++; return true; }
+        // (round 25: the two tests read the sphere from the array themselves: handed over as four fractions to calls the engine
+        // does not build into this one, each was a new number object, for every instance the culler tested, every frame: the
+        // largest share of the culler's garbage in round 25's allocation profile)
+        if (this.wallsHide(S, o) || (this.tUsable && this.terrainHides(S, o))) { this._h++; return true; }
         return false;
     }
 
-    wallsHide(x, y, z, r) {
+    wallsHide(S, o) {
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         const R = r + this.eps, ex = this.eye.x, ey = this.eye.y, ez = this.eye.z;
         const dx = x - ex, dz = z - ez, dh = Math.sqrt(dx * dx + dz * dz);
         const dmin = dh - R;
@@ -352,7 +355,8 @@ export class Occlusion {
     // (round 20) the terrain's horizon, from its own eye and with its own margin (tEye, tEps: see horizonStep):
     // the sphere's highest direction (its top over its nearest distance) under the horizon of every column it
     // covers, at the largest kept distance that is not beyond it
-    terrainHides(x, y, z, r) {
+    terrainHides(S, o) {
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         if (this.tGroup && !this.tGroup.visible) return false;
         const E = this.tEye, R = r + this.tEps;
         const dx = x - E.x, dz = z - E.z, dh = Math.sqrt(dx * dx + dz * dz);
