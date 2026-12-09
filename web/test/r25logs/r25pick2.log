@@ -17,3 +17,9 @@
   ok   the laptop trims are in the passes
   ok   Settings says the preset is on
   ok   a quality chosen by hand ends the preset (High's own shadow maps: 2048, 2048, 1024)
+    after a reload: {"preset":"laptop1440","quality":"ultra","out":"1440","note":"","canvas":[2560,1600]}
+  ok   a reload keeps the preset and does not measure or pick again
+  ok   after a reload the canvas is at 2560 x 1600 from the start (2560 x 1600)
+  ok   no page errors
+
+all passed
