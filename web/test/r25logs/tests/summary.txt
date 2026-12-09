@@ -55,3 +55,6 @@ gl2_full_miami exit 0
 gl2_hd_miami exit 0
 gl2_full_newyork exit 0
 gl2_hd_newyork exit 0
+gl2_full_atlanta exit 0
+gl2_hd_atlanta exit 0
+gl2_full_losangeles exit 0
