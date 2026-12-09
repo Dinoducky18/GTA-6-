@@ -1,0 +1,86 @@
+   software renderer (this test machine): verylow / off at 30 a second (scene 563 x 317); measured 118.7 ms of 33.3; 4 measured, 3 dropped
+     "Chosen: Very low picture, 44 % of the window's pixels each way (the scene drawn at 563 x 317, shown at 1280 x 720), capped at 30 frames a second, dynamic resolution standing by for heavy moments. Why: on software renderer (this test machine) the slowest frames took 119 ms there, and 30 a second allows 33 ms. Low at 30 a second was tried and missed (286 ms of 33 ms allowed). Even this, the lightest choice, did not hold its rate in the measurement: expect slow frames; the frame floor will lower the picture further in play."
+ok   software renderer (this test machine): the lightest choices (verylow)
+ok   software renderer (this test machine): nothing holds its rate: the lightest is measured too and the words say it missed
+ok   software renderer (this test machine): rate class 30 (got 30, 30 a second)
+ok   software renderer (this test machine): no higher than low (got verylow)
+ok   software renderer (this test machine): the words say what and why
+ok   software renderer (this test machine): a dropped choice really missed (verylow/off 119.1 of 33.3 ms)
+ok   software renderer (this test machine): a dropped choice really missed (verylow/off 153.7 of 33.3 ms)
+ok   software renderer (this test machine): a dropped choice really missed (low/off 286.2 of 33.3 ms)
+ok   software renderer (this test machine): on a 60 Hz screen no 45 (it cannot be even there)
+ok   software renderer (this test machine): writes quality verylow, cap 30, upscaling auto
+   Intel UHD 620 laptop, 1080p 60 Hz: medium / performance at 30 a second (scene 960 x 540); measured 24.9 ms of 33.3; 1 measured, 0 dropped
+     "Chosen: Medium picture, Temporal Performance upscaling (the scene drawn at 960 x 540, shown at 1920 x 1080), capped at 30 frames a second, dynamic resolution standing by for heavy moments. Why: on Intel UHD 620 laptop, 1080p 60 Hz the slowest frames took 25 ms there, and 30 a second allows 33 ms. 60 a second would need a faster graphics chip at a picture worth having."
+ok   Intel UHD 620 laptop, 1080p 60 Hz: the choice kept fits its frame time (24.9 of 33.3 ms)
+ok   Intel UHD 620 laptop, 1080p 60 Hz: rate class 30 (got 30, 30 a second)
+ok   Intel UHD 620 laptop, 1080p 60 Hz: no higher than medium (got medium)
+ok   Intel UHD 620 laptop, 1080p 60 Hz: the words say what and why
+ok   Intel UHD 620 laptop, 1080p 60 Hz: on a 60 Hz screen no 45 (it cannot be even there)
+ok   Intel UHD 620 laptop, 1080p 60 Hz: writes quality medium, cap 30, upscaling performance
+   Iris Xe laptop, 1080p 60 Hz: high / performance at 60 a second (scene 768 x 432); measured 12.3 ms of 16.7; 1 measured, 0 dropped
+     "Chosen: High picture, Temporal Performance upscaling (the scene drawn at 768 x 432, shown at 1536 x 864), capped at 60 frames a second, dynamic resolution standing by for heavy moments. Why: on Iris Xe laptop, 1080p 60 Hz the slowest frames took 12 ms there, and 60 a second allows 17 ms."
+ok   Iris Xe laptop, 1080p 60 Hz: the choice kept fits its frame time (12.3 of 16.7 ms)
+ok   Iris Xe laptop, 1080p 60 Hz: no higher than high (got high)
+ok   Iris Xe laptop, 1080p 60 Hz: the words say what and why
+ok   Iris Xe laptop, 1080p 60 Hz: on a 60 Hz screen no 45 (it cannot be even there)
+ok   Iris Xe laptop, 1080p 60 Hz: writes quality high, cap 60, upscaling performance
+   Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz: high / quality at 60 a second (scene 1109 x 693); measured 13.1 ms of 16.7; 1 measured, 0 dropped
+     "Chosen: High picture, Temporal Quality upscaling (the scene drawn at 1109 x 693, shown at 1440 x 900), capped at 60 frames a second, dynamic resolution standing by for heavy moments. Why: on Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz the slowest frames took 13 ms there, and 60 a second allows 17 ms."
+ok   Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz: the choice kept fits its frame time (13.1 of 16.7 ms)
+ok   Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz: no higher than ultra (got high)
+ok   Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz: the words say what and why
+ok   Arc 140V laptop, 2880 x 1800 at 200 %, 120 Hz: writes quality high, cap 60, upscaling quality
+   Arc 140V laptop on battery-like slow clocks, 60 Hz: medium / performance at 60 a second (scene 720 x 450); measured 13.8 ms of 16.7; 1 measured, 0 dropped
+     "Chosen: Medium picture, Temporal Performance upscaling (the scene drawn at 720 x 450, shown at 1440 x 900), capped at 60 frames a second, dynamic resolution standing by for heavy moments. Why: on Arc 140V laptop on battery-like slow clocks, 60 Hz the slowest frames took 14 ms there, and 60 a second allows 17 ms."
+ok   Arc 140V laptop on battery-like slow clocks, 60 Hz: the choice kept fits its frame time (13.8 of 16.7 ms)
+ok   Arc 140V laptop on battery-like slow clocks, 60 Hz: no higher than ultra (got medium)
+ok   Arc 140V laptop on battery-like slow clocks, 60 Hz: the words say what and why
+ok   Arc 140V laptop on battery-like slow clocks, 60 Hz: on a 60 Hz screen no 45 (it cannot be even there)
+ok   Arc 140V laptop on battery-like slow clocks, 60 Hz: writes quality medium, cap 60, upscaling performance
+   GTX 1660 desktop, 1440p 144 Hz: high / quality at 72 a second (scene 1789 x 1006); measured 10.8 ms of 13.9; 1 measured, 0 dropped
+     "Chosen: High picture, Temporal Quality upscaling (the scene drawn at 1789 x 1006, shown at 2560 x 1440), capped at 72 frames a second, dynamic resolution standing by for heavy moments. Why: on GTX 1660 desktop, 1440p 144 Hz the slowest frames took 11 ms there, and 72 a second allows 14 ms."
+ok   GTX 1660 desktop, 1440p 144 Hz: the choice kept fits its frame time (10.8 of 13.9 ms)
+ok   GTX 1660 desktop, 1440p 144 Hz: rate class 60 (got 60, 72 a second)
+ok   GTX 1660 desktop, 1440p 144 Hz: no higher than ultra (got high)
+ok   GTX 1660 desktop, 1440p 144 Hz: the words say what and why
+ok   GTX 1660 desktop, 1440p 144 Hz: writes quality high, cap 60, upscaling quality
+   RTX 4070 desktop, 4K 60 Hz: ultra / quality at 60 a second (scene 2066 x 1162); measured 10.5 ms of 16.7; 1 measured, 0 dropped
+     "Chosen: Ultra picture, Temporal Quality upscaling (the scene drawn at 2066 x 1162, shown at 3840 x 2160), capped at 60 frames a second, dynamic resolution standing by for heavy moments. Why: on RTX 4070 desktop, 4K 60 Hz the slowest frames took 8.2 ms there, and 60 a second allows 17 ms."
+ok   RTX 4070 desktop, 4K 60 Hz: the choice kept fits its frame time (10.5 of 16.7 ms)
+ok   RTX 4070 desktop, 4K 60 Hz: rate class 60 (got 60, 60 a second)
+ok   RTX 4070 desktop, 4K 60 Hz: at least ultra (got ultra)
+ok   RTX 4070 desktop, 4K 60 Hz: the words say what and why
+ok   RTX 4070 desktop, 4K 60 Hz: on a 60 Hz screen no 45 (it cannot be even there)
+ok   RTX 4070 desktop, 4K 60 Hz: writes quality ultra, cap 60, upscaling quality
+   a busy processor (15.5 ms a frame), fast card, 60 Hz: ultra / quality at 30 a second (scene 1478 x 832); measured 20.5 ms of 33.3; 1 measured, 0 dropped
+     "Chosen: Ultra picture, Temporal Quality upscaling (the scene drawn at 1478 x 832, shown at 1920 x 1080), capped at 30 frames a second, dynamic resolution standing by for heavy moments. Why: on a busy processor (15.5 ms a frame), fast card, 60 Hz the slowest frames took 20 ms there, and 30 a second allows 33 ms. 60 a second would need a faster processor: the game's own work takes 16 ms of every frame here."
+ok   a busy processor (15.5 ms a frame), fast card, 60 Hz: the choice kept fits its frame time (20.5 of 33.3 ms)
+ok   a busy processor (15.5 ms a frame), fast card, 60 Hz: rate class 30 (got 30, 30 a second)
+ok   a busy processor (15.5 ms a frame), fast card, 60 Hz: the words say what and why
+ok   a busy processor (15.5 ms a frame), fast card, 60 Hz: on a 60 Hz screen no 45 (it cannot be even there)
+ok   a busy processor (15.5 ms a frame), fast card, 60 Hz: writes quality ultra, cap 30, upscaling quality
+   a busy processor (15.5 ms a frame), fast card, 120 Hz: high / quality at 40 a second (scene 1478 x 832); measured 19.9 ms of 25.0; 1 measured, 0 dropped
+     "Chosen: High picture, Temporal Quality upscaling (the scene drawn at 1478 x 832, shown at 1920 x 1080), capped at 40 frames a second, dynamic resolution standing by for heavy moments. Why: on a busy processor (15.5 ms a frame), fast card, 120 Hz the slowest frames took 19 ms there, and 40 a second allows 25 ms. 60 a second would need a faster processor: the game's own work takes 16 ms of every frame here."
+ok   a busy processor (15.5 ms a frame), fast card, 120 Hz: the choice kept fits its frame time (19.9 of 25.0 ms)
+ok   a busy processor (15.5 ms a frame), fast card, 120 Hz: rate class 45 (got 45, 40 a second)
+ok   a busy processor (15.5 ms a frame), fast card, 120 Hz: the words say what and why
+ok   a busy processor (15.5 ms a frame), fast card, 120 Hz: writes quality high, cap 45, upscaling quality
+ok   strong integrated graphics: High at 60, Ultra below 60
+ok   weak integrated: Medium at most; software: Low at most
+ok   HD only where offered
+ok   120 Hz: 60, 40, 30 ([60,40,30])
+ok   60 Hz: 60, 30
+ok   90 Hz: an even 45 ([[45,45],[30,30]])
+ok   a flattering first measurement: the first choice was measured and dropped (1 dropped)
+ok   ... and what is kept fits (14.2 of 16.7 ms)
+ok   the laptop preset: Ultra (HD in the HD edition), Temporal HQ, 45, dynamic resolution on, 1440p output, more sharpness
+ok   2880 x 1800 at 200 %: the canvas at 2560 x 1600 (1440p class)
+ok   a 1440p monitor stays as it is; Automatic keeps the level's cap
+ok   never more than 2560 x 1600 pixels
+ok   Ultra with the laptop trims: Temporal HQ 67 %, near shadow map 2048, mirror every 2nd frame, 2.0 million pixels at most ({"taa":0.67,"sh":[2048,2048,2048],"r":2,"px":2000000})
+ok   without the preset Ultra is as before
+   laptop preset at 2880 x 1800 (200 %): output 2560 x 1600 = 4.10 MP, the scene drawn at 1715 x 1072 = 1.84 MP; dynamic resolution's lowest (78 %): 1338 x 836
+ok   the drawn pixels are inside the trim's budget
+
+all passed

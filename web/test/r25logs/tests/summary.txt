@@ -17,3 +17,11 @@
 == weather start 20:13:18
 == weather exit 1 20:17:10
 == r22events start 20:17:10
+== r22events exit 0 20:19:46
+== bestpick start 20:19:46
+== bestpick exit 0 20:19:46
+== gl_full_miami start 20:19:46
+== gl_full_miami exit 1 20:22:26
+== gl_hd_miami start 20:22:26
+== gl_hd_miami exit 1 20:25:06
+== gl_full_newyork start 20:25:06
