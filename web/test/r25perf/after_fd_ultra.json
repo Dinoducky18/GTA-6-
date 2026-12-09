@@ -1,0 +1,73 @@
+{
+ "html": "after-lite.html",
+ "secs": 40,
+ "quality": "ultra",
+ "phases": {
+  "first drive": {
+   "frames": 339,
+   "programs": 0,
+   "over50": 26,
+   "over100": 7,
+   "worst": [
+    186,
+    169,
+    158,
+    121,
+    119
+   ],
+   "median": 19,
+   "heavy": [
+    "40 ms: vehicle physics 30, draw 18, Activities 6, audio 1, People 1",
+    "37 ms: draw 53, vehicle visuals 11, audio 5, vehicle physics 5, buildings 4",
+    "35 ms: draw 25, buildings 14, audio 3, vehicle visuals 3, hud 3",
+    "34 ms: draw 26, buildings 21, vehicle visuals 2, People 2, streaming 1",
+    "32 ms: hud 13, draw 12, WeatherGame 10, audio 2, People 2",
+    "31 ms: draw 28, vehicle visuals 6, CarFx 4, glass 4, Activities 3"
+   ],
+   "over12": "draw x108 (worst 115), People x1 (worst 14), vehicle physics x2 (worst 115), hud x2 (worst 20), vehicle visuals x1 (worst 19), car bodies: skin x1 (worst 16), buildings x3 (worst 21), animals x1 (worst 20), soft body x2 (worst 23)",
+   "speed": 0,
+   "lows": {
+    "n": 339,
+    "avg": 25.58,
+    "low1": 171.03,
+    "low01": 185.6,
+    "fps": 39.1,
+    "fps1": 5.8,
+    "fps01": 5.4
+   }
+  },
+  "warm drive": {
+   "frames": 398,
+   "programs": 0,
+   "over50": 1,
+   "over100": 0,
+   "worst": [
+    54,
+    40,
+    32,
+    32,
+    30
+   ],
+   "median": 13,
+   "heavy": [
+    "36 ms: hud 26, draw 18, CarFx 4, People 1, car bodies: skin 1",
+    "19 ms: draw 12, animals 9, controls 4, People 1, audio 1 | autosave 3.1 ms",
+    "15 ms: draw 8, audio 6, ai director 4, People 1, input 1",
+    "13 ms: draw 12, People 7, vehicle physics 2, car bodies: skin 1, weather 1",
+    "13 ms: draw 10, Traffic 3, vehicle physics 2, weather 2, People 1",
+    "12 ms: draw 19, People 4, sky 4, car bodies: skin 1, weather 1"
+   ],
+   "over12": "draw x25 (worst 31), hud x1 (worst 26)",
+   "speed": 0,
+   "lows": {
+    "n": 398,
+    "avg": 13.72,
+    "low1": 39.28,
+    "low01": 54.4,
+    "fps": 72.9,
+    "fps1": 25.5,
+    "fps01": 18.4
+   }
+  }
+ }
+}
