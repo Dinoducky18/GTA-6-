@@ -15,3 +15,34 @@
   36.1 ms at 35 m/s: draw 47.9, audio 14.5, hud 11.6, instances 3.4, buildings 2.9
   33.8 ms at 31 m/s: Activities 18.9, audio 6.2, People 5.8, instances 0.6
   33.3 ms at 0 m/s: Parked 10.5, buildings 8.3, soft body 2.7, instances 2.3, building kit 1.5
+[drive] on: countryside lows, script: avg 6.32 ms (158.3/s), 1 % low 26.1 ms (38.3/s), 0.1 % low 53.63 ms (18.6/s) over 2703 frames; script + drawing (drawn frames): avg 27.56 ms (36.3/s), 1 % low 65 ms (15.4/s), 0.1 % low 81.5 ms (12.3/s) over 450 frames
+[drive] on: countryside: 8968 m planned, 2703 frames (45 s), script median 5.7 p95 10.4 p99 16.4 worst 88 ms; over 8 ms 429, over 16.7 ms 26, over 33 ms 4, over 50 ms 1; 0 new shader programs
+  draw (every 6th frame): median 21 p99 43 worst 65 ms; streaming longest step 3.2 ms (state 5, step 25/6/9), over budget 0; heap 1256 MB, 1505 geometries, 475 textures; ended at -763,-188 at 0 m/s, backed out 8x, put back 5x, traffic cars cleared 14, repairs 1
+  outside the frame (answers of background threads, idle callbacks, timers): 2 over 8 ms, 2 over 16.7 ms, 1 over 33 ms
+    worker 2: ok,id,lod,ms,data: 45 times, 179.8 ms in all, worst 124.8 ms
+    sbs-soft body worker: state: 2703 times, 126.1 ms in all, worst 2.8 ms
+    worker 1: k,m: 672 times, 36.5 ms in all, worst 2.3 ms
+  average parts: draw 3.58, People 1.80, audio 0.60, animals 0.38, traffic visuals 0.30, car bodies: skin 0.28, hud 0.28, Traffic 0.22, vehicle visuals 0.20, input 0.19
+  parts over 12 ms: draw x421 (worst 65), People x2 (worst 78), audio x2 (worst 30), car bodies: skin x5 (worst 22), soft body x1 (worst 26), Peds x1 (worst 17), vehicle physics x1 (worst 18)
+  88 ms at 0 m/s: People 77.9, audio 5, traffic visuals 1, weather 0.7
+  36.9 ms at 15 m/s: vehicle physics 18.3, car bodies: skin 4.5, hud 4.4, audio 4.3, People 1.9
+  36 ms at 11 m/s: audio 29.8, People 1.6, animals 1.3, traffic visuals 0.6
+  34.1 ms at 27 m/s: car bodies: skin 13.1, People 8.3, Traffic 5.8, Activities 2.9, hud 0.7
+  32.9 ms at 7 m/s: soft body 25.7, People 2.5, audio 1.2, Traffic 0.4
+  32.5 ms at 0 m/s: People 25.4, audio 3.3, hud 0.7, car bodies: skin 0.5
+  32.1 ms at 19 m/s: car bodies: skin 21.5, vehicle visuals 3.7, draw 1.9, People 1.4, hud 0.7
+  27.7 ms at 3 m/s: audio 19.5, People 4.6, traffic visuals 0.7, buildings 0.4
+[drive] back: warm lows, script: avg 5.53 ms (180.9/s), 1 % low 18.75 ms (53.3/s), 0.1 % low 32.3 ms (31/s) over 2706 frames; script + drawing (drawn frames): avg 23.57 ms (42.4/s), 1 % low 50.66 ms (19.7/s), 0.1 % low 53.6 ms (18.7/s) over 451 frames
+[drive] back: warm: 1485 m planned, 2706 frames (45.1 s), script median 5 p95 8.9 p99 12.9 worst 38.5 ms; over 8 ms 202, over 16.7 ms 14, over 33 ms 1, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 17 p99 35 worst 44 ms; streaming longest step 3.6 ms (state 5, step 25/6/9), over budget 0; heap 1246 MB, 1557 geometries, 501 textures; ended at -767,30 at 2 m/s, backed out 20x, put back 11x, traffic cars cleared 17, repairs 2
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+  average parts: draw 3.08, People 1.72, audio 0.49, animals 0.32, traffic visuals 0.32, hud 0.21, vehicle visuals 0.20, Traffic 0.17, input 0.15, Activities 0.14
+  parts over 12 ms: draw x408 (worst 44), animals x1 (worst 32), soft body x1 (worst 24), car bodies: skin x1 (worst 13), Parked x1 (worst 22)
+  38.5 ms at 8 m/s: animals 31.5, audio 1.9, People 1.3, hud 0.7, Peds 0.4
+  30.4 ms at 18 m/s: soft body 24.1, People 2.4, vehicle physics 0.6, charvoice 0.6
+  28 ms at 0 m/s: Parked 21.7, People 2.3, audio 0.8, hud 0.5, soft body 0.4
+  25.9 ms at 18 m/s: vehicle physics 9.7, CarFx 5.2, car bodies: dents 4.3, People 1.4, audio 0.8
+  21.9 ms at 0 m/s: audio 8.9, People 3.8, input 3.2, Traffic 3.1, traffic visuals 0.6
+  20.9 ms at 5 m/s: draw 32.7, buildings 4.9, vehicle visuals 2.5, People 2, hud 1.9
+  20.8 ms at 0 m/s: People 5.8, instances 4.4, audio 3.5, soft body 3.1, animals 0.6
+  20.6 ms at 17 m/s: car bodies: skin 12.7, vehicle visuals 3, People 1.7
