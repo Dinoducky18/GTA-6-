@@ -11,3 +11,14 @@
 [cost] laptop hd median 440.7 p95 642.1 gpu 953 MB draws 292 drawn 429x241 {"taa":0.67,"sh":[4096,2048,2048],"ssao":12}
 [cost] hd-hq hd median 433.5 p95 640.8 gpu 954 MB draws 337 drawn 429x241 {"taa":0.67,"sh":[4096,4096,4096],"ssao":16}
 [cost] before low median 119.8 p95 164.5 gpu 247 MB draws 128 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after low median 112.3 p95 175.7 gpu 247 MB draws 129 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before high median 315.4 p95 487.5 gpu 486 MB draws 227 drawn 493x277 {"taa":0.77,"sh":[2048,2048,1024],"ssao":8}
+[cost] after high median 301.1 p95 419.7 gpu 489 MB draws 283 drawn 493x277 {"taa":0.77,"sh":[2048,2048,1024],"ssao":8}
+[cost] before ultra median 450.6 p95 565.1 gpu 689 MB draws 289 drawn 493x277 {"taa":0.77,"sh":[4096,2048,2048],"ssao":12}
+[cost] after ultra median 454.7 p95 636.8 gpu 688 MB draws 283 drawn 493x277 {"taa":0.77,"sh":[4096,2048,2048],"ssao":12}
+[cost] before hd median 472.9 p95 693.4 gpu 954 MB draws 336 drawn 493x277 {"taa":0.77,"sh":[4096,4096,4096],"ssao":16}
+[cost] after hd median 495.6 p95 750.8 gpu 954 MB draws 298 drawn 493x277 {"taa":0.77,"sh":[4096,4096,4096],"ssao":16}
+[cost] laptop ultra median 334.9 p95 465.0 gpu 528 MB draws 285 drawn 429x241 {"taa":0.67,"sh":[2048,2048,2048],"ssao":10}
+[cost] ultra-hq ultra median 412.9 p95 562.8 gpu 689 MB draws 262 drawn 429x241 {"taa":0.67,"sh":[4096,2048,2048],"ssao":12}
+[cost] laptop hd median 436.6 p95 571.9 gpu 953 MB draws 294 drawn 429x241 {"taa":0.67,"sh":[4096,2048,2048],"ssao":12}
+[cost] hd-hq hd median 422.8 p95 628.5 gpu 952 MB draws 285 drawn 429x241 {"taa":0.67,"sh":[4096,4096,4096],"ssao":16}
