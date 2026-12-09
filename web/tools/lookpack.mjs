@@ -156,7 +156,8 @@ export function writeLookPack(outFile, opts = {}) {
 
 // ---- the Content pack (round 24, second part): the other five cities' map data and the people pack, for Light and Mini.
 //   cities   web/models/cities/<id>.bin.gz (OpenStreetMap, ODbL; what Full embeds as nh-city-<id>)
-//   people   web/assets/people/ (from fetch_assets.mjs --profile standard) and web/models/people/*.webp|glb (what Full embeds as nh-people)
+//   people   web/assets/people/ (from fetch_assets.mjs --profile standard) and web/models/people/*.webp|glb (what Full embeds as nh-people),
+//            and (round 25) People HD's 1024 px part from web/assets/peoplehd/ (web/tools/people_hd.py)
 // Left out: the neural voices (web/assets/voices, about 40 MB: they do not fit in 22 MB and are read beside the page,
 // not from it); Miami's map data (Light has it; Mini never loads it: its map is a 1 km island, world/plan.js).
 export const CONTENT_DEFAULT = path.join(WEB, 'dist', LOOK.CONTENT_FILE);
@@ -173,6 +174,13 @@ export function planContentPack({ parts = CONTENT_PARTS, cap = LOOK.CAP } = {}) 
         const list = JSON.parse(fs.readFileSync(ix, 'utf8')).files.map((f) => ({ name: f.name, from: path.join(WEB, f.file) }));
         const md = path.join(WEB, 'models', 'people');
         for (const n of fs.existsSync(md) ? fs.readdirSync(md).filter((x) => /\.(webp|glb)$/.test(x)).sort() : []) list.push({ name: n, from: path.join(md, n) });
+        // (round 25) People HD's 1024 px part, as the Full edition has it: the skin's fine detail and the fabrics, the brows
+        // and lashes at 512 px (web/tools/people_hd.py, web/assets/peoplehd/); read by src/game/peoplehd.js like Full's
+        const hx = path.join(WEB, 'assets', 'peoplehd', 'index.json');
+        if (fs.existsSync(hx) && !process.argv.includes('--no-people-hd')) {
+            const h = JSON.parse(fs.readFileSync(hx, 'utf8'));
+            for (const n of [h.detail[String(h.small)], h.fabric[String(h.small)], ...(h.brows || []), h.lashes]) if (n && fs.existsSync(path.join(WEB, 'assets', 'peoplehd', n))) list.push({ name: n, from: path.join(WEB, 'assets', 'peoplehd', n) });
+        }
         for (const f of list) { items.push({ part: 'people', path: `people/${f.name}`, from: f.from, bytes: fs.statSync(f.from).size }); people.push(f.name); }
     }
     const total = 12 + 20000 + items.reduce((n, x) => n + x.bytes, 0);

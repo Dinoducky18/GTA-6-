@@ -584,7 +584,9 @@ export class Figure {
             if (bl > 1 && (bn % 5) === 2) bl -= 2.2;
             const blink = bl > 0 && bl < 1 ? (bl < 0.32 ? bl / 0.32 : 1 - (bl - 0.32) / 0.68) : 0;
             X[0] = mo * 0.8; X[1] = c01(a[P.SMILE]); X[2] = c01(br) * (1 - mo * 0.5); X[3] = c01(-br);
-            X[4] = Math.max(c01(a[P.BLINK]), blink); X[5] = c01(a[P.PAIN]); X[6] = c01(br) * mo; X[7] = c01(a[P.PURSE]);
+            // (round 25) the upper lid follows the eye: lower when looking down, lifted when looking up
+            const eyv = a[P.EYEY] || 0;
+            X[4] = Math.max(c01(a[P.BLINK]), blink, c01(-eyv * 1.1) * 0.3); X[5] = c01(a[P.PAIN]); X[6] = Math.max(c01(br) * mo, c01(eyv * 1.4) * 0.25); X[7] = c01(a[P.PURSE]);
             this.pool.list.push(this);
             return;
         }

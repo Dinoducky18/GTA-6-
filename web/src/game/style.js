@@ -777,6 +777,9 @@ export function installStyle(game) {
     // (the skinned people send the rows of their textures that change in play to the card on their own)
     const pe = game.people, H = pe && pe.pool && pe.pool.humans;
     if (H) H.renderer = game.renderer;
+    // (round 25) whether the frame pipeline rebuilds the picture from several frames this frame (temporal anti-aliasing):
+    // then the cut-out edges of hair, brows and lashes move every frame and average into soft coverage
+    if (H) H.temporal = () => { const p = game.post && game.post.pipeline; return !!(p && p.on && p.on.taa && p.taa && p.taa.ready && p.fx && p.fx.taa > 0); };
     const s = new Style(game);
     game.style = s;
     game.systems.push(s);

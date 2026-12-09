@@ -70,7 +70,7 @@ export function runStudio(renderer, canvas) {
         people: [],
         // a figure doing something: clip and upper are names from poses.js; phase freezes a stride
         person(x, z, yaw, clip = 'stand', arg = {}, upper = null, look = {}, wet = 0) {
-            if (!st.pool) { st.pool = new FigurePool(scene, 4000, { camera, quality: st.quality || 'ultra', blocks: !!st.blocks }); ANIM_EVENTS.ground = (x, z, y) => st.groundAt(x, z, y); }
+            if (!st.pool) { st.pool = new FigurePool(scene, 4000, { camera, quality: st.quality || 'ultra', blocks: !!st.blocks }); ANIM_EVENTS.ground = (x, z, y) => st.groundAt(x, z, y); if (st.pool.humans && !st.pool.humans.renderer) st.pool.humans.renderer = renderer; }      // (round 25: People HD streams to the card)
             const fig = st.pool.make(look), anim = new Animator(fig);
             fig.pos.set(x, 0, z); fig.yaw = yaw; fig.wet = wet;
             const p = { fig, anim, clip, arg, upper };

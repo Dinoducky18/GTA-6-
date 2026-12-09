@@ -26,7 +26,13 @@ function stand(o, t, f) {
     o.fill(0);
     const g = f.look.gait || {};
     const br = sin(t * 1.35 + f.seed);                                    // breath
-    const w = sin(t * 0.31 + f.seed * 2), sh = w * (1.6 - 0.6 * w * w);   // weight from foot to foot, resting on each a while
+    // weight from foot to foot, resting on each a while. (round 25) Not a slow swing: someone standing holds a stance for
+    // a few seconds (a time of its own each time), then shifts in about a second, now and then to both feet; a faint
+    // sway stays on top
+    const wu = t * 0.15 + f.seed * 7.3, wn = Math.floor(wu), wf = wu - wn;
+    const lvl = (k) => { const x = Math.sin(k * 12.9898 + f.seed * 78.233) * 43758.5453, r = x - Math.floor(x); return (k & 1 ? -1 : 1) * (r < 0.18 ? 0.1 : 0.55 + 0.45 * r); };
+    const wa = lvl(wn), wb = lvl(wn + 1), wk = ss((wf - 0.8) / 0.2);
+    const w = Math.max(-1, Math.min(1, wa + (wb - wa) * wk + sin(t * 0.83 + f.seed * 5) * 0.06)), sh = w * (1.6 - 0.6 * w * w);
     const st = g.stoop || 0;
     o[P.SP] = 0.03 + st + br * 0.016; o[P.Y] = -0.012 - br * 0.003 - Math.abs(sh) * 0.006;
     o[P.X] = sh * 0.03; o[P.ROLL] = sh * 0.045; o[P.SR] = -sh * 0.06; o[P.YAW] = sh * 0.03; o[P.SY] = -sh * 0.03;
@@ -365,6 +371,7 @@ export class Animator {
         this.lastPos = new THREE.Vector3(); this.lastYaw = 0; this.vel = 0; this.dirv = 0; this.yawRate = 0; this.acc = 0; this.lean = 0; this.bank = 0; this.moved = false;
         this.look = null; this.lookW = 0; this.hy = 0; this.hp = 0; this.ex = 0; this.ey = 0; this.glanceT = 1 + Math.random() * 4; this.gx = 0; this.gy = 0;
         this.fidgetT = 6 + Math.random() * 14;
+        this.sacT = Math.random() * 1.5; this.sx = 0; this.sy = 0; this.sacK = 0;      // (round 25: small quick jumps of the eyes)
         this.plant = true;
         this.foot = { L: this.newFoot(), R: this.newFoot() };
         this.drop = 0; this.tilt = 0;
@@ -540,6 +547,9 @@ export class Animator {
             cur[P.PITCH] += 0.06 * b; cur[P.SP] += 0.05 * b; cur[P.LSP] -= 0.12 * b; cur[P.RSP] -= 0.12 * b; cur[P.Y] -= 0.012 * b;
         }
         const ex = fig.exertion || 0;
+        // (round 25) everyone breathes, whatever they are doing (standing about already does, in stand()): the chest
+        // rises and the shoulders with it, a little, near the camera only
+        if (this.name !== 'stand' && fig.lod <= 1 && ex <= 0.05) { const b = sin(this.t * 1.3 + (fig.seed || 0) * 3.1); cur[P.SP] += b * 0.012; cur[P.LSR] += b * 0.008; cur[P.RSR] += b * 0.008; }
         if (ex > 0.05) { const b = sin(this.t * (2.2 + ex * 5)); cur[P.SP] += b * 0.02 * ex; cur[P.LSR] += b * 0.02 * ex; cur[P.RSR] += b * 0.02 * ex; cur[P.MOUTH] = Math.max(cur[P.MOUTH], ex * 0.3 + b * 0.08 * ex); }
         for (let i = this.adds.length - 1; i >= 0; i--) {
             const a = this.adds[i]; a.t += dt;
@@ -584,8 +594,16 @@ export class Animator {
         // the eyes go first and furthest; the head follows with most of the turn
         const hy = Math.max(-1.15, Math.min(1.15, ty * 0.72)), hpp = Math.max(-0.55, Math.min(0.6, tp * 0.6));
         this.hy += (hy - this.hy) * Math.min(1, dt * 5); this.hp += (hpp - this.hp) * Math.min(1, dt * 5);
-        const ex = Math.max(-0.55, Math.min(0.55, ty - this.hy)), ey = Math.max(-0.35, Math.min(0.35, tp - this.hp));
-        this.ex += (ex - this.ex) * Math.min(1, dt * 16); this.ey += (ey - this.ey) * Math.min(1, dt * 16);
+        // (round 25) the eyes never rest quite still: every half second to two and a half they jump a little (a saccade,
+        // over in about 40 ms), more often while looking about than while looking at someone; near the camera only
+        if (fig.lod === 0) {
+            this.sacT -= dt;
+            if (this.sacT <= 0) { this.sacT = (this.look ? 0.7 : 0.4) + Math.random() * 1.9; this.sx = (Math.random() - 0.5) * 0.09; this.sy = (Math.random() - 0.5) * 0.05; this.sacK = 0.06; }
+        } else { this.sx = 0; this.sy = 0; }
+        const fast = this.sacK > 0 ? 45 : 16;
+        this.sacK = Math.max(0, this.sacK - dt);
+        const ex = Math.max(-0.55, Math.min(0.55, ty - this.hy + this.sx)), ey = Math.max(-0.35, Math.min(0.35, tp - this.hp + this.sy));
+        this.ex += (ex - this.ex) * Math.min(1, dt * fast); this.ey += (ey - this.ey) * Math.min(1, dt * fast);
         const body = PLANTED[this.name] || HEAD_FREE[this.name] || this.name === 'sit' || this.name === 'drive' ? 1 : 0.3;
         cur[P.HY] += this.hy * body; cur[P.HP] -= this.hp * body;
         cur[P.EYEX] += this.ex; cur[P.EYEY] += this.ey;
