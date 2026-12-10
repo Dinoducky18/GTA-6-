@@ -1,0 +1,194 @@
+{
+ "old_street_day": {
+  "resident": 0,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_wide_day": {
+  "resident": 3,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_street_night": {
+  "resident": 2,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_wide_night": {
+  "resident": 4,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_street_rain": {
+  "resident": 6,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_wide_rain": {
+  "resident": 9,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 0
+ },
+ "old_homes_street_day": {
+  "resident": 3,
+  "need": [
+   "wood",
+   "rooftile",
+   "floorWood",
+   "floorParquet",
+   "brickPavers",
+   "stuccoRough"
+  ],
+  "packEncodes": 0
+ },
+ "old_town_street_day": {
+  "resident": 5,
+  "need": [
+   "wood",
+   "rooftile",
+   "floorWood",
+   "floorParquet",
+   "brickPavers",
+   "stuccoRough"
+  ],
+  "packEncodes": 0
+ },
+ "new_street_day": {
+  "resident": 1,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 6
+ },
+ "new_wide_day": {
+  "resident": 4,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 36
+ },
+ "new_street_night": {
+  "resident": 3,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 45
+ },
+ "new_wide_night": {
+  "resident": 5,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 50
+ },
+ "new_street_rain": {
+  "resident": 7,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 50
+ },
+ "new_wide_rain": {
+  "resident": 9,
+  "need": [
+   "cobble",
+   "pavers",
+   "plazaStone",
+   "brickPainted",
+   "plaster",
+   "concrete"
+  ],
+  "packEncodes": 50
+ },
+ "new_homes_street_day": {
+  "resident": 3,
+  "need": [
+   "wood",
+   "rooftile",
+   "floorWood",
+   "floorParquet",
+   "brickPavers",
+   "stuccoRough"
+  ],
+  "packEncodes": 74
+ },
+ "new_town_street_day": {
+  "resident": 3,
+  "need": [
+   "wood",
+   "rooftile",
+   "floorWood",
+   "floorParquet",
+   "brickPavers",
+   "stuccoRough"
+  ],
+  "packEncodes": 80
+ }
+}

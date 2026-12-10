@@ -313,7 +313,11 @@ See 6.2 and 6.3. The browser test visited each new district of Houston and Las V
 
 ## 11.0 Pictures (`web/test/shots/r26hdpack/`)
 
-(pending)
+| # | Files | What |
+|---|-------|------|
+| 11.1 | `compare_<view>.jpg` (old pack left, new pack right), `old_<view>.jpg`, `new_<view>.jpg` | HD edition at Ultra, Miami. Views: `street_day`, `wide_day`, `street_night`, `wide_night`, `street_rain`, `wide_rain`, `homes_street_day`, `town_street_day` |
+| 11.2 | `expanse_houston_<n>_<street\|aerial>.jpg`, `expanse_lasvegas_<n>_…` | The new land (test build without photo textures, so it looks plain) |
+| 11.3 | Caution | On this software-only machine each view got 90 s to stream; only 0–9 sets were in the slots when each picture was taken (`notes.json`). The new pack had as many or one more each time. The pictures show the same moments, not fully loaded scenes. The clearest difference is in rain (`compare_street_rain.jpg`): the road picks up relief and wet detail from the sets' new normal and roughness maps. (Needs Discussion, 13.1) |
 
 ## 12.0 Shared files changed
 
@@ -326,4 +330,16 @@ See 6.2 and 6.3. The browser test visited each new district of Houston and Las V
 
 ## 13.0 Open questions
 
-(pending, see the full list at the end)
+| # | Question | |
+|---|----------|---|
+| 13.1 | All smoothness numbers and pictures come from a machine without a graphics card. The real check is the owner's Windows PC: install the new pack (Settings → HD texture pack → Choose file…), drive out of town at Ultra, and compare. The worker's ~1 s per picture should be several times faster on a real CPU | (Needs Discussion) |
+| 13.2 | The packaged Windows app was not built or run here (Electron not installed). Its pack code (`desktop/hdpack.js`) and the launcher calls (`desktop/hdtex.js`) passed their node tests, but the launcher's new section has not been seen on screen | (Needs Discussion) |
+| 13.3 | Miami got no new land this round. The HD edition already has 89 km² of extra Miami land (an earlier round), and growing it further would touch Miami's own plan (`world/hd/hdplan.js`), which the city contract keeps fixed. Do you want more Miami land in a later round? | (Needs Discussion) |
+| 13.4 | Smaller source textures in the .exe: not changed. Lowering `--hd-real 140` makes the .exe smaller (about 10 MB per set), but with "HD textures built on this PC" Off it would look worse than round 25. Which matters more: a smaller .exe, or round-25 look with the option Off? Built textures today come to about 0.45 GB (HD), not 1 GB | (Needs Discussion) |
+| 13.5 | Graphics memory is unchanged (the pack fills the same slots). Fewer or smaller slots would save memory but show fewer sharp surfaces at once. Keep as is? | (Needs Discussion) |
+| 13.6 | "HD textures built on this PC" defaults to On, as the enhancer was in round 25. Should the first start ask instead? | (Needs Discussion) |
+| 13.7 | The new land is laid out from the second start after installing the pack (the first start reads it). Acceptable, or should the app restart the game itself after installing? | (Needs Discussion) |
+| 13.8 | New-land districts get streets, buildings, traffic and people, but few activity sites: the sites the game hands out by street number stop before the new streets, to keep old saves' sites where they were | (Needs Discussion) |
+| 13.9 | A save made in a city with the new land and loaded without the pack starts at the city's usual start if the saved spot was on the new land | (Needs Discussion) |
+| 13.10 | The voices can still be put into the pack (`--hd-pack-voices`). With them the pack would be about 320 MB + the voices' size; check that it stays under 395,000,000 bytes before sending | (Needs Discussion) |
+| 13.11 | The repeat drive runs at Ultra (9.3) differed a lot from the first ones on one leg. More runs on real hardware would settle whether the High result is a gain or noise | (Needs Discussion) |
