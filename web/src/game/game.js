@@ -18,7 +18,7 @@ const NEAR_WANT = { whole: false, urgent: true };
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
-import { collideVehicles } from './collide.js';
+import { collideVehicles, warmCrashCode, readyParked } from './collide.js';
 import { RoadNet } from '../ai/roadnet.js';
 import { Traffic } from '../ai/traffic.js';
 import { AiDirector } from '../ai/director.js';      // ROUND 20 (AI): the AI's worker, grids, sight lines and the police's plan
@@ -298,6 +298,8 @@ export class Game {
         // the far bodies of every model are grown by now, or nearly (a moment's wait, never a long one)
         prebuild.tick(4000);
         await Promise.race([prebuild.idleFar(), new Promise((r) => setTimeout(r, 6000))]);
+        // (round 26) the crash code run once, optimised before the first crash of play (game/collide.js)
+        try { const sv = hasSave() ? loadGame() : null; this.crashWarmMs = warmCrashCode(world, [(sv && sv.car && sv.car.kind) || 'muscle', 'muscle', 'sedan']); } catch (e) { /* warmed by the first crash instead */ }
     }
 
     async initSystems() {
@@ -1448,7 +1450,8 @@ export class Game {
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
-        if ((this.stats.frames % 20) === 7) this.prewakeNear();      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
+        if ((this.stats.frames % 20) === 7) this.prewakeNear();
+        if ((this.stats.frames % 4) === 3) readyParked(this);      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate
