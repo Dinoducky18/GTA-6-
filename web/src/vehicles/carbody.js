@@ -139,7 +139,7 @@ function build(id, lod) {
     for (const x of S.top.xs) if (x > S.lean + 0.25 && x < L - S.tailLean - 0.25) turns.push(x);
     add(turns, full ? (DENSE ? 0.025 : 0.045) : 0.3);
     const even = [];
-    for (let x = 0.1; x < L - 0.09; x += full ? (DENSE ? 0.04 : 0.1) : 0.45) even.push(x);
+    for (let x = 0.1; x < L - 0.09; x += full ? (DENSE ? Math.max(0.04, L / 118) : 0.1) : 0.45) even.push(x);
     add(even, full ? (DENSE ? 0.02 : 0.05) : 0.22);
     xs.sort((a, b) => a - b);
     const NS = xs.length;
