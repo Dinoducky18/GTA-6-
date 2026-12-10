@@ -205,6 +205,7 @@ export async function lookStart(settings = {}) {
     }
     // the Content pack's cities: the list core/city.js read must be what the pack holds; a city this start needs and
     // the pack does not give (removed, damaged) sends the game back to Miami (the page loads again there)
+    if (CP.gunzip) { try { await CP.gunzip; } catch (e) { CP.problem = 'the people could not be unpacked'; window.__NH_PACK_PEOPLE = null; CP.peopleOn = false; } CP.gunzip = null; }
     if (!CP.on) setPackCities([]); else setPackCities(CP.cities);
     if (CITY !== 'miami' && !(typeof window !== 'undefined' && window.__NH_PACK_CITY && window.__NH_PACK_CITY.id === CITY) && !document.getElementById('nh-city-' + CITY)) {
         CP.back = true;
@@ -225,9 +226,18 @@ function applyContent(ix, files, settings) {
     if (CP.people && want && !document.getElementById('nh-people')) {
         const m = new Map();
         for (const n of ix.people) m.set(n, files.get(`people/${n}`));
+        // (round 26, the one pack) the meshes come gzipped: unpacked by the browser before the people are read
+        if (m.has('people.bin.gz')) { const gz = m.get('people.bin.gz'); m.delete('people.bin.gz'); CP.gunzip = gunzip(gz).then((b) => { m.set('people.bin', b); }); }
         window.__NH_PACK_PEOPLE = m;
         CP.peopleOn = true;
     }
+}
+
+// (round 26) gzip bytes -> bytes, with the browser's own decompressor (no library)
+async function gunzip(u8) {
+    const ds = new DecompressionStream('gzip');
+    const out = new Response(new Blob([u8]).stream().pipeThrough(ds));
+    return new Uint8Array(await out.arrayBuffer());
 }
 
 // The baked shading of the generated car bodies (vehicles/carao.js reads window.__NH_CAR_AO as id -> base64 or bytes).

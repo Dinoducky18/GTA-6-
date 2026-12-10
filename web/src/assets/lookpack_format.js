@@ -39,7 +39,7 @@ const USE_RE = /^[A-Za-z0-9]{1,40}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const SIZES = new Set([0, 64, 128, 256, 512, 1024, 2048]);
 export const PATH_RE = /^(a\/[A-Za-z0-9_-]{1,80}\.(webp|glb)|ao\/[A-Za-z0-9_-]{1,80}\.ao)$/;
-export const CONTENT_PATH_RE = /^(city\/[a-z]{1,20}\.bin\.gz|people\/[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin))$/;
+export const CONTENT_PATH_RE = /^(city\/[a-z]{1,20}\.bin\.gz|people\/[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin|bin\.gz))$/;      // (round 26: people/people.bin.gz, the meshes gzipped, in the one pack)
 // the cities a Content pack may carry (core/city.js CITY_IDS without Miami, which Light carries and Mini never draws)
 export const CONTENT_CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
 export const KINDS = { look: 'Look pack', content: 'Content pack', pack: 'SBS pack' };
@@ -126,10 +126,10 @@ function checkIndex(ix, content) {
             seen.add(c); need(`city/${c}.bin.gz`, `city ${c}`);
         }
         for (const n of ix.people) {
-            if (typeof n !== 'string' || !/^[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin)$/.test(n) || seen.has('p:' + n)) throw fail('a people entry is bad');
+            if (typeof n !== 'string' || !/^[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin|bin\.gz)$/.test(n) || seen.has('p:' + n)) throw fail('a people entry is bad');
             seen.add('p:' + n); need(`people/${n}`, 'the people pack');
         }
-        if (ix.people.length && !(ix.people.includes('people.json') && ix.people.includes('people.bin'))) throw fail('the people pack is incomplete (people.json and people.bin are needed)');
+        if (ix.people.length && !(ix.people.includes('people.json') && (ix.people.includes('people.bin') || ix.people.includes('people.bin.gz')))) throw fail('the people pack is incomplete (people.json and people.bin are needed)');
         for (const { f, used } of byPath.values()) if (!used) throw fail(`file ${f.path} belongs to nothing in the index`);
         return ix;
     }

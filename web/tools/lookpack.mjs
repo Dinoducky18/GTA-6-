@@ -34,6 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LOOK, CONTENT_CITIES, headerLength, checkHeader, checkContent } from '../src/assets/lookpack_format.js';
 import { TEXTURES } from './assets.config.mjs';
@@ -162,7 +163,7 @@ export function writeLookPack(outFile, opts = {}) {
 // not from it); Miami's map data (Light has it; Mini never loads it: its map is a 1 km island, world/plan.js).
 export const CONTENT_DEFAULT = path.join(WEB, 'dist', LOOK.CONTENT_FILE);
 export const CONTENT_PARTS = ['cities', 'people'];
-export function planContentPack({ parts = CONTENT_PARTS, cap = LOOK.CAP } = {}) {
+export function planContentPack({ parts = CONTENT_PARTS, cap = LOOK.CAP, gzipBin = false } = {}) {
     const items = [], want = new Set(parts), cities = [], people = [];
     if (want.has('cities')) for (const id of CONTENT_CITIES) {
         const f = path.join(WEB, 'models', 'cities', `${id}.bin.gz`);
@@ -180,6 +181,13 @@ export function planContentPack({ parts = CONTENT_PARTS, cap = LOOK.CAP } = {}) 
         if (fs.existsSync(hx) && !process.argv.includes('--no-people-hd')) {
             const h = JSON.parse(fs.readFileSync(hx, 'utf8'));
             for (const n of [h.detail[String(h.small)], h.fabric[String(h.small)], ...(h.brows || []), h.lashes]) if (n && fs.existsSync(path.join(WEB, 'assets', 'peoplehd', n))) list.push({ name: n, from: path.join(WEB, 'assets', 'peoplehd', n) });
+        }
+        // (round 26, the one pack) the meshes (people.bin, 10.5 MB of numbers) gzipped: 6.7 MB; the game unpacks them at the start
+        if (gzipBin) for (const f of list) if (f.name === 'people.bin') {
+            const out = path.join(WEB, 'dist', '.packtmp', 'people.bin.gz');
+            fs.mkdirSync(path.dirname(out), { recursive: true });
+            fs.writeFileSync(out, zlib.gzipSync(fs.readFileSync(f.from), { level: 9, mtime: 0 }));
+            f.name = 'people.bin.gz'; f.from = out;
         }
         for (const f of list) { items.push({ part: 'people', path: `people/${f.name}`, from: f.from, bytes: fs.statSync(f.from).size }); people.push(f.name); }
     }
@@ -287,7 +295,7 @@ export function planOnePack({ cap = LOOK.CAP, people = true } = {}) {
     const cities = planContentPack({ parts: ['cities'], cap });
     const cityBytes = cities.list.reduce((n, x) => n + x.bytes, 0);
     let ppl = null;
-    if (people) { try { ppl = planContentPack({ parts: ['people'], cap }); } catch (e) { ppl = null; } }
+    if (people) { try { ppl = planContentPack({ parts: ['people'], cap, gzipBin: true }); } catch (e) { ppl = null; } }
     const pplBytes = ppl ? ppl.list.reduce((n, x) => n + x.bytes, 0) : 0;
     let lookCap = cap - cityBytes - pplBytes - HEADER;
     if (!ppl || lookCap < LOOK_MIN) { ppl = null; lookCap = cap - cityBytes - HEADER; }
