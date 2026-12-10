@@ -50,6 +50,29 @@ export function curve(pts) {
     return f;
 }
 
+// (round 27) a smooth line through points [x, y] (monotone cubic: no overshoot between the points); returns y(x)
+export function smooth(pts) {
+    const n = pts.length, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    if (n === 1) return () => ys[0];
+    const d = [], m = new Array(n).fill(0);
+    for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / Math.max(1e-6, xs[i + 1] - xs[i]));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+        if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+        const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+        if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    return (x) => {
+        if (x <= xs[0]) return ys[0];
+        if (x >= xs[n - 1]) return ys[n - 1];
+        let i = 0;
+        while (i < n - 2 && x > xs[i + 1]) i++;
+        const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+    };
+}
+
 export function carShape(P) {
     // wings that stand apart from the body leave it narrower, and without arches of its own
     const noArch = !!(P.noArch || P.fenders);
@@ -106,7 +129,7 @@ export function carShape(P) {
     // ------------------------------------------------------------ plan: the body's half width at the waist
     const nl = P.noseLen ?? Math.max(0.5, P.fo * 0.95), tl = P.tailLen ?? Math.max(0.5, (L - rax) * 0.95);
     const hn = P.haunch || 0, pinch = P.pinch || 0;
-    const planF = D && D.plan ? curve(D.plan) : null;
+    const planF = D && D.plan ? smooth(D.plan) : null;
     const half = planF ? (x) => Math.max(0.2, planF(x) - flare) : (x) => {
         let w = hwMax - flare - hn;
         const a = clamp01(1 - x / nl), b = clamp01(1 - (L - x) / tl);
@@ -131,7 +154,7 @@ export function carShape(P) {
     };
     // ------------------------------------------------------------ lines along the side
     const beltF = P.beltF ?? cowlH + 0.01, beltR = P.beltR ?? beltF;
-    const beltD = D && D.belt ? curve(D.belt) : null;
+    const beltD = D && D.belt ? smooth(D.belt) : null;
     const belt = beltD || ((x) => beltF + (beltR - beltF) * clamp01((x - cowlX) / Math.max(0.1, rwX - cowlX)) + (P.kick ? P.kick * sstep((x - (rwX - 0.9)) / 0.7) : 0));
     const waistK = P.waistK ?? 0.5;
     const fp = P.fenderPeak || 0;
@@ -150,10 +173,10 @@ export function carShape(P) {
     const secF = {};
     if (D && D.sec) for (const key of SECK) {
         const pts = D.sec.filter((e) => e[1][key] !== undefined).map((e) => [e[0], e[1][key]]);
-        if (pts.length) secF[key] = pts.length === 1 ? () => pts[0][1] : curve(pts);
+        if (pts.length) secF[key] = smooth(pts);
     }
     const sec = (key, x) => (secF[key] ? secF[key](x) : secBase[key]);
-    const waistD = D && D.waist ? curve(D.waist) : null, edgeD = D && D.edge ? curve(D.edge) : null;
+    const waistD = D && D.waist ? smooth(D.waist) : null, edgeD = D && D.edge ? smooth(D.edge) : null;
     // one cross-section: out[k*2] = half width, out[k*2+1] = height; returns the glasshouse share.
     // info (optional): [0] 1 inside a wheel arch (no skin between the floor and the lip there)
     const ring = (x, out, info) => {
@@ -266,7 +289,7 @@ export function carShape(P) {
     const inv = (f, y, x0, x1) => { let a = x0, b = x1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if ((f(m) < y) === (f(x1) > f(x0))) a = m; else b = m; } return (a + b) / 2; };
     const faceF = inv(top, bumpTopF, 0, lean), faceR = inv(top, bumpTopR, L - tailLean, L);
     const lipF = inv(top, P.noseH - 0.012, 0, lean * 1.4 + 0.05);          // where the bonnet's leading edge is
-    const dress = D ? bodyDress(D, { K, rad, curve, sstep, clamp01 }) : null;
+    const dress = D ? bodyDress(D, { K, sstep, clamp01 }) : null;
     return {
         dress, P, L, H, hwMax, sill, fax, rax, archR, cowlX, cowlH, roofX0, roofX1, roofY1, rwX, twoBox, top, bot, half, belt, ring, bend, dloF, dloR, doors, pillars, cabEnd, bumpF, bumpR, bedX0,
         tipH, tailTip, lean, tailLean, chinX, diffX, faceF, faceR, lipF, bumpTopF, bumpTopR, fadeF, fadeR, flare, wellIn, knee, noArch, xMid: P.fo + P.wb / 2,
@@ -279,13 +302,15 @@ export function carShape(P) {
 // the points of the finer cross-section (carbody.js), so they need its density to be crisp:
 //   lines: [{ y: [[x, height]...], d: depth (m, + out), w: half width (m), kind: 'ridge'|'groove'|'step', below, fade }]
 //   tops:  [{ x: [x0, x1], c: lateral centre (m), w: half width, e: edge width, d: height (m, + up), fade }]
+//   pockets: [{ x0, x1, y0, y1, lean (the top moved back), d: depth in, e: edge width, dark }]: an intake scooped into the side
 // dress(ring, x, base, gh): ring = [lat, y] pairs of the finer section at station x, base = the original
 // step of each point (carshape K numbers), gh = the glasshouse share there (tops are not put on glass).
-function bodyDress(D, { K, curve, sstep, clamp01 }) {
+function bodyDress(D, { K, sstep, clamp01 }) {
     const lines = (D.lines || []).map((l) => {
-        const ys = curve(l.y), x0 = l.y[0][0], x1 = l.y[l.y.length - 1][0];
+        const ys = smooth(l.y), x0 = l.y[0][0], x1 = l.y[l.y.length - 1][0];
         return { ...l, ys, x0, x1, fade: l.fade ?? 0.15, w: l.w ?? 0.02, kind: l.kind || 'ridge' };
     });
+    const pockets = (D.pockets || []).map((q) => ({ lean: 0, e: 0.03, ...q }));
     const tops = (D.tops || []).map((t) => ({ ...t, fade: t.fade ?? 0.12, e: t.e ?? 0.04, c: t.c ?? 0 }));
     const xFade = (x, x0, x1, f) => (x < x0 || x > x1 ? 0 : Math.min(1, sstep((x - x0) / f), sstep((x1 - x) / f)));
     return (r, x, base, gh = 0) => {
@@ -303,6 +328,17 @@ function bodyDress(D, { K, curve, sstep, clamp01 }) {
                     if (t < 0) { off = sstep(-t); if (l.below) off *= clamp01(1 - (yc - l.w - r[i * 2 + 1]) / l.below); }
                 } else if (Math.abs(t) < 1) off = (1 - Math.abs(t)) ** 2 * (l.kind === 'groove' ? -1 : 1);
                 r[i * 2] += off * l.d * xf;
+            }
+        }
+        for (const q of pockets) {
+            for (let i = 0; i < n; i++) {
+                const k = base[i];
+                if (k < K.ROCKER || k > K.EDGE) continue;
+                const y = r[i * 2 + 1];
+                if (y < q.y0 || y > q.y1) continue;
+                const f = (y - q.y0) / (q.y1 - q.y0), xa = q.x0 + q.lean * f, xb = q.x1 + q.lean * f * (q.leanB ?? 1);
+                const inside = Math.min(x - xa, xb - x, y - q.y0, q.y1 - y);
+                if (inside > 0) r[i * 2] -= q.d * sstep(inside / q.e);
             }
         }
         if (gh < 0.5) for (const t of tops) {

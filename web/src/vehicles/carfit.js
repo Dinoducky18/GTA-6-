@@ -130,6 +130,11 @@ export function addFittings(ctx) {
         const x1 = S.rax - S.archR - 0.1, x0 = x1 - (P.intakeLen ?? 0.45), y1 = S.belt(x1) - 0.1, y0 = y1 - (P.intakeH ?? 0.3);
         ctx.sidePatch(shell, s, x0, x1, y0, y1, [0.02, 0.02, 0.022], [0, 0.45, 0.4, code(LAMPK.GRILLE, 2)], { lean: 0.12 });
     }
+    // (round 27) the intakes scooped into the side of a car with its own body definition: dark mesh in the hollow
+    if (P.body && P.body.pockets) for (const q of P.body.pockets) if (q.dark) for (const s of [1, -1]) {
+        const m = (q.e ?? 0.03) * 0.8;
+        ctx.sidePatch(shell, s, q.x0 + m, q.x1 - m, q.y0 + m, q.y1 - m, [0.02, 0.02, 0.022], [0, 0.45, 0.4, code(LAMPK.GRILLE, 2)], { lean: q.lean || 0, off: 0.003 });
+    }
     const deckY = S.top(L - S.tailLean - 0.1);
     if (P.wing) {
         const h = P.wing === 'low' ? 0.1 : P.wing === 'high' ? 0.28 : 0.2, wz = zOf(L - S.tailLean - 0.12), w = P.W * (P.wingW ?? 0.86);

@@ -255,7 +255,7 @@ function build(id, lod) {
         bkt.v(VP[i * 3] + VN[o] * off, VP[i * 3 + 1] + VN[o + 1] * off, VP[i * 3 + 2] + VN[o + 2] * off, VN[o], VN[o + 1], VN[o + 2], col, mat, u, w);
     };
     const paneUV = {};
-    const linerOf = (q) => !process.env.NOLINER && full && q.k >= 2 && !q.glass && (q.panel !== 'shell' ? !q.panel.startsWith('bumper') : q.xm > cowlX - 0.05 && q.xm < S.cabEnd + 0.05);
+    const linerOf = (q) => full && q.k >= 2 && !q.glass && (q.panel !== 'shell' ? !q.panel.startsWith('bumper') : q.xm > cowlX - 0.05 && q.xm < S.cabEnd + 0.05);
     const LINER = P.liner ? hexCol(P.liner) : [0.1, 0.1, 0.105];
     for (const q of quads) {
         const pb = bk(full ? q.panel : 'shell');

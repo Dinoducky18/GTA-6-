@@ -54,6 +54,19 @@ try {
         for (const [n, v] of Object.entries(views)) { await ev((a) => window.__NH_STUDIO.view(...a), v); await shot(`one_${kind}_${n}`); }
     }
 
+    // (round 27) `sheet id,id,...`: per model a front three-quarter, side, rear three-quarter and a close-up of the face,
+    // named <NH_TAG>_<id>_<view>.png (NH_TAG defaults to "sheet"); for the before/after picture sheets
+    if (sets.includes('sheet')) {
+        const ids = (args[args.indexOf('sheet') + 1] || 'muscle').split(','), tag = process.env.NH_TAG || 'sheet';
+        for (const kind of ids) {
+            await ev((k) => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.add(k, 0, 0, 0, { paint: 0xb0121a }); }, kind);
+            const { PROFILES } = await import(pathToFileURL(path.resolve(here, '..', 'src', 'vehicles', 'carprofiles.js')).href);
+            const len = PROFILES[kind] ? PROFILES[kind].L : 4.8, f = Math.max(0.85, len / 4.8);
+            const views = { front34: [5.2 * f, 1.7 * f, 6.2 * f, 0, 0.6, 0, 30], side: [9 * f, 0.9, 0, 0, 0.7, 0, 30], rear34: [5.2 * f, 1.9 * f, -6.4 * f, 0, 0.6, 0, 30], face: [1.6, 1.0, len / 2 + 2.4, 0, 0.62, len / 2 - 0.2, 30] };
+            for (const [n, v] of Object.entries(views)) { await ev((a) => window.__NH_STUDIO.view(...a), v); await shot(`${tag}_${kind}_${n}`); }
+        }
+    }
+
     if (sets.includes('lineup')) {
         // eight to a picture, front three-quarter and side on
         const per = 8, from = +(process.env.NH_FROM || 0);
