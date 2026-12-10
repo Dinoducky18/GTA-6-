@@ -33,3 +33,14 @@ Branch `sbs-r26-mini`, started from main `56ca151`. **Work in progress: not test
 3. Continue at 2.1. One browser at a time; stop only your own processes by their id (no pkill/killall).
 
 Open item (Needs Discussion): which real device the owner plays Mini on; the reference above stands in for it.
+
+## 4.0 Owner's answers received before the pause (to apply when resuming)
+
+| # | Answer | What it changes |
+|---|--------|-----------------|
+| 4.1 | Mini is played on a Dell Latitude 3120/3190 school laptop: Celeron N4120/N5100 or Pentium Silver, Intel UHD 600 / Jasper Lake UHD, 4 GB shared memory, 1366 x 768, Windows, Chrome/Edge, possibly school-managed | The 27 fps floor (1 % lows too) is for this class. Reference to state against it; default drawn size at or below 1366 x 768 with dynamic resolution; tab memory well under 1 GB; few shader programs, draw calls and passes (few lights, small shadow map); light first load and texture painting for a slow processor |
+| 4.2 | The laptop may not be able to load packs | Mini must look its best with no pack at all (the painted textures are the main look; packs are a bonus) |
+| 4.3 | Merge the Look pack and Content pack into ONE pack for Light and Mini (under 22,000,000 bytes) if better | Loader must still accept the two old packs, or refuse them with a plain message |
+| 4.4 | Best-settings picker runs automatically on the first start only, then remembers | Mini start pick in `core/miniguard.js` / `core/bestpick.js` |
+| 4.5 | People HD skins stay off at Low | Protect frame rate |
+| 4.6 | Another session (sbs-r26-people) edits the people code | Do not edit `web/src/game/humans.js`, `hair.js`, `poses.js`, `figure.js` |
