@@ -1,0 +1,65 @@
+== boot start 20:02:18
+== boot exit 0 20:02:43
+== reload start 20:02:43
+== reload exit 0 20:06:17
+== missions start 20:06:17
+== missions exit 0 20:08:17
+== heistgo start 20:08:17
+== heistgo exit 0 20:09:16
+== city_boot_newyork start 20:09:16
+== city_boot_newyork exit 0 20:09:49
+== city_boot_losangeles start 20:09:49
+== city_boot_losangeles exit 0 20:10:30
+== city_story_newyork start 20:10:30
+== city_story_newyork exit 0 20:11:55
+== city_story_losangeles start 20:11:55
+== city_story_losangeles exit 0 20:13:18
+== weather start 20:13:18
+== weather exit 1 20:17:10
+== r22events start 20:17:10
+== r22events exit 0 20:19:46
+== bestpick start 20:19:46
+== bestpick exit 0 20:19:46
+== gl_full_miami start 20:19:46
+== gl_full_miami exit 1 20:22:26
+== gl_hd_miami start 20:22:26
+== gl_hd_miami exit 1 20:25:06
+== gl_full_newyork start 20:25:06
+== gl_full_newyork exit 1 20:30:16
+== gl_hd_newyork start 20:30:16
+== gl_hd_newyork exit 1 20:35:08
+== gl_full_atlanta start 20:35:08
+== gl_full_atlanta exit 1 20:40:20
+== gl_hd_atlanta start 20:40:20
+== gl_hd_atlanta exit 1 20:44:30
+== gl_full_losangeles start 20:44:30
+== gl_full_losangeles exit 1 20:47:23
+== gl_hd_losangeles start 20:47:23
+== gl_hd_losangeles exit 1 20:50:27
+== gl_full_lasvegas start 20:50:27
+== gl_full_lasvegas exit 1 20:52:48
+== gl_hd_lasvegas start 20:52:48
+== gl_hd_lasvegas exit 1 20:55:06
+== gl_full_houston start 20:55:06
+== gl_full_houston exit 1 20:57:50
+== gl_hd_houston start 20:57:50
+== gl_hd_houston exit 1 21:00:56
+boot_light exit 0
+boot_mini exit 0
+weather_main exit 0
+weather_rerun exit 1
+weather_fix exit 0
+boot_fix exit 0
+reload_fix exit 0
+gl2_full_miami exit 0
+gl2_hd_miami exit 0
+gl2_full_newyork exit 0
+gl2_hd_newyork exit 0
+gl2_full_atlanta exit 0
+gl2_hd_atlanta exit 0
+gl2_full_losangeles exit 0
+gl2_hd_losangeles exit 0
+gl2_full_lasvegas exit 0
+gl2_hd_lasvegas exit 0
+gl2_full_houston exit 0
+gl2_hd_houston exit 0

@@ -211,11 +211,21 @@ function packXZ(items) {
 // Mark the first n numbers of an attribute for upload.
 // (round 20, drive: the attribute keeps one range object of its own. addUpdateRange() makes a new object every call,
 // and this is called for every instanced attribute that changed in a frame)
+// (round 25) A list emptied with `length = 0` loses its backing store, and the next push makes a new one. three.js empties
+// every attribute's update ranges that way after each upload, and the game pushes a range again before the next: upload()
+// below for every attribute of every culled view, every frame, and a score of other places (about 55 KB of garbage a frame
+// at High while driving, the culler's share of round 25's allocation profile). Emptied by popping instead, which keeps the
+// store: the same behaviour, nothing made. (Set on three.js's classes from here: the vendor file is not changed.)
+function clearKeep() { const U = this.updateRanges; while (U.length) U.pop(); }
+THREE.BufferAttribute.prototype.clearUpdateRanges = clearKeep;
+if (THREE.InterleavedBuffer) THREE.InterleavedBuffer.prototype.clearUpdateRanges = clearKeep;
 export function upload(attr, n) {
     if (attr.updateRanges) {
-        const r = attr._nhRange || (attr._nhRange = { start: 0, count: 0 });
+        let r = attr._nhRange;
+        if (!r) r = attr._nhRange = { start: 0, count: 0 };
         r.start = 0; r.count = Math.max(n, attr.itemSize);
-        attr.updateRanges.length = 0; attr.updateRanges.push(r);
+        const U = attr.updateRanges;
+        if (U.length !== 1 || U[0] !== r) { while (U.length) U.pop(); U.push(r); }
     }
     attr.needsUpdate = true;
 }

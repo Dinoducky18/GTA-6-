@@ -1,0 +1,25 @@
+    first start (17 s after the title): Detected: SwiftShader (software renderer, no graphics card), 4 processor threads, 8 GB or more, measured 117 ms a frame. Chosen: Very low, 55 % resolution, shadows off, draw distance 450 m, traffic 40 %, people 40 %, reduced effects. Chosen: Very low picture, 44 % of the window's pixels each way (the scene drawn at 634 x 396, shown at 1440 x 900), capped at 30 frames a second, dynamic resolution standing by for heavy moments. Why: on SwiftShader the slowest frames took 154 ms there, and 30 a second allows 33 ms. Low at 30 a second was tried and missed (278 ms of 33 ms allowed). Even this, the lightest choice, did not hold its rate in the measurement: expect slow frames; the frame floor will lower the picture further in play. Settings can change it.
+  ok   the first start picked settings and kept what it chose
+  ok   the title screen says what was chosen
+  ok   and why, in plain words (measured times)
+  ok   a software renderer gets Very low or Low (verylow)
+  ok   a frame cap of 60, 45 or 30 is set (30)
+  ok   a choice that missed its rate says so (154.2 ms measured at 30 a second)
+    the button (18 s): Chosen: Very low picture, 44 % of the window's pixels each way (the scene drawn at 634 x 396, shown at 1440 x 900), capped at 30 frames a second, dynamic resolution standing by for heavy moments. Why: on SwiftShader the slowest frames took 188 ms there, and 30 a second allows 33 ms. Low at 30 a second was tried and missed (206 ms of 33 ms allowed). Even this, the lightest choice, did not hold its rate in the measurement: expect slow frames; the frame floor will lower the picture further in play.
+  ok   the button measured and picked again
+  ok   Settings, This device, shows the choice
+    laptop: {"quality":"ultra","up":"hq","fps":45,"dyn":"on","out":"1440","preset":"laptop1440","sharp":0.62,"canvas":[2560,1600],"scale":0.67,"W":2560,"H":1600,"taa":0.67,"hq":true,"shadow":[2048,2048,2048],"reflEvery":2,"pixels":2000000,"edition":"lite","text":"Detected: SwiftShader (software renderer, no graphics card), 4 processor threads, 8 GB or more, measured 115 ms a frame. Chosen: Very low, 55 % resolution, shadows off, draw distance 450 m, traffic 40 %, people 40 %, reduced effects. Laptop: 1440p at 45 is on (Ultra look, Temporal HQ, the picture at 1440p class, 45 a second, dynamic resolution). Changed by hand since and left alone: picture quality, resolution scale, shadows, draw distance, automatic resolution."}
+  ok   Ultra/HD, Temporal HQ, 45, dynamic resolution on (ultra, hq, 45, on)
+  ok   the canvas at 2560 x 1600 on a 2880 x 1800 screen at 200 % (2560 x 1600)
+  ok   the scene drawn at 67 % with the HQ resolve
+    the scene drawn at 1715 x 1072 = 1.84 million pixels
+  ok   no more than 2.0 million pixels drawn (1838480)
+  ok   the laptop trims are in the passes
+  ok   Settings says the preset is on
+  ok   a quality chosen by hand ends the preset (High's own shadow maps: 2048, 2048, 1024)
+    after a reload: {"preset":"laptop1440","quality":"ultra","out":"1440","note":"","canvas":[2560,1600]}
+  ok   a reload keeps the preset and does not measure or pick again
+  ok   after a reload the canvas is at 2560 x 1600 from the start (2560 x 1600)
+  ok   no page errors
+
+all passed

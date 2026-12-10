@@ -1,0 +1,47 @@
+[drive] out: city and highway lows, script: avg 5.62 ms (177.8/s), 1 % low 28.19 ms (35.5/s), 0.1 % low 61.5 ms (16.3/s) over 2707 frames; script + drawing (drawn frames): avg 26.79 ms (37.3/s), 1 % low 82.8 ms (12.1/s), 0.1 % low 136 ms (7.4/s) over 451 frames
+[drive] out: city and highway: 8957 m planned, 2707 frames (45.1 s), script median 4.6 p95 11.3 p99 19.4 worst 113 ms; over 8 ms 365, over 16.7 ms 44, over 33 ms 2, over 50 ms 1; 0 new shader programs
+  draw (every 6th frame): median 19 p99 48 worst 112 ms; streaming longest step 5.1 ms (state 5, step 20/6/9), over budget 6; heap 1371 MB, 1357 geometries, 306 textures; ended at -762,218 at 8 m/s, traffic cars cleared 6, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 2 over 8 ms, 1 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 332 times, 187.3 ms in all, worst 31.2 ms
+    sbs-soft body worker: state: 2707 times, 100.1 ms in all, worst 3.9 ms
+  average parts: draw 3.51, People 1.33, audio 0.60, hud 0.35, animals 0.33, instances 0.25, traffic visuals 0.22, buildings 0.19, Traffic 0.18, vehicle visuals 0.17
+  parts over 12 ms: draw x431 (worst 112), People x2 (worst 16), audio x6 (worst 110), hud x2 (worst 21), traffic visuals x1 (worst 19), soft body x1 (worst 16), Activities x1 (worst 21), WeatherGame x1 (worst 12), landmarks and rain x1 (worst 12), camera x1 (worst 28), Crimes x1 (worst 14), Roster x1 (worst 16), charvoice x1 (worst 17)
+  113 ms at 9 m/s: audio 109.9, People 1.1
+  38.3 ms at 0 m/s: animals 7.6, vehicle visuals 5.9, People 5.3, hud 3.2, Parked 3.1
+  33.2 ms at 33 m/s: Crimes 14.3, traffic visuals 7.8, Traffic 7.7, People 1.5
+  32.6 ms at 25 m/s: Activities 20.8, audio 6.3, People 2.2, hud 0.9, Traffic 0.6
+  31.6 ms at 8 m/s: hud 21.4, animals 3.1, People 0.9, Explosives 0.9, audio 0.8
+  31.1 ms at 8 m/s: camera 28.2, People 0.6, audio 0.5
+  31 ms at 12 m/s: soft body 15.7, People 6.6, hud 3, traffic visuals 1.7, audio 1.2
+  27.4 ms at 3 m/s: traffic visuals 5.8, Traffic 4.7, audio 3.8, hud 3.5, People 3.2
+[drive] on: countryside lows, script: avg 4.61 ms (216.9/s), 1 % low 21.21 ms (47.1/s), 0.1 % low 56.33 ms (17.8/s) over 2703 frames; script + drawing (drawn frames): avg 19.45 ms (51.4/s), 1 % low 48.18 ms (20.8/s), 0.1 % low 57.4 ms (17.4/s) over 450 frames
+[drive] on: countryside: 8968 m planned, 2703 frames (45 s), script median 4.1 p95 7.6 p99 11.7 worst 91.5 ms; over 8 ms 106, over 16.7 ms 12, over 33 ms 3, over 50 ms 1; 0 new shader programs
+  draw (every 6th frame): median 14 p99 36 worst 54 ms; streaming longest step 5.3 ms (state 3, step 20/5/0), over budget 3; heap 1225 MB, 1416 geometries, 358 textures; ended at -763,-114 at 0 m/s, backed out 14x, put back 8x, traffic cars cleared 8, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 34 times, 28.9 ms in all, worst 4.6 ms
+  average parts: draw 2.53, People 1.21, audio 0.43, animals 0.34, hud 0.21, traffic visuals 0.19, car bodies: skin 0.18, Traffic 0.15, vehicle visuals 0.15, input 0.14
+  parts over 12 ms: draw x286 (worst 53), People x2 (worst 32), car bodies: skin x2 (worst 17), Peds x1 (worst 81), instances x1 (worst 14), sky x1 (worst 14), Parked x1 (worst 13), Missions x1 (worst 35)
+  91.5 ms at 24 m/s: Peds 80.8, audio 5.5, People 1.6, instances 0.6
+  42.8 ms at 0 m/s: Missions 34.7, People 2.8, audio 2.1, hud 0.6
+  34.7 ms at 8 m/s: People 31.8, audio 0.5
+  27.9 ms at 0 m/s: hud 6, streaming 5.8, soft body 5.5, audio 3.2, ai director 2.7
+  23.4 ms at 0 m/s: audio 4.9, hud 4.6, pad ui 3, WeatherGame 3, buildings 2.9
+  22.8 ms at 17 m/s: car bodies: skin 17.3, People 1.1, animals 0.6, audio 0.5, hud 0.4
+  21.3 ms at 10 m/s: sky 14.4, Activities 2, audio 1.1, People 0.9, hud 0.4
+  21.2 ms at 17 m/s: car bodies: skin 13.4, vehicle visuals 2.7, animals 1.1, People 0.9, CarFx 0.5
+[drive] back: warm lows, script: avg 4.1 ms (243.6/s), 1 % low 12.46 ms (80.3/s), 0.1 % low 29.6 ms (33.8/s) over 2704 frames; script + drawing (drawn frames): avg 17.15 ms (58.3/s), 1 % low 35.16 ms (28.4/s), 0.1 % low 37.6 ms (26.6/s) over 451 frames
+[drive] back: warm: 1395 m planned, 2704 frames (45.1 s), script median 3.8 p95 6.3 p99 8.7 worst 48.1 ms; over 8 ms 52, over 16.7 ms 2, over 33 ms 1, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 12 p99 28 worst 29 ms; streaming longest step 9.2 ms (state 5, step 16/6/9), over budget 1; heap 1222 MB, 1437 geometries, 378 textures; ended at -767,-45 at 0 m/s, backed out 35x, put back 18x, traffic cars cleared 10, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 6 times, 7.6 ms in all, worst 3.5 ms
+    sbs-soft body worker: state: 2704 times, 91.9 ms in all, worst 2.1 ms
+  average parts: draw 2.23, People 1.32, audio 0.36, animals 0.30, traffic visuals 0.22, Traffic 0.14, hud 0.13, vehicle visuals 0.13, input 0.12, Activities 0.11
+  parts over 12 ms: draw x237 (worst 29), animals x1 (worst 18), Traffic x1 (worst 25)
+  48.1 ms at 0 m/s: Traffic 24.7, streaming 10.4, hud 3.6, car bodies: skin 2.1, audio 2.1 | traffic: driving (a car woken into physics) 25 ms
+  24.6 ms at 0 m/s: animals 18.4, audio 2.6, People 1.2
+  16.1 ms at 0 m/s: People 6.5, Activities 3.9, streaming 2.2, audio 1.3
+  14.7 ms at 0 m/s: People 5, controls 3, soft body 1.8, hud 1.5, traffic visuals 1.3
+  13.8 ms at 0 m/s: soft body 2.7, input 2.2, People 1.9, vehicle visuals 1.7, traffic visuals 1.6
+  13.8 ms at 1 m/s: side life 7.7, achieve 1.2, People 1.1, hud 1, audio 0.4
+  12.3 ms at 0 m/s: People 3.7, car bodies: skin 2, terrain 0.8, traffic visuals 0.8, landmarks and rain 0.7
+  11.6 ms at 0 m/s: People 5.5, hud 3.5, audio 0.5

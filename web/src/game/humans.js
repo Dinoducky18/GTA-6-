@@ -24,6 +24,7 @@ import { propMesh } from './props.js';
 import { applyDetail, farCoverage } from './peoplemodels.js';
 import { lodK, lodCamera } from '../world/lod.js';
 import { FACE_AXES, FACE_AXIS_AMP } from './facedesc.js';
+import { PeopleHD } from './peoplehd.js';
 
 const W = 1024, NB = 64;               // shape texture width; bone slots per person
 export const MAXFIG = 256;             // people drawn at once
@@ -75,6 +76,16 @@ export const OUTFIT = {
     r10_club_f: { sleeve: 0.05, leg: 0.14, top: 0xc8c8d8, bottom: 0x141416 },
     r10_club_m: { sleeve: 0.3, leg: 0.97, top: 0x5a1a2a, bottom: 0x16161a },
 };
+// (round 25) the fabric of each outfit's top and bottom: an index into web/tools/people_hd.py FABRICS (plain 0, twill 1,
+// jersey 2, pique 3, rib 4, herringbone 5, satin 6, canvas 7, leather 8, suede 9, terry 10, ripstop 11, corduroy 12, linen 13,
+// felt 14, mesh 15); the close-up weave of the cloth is that tile of the People HD fabric layer
+export const FABRIC = {
+    male_casualsuit01: [0, 1], male_casualsuit02: [0, 1], male_casualsuit03: [3, 1], male_casualsuit04: [2, 1], male_casualsuit05: [4, 12], male_casualsuit06: [2, 1],
+    male_elegantsuit01: [5, 5], male_worksuit01: [7, 7], female_casualsuit01: [2, 1], female_casualsuit02: [2, 1], female_elegantsuit01: [6, 13], female_sportsuit01: [15, 11],
+    r10_beach_m: [13, 11], r10_swim_m: [2, 11], r10_bikini_f: [2, 2], r10_tourist: [13, 7], r10_hivis: [11, 7], r10_police: [0, 1], r10_paramedic: [11, 11],
+    r10_street: [2, 1], r10_track: [11, 11], r10_club_f: [6, 6], r10_club_m: [0, 5],
+};
+const FAB_SHOES = 8, FAB_HAT = 14;
 // (round 10) what a new outfit is worn as when the build has no outfits_r10.glb in its people pack
 export const R10_FALLBACK = { r10_beach_m: 'male_casualsuit06', r10_swim_m: 'male_casualsuit06', r10_bikini_f: 'female_casualsuit02', r10_tourist: 'male_casualsuit04', r10_hivis: 'male_worksuit01', r10_police: 'male_casualsuit01',
     r10_paramedic: 'male_casualsuit06', r10_street: 'male_casualsuit02', r10_track: 'male_casualsuit05', r10_club_f: 'female_casualsuit02', r10_club_m: 'male_casualsuit03' };
@@ -144,6 +155,7 @@ const VERT_BODY = /* glsl */`
     mat4 hM = aSkinW.x * hBone(aSkinI.x, hRow) + aSkinW.y * hBone(aSkinI.y, hRow) + aSkinW.z * hBone(aSkinI.z, hRow) + aSkinW.w * hBone(aSkinI.w, hRow);
     hPos = (hM * vec4(hPos, 1.0)).xyz; hNrm = normalize(mat3(hM) * hNrm);`;
 const VERT_OUT = /* glsl */`
+    // (aI0.w: 1 the far level; round 25: minus the pool's layer of a 2048 px skin)
     vHu = vec4(uv, hHide, aI0.w); vMask = aMask; vMask2 = aMask2; vI1 = aI1; vC0 = aC0; vC1 = aC1; vE0 = aE0; vE1 = aE1; vP = aP;
     #ifdef H_FACE
     vE0 = aFace;      // (where on the head, for what is drawn on a face: the expressions' amounts are not read after this stage)
@@ -151,7 +163,25 @@ const VERT_OUT = /* glsl */`
 const FRAG_DECL = /* glsl */`
 varying vec4 vHu; varying vec4 vMask; varying vec4 vMask2; varying vec4 vI1; varying vec4 vC0; varying vec4 vC1; varying vec4 vE0; varying vec4 vE1; varying vec4 vP;
 #define vHuv vHu.xy
-#define vHide vHu.zw
+#define vHide vec2(vHu.z, max(vHu.w, 0.0))
+#define vHd (-min(vHu.w, 0.0))
+// (round 25) People HD (peoplehd.js): layer 0 the skin's fine detail, layer 1 the fabrics, 2.. a skin at 2048 px for the
+// nearest (vHd: that layer, 0 none). uHDInfo: x the shared layers are there, y they are the large size, z the fabrics are there.
+// uDith: a different offset every frame for cut-out edges (hair, brows, lashes) while the picture is rebuilt from several
+// frames (temporal anti-aliasing): their edges then average out like coverage, z 1 when that is on
+uniform highp sampler2DArray uHD; uniform vec4 uHDInfo; uniform vec3 uDith;
+float hDetK = 0.0, hCav = 1.0, hThinT = 0.0, hSheen = 0.0; vec3 hDetN = vec3(0.0, 0.0, 1.0);
+float hDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + uDith.xy, vec2(0.06711056, 0.00583715)))); }
+float hHdK() { return smoothstep(11.0, 7.5, length(vViewPosition)); }
+vec3 hSrgb(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+// the directions of the texture on the surface, from how its coordinates change across the pixel (no tangents stored)
+mat3 hTBN(vec3 N, vec3 p, vec2 uv) {
+    vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(uv), du2 = dFdy(uv);
+    vec3 d2p = cross(dp2, N), d1p = cross(N, dp1);
+    vec3 T = d2p * du1.x + d1p * du2.x, B = d2p * du1.y + d1p * du2.y;
+    float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+    return mat3(T * im, B * im, N);
+}
 uniform highp sampler2DArray uTexArr; uniform highp sampler2DArray uInk; uniform sampler2D uFar; uniform float uTime;
 float hH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hH(i), hH(i + vec2(1.0, 0.0)), f.x), mix(hH(i + vec2(0.0, 1.0)), hH(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -171,8 +201,18 @@ const SKIN_ALBEDO = /* glsl */`
     // PEOPLE-INPUT albedo
     if (vHide.x > 0.02) discard;
     vec4 skT = texture(uTexArr, vec3(vHuv, vI1.y));
+    // (round 25) the nearest few: their skin at 2048 px from the pool (alpha: how thin the flesh is there, 0.5 .. 1)
+    if (vHd > 1.5) { vec4 hc = texture(uHD, vec3(vHuv, vHd)); skT.rgb = hSrgb(hc.rgb); hThinT = clamp(hc.a * 2.0 - 1.0, 0.0, 1.0); }
     vec3 sk = skT.rgb * vC0.rgb;
     float wet = vI1.x, seed = vI1.z;
+    // (round 25) the skin's fine detail near the camera: tilt, roughness and cavity from the People HD layer
+    float hdk = uHDInfo.x > 0.5 ? hHdK() : 0.0, hRT = 0.5;
+    if (hdk > 0.0) {
+        vec4 dt = texture(uHD, vec3(vHuv, 0.0));
+        hDetN = vec3(dt.xy * 2.0 - 1.0, 0.0); hDetN.z = sqrt(max(0.0, 1.0 - dot(hDetN.xy, hDetN.xy)));
+        hDetK = hdk * 0.6; hRT = dt.b; hCav = mix(1.0, dt.a, hdk);
+        sk *= mix(1.0, 0.8 + 0.2 * dt.a, hdk);
+    }
     float armT = vMask.x, legT = vMask.y, headT = vMask.z, thin = vMask.w, torsoT = vMask2.x, scalp = vMask2.y, beard = vMask2.z;
     // colour variation: blotches, redness where the skin is thin, freckles and moles by the person's number
     float blot = hN2(vHuv * 9.0 + seed * 7.0);
@@ -194,7 +234,7 @@ const SKIN_ALBEDO = /* glsl */`
     cap *= capA;
     // pores (cells), fine wrinkles (stretched noise, more with age)
     float age = vC0.a;
-    float poreF = hFade(1400.0);
+    float poreF = hFade(1400.0) * (1.0 - hDetK * (uHDInfo.y > 0.5 ? 1.0 : 0.45));      // (round 25: the texture's pores take over)
     if (poreF > 0.0) {
         vec2 pc = hCell(vHuv * 1400.0);
         hHeight = (smoothstep(0.0, 0.5, pc.x) * 0.7 + hN2(vHuv * vec2(1900.0, 420.0) + pc.y) * (0.3 + age * 1.2)) * poreF;
@@ -204,7 +244,8 @@ const SKIN_ALBEDO = /* glsl */`
     // (round 22) hands close up: the fine creases over knuckles and between them (the skin of a hand is never smooth)
     if (armT > 0.985) { float hn = hNearK(); if (hn > 0.0) { vec2 kc = hCell(vHuv * vec2(520.0, 300.0)); float kl = smoothstep(0.12, 0.0, abs(kc.x - 0.45)); hHeight += kl * 0.5 * hn * hFade(520.0); sk *= 1.0 - 0.02 * kl * hn * hFade(520.0); } }
     // oil on forehead and nose, sweat as a sheen and as beads that creep down
-    hRough = mix(0.52 - 0.1 * step(0.5, headT), 0.72, cap);
+    hRough = mix(mix(0.52 - 0.1 * step(0.5, headT), hRT, hDetK), 0.72, cap);
+    hDetK *= 1.0 - cap;
     float bead = 0.0;
     if (wet > 0.02) {
         float zone = clamp(0.35 + step(0.5, headT) * 0.65 + torsoT * 0.3, 0.0, 1.0);
@@ -313,7 +354,7 @@ const SKIN_ALBEDO = /* glsl */`
         paint = mix(paint, vec3(0.1, 0.1, 0.11), cloth);
         cloth = max(cloth, hInk);
     }
-    hRough = mix(hRough, 0.85, cloth); hSss *= 1.0 - cloth; hBumpK *= 1.0 - cloth;
+    hRough = mix(hRough, 0.85, cloth); hSss *= 1.0 - cloth; hBumpK *= 1.0 - cloth; hDetK *= 1.0 - cloth;
     diffuseColor.rgb = paint;`;
 
 // --- cloth: outfits, shoes, hats
@@ -330,6 +371,17 @@ const CLOTH_ALBEDO = /* glsl */`
     ck = mix(ck, tint.rgb * clamp(lum / max(vMask.y, 0.04), 0.0, 1.9), tint.a);
     // the weave (twill on trousers), and creases that follow the cloth
     float wf = hFade(700.0);
+    // (round 25) the fabric itself near the camera (a tile of the People HD fabric layer: weave, knit, leather ...);
+    // vE1.w, vP.x, vP.y, vP.z: the fabric of the top, the bottom, the shoes, the rest (+1; 0 none)
+    float fab = zone < 0.5 ? vE1.w : zone < 1.5 ? vP.x : zone < 2.5 ? vP.y : vP.z, fk = uHDInfo.z > 0.5 && fab > 0.5 ? hHdK() : 0.0;
+    if (fk > 0.0) {
+        float fi = fab - 1.0; vec2 tc = vec2(mod(fi, 4.0), 3.0 - floor(fi / 4.0));
+        vec2 ft = vHuv * (zone > 1.5 && zone < 2.5 ? 10.0 : 24.0), fu = (fract(ft) * 0.992 + 0.004 + tc) * 0.25;
+        vec4 fd = textureGrad(uHD, vec3(fu, 1.0), dFdx(ft) * 0.25, dFdy(ft) * 0.25);
+        hDetN = vec3(fd.xy * 2.0 - 1.0, 0.0); hDetN.z = sqrt(max(0.0, 1.0 - dot(hDetN.xy, hDetN.xy)));
+        hDetK = fk * 0.8; ck *= mix(1.0, 0.72 + 0.34 * fd.b, fk); hSheen = clamp(fd.a * 2.0 - 1.0, 0.0, 1.0) * fk; hCav = mix(1.0, 0.6 + 0.4 * fd.b, fk);
+        wf *= 1.0 - fk;
+    }
     vec2 wv = vHuv * 700.0;
     float weave = wf > 0.0 ? (zone > 0.5 ? sin((wv.x + wv.y) * 6.2832) * 0.5 + 0.5 : (sin(wv.x * 6.2832) * sin(wv.y * 6.2832) * 0.5 + 0.5)) * wf : 0.0;
     float crease = hN2(vHuv * vec2(26.0, 9.0) + vI1.z) * hN2(vHuv * vec2(7.0, 31.0));
@@ -382,22 +434,48 @@ const PART_ALBEDO = /* glsl */`
     // PEOPLE-INPUT albedo
     float kind = vMask.x * 255.0;                   // 0 eye, 1 teeth, 2 tongue, 3 lashes, 160.. brows
     float layer = kind < 0.5 ? vP.x : kind < 1.5 ? 4.0 : kind < 2.5 ? 5.0 : kind < 3.5 ? 6.0 : 7.0 + kind - 160.0;
-    vec4 tx = texture(uTexArr, vec3(vHuv, layer));
+    vec2 puv = vHuv;
+    // (round 25) the eye, near the camera: the iris lies behind the clear cornea, so it shifts against it as the eye is
+    // seen from aside (the iris centres of the pack's eye picture are at 0.707, 0.703 and 0.289, 0.293, radius 0.111)
+    vec2 ec = vHuv.x + vHuv.y > 1.0 ? vec2(0.707, 0.703) : vec2(0.289, 0.293), ed = (vHuv - ec) / 0.111;
+    float er = length(ed), en = kind < 0.5 ? hNearK() : 0.0;
+    mat3 eTB = mat3(1.0);
+    if (en > 0.0) {
+        eTB = hTBN(normalize(vNormal), -vViewPosition, vHuv);
+        vec3 vt = normalize(transpose(eTB) * normalize(vViewPosition));
+        puv -= vt.xy / max(vt.z, 0.35) * 0.018 * smoothstep(1.25, 0.9, er) * en;
+    }
+    vec4 tx = texture(uTexArr, vec3(puv, layer));
     vec3 pk = tx.rgb;
     hRough = 0.5;
     if (kind < 0.5) {
-        // the eye: the white shaded towards the lids, wet all over
         if (tx.a < 0.5) discard;
-        float rim = smoothstep(0.25, 0.5, length(vHuv - 0.5));
-        pk *= mix(1.0, 0.72, rim) * vec3(1.0, 0.97, 0.95);
-        hRough = 0.06; hWetSpec = 1.0; hCatch = 1.0;
+        // the white in the shadow of the lids (darker towards its edges and under the upper lid), wet all over
+        float occ = smoothstep(0.9, 2.7, length(ed * vec2(1.0, 1.35))) * 0.42 + smoothstep(0.3, 1.9, ed.y) * 0.3;
+        pk *= (1.0 - occ) * vec3(1.0, 0.97, 0.95);
+        if (en > 0.0) {
+            // fibres of the iris and the dark ring at its edge; the cornea bulging over the iris (its highlight moves with it)
+            float ang = atan(ed.y, ed.x), irisM = smoothstep(1.02, 0.95, er) * smoothstep(0.28, 0.36, er);
+            float fib = hN2(vec2(ang * 38.0, er * 6.0)) * 0.6 + hN2(vec2(ang * 97.0, er * 14.0)) * 0.4;
+            pk *= mix(1.0, 0.78 + 0.42 * fib, irisM * en);
+            pk *= 1.0 - 0.45 * smoothstep(0.8, 0.98, er) * smoothstep(1.12, 0.98, er) * en;
+            hDetN = normalize(vec3(-ed * 0.32 * smoothstep(1.3, 0.0, er), 1.0)); hDetK = en * smoothstep(1.4, 1.0, er);
+        }
+        hRough = mix(0.08, 0.03, smoothstep(1.2, 0.9, er)); hWetSpec = 1.0; hCatch = 1.0 - occ * 0.6;
     } else if (kind < 1.5) { pk *= 0.8; hRough = 0.25; if (tx.a < 0.5) discard; }
     else if (kind < 2.5) { pk *= 0.75; hRough = 0.3; }
-    else { if (tx.a < 0.2) discard; pk = vC1.rgb * (0.5 + 0.5 * tx.r); hRough = 0.7; }
+    else {
+        // brows and lashes: (round 25) with temporal anti-aliasing on, the cut-out edge moves every frame and the frames
+        // average into soft coverage (as alpha to coverage would); without it, a fixed edge as before
+        if (tx.a < (uDith.z > 0.5 ? 0.04 + 0.9 * hDither() : 0.2)) discard;
+        pk = max(vC1.rgb, vec3(0.012, 0.009, 0.008)) * (0.55 + 0.6 * tx.r); hRough = 0.6;      // (round 25: the darkest brows not quite black: hairs catch some light)
+    }
     diffuseColor.rgb = pk;`;
 
 const FRAG_NORMAL = /* glsl */`
     // PEOPLE-INPUT normal
+    // (round 25) the People HD tilt (skin, fabric, the cornea), in the texture's own directions
+    if (hDetK > 0.0) { mat3 tb = hTBN(normal, -vViewPosition, vHuv); normal = normalize(mix(normal, tb * hDetN, hDetK)); }
     if (hBumpK > 0.0) normal = hBump(normal, -vViewPosition, hHeight, hBumpK);`;
 const FRAG_ROUGH = /* glsl */`
     // PEOPLE-INPUT roughness
@@ -408,17 +486,29 @@ const FRAG_LIGHT = /* glsl */`
     {
         vec3 L = directionalLights[0].direction, Lc = directionalLights[0].color;
         float ndl = dot(geometryNormal, L);
-        // light scattered under the skin: the terminator is soft and red
-        float wrap = clamp((ndl + 0.42) / 1.42, 0.0, 1.0) - clamp(ndl, 0.0, 1.0);
-        reflectedLight.directDiffuse += hSss * wrap * Lc * diffuseColor.rgb * vec3(0.55, 0.16, 0.09) * 0.55;
-        // light through ears, nostrils and fingers when the sun is behind them
-        float back = pow(clamp(dot(geometryViewDir, -L), 0.0, 1.0), 3.0) * clamp(0.3 - ndl, 0.0, 1.0);
-        reflectedLight.directDiffuse += hSss * hThin * back * Lc * vec3(0.9, 0.22, 0.12) * 0.5;
+        // light scattered under the skin: the terminator is soft and red. (round 25) Wider where the surface curves
+        // tightly (nose, ears, lips, fingers: light crosses more of the flesh there), and read from the smooth surface,
+        // not the pores, as light under the skin does not see them
+        float sCurv = clamp(length(fwidth(nonPerturbedNormal)) / max(length(fwidth(vViewPosition)), 1e-5) * 0.01, 0.0, 1.0);
+        float sndl = dot(nonPerturbedNormal, L), sw = 0.3 + 0.25 * sCurv;
+        vec3 wrapC = clamp((vec3(sndl) + vec3(sw, sw * 0.45, sw * 0.32)) / (1.0 + vec3(sw, sw * 0.45, sw * 0.32)), 0.0, 1.0) - clamp(sndl, 0.0, 1.0);
+        reflectedLight.directDiffuse += hSss * wrapC * Lc * diffuseColor.rgb * vec3(0.75, 0.3, 0.2) * 0.42;
+        // light through ears, nostrils and fingers when the sun is behind them (round 25: how thin, from the 2048 px skin where there is one)
+        float back = pow(clamp(dot(geometryViewDir, -L), 0.0, 1.0), 3.0) * clamp(0.3 - sndl, 0.0, 1.0);
+        reflectedLight.directDiffuse += hSss * max(hThin, hThinT) * back * Lc * vec3(0.9, 0.22, 0.12) * 0.55;
+        // (round 25) skin's second, sharper highlight (the thin oily film over the broad one), dulled in the pores
+        vec3 Hs = normalize(L + geometryViewDir); float ndh = clamp(dot(geometryNormal, Hs), 0.0, 1.0), vdh = clamp(dot(geometryViewDir, Hs), 0.0, 1.0);
+        float fr = 0.028 + 0.972 * pow(1.0 - vdh, 5.0);
+        reflectedLight.directSpecular *= mix(1.0, hCav, hDetK);
+        reflectedLight.directSpecular += hSss * hCav * Lc * clamp(ndl, 0.0, 1.0) * fr * pow(ndh, 160.0) * 2.4 * (1.0 - hRough * 0.6);
+        // (round 25) cloth: a soft sheen of fibres at grazing angles
+        reflectedLight.directSpecular += hSheen * Lc * clamp(ndl + 0.2, 0.0, 1.0) * pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 4.0) * 0.12;
         // the highlight on a cornea or a bead of sweat
         vec3 Hh = normalize(L + geometryViewDir);
         reflectedLight.directSpecular += hWetSpec * Lc * pow(clamp(dot(geometryNormal, Hh), 0.0, 1.0), 900.0) * 2.2 * step(0.0, ndl);
     }
     #endif
+    reflectedLight.indirectSpecular *= mix(1.0, hCav, hDetK);
     // (round 22) the catch-light: the sky's window in a wet eye, there whatever way the sun stands (up and to one side of
     // whoever looks), as bright as the light about; near the camera only
     if (hCatch > 0.0) {
@@ -520,6 +610,8 @@ export class Humans {
     constructor(scene, pack, renderer, quality = 'high') {
         this.pack = pack; this.scene = scene; this.q = LOD[quality] || LOD.high; this.quality = quality;
         this.uTime = { value: 0 };
+        this.uDith = { value: new THREE.Vector3(0, 0, 0) };      // (round 25: the cut-out edges' offset this frame, hair.js too)
+        this.temporal = null;      // (round 25: a function that says whether the picture is rebuilt from several frames; style.js)
         this.bones = new Float32Array(NB * 3 * MAXFIG * 4);
         this.boneTex = new THREE.DataTexture(this.bones, NB * 3, MAXFIG, THREE.RGBAFormat, THREE.FloatType);
         this.boneTex.minFilter = this.boneTex.magFilter = THREE.NearestFilter; this.boneTex.generateMipmaps = false;
@@ -537,7 +629,7 @@ export class Humans {
         this.pending = [];
     }
 
-    setQuality(name) { if (LOD[name]) { this.q = LOD[name]; this.quality = name; } }
+    setQuality(name) { if (LOD[name]) { this.q = LOD[name]; this.quality = name; if (this.hd) this.hd.setQuality(name); } }
 
     // -------------------------------------------------------------- textures
     array(names, size, alpha, details = null) {
@@ -568,7 +660,12 @@ export class Humans {
         // shoes are 512 in the pack: drawn into the same array as the outfits
         this.clothArr = this.array(this.clothNames.map((n) => P.fitted[n].tex), this.q.cloth, false, this.clothNames.map((n) => (P.fitted[n].kind === 'outfit' ? { outfit: n } : null)));
         // face parts: eye colours 0..3, teeth 4, tongue 5, lashes 6, brows 7..
-        this.partArr = this.array([...m.textures.eyes, P.fitted.teeth.tex, P.fitted.tongue.tex, P.fitted.lashes.tex, ...m.brows.map((b) => P.fitted[b].tex)], 512);
+        // (round 25: the brows and lashes at their full 512 px where the build has People HD's copies)
+        const sharp = (n, hd) => (P.images.has(hd) ? hd : n);
+        this.partArr = this.array([...m.textures.eyes, P.fitted.teeth.tex, P.fitted.tongue.tex, sharp(P.fitted.lashes.tex, 'phd_lashes.webp'), ...m.brows.map((b) => sharp(P.fitted[b].tex, `phd_brow_${b}.webp`))], 512);
+        // (round 25) People HD: the skin's detail, the fabrics and the pool of 2048 px skins (peoplehd.js)
+        this.hd = new PeopleHD(P, this.quality);
+        this.hd.onChange = () => { const t = this.hd.texture(); for (const p of this.meshes) if (p.uniforms.uHD) p.uniforms.uHD.value = t; };
         // the average brightness of every cloth texture's zones is found per piece (tinting keeps the folds)
         // ink on the skin of the four who can be played (tattoos, gloves): a layer each, drawn by game/tattoos.js
         const is = this.inkSize = this.q.skin;
@@ -795,7 +892,8 @@ export class Humans {
     // each gets .shape (an index). Called once while the game loads.
     build(roster, progress = () => {}) {
         const P = this.pack, q = this.q, n = roster.length;
-        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime, uFaceLm: { value: this.faceLm } });
+        const uni = (tex, p) => ({ uShape: { value: p.tex }, uBones: { value: this.boneTex }, uExpr: { value: p.tex }, uExprRows: { value: p.rows }, uTexArr: { value: tex }, uInk: { value: this.inkArr }, uFar: { value: this.farTex }, uTime: this.uTime, uFaceLm: { value: this.faceLm },
+            uHD: { value: this.hd.texture() }, uHDInfo: { value: this.hd.info }, uDith: this.uDith });
         const TEX = { skin: this.skinArr, cloth: this.clothArr, part: this.partArr };
         // a piece: its geometry, its shape rows, a material and a depth material of its own
         // (uniforms differ per piece; pieces of one kind share a compiled program)
@@ -1088,7 +1186,12 @@ export class Humans {
     }
 
     // -------------------------------------------------------------- every frame
-    begin(time) { this.uTime.value = time; this.list.length = 0; }
+    begin(time) {
+        this.uTime.value = time; this.list.length = 0;
+        // (round 25) a new offset for cut-out edges every frame while temporal anti-aliasing is on (R2 sequence)
+        const on = this.temporal ? !!this.temporal() : false, d = this.uDith.value, k = (this.frame % 64) + 1;
+        if (on) d.set((k * 0.7548776662 % 1) * 64, (k * 0.5698402910 % 1) * 64, 1); else d.set(0, 0, 0);
+    }
     submit(fig) { this.list.push(fig); }
 
     // Choose levels, write bones and instances. cam: THREE.Camera (or null: everyone near).
@@ -1102,6 +1205,8 @@ export class Humans {
         list.sort(BY_D);
         let n0 = 0, n1 = 0, row = 0;
         const st = this.stats; st.l0 = st.l1 = st.l2 = 0;
+        const hd = this.hd;
+        if (hd) hd.begin(this.renderer);
         // (round 9) the distances by the size a person has on the screen: the camera's zoom and the frame floor (world/lod.js)
         if (cam && cam.isPerspectiveCamera) lodCamera(cam);
         const lk = lodK(), d0 = q.d0 * lk, d1 = q.d1 * lk;
@@ -1122,6 +1227,8 @@ export class Humans {
             if (lv === 0) n0++; else if (lv === 1) n1++;
             if (lv === 0 && f.lod !== 0) { f.lod = 0; f.bones(); }      // (its fingers were not worked out while it was further off)
             f.lod = lv; if (lv === 0) st.l0++; else if (lv === 1) st.l1++; else st.l2++;
+            // (round 25) the 2048 px skin of the pool, for the nearest (seen) few only: the layer, or 0
+            f.hdLayer = lv === 0 && hd && !pass ? hd.slotFor(f.h.skinLayer) : 0;
             this.writeBones(f, row);
             this.writeInstances(f, row, lv);
             f.row = row++;
@@ -1137,7 +1244,7 @@ export class Humans {
             p.mesh.visible = p.n > 0 || this.frame < 4;       // the first frames draw everything once so every program exists
             if (p.n) { p.ib.clearUpdateRanges(); p.ib.addUpdateRange(0, p.n * STRIDE); p.ib.needsUpdate = true; tris += p.n * p.tris; draws++; }
         }
-        st.tris = tris; st.draws = draws; st.n = row;
+        st.tris = tris; st.draws = draws; st.n = row; st.hd = hd ? hd.stats.used : 0;
     }
     // (round 20) the camera's pass (on) draws the seen figures only; the shadows and the mirror draw them all
     camApply(on) {
@@ -1184,6 +1291,7 @@ export class Humans {
             a[o + 5] = h.skinLayer;
             a[o + 8] = h.skinTint[0]; a[o + 9] = h.skinTint[1]; a[o + 10] = h.skinTint[2]; a[o + 11] = h.age;
             a[o + 12] = h.hair[0]; a[o + 13] = h.hair[1]; a[o + 14] = h.hair[2]; a[o + 15] = h.stubble;
+            if (lv === 0 && f.hdLayer > 1) a[o + 3] = -f.hdLayer;      // (round 25: the pool's 2048 px skin)
             if (lv === 2) {
                 a[o + 3] = 1;
                 a[o + 16] = h.top[0]; a[o + 17] = h.top[1]; a[o + 18] = h.top[2]; a[o + 19] = 0;
@@ -1202,7 +1310,9 @@ export class Humans {
                 a[o + 12] = h.bottom[0]; a[o + 13] = h.bottom[1]; a[o + 14] = h.bottom[2]; a[o + 15] = h.bottomA;
                 a[o + 16] = h.shoe[0]; a[o + 17] = h.shoe[1]; a[o + 18] = h.shoe[2]; a[o + 19] = h.shoeA;
                 a[o + 20] = sl; a[o + 21] = lg; a[o + 22] = h.bare;
-                for (let k = 23; k < 28; k++) a[o + k] = 0;
+                // (round 25) the fabrics (+1) of the top, the bottom, the shoes and the rest, for the close-up weave
+                const fb = FABRIC[e.outfit];
+                a[o + 23] = fb ? fb[0] + 1 : 0; a[o + 24] = fb ? fb[1] + 1 : 0; a[o + 25] = FAB_SHOES + 1; a[o + 26] = FAB_HAT + 1; a[o + 27] = 0;
             };
             for (const c of [e.outfit, e.shoes]) if (c) put(`${c}${lv}`, cloth(c));
             if (e.hat === 'fedora') { const fill = cloth('fedora'); put(`fedora${lv}`, (a, o) => { fill(a, o); if (h.hatC) { a[o + 16] = h.hatC[0]; a[o + 17] = h.hatC[1]; a[o + 18] = h.hatC[2]; a[o + 19] = 1; } }); }

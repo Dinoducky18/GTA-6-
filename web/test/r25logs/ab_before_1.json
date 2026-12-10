@@ -1,0 +1,73 @@
+{
+ "html": "lite.html",
+ "secs": 40,
+ "quality": "high",
+ "phases": {
+  "first drive": {
+   "frames": 389,
+   "programs": 0,
+   "over50": 18,
+   "over100": 5,
+   "worst": [
+    190,
+    141,
+    128,
+    112,
+    107
+   ],
+   "median": 13,
+   "heavy": [
+    "89 ms: phone 29, draw 22, People 18, vehicle visuals 14, hud 11",
+    "56 ms: draw 15, car bodies: skin 11, audio 11, buildings 10, vehicle visuals 9",
+    "31 ms: Parked 16, draw 13, traffic visuals 4, People 3, hud 1",
+    "29 ms: draw 11, People 7, audio 7, Traffic 5, hud 5",
+    "29 ms: draw 14, vehicle visuals 9, audio 7, car bodies: skin 4, hud 2",
+    "25 ms: draw 13, car bodies: skin 8, vehicle visuals 6, animals 5, People 1"
+   ],
+   "over12": "draw x67 (worst 51), People x1 (worst 18), audio x2 (worst 34), hud x1 (worst 22), vehicle visuals x2 (worst 14), vehicle physics x1 (worst 110), soft body x1 (worst 28), Parked x1 (worst 16), phone x1 (worst 29), car bodies: crumple x1 (worst 22)",
+   "speed": 0,
+   "lows": {
+    "n": 389,
+    "avg": 19.03,
+    "low1": 142.55,
+    "low01": 190,
+    "fps": 52.6,
+    "fps1": 7,
+    "fps01": 5.3
+   }
+  },
+  "warm drive": {
+   "frames": 426,
+   "programs": 0,
+   "over50": 0,
+   "over100": 0,
+   "worst": [
+    34,
+    32,
+    32,
+    23,
+    23
+   ],
+   "median": 12,
+   "heavy": [
+    "14 ms: draw 17, People 3, audio 2, hud 2, weather 1",
+    "13 ms: draw 8, audio 4, hud 2, People 1, controls 1",
+    "11 ms: draw 8, People 3, hud 1, weather 1, audio 1",
+    "10 ms: draw 11, CarFx 3, People 1, buildings 1, audio 1",
+    "10 ms: draw 11, People 2, audio 1, weather 1, hud 1",
+    "10 ms: draw 7, People 2, audio 2, hud 1, vehicle physics 0"
+   ],
+   "over12": "draw x14 (worst 24)",
+   "speed": 0,
+   "lows": {
+    "n": 426,
+    "avg": 12.6,
+    "low1": 30.22,
+    "low01": 34.1,
+    "fps": 79.4,
+    "fps1": 33.1,
+    "fps01": 29.3
+   }
+  }
+ }
+}

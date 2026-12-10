@@ -119,6 +119,7 @@ mat4 hBone(float b, int row) {
 }`;
 const HAIR_FRAG_DECL = /* glsl */`
 varying vec4 vHair; varying vec3 vHc0; varying vec3 vHc1; varying vec3 vHt;
+uniform vec3 uDith;      // (round 25: a new offset every frame while temporal anti-aliasing rebuilds the picture: the cut edges average into coverage)
 float hShade = 1.0, hVar = 0.0; vec3 hCol = vec3(0.0);
 float hIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
 const hairAlbedo = (mode) => /* glsl */`
@@ -134,7 +135,7 @@ const hairAlbedo = (mode) => /* glsl */`
     cover *= smoothstep(he - 0.1, he + 0.1, st + 0.25 * (1.0 - abs(hu))) * mix(1.0, smoothstep(0.1 + 0.55 * ht, 0.42 + 0.55 * ht, st2 + 0.35 * (1.0 - ht)), 0.6);
     hVar = (st2 - 0.5) * 0.4 + (st - 0.5) * 0.18;` : ''}
     ${mode === 'strands' ? 'cover = clamp(cover * 2.6, 0.0, 1.0) * smoothstep(1.0, 0.9, ht + 0.12 * hr);' : ''}
-    ${mode === 'shell' ? '' : 'if (cover < 0.999 && cover < hIgn(gl_FragCoord.xy + hr * 61.0) * 0.999) discard;'}
+    ${mode === 'shell' ? '' : 'if (cover < 0.999 && cover < hIgn(gl_FragCoord.xy + hr * 61.0 + uDith.xy) * 0.999) discard;'}
     hShade = mix(0.42, 1.0, smoothstep(0.0, 0.45, ht)) * (0.72 + 0.5 * hr);
     hCol = mix(vHc0, vHc1, ht) * (1.0 + hVar);
     diffuseColor.rgb = hCol * hShade;`;
@@ -268,8 +269,8 @@ export class Hair {
         this.nbrTex.minFilter = this.nbrTex.magFilter = THREE.NearestFilter; this.nbrTex.generateMipmaps = false; this.nbrTex.needsUpdate = true;
         this.uPix = { value: 0.001 };
         const head = humans.bone.head;
-        const uRest = { uGuides: { value: this.restTex }, uBones: { value: humans.boneTex }, uNbr: { value: this.nbrTex }, uPix: this.uPix };
-        const uSim = { uGuides: { value: this.simTex }, uBones: { value: humans.boneTex }, uNbr: { value: this.nbrTex }, uPix: this.uPix };
+        const uRest = { uGuides: { value: this.restTex }, uBones: { value: humans.boneTex }, uNbr: { value: this.nbrTex }, uPix: this.uPix, uDith: humans.uDith };
+        const uSim = { uGuides: { value: this.simTex }, uBones: { value: humans.boneTex }, uNbr: { value: this.nbrTex }, uPix: this.uPix, uDith: humans.uDith };
         this.strandsM = new Ribbons(scene, 5000, NP, this.maxSlots * 2, uSim, { direct: true, mode: 'strands', head });
         this.cardsM = new Ribbons(scene, 600, 5, 96, uRest, { mode: 'cards', head, shadow: true });
         this.cardsSimM = new Ribbons(scene, 600, 5, this.maxSlots, uSim, { mode: 'cards', head, shadow: true });      // (the cards of a head whose guides are simulated: the nearest at Low, where there are no strands)

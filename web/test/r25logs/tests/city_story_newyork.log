@@ -1,0 +1,16 @@
+[city_story newyork]   {"missing":[],"nostart":[],"miami":[],"open1":null,"locked2":"First: Lost Ticket","act":1,"app":true,"contacts":[],"next":{"id":"ny_ticket","from":"Mags Oyelaran","text":"Lost Ticket (for Rosa). Six Lantern cabs went into a Pike Park garage this month and the machine says they were never there. Mags wants one found."},"whos":"0123","title":"The Night Boat","inList":[],"chip":true,"side":15,"sideLocked":1,"heists":15,"state":"playing"}
+[city_story newyork] ok   register: the five missions, markers, act, Story app and contacts are there; nothing of Miami's campaign (1.2 s)
+[city_story newyork]   ny_ticket (Rosa Delgado): passed in 6 s of game time, paid 1800; failed at step 3, retried from 2; reloaded done; next: ny_steel; steps scene goto steal scene scene escape deliver scene
+[city_story newyork]   ny_steel (Booker Halloran): passed in 7 s of game time, paid 2400; failed at step 2, retried from 1; reloaded done; next: ny_fare; steps scene enter plant plant scene kill lose scene
+[city_story newyork]   ny_fare (Yuna Sato): passed in 4 s of game time, paid 2600; failed at step 3, retried from 2; reloaded done; next: ny_key; steps scene follow photo escape escape scene
+[city_story newyork]   ny_key (Sal Ferrante): passed in 6 s of game time, paid 3000; failed at step 2, retried from 1; reloaded done; next: ny_boat; steps scene enter crack crack escape deliver scene
+[city_story newyork]   ny_boat (Rosa Delgado): passed in 11 s of game time, paid 9000; failed at step 3, retried from 2; reloaded done; next: the story is told; steps scene dash switch switch kill switch crack switch plant scene choice switch goto goto lose scene
+[city_story newyork] ok   play: each mission: the character it needs, a failure and a retry, played to the end, saved and reloaded (41.1 s)
+[city_story newyork]   drivers: passed: "Clean Fares"
+[city_story newyork]   boat: passed: "The 2:40"
+[city_story newyork] ok   ending: each side of the last mission's choice gives its ending, kept in the save and shown in the list (10.3 s)
+[city_story newyork]   {"cp":1,"had":{"id":"ny_steel","i":1,"name":"High Steel"},"none":null,"back":{"id":"ny_steel","i":1,"name":"High Steel"},"ok":true,"now":1,"id":"ny_steel"}
+[city_story newyork] ok   resume: a checkpoint saved in the middle of a mission is carried on from after a reload (3.6 s)
+[city_story newyork]   {"offered":"Tess Marchetti","said":"Book, it is Tess. Come down to the yard. I have seen something on the night boat and I do not like it.","way":true,"rows":["ny_ticket","ny_steel","ny_fare","ny_key","ny_boat"],"ok":true,"cur":"ny_ticket","replay":true,"list":"1d 2o 3l 4l 5l"}
+[city_story newyork] ok   phone: ringing a giver offers the next mission and sets the way; the Story app lists the five and replays one (0.1 s)
+[city_story newyork] 5 of 5 checks passed

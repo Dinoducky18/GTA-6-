@@ -32,7 +32,9 @@ import { DISTRICTS } from '../world/plan.js';
 import { updateBake } from '../world/bakelight.js';
 
 export const COUNT = 4;              // street-lamp lights, at every level (see above)
-const SODIUM = [1.0, 0.6, 0.28], LED = [0.86, 0.92, 1.0], MIXED = [1.0, 0.84, 0.62];
+// (round 25: the LED lamps of American cities are mostly 3000 to 4000 K, a warm white in photographs, not the blue-white of
+// 6500 K they had here: about 4500 K now; sodium and the mixed districts' older lamps as before)
+const SODIUM = [1.0, 0.6, 0.28], LED = [1.0, 0.78, 0.58], MIXED = [1.0, 0.84, 0.62];
 const LED_KINDS = new Set(['towers', 'deco', 'civic', 'airport', 'midtown', 'downtown', 'marina']);
 const MIX_KINDS = new Set(['suburb', 'village', 'golf', 'beach', 'villas']);
 const SCAN = 140;                    // metres round the camera searched for lamps

@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SEED, seedFor } from './lib/frames.mjs';
 import { DRIVE } from './lib/drive.mjs';
+import { lows, lowsText } from './lib/lows.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -75,6 +76,18 @@ try {
         D.fixedStep(60);
         D.record(drawEvery);
         D.start = { x: g.vehicle.pos.x, z: g.vehicle.pos.z };
+        // (round 25) a drawn frame over 150 ms: which passes of the frame took the time (render/pipeline.js report), and what
+        // the renderer gained in it
+        D.slow = []; let tx = 0, ge = 0;
+        D.onFrame = () => {
+            const n = D.rows.length, i = g.renderer.info;
+            const draw = D.rows[n - 4], drawn = D.rows[n - 3];
+            if (drawn && draw > 150 && D.slow.length < 30 && g.post && g.post.pipeline) {
+                const r = g.post.pipeline.report();
+                D.slow.push({ draw: Math.round(draw), leg: D.leg, passes: r.passes.filter((p) => p.ran && p.cpuMs > 5).map((p) => `${p.name} ${p.cpuMs.toFixed(0)}`).join(', '), tex: i.memory.textures - tx, geo: i.memory.geometries - ge, calls: i.render.calls, tris: i.render.triangles, sp: Math.round(g.vehicle ? g.vehicle.speed : 0), at: [Math.round(g.vehicle.pos.x), Math.round(g.vehicle.pos.z)] });
+            }
+            tx = i.memory.textures; ge = i.memory.geometries;
+        };
     }, drawEvery);
     const wait = (s, until) => ev(([s, until]) => new Promise((res) => {
         const g = window.__NH, D = window.__D, t0 = g.realTime;
@@ -127,10 +140,10 @@ try {
                 msg: Object.entries(window.__msg.by).map(([k, v]) => [k, v[0], +v[1].toFixed(1), +v[2].toFixed(1)]).sort((a, b) => b[3] - a[3]).slice(0, 14), msgLong: window.__msg.long.length, msgOver16: window.__msg.long.filter((x) => x[0] > 16.7).length, msgOver33: window.__msg.long.filter((x) => x[0] > 33.3).length,
             };
         });
-        const sc = [], dr = [];
+        const sc = [], dr = [], tot = [];
         let gcs = 0, gcLong = 0, gcMs = 0, allocKB = 0, allocN = 0, freedMB = 0;
         for (let i = 0; i < r.rows.length; i += 5) {
-            sc.push(r.rows[i]); if (r.rows[i + 2]) dr.push(r.rows[i + 1]);
+            sc.push(r.rows[i]); if (r.rows[i + 2]) { dr.push(r.rows[i + 1]); tot.push(r.rows[i] + r.rows[i + 1]); }
             if (r.rows[i + 3]) { gcs++; freedMB += r.rows[i + 4]; if (r.rows[i] > 16.7) { gcLong++; gcMs += r.rows[i]; } } else { allocKB += r.rows[i + 4]; allocN++; }
         }
         const med0 = sc.slice().sort((a, b) => a - b)[sc.length >> 1] || 0;
@@ -143,7 +156,10 @@ try {
             offFrame: { over8: r.msgLong, over16: r.msgOver16, over33: r.msgOver33, kinds: r.msg },
             programs: r.programs, stream: r.stream, over12: r.over12, avg: r.avg, heavy: r.heavy, at: r.at, endSpeed: r.speed, unstuck: r.unstuck, replaced: r.replaced, cleared: r.cleared, outs: r.outs, why: r.why, repairs: r.repairs, reached: r.reached, heapMB: r.heapMB, geometries: r.geometries, textures: r.textures, threads: r.threads,
         };
+        // (round 25) average, 1 % and 0.1 % lows: of the script time of every frame, and of script + drawing on the drawn frames
+        leg.lowsScript = lows(sc); leg.lowsFrame = lows(tot);
         out.legs[name] = leg; allFrames += leg.frames;
+        console.log(`[drive] ${name} lows, script: ${lowsText(leg.lowsScript)}; script + drawing (drawn frames): ${lowsText(leg.lowsFrame)}`);
         console.log(`[drive] ${name}: ${leg.metres} m planned, ${leg.frames} frames (${leg.gameSecs} s), script median ${leg.median} p95 ${leg.p95} p99 ${leg.p99} worst ${leg.worst} ms; over 8 ms ${leg.over8}, over 16.7 ms ${leg.over16}, over 33 ms ${leg.over33}, over 50 ms ${leg.over50}; ${leg.programs} new shader programs`);
         console.log(`  draw (every ${drawEvery}th frame): median ${leg.drawMedian} p99 ${leg.drawP99} worst ${leg.drawWorst} ms; streaming longest step ${leg.stream.longestStep} ms (${leg.stream.longestKind}), over budget ${leg.stream.over}; heap ${leg.heapMB} MB, ${leg.geometries} geometries, ${leg.textures} textures; ended at ${leg.at} at ${leg.endSpeed} m/s${leg.unstuck ? `, backed out ${leg.unstuck}x, put back ${leg.replaced}x` : ''}, traffic cars cleared ${leg.cleared}, repairs ${leg.repairs}${leg.outs ? `, out of the car ${leg.outs}x (${leg.why})` : ''}`);
         if (leg.collections || leg.allocKBPerFrame) console.log(`  memory: ${leg.allocKBPerFrame} KB allocated a frame, ${leg.collections} collections (${leg.freedMB} MB freed), ${leg.collectionsInLongFrames} of the frames over 16.7 ms had a collection in them`);
@@ -153,6 +169,8 @@ try {
         console.log(`  parts over 12 ms: ${leg.over12 || 'none'}`);
         for (const h of leg.heavy.slice(0, 8)) console.log(`  ${h.script} ms at ${h.sp} m/s${h.gc ? ` [collection, ${h.freedMB} MB]` : ''}: ${h.parts.map((p) => `${p[0]} ${p[1]}`).join(', ')}${h.note ? ' | ' + h.note : ''}`);
     }
+    out.slow = await ev(() => window.__D.slow);
+    if (out.slow.length) { console.log(`[drive] drawn frames over 150 ms: ${out.slow.length}`); for (const x of out.slow.slice(0, 12)) console.log(`  ${x.draw} ms (${x.leg}) at ${x.sp} m/s ${x.at}: ${x.passes}; +${x.tex} tex +${x.geo} geo; ${x.calls} calls ${Math.round(x.tris / 1000)}k tris`); }
     if (flag('gc')) {
         const buf = await browser.stopTracing();
         if (process.env.NH_TRACE) fs.writeFileSync(process.env.NH_TRACE, buf);

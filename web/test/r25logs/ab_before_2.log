@@ -1,0 +1,18 @@
+[firstdrive] first drive lows: avg 19.09 ms (52.4/s), 1 % low 101.18 ms (9.9/s), 0.1 % low 128.8 ms (7.8/s) over 385 frames
+[firstdrive] first drive: 385 frames, median 14 ms, over 50 ms 17, over 100 ms 2, worst 129 103 89 84 83, 0 new shader programs
+  parts over 12 ms: draw x65 (worst 61), audio x1 (worst 13), buildings x2 (worst 43), vehicle visuals x1 (worst 17), weather x1 (worst 27), soft body x1 (worst 17), Traffic x1 (worst 25), Activities x1 (worst 13), Parked x1 (worst 14)
+  60 ms: buildings 43, draw 16, social 5, hud 2, vehicle visuals 2
+  59 ms: draw 44, buildings 24, People 5, ai director 5, style 4
+  38 ms: draw 18, audio 13, vehicle visuals 6, crash 5, streaming 4
+  38 ms: Parked 14, draw 13, car bodies: skin 5, weather 3, WeatherGame 3
+  36 ms: weather 27, draw 6, People 6, hud 1, audio 1
+  36 ms: draw 22, hud 10, buildings 9, vehicle visuals 5, glass 4
+[firstdrive] warm drive lows: avg 11.85 ms (84.4/s), 1 % low 36.08 ms (27.7/s), 0.1 % low 55.9 ms (17.9/s) over 443 frames
+[firstdrive] warm drive: 443 frames, median 11 ms, over 50 ms 1, over 100 ms 0, worst 56 33 32 24 23, 0 new shader programs
+  parts over 12 ms: draw x7 (worst 23), People x1 (worst 41)
+  48 ms: People 41, draw 7, vehicle visuals 3, hud 1, weather 1
+  18 ms: controls 7, draw 5, People 3, hud 1, audio 1 | autosave 5.1 ms
+  16 ms: draw 16, hud 8, reflection probe 4, People 1
+  14 ms: draw 10, audio 7, People 2, hud 1, animals 1
+  11 ms: draw 9, audio 3, car bodies: skin 2, People 1, landmarks and rain 1
+  11 ms: draw 7, vehicle visuals 4, reflection probe 3, hud 1, People 1

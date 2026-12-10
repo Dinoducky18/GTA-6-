@@ -1,0 +1,16 @@
+[cost] before-light low median 130.3 p95 202.6 gpu 248 MB draws 127 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-light low median 121.0 p95 160.0 gpu 248 MB draws 128 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 45.4 p95 69.5 gpu 97 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 52.3 p95 62.4 gpu 97 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-light low median 121.1 p95 188.3 gpu 248 MB draws 127 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-light low median 108.5 p95 197.6 gpu 248 MB draws 128 drawn 544x306 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 37.9 p95 53.6 gpu 97 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 41.9 p95 71.1 gpu 97 MB draws 85 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 41.9 p95 68.3 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 49.6 p95 59.2 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 39.0 p95 60.7 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 41.6 p95 76.0 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 40.1 p95 56.1 gpu 97 MB draws 83 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 39.9 p95 58.3 gpu 97 MB draws 85 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] after-mini verylow median 39.0 p95 60.3 gpu 98 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}
+[cost] before-mini verylow median 38.6 p95 71.7 gpu 97 MB draws 84 drawn 320x180 {"taa":0,"sh":[1024,1024,1024],"ssao":0}

@@ -1,0 +1,21 @@
+[weather] spring: -3 to 25 C; two places differ 47% of the time; clear 40%, partly 35%, overcast 8%, rain 5%, drizzle 4%, storm 3%, windy 3%, mist 1%, hail 1%, fog 0%, sleet 0%
+[weather] summer: 10 to 36 C; two places differ 51% of the time; clear 39%, partly 33%, overcast 9%, rain 6%, drizzle 4%, storm 3%, windy 2%, hazy 2%, mist 0%, hail 0%, fog 0%
+[weather] autumn: -2 to 26 C; two places differ 47% of the time; clear 40%, partly 35%, overcast 9%, rain 5%, drizzle 4%, storm 3%, windy 3%, mist 1%, hail 1%, fog 0%, sleet 0%
+[weather] winter: -13 to 16 C; two places differ 44% of the time; clear 43%, partly 36%, overcast 7%, snow 5%, rain 3%, windy 2%, drizzle 2%, storm 1%, sleet 1%, mist 0%
+[weather] forecast kinds over 24 h: partly, clear, overcast, rain
+[weather] 120 km2 map: ground grid 85 x 71 of 142 m cells, 2 systems, 48 game hours in 2195 ms
+[weather] playing after 24 s, quality low
+[weather] weather over 72 game hours: partly, hazy, overcast, clear, drizzle, storm, rain, mist, fog; 21 to 35 C, 1002 to 1017 hPa, wind up to 46 km/h; two places 14672 m apart differ in 76 of 144 samples, rain in only one of them in 19; ground grid 91 x 165 of 150 m
+[weather] rain: road wetness 0.00 -> 0.99, puddles 1.00, tyre grip 1.00 -> 0.78, 151 streaks
+[weather] snow: 31.8 cm on the ground after three hours, 553 flakes, 35 materials take it, picture 107 -> 180, grip 0.62
+[weather] snow after ten summer hours: 0.0 cm here, 0.0 cm at most below 500 m, 0.0 cm at most (at 0 m)
+[weather] tornado: harm {"cars":2,"props":45,"trees":19,"people":1,"player":0,"buildings":73}, 4 woken car(s) dented, sea +0.0 m, wind 12 km/h, snow 0 cm, 0 cells burning at most, response sites 1
+[weather] hurricane: harm {"cars":0,"props":14,"trees":0,"people":0,"player":0,"buildings":0}, 0 woken car(s) dented, sea +2.1 m, wind 161 km/h, snow 0 cm, 0 cells burning at most, response sites 1
+[weather] earthquake: harm {"cars":1,"props":31,"trees":10,"people":3,"player":0,"buildings":24,"shake":0.8341129929129578,"alarms":4,"glass":16}, 1 woken car(s) dented, sea +0.0 m, wind 12 km/h, snow 0 cm, 0 cells burning at most, response sites 1
+[weather] flood: harm {"cars":8,"props":1,"trees":0,"people":16,"player":0,"buildings":31}, 7 woken car(s) dented, sea +1.8 m, wind 12 km/h, snow 0 cm, 0 cells burning at most, response sites 1
+[weather] wildfire: harm {"cars":2,"props":9,"trees":17,"people":0,"player":294,"buildings":20,"cells":20}, 2 woken car(s) dented, sea +0.0 m, wind 11 km/h, snow 0 cm, 8 cells burning at most, response sites 1
+[weather] blizzard: harm {"cars":4,"props":0,"trees":8,"people":0,"player":0,"buildings":0}, 4 woken car(s) dented, sea +0.0 m, wind 72 km/h, snow 60 cm, 0 cells burning at most, response sites 1
+[weather] fire shared with the crime system: {"made":true,"grew":true,"cause":"fire","carLit":true,"tree":true,"treeLit":true}
+[weather] weather checks done (scene objects 702 -> 864: {"debris":40,"Group":9,"Mesh:interior:storey":88,"Mesh:interior:reception":1,"Mesh:interior:chair":1,"Mesh:interior:hospbed":1,"Mesh:interior:basin":1,"Mesh:interior:cabinet":1,"Mesh:interior:shell":12,"Mesh:interior:glass":1,"Mesh:interior:extras":10,"Mesh:destruction:overlay":6}, weather sound: ok)
+[weather] FAIL: snow does not settle ({"depth":31.77129364013672,"max":31.813365936279297,"on":1,"flakes":553,"gripK":0.6204703701734542,"kind":"clear","temp":6.012041012579175,"patched":35,"map":255})
+[weather] 1 problem(s)

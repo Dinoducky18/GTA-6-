@@ -105,6 +105,24 @@ export const PASSES = {
 };
 // (round 22) motion vectors for what sways in the wind and for the water's waves (render/motionsway.js): High and up
 for (const k of ['high', 'ultra', 'hd']) PASSES[k].swayMv = true;
+// (round 25) the "Laptop: 1440p at 45" preset (core/bestpick.js laptopPreset): what it trims from the level so that a modern
+// integrated chip (Intel Arc 140V class: shared memory, about a quarter of a desktop card's bandwidth) holds 45 a second at
+// 1440p. Each trim is one the eye hardly sees at that size: the nearest shadow map at 2048 (the soft-shadow filter blurs the
+// edge past the difference), the wet-road mirror and the far cascades redrawn every second frame, fewer occlusion and
+// reflection steps (the temporal resolve smooths their noise), and no more drawn pixels than 2.0 million (dynamic
+// resolution may still lower that). Lamps, lights, draw distance, textures, trees, people and traffic are kept.
+export const LAPTOP_TRIM = {
+    ultra: { shadowSize: [2048, 2048, 2048], reflEvery: 2, ssr: 16, ssao: 10, pixels: 2000000 },
+    hd: { shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflScale: 0.34, reflEvery: 2, ssao: 12, ssr: 16, pixels: 2000000 },
+};
+// (round 25) Settings, Picture, "Output": the canvas's own size. 'auto': the level's pixel ratio cap (QUALITY dprCap);
+// '1440': at most OUTPUT_PX pixels (2560 x 1600, "1440p class") on any screen, whatever the display scaling.
+export const OUTPUT_PX = { '1080': 1920 * 1200, '1440': 2560 * 1600 };
+export function outputDpr(settings, w, h, dpr, dprCap) {
+    const o = settings && OUTPUT_PX[settings.outputRes];
+    if (!o) return Math.min(dpr, dprCap);
+    return Math.max(0.5, Math.min(dpr, Math.sqrt(o / Math.max(1, w * h))));
+}
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 // (round 19) the desktop HD edition (window.__NH_EDITION 'hd', branch sbs-hd-assets) builds on the Full edition's code and
@@ -200,6 +218,9 @@ export const DEFAULTS = {
     xLights: 'auto',       // neon and headlights that light what is round them: 'auto' | 'on' | 'off'
     softShadows: 'auto',   // soft shadow edges and contact shadows: 'auto' | 'on' | 'off'
     heliHover: true,       // (sbs-hd-vehicles) the helicopter's hover assist: holds height and levels itself (game/airsea/)
+    // ---- round 25 (sbs-r25-render)
+    outputRes: 'auto',     // the canvas's size: 'auto' (the level's pixel ratio cap) | '1080' | '1440' (OUTPUT_PX)
+    preset: '',            // a one-click preset that is on: '' | 'laptop1440' (its trims: LAPTOP_TRIM); a change of quality by hand clears it
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:
@@ -388,6 +409,8 @@ export function qualityOf(settings) {
     fx.supersample = [1, 1.25, 1.5, 2].includes(Number(settings.supersample)) ? Number(settings.supersample) : 1;
     // (the level's samples where it has them: High 2; none where the level does not antialias)
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
+    // (round 25) the laptop preset's trims, while it is on and the level is the one it set
+    if (settings.preset === 'laptop1440' && LAPTOP_TRIM[settings.quality]) { Object.assign(fx, LAPTOP_TRIM[settings.quality]); fx.laptop = true; }
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
     if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;

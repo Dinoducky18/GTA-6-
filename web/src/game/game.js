@@ -497,7 +497,9 @@ export class Game {
         this.input.sensitivity = s.sensitivity;
         this.input.invertY = s.invertY;
         // (no weather indoors: on the shooting range the choice waits for the way out)
-        if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather;
+        // (round 25: only when the setting itself changed: re-applying every setting (a quality step, the automatic settings'
+        // own measurements) put back the setting's weather over one the game or a test had set since)
+        if (s.weather !== this._wxApplied) { this._wxApplied = s.weather; if (this.range && this.range.active) this.range.back.weather = s.weather; else this.world.weather.setting = s.weather; }
         if (this.wx) this.wx.applySettings();
         if (this.audio) { this.audio.setVolume(s.volume, s.music); this.audio.setQuality(s.quality); }
         this.ui.setRestartNeeded(this.needsRestart());

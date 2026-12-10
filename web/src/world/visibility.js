@@ -146,9 +146,14 @@ export class Occlusion {
         const blank = f.blank && f.blank.size ? f.blank : null, dropped = f.dropped && f.dropped.size ? f.dropped : null;
         const reach = this.reach + 260;
         const cam = this.city._visEye || { x: lx, z: lz }, plan = this.city.plan;
+        // (round 25: whether each building stands on the ground is worked out once per chunk and kept, not asked of the height
+        // map for every building every time: the height a call handed back was a new number object each time)
+        const GW = this._gnd || (this._gnd = new WeakMap());
         for (const d of f.chunks.values()) {
             if (Math.hypot(d.cx - cam.x, d.cz - cam.z) - d.rad > reach) continue;
             const it = d.items, m = d.mats;
+            let gnd = GW.get(d);
+            if (!gnd || gnd.length !== it.length) { gnd = new Uint8Array(it.length); GW.set(d, gnd); }
             for (let i = 0; i < it.length; i++) {
                 const b = it[i];
                 if (b._hid || b.w < MIN_SIDE || b.d < MIN_SIDE) continue;
@@ -162,7 +167,8 @@ export class Occlusion {
                 C[k] = b.x; C[k + 1] = b.z; C[k + 2] = b.w / 2; C[k + 3] = b.d / 2;
                 C[k + 4] = Math.cos(b.rot || 0); C[k + 5] = Math.sin(b.rot || 0);
                 // (a building that stands on the ground has earth below it: its wall goes on down, see GROUNDED)
-                const grounded = b.bury > 0.05 || (plan && plan.heightAt && b.y0 <= plan.heightAt(b.x, b.z) + 0.3);
+                if (gnd[i] === 0) gnd[i] = b.bury > 0.05 || (plan && plan.heightAt && b.y0 <= plan.heightAt(b.x, b.z) + 0.3) ? 2 : 1;
+                const grounded = gnd[i] === 2;
                 C[k + 6] = grounded ? GROUNDED : b.y0; C[k + 7] = b.y0 + h;
                 items[n] = b;
                 n++;
@@ -194,8 +200,11 @@ export class Occlusion {
         this.city._visEye.x = eye.x; this.city._visEye.z = eye.z;
         const C = this.cands, n = this.nc, ex = eye.x, ey = eye.y, ez = eye.z;
         // the walls by what they cover of the picture, roughly: the biggest and nearest first
-        const order = this._order || (this._order = []);
-        order.length = 0;
+        // (round 25: kept typed arrays, written by index, and a comparison that answers -1, 0 or 1: the pushes into a list
+        // emptied every frame and a comparison answering a fraction were 20 KB of garbage a frame while driving)
+        if (!this._order || this._order.length < n * 2) { this._order = new Float64Array(Math.max(64, n * 2)); this._idx = new Int32Array(Math.max(32, n)); this._cmp = (a, b) => { const x = this._order[a], y = this._order[b]; return y > x ? 1 : y < x ? -1 : 0; }; }
+        const order = this._order;
+        let on = 0;
         for (let i = 0; i < n; i++) {
             const k = i * 8, dx = C[k] - ex, dz = C[k + 1] - ez, d = Math.hypot(dx, dz);
             const E = this.eps, hw = C[k + 2] - E, hd = C[k + 3] - E;
@@ -204,15 +213,15 @@ export class Occlusion {
             const top = C[k + 7] - E - ey;
             if (top < -d * 1.2) continue;          // (far below a high eye: hides little)
             const score = Math.min(hw, hd) * Math.max(1, Math.min(C[k + 7] - Math.max(C[k + 6], -5), 60)) / Math.max(10, d * d);
-            order.push(score, i);
+            order[on] = score; order[on + 1] = i; on += 2;
         }
         // (pairs: sort the indices by score)
-        const idx = this._idx || (this._idx = []);
-        idx.length = 0;
-        for (let j = 0; j < order.length; j += 2) idx.push(j);
-        idx.sort((a, b) => order[b] - order[a]);
+        const all = this._idx, cnt = on >> 1;
+        for (let j = 0; j < cnt; j++) all[j] = j * 2;
+        const idx = cnt === all.length ? all : all.subarray(0, cnt);
+        idx.sort(this._cmp);
         let drawn = 0;
-        for (let j = 0; j < idx.length && drawn < MAX_OCC; j++) if (this.wall(order[idx[j] + 1] * 8, ex, ey, ez)) drawn++;
+        for (let j = 0; j < cnt && drawn < MAX_OCC; j++) if (this.wall(order[idx[j] + 1] * 8, ex, ey, ez)) drawn++;
         // the coarse level
         const Cc = this.coarse;
         for (let by = 0; by < RB; by++) for (let bx = 0; bx < CB; bx++) {
@@ -308,13 +317,16 @@ export class Occlusion {
     // (about 120 KB of garbage a frame while driving). An array and an index cost nothing.
     hiddenAt(S, o) {
         if (!this.ready) return false;
-        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         this._t++;
-        if (this.wallsHide(x, y, z, r) || (this.tUsable && this.terrainHides(x, y, z, r))) { this._h++; return true; }
+        // (round 25: the two tests read the sphere from the array themselves: handed over as four fractions to calls the engine
+        // does not build into this one, each was a new number object, for every instance the culler tested, every frame: the
+        // largest share of the culler's garbage in round 25's allocation profile)
+        if (this.wallsHide(S, o) || (this.tUsable && this.terrainHides(S, o))) { this._h++; return true; }
         return false;
     }
 
-    wallsHide(x, y, z, r) {
+    wallsHide(S, o) {
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         const R = r + this.eps, ex = this.eye.x, ey = this.eye.y, ez = this.eye.z;
         const dx = x - ex, dz = z - ez, dh = Math.sqrt(dx * dx + dz * dz);
         const dmin = dh - R;
@@ -343,7 +355,8 @@ export class Occlusion {
     // (round 20) the terrain's horizon, from its own eye and with its own margin (tEye, tEps: see horizonStep):
     // the sphere's highest direction (its top over its nearest distance) under the horizon of every column it
     // covers, at the largest kept distance that is not beyond it
-    terrainHides(x, y, z, r) {
+    terrainHides(S, o) {
+        const x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3];
         if (this.tGroup && !this.tGroup.visible) return false;
         const E = this.tEye, R = r + this.tEps;
         const dx = x - E.x, dz = z - E.z, dh = Math.sqrt(dx * dx + dz * dz);
@@ -436,7 +449,12 @@ export class Occlusion {
         for (let s = 2 * E + 2; s < B.reach;) {
             const st = Math.max(8, s * 0.08), e = s + st, um = s + st * 0.5;
             while (kb < TK && TDIST[kb] < e) TH[o + kb++] = best;
-            const L = this.groundMin(T, ex + ca * um, ez + sa * um, e * cw2 + st * 0.5 + E) - E;
+            // (round 25: the numbers go in and come back through a scratch array: as arguments and a return value of a call the
+            // engine does not build into this loop, each was a new number object, 13 KB of garbage a frame while driving)
+            const GA = this._ga || (this._ga = new Float64Array(4));
+            GA[0] = ex + ca * um; GA[1] = ez + sa * um; GA[2] = e * cw2 + st * 0.5 + E;
+            this.groundMinA(T, GA);
+            const L = GA[3] - E;
             if (L > -1e8) {
                 const thr = (L - ey) / (L >= ey ? s : e);
                 if (thr > best) { best = thr; if (!any && thr > -0.6) { any = true; if (e < B.tmin) B.tmin = e; } }
@@ -450,27 +468,31 @@ export class Occlusion {
     // The lowest height of the drawn terrain within hs metres (a square) of (x, z); -Infinity where a chunk is
     // not drawn. The height map's lowest corner of every 16 m cell (and of every 64 m cell, for the wide
     // squares far out), kept per 256 m chunk once worked out.
-    groundMin(T, x, z, hs) {
+    groundMin(T, x, z, hs) { const A = this._ga2 || (this._ga2 = new Float64Array(4)); A[0] = x; A[1] = z; A[2] = hs; this.groundMinA(T, A); return A[3]; }
+    // (round 25) the same, by array: A = [x, z, hs, answer]
+    groundMinA(T, A) {
+        const x = A[0], z = A[1], hs = A[2];
+        A[3] = -Infinity;
         const W = T.wd, coarse = hs > 24, cs = W.cell * (coarse ? 16 : 4);
         const per = coarse ? W.chunk >> 4 : W.chunk >> 2, base = coarse ? (W.chunk >> 2) * (W.chunk >> 2) : 0;
         const I0 = Math.floor((x - hs - W.x0) / cs), I1 = Math.floor((x + hs - W.x0) / cs);
         const J0 = Math.floor((z - hs - W.z0) / cs), J1 = Math.floor((z + hs - W.z0) / cs);
-        if (I0 < 0 || J0 < 0) return -Infinity;
+        if (I0 < 0 || J0 < 0) return;
         let m = Infinity;
         for (let J = J0; J <= J1; J++) {
             const cj = Math.floor(J / per);
-            if (cj >= T.gcz) return -Infinity;
+            if (cj >= T.gcz) return;
             for (let I = I0; I <= I1; I++) {
                 const ci = Math.floor(I / per);
-                if (ci >= T.gcx) return -Infinity;
+                if (ci >= T.gcx) return;
                 const key = cj * T.gcx + ci, c = T.grid[key];
-                if (!c || !((c.near && c.near.visible) || (c.far && c.far.visible))) return -Infinity;
+                if (!c || !((c.near && c.near.visible) || (c.far && c.far.visible))) return;
                 const mins = this.tCache[key] || this.chunkMins(T, c, key);
                 const v = mins[base + (J - cj * per) * per + (I - ci * per)];
                 if (v < m) m = v;
             }
         }
-        return m;
+        A[3] = m;
     }
     chunkMins(T, c, key) {
         if (this.tCached > 600) { this.tCache.length = 0; this.tCached = 0; }

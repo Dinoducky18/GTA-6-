@@ -1,0 +1,73 @@
+{
+ "html": "after-lite.html",
+ "secs": 40,
+ "quality": "high",
+ "phases": {
+  "first drive": {
+   "frames": 364,
+   "programs": 0,
+   "over50": 11,
+   "over100": 2,
+   "worst": [
+    132,
+    121,
+    95,
+    92,
+    74
+   ],
+   "median": 15,
+   "heavy": [
+    "50 ms: Activities 32, draw 10, audio 4, car bodies: skin 4, hud 2",
+    "36 ms: draw 16, weather 13, People 6, car bodies: skin 5, hud 2",
+    "33 ms: Traffic 17, draw 9, car bodies: skin 4, vehicle physics 4, audio 2",
+    "28 ms: achieve 8, draw 8, People 5, car bodies: skin 4, audio 2",
+    "27 ms: animals 20, draw 7, People 2, hud 1, vehicle physics 1",
+    "27 ms: WeatherGame 11, social 10, draw 6, People 2, audio 1"
+   ],
+   "over12": "draw x62 (worst 39), audio x2 (worst 13), vehicle physics x2 (worst 72), animals x1 (worst 20), weather x1 (worst 13), soft body x1 (worst 14), Activities x1 (worst 32), Traffic x1 (worst 17)",
+   "speed": 0,
+   "lows": {
+    "n": 364,
+    "avg": 19.51,
+    "low1": 109.95,
+    "low01": 131.9,
+    "fps": 51.3,
+    "fps1": 9.1,
+    "fps01": 7.6
+   }
+  },
+  "warm drive": {
+   "frames": 392,
+   "programs": 0,
+   "over50": 0,
+   "over100": 0,
+   "worst": [
+    35,
+    32,
+    29,
+    29,
+    28
+   ],
+   "median": 12,
+   "heavy": [
+    "22 ms: draw 12, audio 7, soft body 5, weather 5, hud 2",
+    "16 ms: draw 11, audio 5, controls 3, People 2, hud 1 | autosave 3.2 ms",
+    "14 ms: draw 15, audio 9, hud 1, People 1, CarFx 0",
+    "14 ms: draw 7, hud 4, Ordnance 3, reflection probe 1, People 1",
+    "14 ms: draw 14, audio 7, hud 1, People 1, weather 1",
+    "13 ms: draw 10, animals 4, People 2, car bodies: skin 2, hud 1"
+   ],
+   "over12": "draw x13 (worst 22)",
+   "speed": 0,
+   "lows": {
+    "n": 392,
+    "avg": 13.17,
+    "low1": 31.15,
+    "low01": 34.5,
+    "fps": 75.9,
+    "fps1": 32.1,
+    "fps01": 29
+   }
+  }
+ }
+}

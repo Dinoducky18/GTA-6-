@@ -58,6 +58,11 @@ const RUN = 64;
 const MOVE_PAD = 1.0;       // (round 20) metres added to a single mesh's or a small set's sphere for the occlusion test
 const CAM_MARGIN = THREE.MathUtils.degToRad(14), CAM_PAD = 4;      // (round 20) the camera-only test's widened frustum
 const PASSES = 5;           // the camera, three cascades, the wet-road mirror
+// (round 25) the six planes of the frustum being tested, as numbers (nx, ny, nz, constant): build() reads these instead of
+// the plane objects, which come in more than one shape (the camera's frustum, the shadow cascades' own) and made the hot loops
+// read boxed numbers from objects (with the view's own culling, 81 KB of garbage a frame at High while driving: the largest
+// single source in round 25's allocation profile)
+const PL = new Float64Array(24);
 const noRaycast = () => {};
 const _m = new THREE.Matrix4(), _cam = new THREE.PerspectiveCamera(), _f = new THREE.Frustum(), _f2 = new THREE.Frustum(), _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
@@ -114,7 +119,8 @@ class Entry {
         this.seen = -1; this.seenCount = -1; this.seenColor = -1;
         this.built = new Int32Array(PASSES).fill(-1);       // the source version each view was built from
         // [r9 view] occlusion answers per instance: stamp (picture and source version) and hidden or not
-        this.occStamp = new Int32Array(Math.max(1, cap)); this.occHid = new Uint8Array(Math.max(1, cap)); this.occNow = 0; this.occKey = '';
+        this.occStamp = new Int32Array(Math.max(1, cap)); this.occHid = new Uint8Array(Math.max(1, cap)); this.occNow = 0; this.occKey = -1;
+        this.version = 0; this.count = 0;      // (round 25: every field made here, with numbers: one shape for every culled source)
         this.wasVisible = true;
         this.attached = false;
     }
@@ -130,7 +136,7 @@ class Entry {
         const src = this.src, ver = src.instanceMatrix.version, cv = src.instanceColor ? src.instanceColor.version : 0;
         if (ver === this.seen && src.count === this.seenCount && cv === this.seenColor) return false;
         this.seen = ver; this.seenCount = src.count; this.seenColor = cv;
-        this.version = (this.version || 0) + 1;
+        this.version++;
         const m = src.instanceMatrix.array, S = this.sph, R = this.runs, n = Math.min(src.count, this.cap);
         const gx = this.gs.center.x, gy = this.gs.center.y, gz = this.gs.center.z, gr = this.gs.radius;
         for (let r = 0; r * RUN < n; r++) {
@@ -179,6 +185,7 @@ class Entry {
         const S = this.sph, R = this.runs;
         const ex = this.extras, dg = v.geometry.attributes;
         this.count = 0;
+        for (let k = 0; k < 6; k++) { const pl = planes[k], nn = pl.normal; PL[k * 4] = nn.x; PL[k * 4 + 1] = nn.y; PL[k * 4 + 2] = nn.z; PL[k * 4 + 3] = pl.constant + pad; }
         // [r9 view] occlusion: the answers kept since the picture and the source last changed
         let OS = null, OH = null, now = 0;
         if (occ) { const key = occ.version * 4194304 + this.version; if (key !== this.occKey) { this.occKey = key; this.occNow++; } OS = this.occStamp; OH = this.occHid; now = this.occNow; }
@@ -187,8 +194,8 @@ class Entry {
             if (rr < 0) continue;
             const rx = R[r * 4], ry = R[r * 4 + 1], rz = R[r * 4 + 2];
             let inside = true, out = false;
-            for (let k = 0; k < 6; k++) {
-                const pl = planes[k], d = pl.normal.x * rx + pl.normal.y * ry + pl.normal.z * rz + pl.constant + pad;
+            for (let k = 0; k < 24; k += 4) {
+                const d = PL[k] * rx + PL[k + 1] * ry + PL[k + 2] * rz + PL[k + 3];
                 if (d < -rr) { out = true; break; }
                 if (d < rr) inside = false;
             }
@@ -206,9 +213,8 @@ class Entry {
                 let ok = rad > 0 && rad >= minR;
                 if (ok && !inside) {
                     const x = S[i * 4], y = S[i * 4 + 1], z = S[i * 4 + 2];
-                    for (let k = 0; k < 6; k++) {
-                        const pl = planes[k];
-                        if (pl.normal.x * x + pl.normal.y * y + pl.normal.z * z + pl.constant + pad < -rad) { ok = false; break; }
+                    for (let k = 0; k < 24; k += 4) {
+                        if (PL[k] * x + PL[k + 1] * y + PL[k + 2] * z + PL[k + 3] < -rad) { ok = false; break; }
                     }
                 }
                 if (ok && occ) { if (OS[i] !== now) { OS[i] = now; OH[i] = occ.hiddenAt(S, i * 4) ? 1 : 0; } if (OH[i]) ok = false; }      // [r9 view]

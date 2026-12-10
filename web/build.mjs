@@ -476,13 +476,16 @@ function codecBlocks(indexFile, force, ai = false) {
 // The people pack (web/assets/people/, written by web/tools/fetch_assets.mjs --only people):
 // its own index and blocks, read by src/game/humanpack.js. A lite build has none and
 // draws people as it did before.
-function peopleBlocks(lite) {
+function peopleBlocks(lite, hd = false) {
     const indexFile = path.join(WEB, 'assets', 'people', 'index.json');
     if (lite || process.argv.includes('--no-people') || !fs.existsSync(indexFile)) return { html: '', count: 0, bytes: 0 };
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const parts = [], files = [];
     let bytes = 0;
     index.files.push(...peopleModels());
+    // (round 25) People HD's small part in the pack itself: the skin's detail and the fabrics at 1024 px, the brows and
+    // lashes at 512 (web/tools/people_hd.py); the 2048 px skins stay out (HD edition: beside the page, peopleHdFiles)
+    index.files.push(...peopleHdSmall(hd));
     index.files.forEach((f, i) => {
         const buf = fs.readFileSync(path.join(WEB, f.file));
         files.push({ name: f.name, id: `nhp${i}`, bytes: buf.length });
@@ -490,6 +493,36 @@ function peopleBlocks(lite) {
         bytes += buf.length;
     });
     return { html: `<script type="application/json" id="nh-people">${JSON.stringify({ files })}</script>\n${parts.join('\n')}\n`, count: files.length, bytes };
+}
+
+// (round 25) People HD (web/assets/peoplehd/, made by web/tools/people_hd.py; not committed): the files that ride in the
+// people pack of every edition that has one (Full, HD; Light and Mini through the Content pack).
+// (the HD edition reads its shared layers from the files beside the page: only the brows and lashes ride in its pack)
+function peopleHdSmall(hd = false) {
+    const dir = path.join(WEB, 'assets', 'peoplehd'), ix = path.join(dir, 'index.json');
+    if (process.argv.includes('--no-people-hd') || !fs.existsSync(ix)) return [];
+    const index = JSON.parse(fs.readFileSync(ix, 'utf8'));
+    const names = [...(hd ? [] : [index.detail[String(index.small)], index.fabric[String(index.small)]]), ...(index.brows || []), index.lashes].filter(Boolean);
+    return names.filter((n) => fs.existsSync(path.join(dir, n))).map((n) => ({ name: n, file: path.relative(WEB, path.join(dir, n)).split(path.sep).join('/') }));
+}
+// (round 25) The HD edition's People HD files beside the page (web/dist/hd/assets/peoplehd/): the skin's detail and the
+// fabrics at 2048 and 1024 px and the sixteen skins at 2048, streamed to the nearest people (src/game/peoplehd.js);
+// the page lists them in <script id="nh-peoplehd">.
+function peopleHdFiles() {
+    const dir = path.join(WEB, 'assets', 'peoplehd'), ix = path.join(dir, 'index.json');
+    if (process.argv.includes('--no-people-hd') || !fs.existsSync(ix)) { console.warn('warning: web/assets/peoplehd/ not found (run python3 -I web/tools/people_hd.py): the HD edition without its 2048 px people'); return { html: '', bytes: 0, count: 0 }; }
+    const index = JSON.parse(fs.readFileSync(ix, 'utf8'));
+    const out = path.join(DIST, 'hd', 'assets', 'peoplehd');
+    fs.rmSync(out, { recursive: true, force: true });
+    // (--people-hd-no-skins: the sixteen 2048 px skins stay out, 11.7 MB less beside the page: the nearest keep the
+    // 1024 px skins with the 2048 px detail; for a desktop app that must stay under its size limit)
+    const skins = process.argv.includes('--people-hd-no-skins') ? [] : index.skins;
+    const names = [...Object.values(index.detail), ...Object.values(index.fabric), ...skins];
+    let bytes = 0;
+    for (const n of names) { const f = path.join(dir, n); linkOrCopy(f, path.join(out, n)); bytes += fs.statSync(f).size; }
+    const list = { base: 'assets/peoplehd/', size: index.big, detail: index.detail, fabric: index.fabric, skins, skinNames: index.skinNames };
+    return { html: `<script type="application/json" id="nh-peoplehd">${JSON.stringify(list).replace(/</g, '\u003c')}</script>
+`, bytes, count: names.length };
 }
 
 // The Miami quarter's map data (web/models/miami/miami.bin.gz, from OpenStreetMap: map data
@@ -601,6 +634,8 @@ async function main() {
     if (hd) fs.rmSync(path.join(DIST, 'hd', 'assets', 'core'), { recursive: true, force: true });
     const assets = assetBlocks(lite, size, hd);
     const hdp = hd ? hdPack() : { html: '', bytes: 0, count: 0 };
+    const phd = hd ? peopleHdFiles() : { html: '', bytes: 0, count: 0 };
+    if (phd.count) console.log(`HD: People HD, ${phd.count} files beside the page (${(phd.bytes / 1048576).toFixed(1)} MB) in web/dist/hd/assets/peoplehd/`);
     if (hd) console.log(`HD: ${assets.count} files of the full build beside the page (${(assets.bytes / 1048576).toFixed(1)} MB), HD pack ${hdp.textures || 0} texture sets and ${hdp.models || 0} models (${hdp.count} files, ${(hdp.bytes / 1048576).toFixed(1)} MB) in web/dist/hd/assets/`);
     if (!html.includes('<!--__ASSETS__-->')) throw new Error('index.html: the assets placeholder is missing');
     const [head, tail] = html.split('<!--__ASSETS__-->');
@@ -617,12 +652,12 @@ async function main() {
     if (ai.bytes) console.log(`embedding the AI texture enhancer: weights ${(ai.bytes / 1048576).toFixed(2)} MB${ai.sources ? `, ${ai.sources} colour sources beside the page (${(ai.srcBytes / 1048576).toFixed(1)} MB)` : ''}`);
     const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'), !!ai.bytes);
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
-    const people = peopleBlocks(lite || light);
+    const people = peopleBlocks(lite || light, hd);
     const bkit = buildingKit();
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     // (the Mini edition has no Miami quarter: its map data stays out of the file)
     const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
-    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, phd.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     // Round 22 (voices): the neural voices' files (web/assets/voices/, from web/tools/voices/fetch_voices.mjs) go beside

@@ -1,0 +1,8 @@
+embedding vehicle models: shading for 160 car bodies, 9 model file(s) (7.41 MB before base64)
+embedding 2 world model file(s) from models/world (414 KB)
+warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack
+HD: 345 files of the full build beside the page (53.8 MB), HD pack 0 texture sets and 0 models (0 files, 0.0 MB) in web/dist/hd/assets/
+embedding the AI texture enhancer: weights 2.28 MB
+embedding decoders: basis, aienc (3883 KB before base64)
+embedding the building kit (892 KB)
+wrote web/dist/SBS-SandboxSimulator-HD.html (and a copy as NeonHarbor-HD.html): 56.47 MB, 567 modules + three.js (vendor/three.module.min.js), 345 asset files (53.8 MB before base64), people pack 13.9 MB, Miami map data 0.46 MB in 643 ms

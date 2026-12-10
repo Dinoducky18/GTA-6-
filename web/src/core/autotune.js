@@ -10,7 +10,8 @@
 // needs no browser; this file is the browser half.
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, tierCeiling, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
-import { QUALITY, saveSettings, qualityOf, MINI_FORCED } from './settings.js';
+import { QUALITY, PASSES, UPSCALE_SHARE, saveSettings, qualityOf, MINI_FORCED } from './settings.js';
+import { CANDIDATES, PICK_VERSION, settingsOf as pickSettings, describe as pickDescribe, laptopPreset, drawnSize, runPick as pickRun } from './bestpick.js';
 import { MINI } from './edition.js';
 import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
 
@@ -100,6 +101,8 @@ export class AutoTune {
         this.benchTier = d ? d.tier : null;
         this.px = new Uint8Array(4);
         this.samples = new Float32Array(240);
+        this.cpuSamples = new Float32Array(240);         // (round 25) the frame's own script time, beside each sample
+        this.lastStats = null;                           // (round 25) the last measurement: { ms, p95, cpu, n }
         this.lowT = 0; this.sinceStep = STEP_PAUSE; this.playT = 0;
         this.win = new Float32Array(600); this.winN = 0; this.winT = 0; this.misses = 0; this.lastP99 = 0;
         this.busy = new Float32Array(600); this.busyN = 0; this.lastBusy = 0;
@@ -184,11 +187,17 @@ export class AutoTune {
         if (note) note.textContent = TUNING_TEXT;
         this.said.push(TUNING_TEXT);
         const ms = await this.measure();
+        const at = this.settings, refCand = { quality: at.quality, upscaling: at.upscaling === 'auto' || at.upscaling === 'sharp' ? 'auto' : at.upscaling, res: at.resScale };
         this.choose(ms);
         this.apply();
-        this.said.push(describeDevice(this.settings.device));
+        // (round 25) a first start goes on to pick the best settings for this computer (core/bestpick.js), from the
+        // measurement just made: the level, the upscaling and the frame cap that hold a steady rate; one or two more
+        // short measurements check the choice. Not in the Mini edition (its settings are fixed).
+        let picked = '';
+        if (this.firstRun && !MINI && ms > 0) { const r = await this.pickBest({ ref: this.lastStats, refCand, quiet: true }); if (r) picked = ' ' + r.text; }
+        this.said.push(describeDevice(this.settings.device) + picked);
         if (note) {
-            note.textContent = describeDevice(this.settings.device) + ' Settings can change it.' +
+            note.textContent = describeDevice(this.settings.device) + picked + ' Settings can change it.' +
                 (this.game.needsRestart() ? ' Texture detail and edge smoothing follow after a restart (the button is in the settings).' : '') + this.lightNote();
         }
     }
@@ -249,6 +258,100 @@ export class AutoTune {
         }
     }
 
+    // (round 25) "Pick the best settings for this computer" (and the first start): a short, quiet benchmark. The chip's name
+    // gives the first guess and the highest level allowed; real frames are measured; core/bestpick.js chooses the level,
+    // the upscaling and the frame cap that hold the highest steady rate (60, else the screen's even rate near 45, else near
+    // 30); the choice is applied and measured again, and a choice that misses its frame time is dropped for the next one
+    // down (up to MAX_VERIFY measurements). The hand-made marks of the settings it writes are cleared (the player asked);
+    // what was chosen and why is said in plain words, in Settings and in game.settings.picked. Resolves with
+    // { text, settings, steps } (null when nothing could be measured, e.g. in a hidden tab).
+    async pickBest(o = {}) {
+        if (this.bench || this.picking || !this.game || MINI) return null;
+        this.picking = true;
+        const s = this.settings, game = this.game;
+        try {
+            const battery = this.info.batterySaver;
+            this.info = probe(); this.info.batterySaver = battery;
+            const b = baseTier(this.info), ceiling = tierCeiling(this.info, b.cls), tier = Math.min(ceiling, b.tier);
+            const tables = { QUALITY, PASSES, UPSCALE_SHARE };
+            const screen = { w: window.innerWidth || 1280, h: window.innerHeight || 720, dpr: window.devicePixelRatio || 1 };
+            const P = game.pacing, ladder = P && P.measured ? P.ladder() : null;
+            const hd = hdEligible(this.info, b.cls, tier);
+            const allowed = CANDIDATES.filter((c) => QUALITY[c.quality] && (c.quality !== 'hd' || hd));
+            const cur = { quality: s.quality, upscaling: s.upscaling === 'auto' || s.upscaling === 'sharp' ? 'auto' : s.upscaling, res: s.resScale };
+            if (!o.quiet) this.status('Measuring this computer: a few seconds...');
+            // the first measurement: the one just made (the first start), or one at the name's guess
+            let ref = o.ref && o.ref.ms > 0 ? { cand: o.refCand || cur, ...o.ref } : null;
+            if (!ref) {
+                s.manual = {};
+                this.choose(0); this.apply();
+                const st = await this.measureSettled();
+                if (!st) { this.status(this.summary()); return null; }
+                ref = { cand: { quality: s.quality, upscaling: s.upscaling === 'auto' || s.upscaling === 'sharp' ? 'auto' : s.upscaling, res: s.resScale }, ...st };
+            }
+            // the choice, applied and measured; a miss is dropped for the next one down (core/bestpick.js runPick)
+            const pick = await pickRun({ ref, screen, tables, tier, ceiling, hd, ladder, allowed }, async (p, noMeasure) => {
+                this.applyPick(p, tables);
+                return noMeasure ? null : this.measureSettled();
+            });
+            if (!pick) { this.status(this.summary()); return null; }
+            const measured = pick.measured, steps = pick.steps;
+            let text = pickDescribe(pick, screen, tables, b.cls.name);
+            if (pick.unchecked) text += ' The last step down was not measured again.';
+            const d = drawnSize(pick.cand, screen, tables);
+            s.picked = { v: PICK_VERSION, at: Date.now(), quality: pick.cand.quality, upscaling: pick.cand.upscaling, fps: pick.target, rate: Math.round(pick.rate), drawn: `${d.w}x${d.h}`, text,
+                measuredMs: measured ? +measured.p95.toFixed(1) : -1, steps: steps.map((x) => `${x.cand.quality}/${x.cand.upscaling} at ${Math.round(1000 / x.budget)}: ${x.p95.toFixed(1)} ms`) };
+            // (the device stays measured: the first measurement is kept with it, so a reload does not measure again)
+            if (s.device) { const chosen = {}; for (const k of TUNED_KEYS) chosen[k] = s[k]; s.device.chosen = chosen; if (!(s.device.ms > 0)) s.device.ms = Math.round(ref.ms * 10) / 10; }
+            saveSettings(s);
+            this.apply();
+            this.status(text);
+            if (!o.quiet && game.ui) game.ui.message('Best settings for this computer chosen: see Settings, This device.', 5);
+            return { text, settings: pickSettings(pick, tables), steps, pick };
+        } finally { this.picking = false; }
+    }
+    // a choice of the picker written into the settings and applied (marked as chosen, not by hand)
+    applyPick(pick, tables) {
+        const s = this.settings, w = pickSettings(pick, tables);
+        Object.assign(s, w);
+        s.preset = ''; s.outputRes = 'auto'; s.supersample = 1;
+        if (!s.manual || typeof s.manual !== 'object') s.manual = {};
+        for (const k of TUNED_KEYS) delete s.manual[k];
+        if (s.device) { s.device.rung = 0; s.device.stepped = null; }
+        this.floor.configure(floorMode(s), floorTarget(s), s.quality === 'high' || s.quality === 'ultra' || s.quality === 'hd');
+        this.floor.load({ level: 0 });
+        if (this.game) { this.game.applyFloor(this.floor.knobs, 0); if (this.game.dynRes) this.game.dynRes.reset(); }
+        this.apply();
+    }
+    // a measurement after a change: a few frames to settle (programs, the resize), then measure(); null when nothing was measured
+    async measureSettled() {
+        await new Promise((r) => { let n = 0; const f = () => (++n >= 6 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); setTimeout(r, 1500); });
+        const ms = await this.measure();
+        return ms > 0 && this.lastStats ? { ...this.lastStats } : null;
+    }
+
+    // (round 25) Settings, "Laptop: 1440p at 45" (core/bestpick.js laptopPreset): for modern integrated graphics on a
+    // high-density laptop screen. Marked as chosen by hand, so the automatic tuning leaves it; a change of quality by
+    // hand ends it (its trims, core/settings.js LAPTOP_TRIM, then stop).
+    laptop() {
+        const s = this.settings, w = laptopPreset(!!QUALITY.hd);
+        Object.assign(s, w);
+        if (!s.manual || typeof s.manual !== 'object') s.manual = {};
+        for (const k of ['quality', 'resScale', 'shadows', 'drawDistance', 'autoRes']) s.manual[k] = true;
+        s.resScale = QUALITY[s.quality].resScale; s.shadows = true; s.drawDistance = QUALITY[s.quality].drawDistance;
+        if (s.device) { s.device.rung = 0; s.device.stepped = null; }
+        this.floor.configure(floorMode(s), floorTarget(s), true);
+        this.floor.load({ level: 0 });
+        if (this.game) { this.game.applyFloor(this.floor.knobs, 0); if (this.game.dynRes) this.game.dynRes.reset(); }
+        saveSettings(s);
+        this.apply();
+        if (this.game) {
+            this.game.resize && this.game.resize();
+            if (this.game.ui) this.game.ui.message(`Laptop: 1440p at 45 - ${s.quality === 'hd' ? 'HD' : 'Ultra'} look, Temporal HQ upscaling, 45 frames a second.${this.game.needsRestart() ? ' Some of it applies after a restart of the game.' : ''}`, 6);
+        }
+        return s;
+    }
+
     apply() {
         this.lowT = 0;
         if (this.game) this.game.applySettings('all');
@@ -280,7 +383,10 @@ export class AutoTune {
         if (b.count > 0) {
             const a = Array.from(this.samples.subarray(0, b.count)).sort((x, y) => x - y);
             ms = a[a.length >> 1];
-        }
+            // (round 25) the slowest 5 % and the script's median as well, for the picker (core/bestpick.js)
+            const c = Array.from(this.cpuSamples.subarray(0, b.count)).sort((x, y) => x - y);
+            this.lastStats = { ms, p95: a[Math.min(a.length - 1, Math.floor(a.length * 0.95))], cpu: c[c.length >> 1], n: b.count };
+        } else this.lastStats = null;
         b.resolve(ms);
     }
 
@@ -301,7 +407,7 @@ export class AutoTune {
             // the first frames compile shaders and fill caches: not counted
             if (b.n > 2 && (now - b.start > 400 || b.n > 20)) {
                 if (!b.count) b.first = now;
-                if (b.count < this.samples.length) this.samples[b.count++] = ms;
+                if (b.count < this.samples.length) { this.cpuSamples[b.count] = cpuMs; this.samples[b.count++] = ms; }
                 const enough = (b.count >= 3 && now - b.first >= 2500) || b.count >= this.samples.length
                     || (b.count >= 2 && ms > 200) || now - b.start > 20000;
                 if (enough) this.finish();
@@ -549,7 +655,7 @@ export class AutoTune {
         else if (TUNED_KEYS.indexOf(key) >= 0) {
             m[key] = true;
             // choosing a quality sets these three with it
-            if (key === 'quality') { m.resScale = true; m.shadows = true; m.drawDistance = true; }
+            if (key === 'quality') { m.resScale = true; m.shadows = true; m.drawDistance = true; this.settings.preset = ''; }
         } else return;
         saveSettings(this.settings);
     }
@@ -573,7 +679,7 @@ export class AutoTune {
         text.id = 'devicetext';
         text.className = 'note';
         text.setAttribute('role', 'status');
-        text.textContent = this.bench ? TUNING_TEXT : this.summary();
+        text.textContent = this.bench || this.picking ? TUNING_TEXT : this.summary();
         const buttons = document.createElement('div');
         buttons.className = 'devicebuttons';
         const b = document.createElement('button');
@@ -595,6 +701,19 @@ export class AutoTune {
         mb.title = 'The highest picture quality with everything on, 30 frames a second, nothing lowered automatically; only the picture size gives a little in heavy scenes';
         mb.addEventListener('click', () => { if (!this.bench) this.maxLocked(); });
         buttons.appendChild(mb);
+        // (round 25) a short benchmark that picks the level, upscaling and frame cap (core/bestpick.js), and the laptop preset
+        const pb = document.createElement('button');
+        pb.type = 'button'; pb.id = 'btn-pickbest';
+        pb.textContent = 'Pick the best settings for this computer';
+        pb.title = 'A few seconds of measuring: the best picture that holds a steady 60 frames a second, or 45 or 30 where 60 cannot be held';
+        pb.addEventListener('click', () => { if (!this.bench && !this.picking) this.pickBest(); });
+        buttons.appendChild(pb);
+        const lb = document.createElement('button');
+        lb.type = 'button'; lb.id = 'btn-laptop1440';
+        lb.textContent = 'Laptop: 1440p at 45';
+        lb.title = 'For modern integrated graphics (Intel Arc 140V, Radeon 890M) on a sharp laptop screen: 1440p output, the Ultra look, Temporal HQ upscaling, dynamic resolution and a 45 frame cap';
+        lb.addEventListener('click', () => { if (!this.bench && !this.picking) this.laptop(); });
+        buttons.appendChild(lb);
         if (s.device && s.device.stepped) {
             const u = document.createElement('button');
             u.type = 'button'; u.id = 'btn-undostep';
@@ -632,6 +751,8 @@ export class AutoTune {
         const s = this.settings, d = s.device;
         if (!d) return 'Not detected yet.';
         let t = describeDevice(d) + this.lightNote();
+        if (s.picked && s.picked.text && s.quality === s.picked.quality && !s.preset) t += ' Best settings picked: ' + s.picked.text.replace(/^Chosen: /, '');
+        if (s.preset === 'laptop1440') t += ` Laptop: 1440p at 45 is on (${s.quality === 'hd' ? 'HD' : 'Ultra'} look, Temporal HQ, the picture at 1440p class, 45 a second, dynamic resolution).`;
         const by = TUNED_KEYS.filter((k) => s.manual[k]);
         if (by.length) t += ` Changed by hand since and left alone: ${by.map((k) => HAND[k] || k).join(', ')}.`;
         if (d.stepped) t += ` Lowered during play from ${d.stepped.quality} to ${d.stepped.to} because the slowest 1 % of the frames stayed under the frame rate chosen; it goes back up by itself when there is room.`;

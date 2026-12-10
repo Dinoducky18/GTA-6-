@@ -12,6 +12,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SEED, seedFor } from './lib/frames.mjs';
+import { lows, lowsText } from './lib/lows.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -72,10 +73,13 @@ try {
                 median: Math.round(L[L.length >> 1] || 0),
                 heavy: s.heavy.slice(0, 6).map((h) => `${h.script.toFixed(0)} ms: ${h.parts.map((p) => `${p[0]} ${p[1].toFixed(0)}`).join(', ')}${h.note ? ' | ' + h.note : ''}`),
                 over12: s.parts.filter((p) => p.over12 > 0).map((p) => `${p.name} x${p.over12} (worst ${p.max.toFixed(0)})`).join(', '),
-                speed: g.vehicle ? Math.round(g.vehicle.speed) : 0,
+                speed: g.vehicle ? Math.round(g.vehicle.speed) : 0, list: window.__fd.list.slice(),
             };
         });
+        // (round 25) average, 1 % and 0.1 % lows of the frame's time on the main thread
+        r.lows = lows(r.list); delete r.list;
         out.phases[name] = r;
+        console.log(`[firstdrive] ${name} lows: ${lowsText(r.lows)}`);
         console.log(`[firstdrive] ${name}: ${r.frames} frames, median ${r.median} ms, over 50 ms ${r.over50}, over 100 ms ${r.over100}, worst ${r.worst.join(' ')}, ${r.programs} new shader programs`);
         console.log(`  parts over 12 ms: ${r.over12 || 'none'}`);
         for (const h of r.heavy) console.log(`  ${h}`);

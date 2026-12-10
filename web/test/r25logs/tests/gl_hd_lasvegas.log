@@ -1,0 +1,13 @@
+[gl_limits] SBS-SandboxSimulator-HD.html: edition hd, quality high, normal maps off, HD arrays off, shared noise/detail array off
+[gl_limits] this machine allows 32 textures a pixel shader; Windows (Direct3D 11) allows 16
+[gl_limits] 161 shaders; the most textures read by one: 8
+[gl_limits] uniform vectors: pixel stage 165 at most (Windows: 1024), vertex stage 54 (4096)
+[gl_limits] varyings: 328 shader sources were given 3 more rows each; 0 of 161 programs did not link (this machine allows 31 rows, Windows 30)
+     8  nh.composite       tScene tAO tBloom tExposure tSsr tShaft tDepth tLut
+     6  nh.taa resolve     tCur tHist tDepth tMot tScn tOpq
+     5  (unnamed)          uWxMap uAlbedo uDetail envMap directionalShadowMap
+     5  (unnamed)          uWxMap uRoad uDetail envMap directionalShadowMap
+     5  (unnamed)          uDecal uLookTex envMap nhProbeMap directionalShadowMap
+     5  (unnamed)          uDecal uLookTex envMap nhProbeMap directionalShadowMap
+[gl_limits] the normal maps were not read: the game did not start at the quality asked for
+[gl_limits] FAILED

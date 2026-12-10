@@ -1,0 +1,6 @@
+embedding vehicle models: shading for 160 car bodies, 9 model file(s) (7.41 MB before base64)
+embedding 2 world model file(s) from models/world (414 KB)
+embedding the AI texture enhancer: weights 2.28 MB
+embedding decoders: basis, aienc (3883 KB before base64)
+embedding the building kit (892 KB)
+wrote web/dist/SBS-SandboxSimulator.html (and a copy as NeonHarbor.html): 128.25 MB, 567 modules + three.js (vendor/three.module.min.js), 345 asset files (53.8 MB before base64), people pack 13.9 MB, Miami map data 0.46 MB in 842 ms

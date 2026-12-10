@@ -1,0 +1,65 @@
+[missions]   prologue: goto, 905 m by road, county 0
+[missions]   fare_game: goto, 422 m by road, county 0
+[missions]   crane_shift: steal, 986 m by road, county 0
+[missions]   long_shot: photo, 1035 m by road, county 0
+[missions]   ledger: enter, 4718 m by road, county 0
+[missions]   chop_classics: steal, 855 m by road, county 0
+[missions]   chop_modern: steal, 22660 m by road, county 0
+[missions]   boardwalk_drop: goto, 1670 m by road, county 0
+[missions]   rooftop_exit: enter, 232 m by road, county 0
+[missions]   hard_shoulder: goto, 725 m by road, county 0
+[missions]   return_fire: goto, 21774 m by road, county 0
+[missions]   night_class: defend, 21506 m by road, county 0
+[missions]   hot_property: steal, 7430 m by road, county 0
+[missions]   gull_race: race, 11731 m by road, county 1
+[missions]   garden_party: enter, 7548 m by road, county 1
+[missions]   greens_fees: photo, 9698 m by road, county 1
+[missions]   lighthouse: goto, 10532 m by road, county 1
+[missions]   stormchaser: pickup, 11584 m by road, county 1
+[missions]   mall_rats: plant, 10521 m by road, county 1
+[missions]   harvest_moon: steal, 8417 m by road, county 2
+[missions]   glades_cookout: goto, 8466 m by road, county 2
+[missions]   night_drop: goto, 7564 m by road, county 2
+[missions]   grain_truth: hack, 9831 m by road, county 2
+[missions]   quarry_rules: kill, 10672 m by road, county 2
+[missions]   sawdust: pickup, 10839 m by road, county 2
+[missions]   covered_bridge: wait
+[missions]   blackpine: chase, 11534 m by road, county 2
+[missions]   route27: steal, 9735 m by road, county 2
+[missions]   last_light: goto, 993 m by road, county 0
+[missions]   glasshouse: goto, 641 m by road, county 0
+[missions]   sparkle: goto, 791 m by road, county 0
+[missions]   route40: goto, 9648 m by road, county 2
+[missions]   counting: goto, 1263 m by road, county 0
+[missions]   cr_halcyon: goto, 745 m by road, county 0
+[missions]   cr_seaglass: goto, 3368 m by road, county 0
+[missions]   cr_sirocco: goto, 17432 m by road, county 0
+[missions]   cr_ironside: goto, 3777 m by road, county 0
+[missions]   cr_brisa: goto, 18970 m by road, county 0
+[missions]   cr_kestrel: goto, 14130 m by road, county 0
+[missions]   cr_reserve: goto, 14795 m by road, county 0
+[missions]   f4_branch: brief4, 745 m by road, county 0
+[missions]   f4_armoured: brief4, 1226 m by road, county 0
+[missions]   f4_vault: brief4, 232 m by road, county 0
+[missions]   f4_central: brief4, 22981 m by road, county 0
+[missions]   gh_kohinoor: gather, 16878 m by road, county 0
+[missions]   c1_marked: call, 1126 m by road, county 0
+[missions]   c1_tide: goto, 13111 m by road, county 0
+[missions]   c1_glass: call, 7688 m by road, county 0
+[missions]   c1_blood: call, 782 m by road, county 0
+[missions]   c1_board: goto, 22571 m by road, county 0
+[missions]   fp_tunnel: call, 5630 m by road, county 0
+[missions]   fp_noise: call, 1142 m by road, county 0
+[missions]   fp_inside: call, 22658 m by road, county 0
+[missions]   fp_wheels: call, 1670 m by road, county 0
+[missions]   fin_meridian: goto, 22582 m by road, county 0
+[missions] ok   starts: every mission, set-up and heist starts, and its first objective has a place and a route (83.2 s)
+[missions]   crane_shift passed in 2 s, paid 2200, steps scene0 steal1 deliver2 scene3
+[missions] ok   play: a mission is played through by script to the end, with its payout (1.2 s)
+[missions]   glasshouse passed: Take: $120,000 | Moss Delaney, driver: 8 % = $9,600 | Felix Oduya, hacker: 8 % = $9,600 | Sasha Brandt, gunman: 7 % = $8,400 | Tomas's share: $46,200 | Mara's share: $46,200; steps scene0 goto1 hack2 switch3 enter4 crack6 escape7 switch8 deliver10 scene11
+[missions] ok   heist: a heist is planned and played through by script, with the split (1.5 s)
+[missions] ok   retry: a failed mission offers retry from its checkpoint, and quit ends it (0.4 s)
+[missions] ok   save: mission and heist progress and the story's choices survive a save and a load (0.6 s)
+[missions]   act one open: 3 missions; endings [{"ending":"clean","stuck":"","tomasLocked":null},{"ending":"lastlight","stuck":"","tomasLocked":"Tomas Reyes did not come back from the port"}]
+[missions] ok   story: the acts open in order, the choices give their endings, the phone and property interfaces answer (3.2 s)
+[missions] 6 of 6 checks passed
