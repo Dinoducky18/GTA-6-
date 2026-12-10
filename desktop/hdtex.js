@@ -18,9 +18,11 @@ const path = require('path');
 
 const MODES = new Set(['on', 'paused', 'off']);
 const VERSION_RE = /^p\d{1,3}-[0-9a-f]{8}$/;
-// what a full set of built textures takes, by edition (measured: a 2048 px map with its mip levels is 4-6 MB as UASTC KTX2;
-// HD: colour, normal map and occlusion + roughness of the sets the .exe holds at 1024 px; Full: colour and normal maps)
-const ESTIMATE = { hd: 1.0e9, full: 0.65e9 };
+// what a full set of built textures takes, by edition, without the HD texture pack (with it, the pack's sets are not built):
+// a 2048 px colour map with its mip levels is about 4.7 MB as UASTC KTX2, a normal map 4.2 MB, occlusion + roughness 1.1 MB.
+// HD: 106 maps (72 colour, 21 normal, 13 occlusion + roughness) = about 0.45 GB; Full at Ultra: colour and normal maps of its
+// 85 sets = about 0.75 GB (REPORT-sbs-r26-hdpack.md 7.0)
+const ESTIMATE = { hd: 0.45e9, full: 0.75e9 };
 
 function folderBytes(root) {
     let bytes = 0, files = 0;
