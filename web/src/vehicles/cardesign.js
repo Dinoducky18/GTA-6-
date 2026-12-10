@@ -296,6 +296,29 @@ export const DESIGN = {
         ['grille', 0, 0.66, 0.08, 0.48, { c: 1, pat: 'mesh', tp: 0.84 }], ['fog', 0.74, 0.92, 0.14, 0.3, { bezel: false }], PL(0.3)] },
     odyssey: { face: [['chrome', 0, 0.56, 0.84, 0.9, { c: 1 }], ['badge', 0, 0.06, 0.8, 0.92, { c: 1 }], ['grille', 0, 0.48, 0.68, 0.84, { c: 1, pat: 'bars' }], ['head', 0.54, 0.98, 0.76, 0.96, { up: 0.04, taper: 0.55, eyes: 2 }],
         ['grille', 0, 0.7, 0.08, 0.48, { c: 1, pat: 'mesh', tp: 0.88 }], ['fog', 0.76, 0.92, 0.14, 0.28, {}], PL(0.3)] },
+    // ---- faces only, second set: models that wore the style's default face
+    // Chevrolet Malibu (2019): Chevrolet's two-tier nose, a slim upper grille with a chrome bar and bow-tie into the lamps, a big lower grille.
+    malibu: { face: [['grille', 0, 0.56, 0.8, 0.94, { c: 1, pat: 'mesh' }], ['chrome', 0, 0.6, 0.85, 0.89, { c: 1 }], ['badge', 0, 0.08, 0.82, 0.92, { c: 1 }], ['head', 0.56, 0.98, 0.78, 0.95, { up: 0.03, taper: 0.55, eyes: 2 }],
+        ['grille', 0, 0.68, 0.1, 0.62, { c: 1, pat: 'mesh', tp: 0.9 }], ['fog', 0.76, 0.94, 0.16, 0.36, { round: 0.5, bezel: false }], PL(0.3)] },
+    // Nissan 370Z (2015): boomerang lamps front and back, a big open mouth.
+    z370: { face: [['head', 0.55, 0.98, 0.72, 1.0, { up: 0.1, taper: 0.4, round: 0.3, eyes: 2 }], ['intake', 0, 0.62, 0.06, 0.55, { c: 1, pat: 'mesh', tp: 0.85, round: 0.2 }], ['badge', 0, 0.06, 0.7, 0.8, { c: 1, round: 1 }], PL(0.3, 0.22)],
+        tail: [['tail', 0.5, 0.99, 0.68, 0.98, { up: 0.06, taper: 0.45, round: 0.25, d: 3 }], ['badge', 0, 0.06, 0.62, 0.72, { c: 1, round: 1 }], PL(0.4, 0.24), ['black', 0, 0.8, 0.0, 0.2, { c: 1 }]] },
+    // Toyota GR86 (2022): a wide low trapezoid mouth, slim swept lamps.
+    gr86: { face: [['intake', 0, 0.64, 0.06, 0.58, { c: 1, pat: 'mesh', hexg: 0.1, tp: 0.88 }], ['head', 0.52, 0.98, 0.78, 0.98, { up: 0.06, taper: 0.45, eyes: 2 }], ['intake', 0.72, 0.96, 0.08, 0.4, { tin: 0.6 }], PL(0.3, 0.22)] },
+    // Honda S2000 (2004): slim tear-drop lamps, a small oval mouth, oval tail lamps.
+    s2000: { face: [['head', 0.5, 0.98, 0.76, 0.98, { up: 0.07, taper: 0.5, round: 0.4, eyes: 2 }], ['intake', 0, 0.5, 0.1, 0.42, { c: 1, pat: 'mesh', round: 0.45 }], ['badge', 0, 0.06, 0.66, 0.76, { c: 1 }], PL(0.26, 0.22)],
+        tail: [['tail', 0.55, 0.98, 0.7, 0.92, { round: 0.45, d: 1 }], ['rev', 0.4, 0.52, 0.74, 0.84, { round: 0.5 }], PL(0.42, 0.24), ['black', 0, 0.8, 0.0, 0.18, { c: 1 }]] },
+    // Mazda MX-5 (2019): narrow fierce lamps over a wide low smiling grille.
+    mx5: { face: [['head', 0.55, 0.98, 0.8, 0.98, { up: 0.05, taper: 0.4, eyes: 2 }], ['grille', 0, 0.56, 0.06, 0.6, { c: 1, pat: 'mesh', round: 0.3, tp: 1.1 }], ['badge', 0, 0.07, 0.66, 0.76, { c: 1, round: 1 }], PL(0.3, 0.22)] },
+    // Dodge Viper GTS (2015): long snake-eye lamps, a rounded mouth low in the long nose, bonnet vents.
+    viper: { vents: true, face: [['head', 0.6, 0.98, 0.66, 0.98, { up: 0.1, taper: 0.5, eyes: 2 }], ['grille', 0, 0.4, 0.2, 0.7, { c: 1, pat: 'mesh', round: 0.45 }], ['intake', 0.5, 0.92, 0.06, 0.36, { tin: 0.6 }], PL(0.12, 0.2)] },
+    // Lamborghini Huracan (2015): very slim six-sided lamps, hexagon intakes.
+    huracan: { face: [['head', 0.5, 0.95, 0.78, 0.98, { up: 0.08, taper: 0.3, eyes: 2 }], ['intake', 0, 0.36, 0.04, 0.4, { c: 1, pat: 'hex' }], ['intake', 0.44, 0.95, 0.06, 0.6, { tin: 0.5, pat: 'hex' }], PL(0.5, 0.2)],
+        tail: [['tail', 0.44, 0.97, 0.8, 0.92, { up: 0.02, tin: 0.5, d: 3 }], ['grille', 0, 0.985, 0.32, 0.72, { c: 1, pat: 'hex' }], ['black', 0, 0.9, 0.0, 0.3, { c: 1 }], PL(0.5, 0.22)] },
+    // Mercedes-Benz Sprinter (2019) and its ambulance: a three-slat grille with the star, big swept lamps.
+    sprinter: { face: [['grille', 0, 0.56, 0.5, 0.92, { c: 1, pat: 'slats', tp: 0.9, frame: 'chrome', fw: 0.02 }], ['badge', 0, 0.1, 0.62, 0.8, { c: 1, round: 1 }], ['head', 0.58, 0.99, 0.68, 1.0, { up: 0.1, taper: 0.7, eyes: 2 }],
+        ['black', 0, 0.985, 0.02, 0.42, { c: 1 }], ['grille', 0, 0.5, 0.12, 0.34, { c: 1, pat: 'mesh' }], ['fog', 0.72, 0.9, 0.18, 0.28, {}], PL(0.44, 0.22)] },
+    ambovan: { like: 'sprinter' },
 };
 
 // fold a sheet into a catalogue entry (carprofiles.js): sizes replace the arrays, the rest the options.
