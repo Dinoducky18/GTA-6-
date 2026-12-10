@@ -18,7 +18,7 @@ const out = path.resolve(arg('out', path.join(here, 'shots', 'r26mini')));
 fs.mkdirSync(out, { recursive: true });
 const tag = arg('tag', 'now'), wait = Number(arg('wait', '8')) * 1000, W = +arg('w', 1280), H = +arg('h', 720);
 const CONDS = arg('conds', 'day,dusk,night,rain').split(',');
-const HOUR = { day: 13, dusk: 19.3, night: 23, rain: 13 };
+const HOUR = { day: 13, dusk: 18.4, night: 23, rain: 13 };
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let code = 0;
 const errors = [];

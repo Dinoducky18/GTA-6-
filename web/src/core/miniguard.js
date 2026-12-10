@@ -14,12 +14,13 @@
 //   5. the first play session decides the detailed surfaces (core/mini26.js MINI_SURF): after 25 s of play at the full
 //      picture with no step taken, frames with room for about 60 % more drawing (the slowest 1 % under 22 ms) turn them on
 //      from the next start; otherwise they stay off. Remembered; Settings, "Surface detail" overrides it.
-//   6. if every step is taken and the slowest 1 % of frames is still under 27 a second for 30 s, the player is told
-//      once that the Classic look (Settings, Picture, "Mini look") is the lighter way to play on this machine.
+//   6. if every step is taken and the slowest 1 % of frames is still under 27 a second for 30 s: on the first start (no look
+//      chosen yet) the Classic look is chosen for the next start and remembered (the first start's automatic pick); if the
+//      player chose Modern by hand, they are only told that Classic is the lighter way to play on this machine.
 //
 // game.miniGuard.state() is what the tests read; hold(0) holds the full picture (for pictures), release() lets go.
 
-import { MINI_LOOK, setMiniLook, MINI_SURF, setMiniSurf } from './mini26.js';
+import { MINI_LOOK, MINI_LOOK_CHOSEN, setMiniLook, MINI_SURF, setMiniSurf } from './mini26.js';
 import { softwareRenderer } from './settings.js';
 
 export const FLOOR_FPS_MINI = 27;
@@ -43,7 +44,7 @@ export function installMiniGuard(game) {
             const d = game.dynRes, F = game.tuner && game.tuner.floor;
             const l = low1();
             return { look: MINI_LOOK, scale: d ? +d.scale.toFixed(3) : 1, dyn: d ? d.on : false, floor: F ? F.level : 0, taken: F ? F.taken.slice() : [], exhausted: F ? !!F.exhausted : false,
-                low1ms: +l.toFixed(1), low1fps: l > 0 ? +(1000 / l).toFixed(1) : 0, held, told };
+                low1ms: +l.toFixed(1), low1fps: l > 0 ? +(1000 / l).toFixed(1) : 0, held, told, autoClassic: !!this.autoClassic };
         },
         hold() {
             held = true;
@@ -88,7 +89,10 @@ export function installMiniGuard(game) {
                 badT = l > LATE_MS ? badT + dt : 0;
                 if (badT > 30) {
                     told = true;
-                    if (game.ui) game.ui.message('This computer cannot hold 27 frames a second with the Modern look. Settings, Picture, "Mini look": Classic is the lightest way to play.', 8);
+                    // (the first start's pick, once: a look never chosen before goes to Classic from the next start; a look the
+                    // player chose by hand is only advised, never changed)
+                    if (!MINI_LOOK_CHOSEN) { setMiniLook('classic'); game.settings.miniLook = 'classic'; this._seen = 'classic'; this.autoClassic = true; }
+                    if (game.ui) game.ui.message(this.autoClassic ? 'This computer cannot hold 27 frames a second with the Modern look: the Classic look from the next start (Settings, Picture, "Mini look" to change it back).' : 'This computer cannot hold 27 frames a second with the Modern look. Settings, Picture, "Mini look": Classic is the lightest way to play.', 8);
                 }
             }
             // Settings, "Mini look": a change is stored for the next start

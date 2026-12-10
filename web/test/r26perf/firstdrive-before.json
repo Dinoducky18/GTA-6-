@@ -1,0 +1,79 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "secs": 40,
+ "quality": "low",
+ "phases": {
+  "first drive": {
+   "frames": 1967,
+   "programs": 0,
+   "over50": 2,
+   "over100": 1,
+   "worst": [
+    136,
+    92,
+    24,
+    21,
+    20
+   ],
+   "median": 4,
+   "heavy": [
+    "11 ms: draw 4, vehicle physics 4, car bodies: dents 3, hud 1, People 0",
+    "9 ms: landmarks and rain 6, draw 2, vehicle physics 1",
+    "7 ms: vehicle physics 4, draw 2, car bodies: dents 2",
+    "7 ms: vehicle physics 4, draw 3, car bodies: dents 2",
+    "6 ms: draw 4, hud 3, phone 2",
+    "6 ms: draw 3, car bodies: dents 3, vehicle physics 2"
+   ],
+   "over12": "draw x2 (worst 22)",
+   "speed": 20,
+   "lows": {
+    "n": 1232,
+    "avg": 4.67,
+    "low1": 33.85,
+    "low01": 135.7,
+    "fps": 214.1,
+    "fps1": 29.5,
+    "fps01": 7.4
+   }
+  },
+  "warm drive": {
+   "frames": 2086,
+   "programs": 0,
+   "over50": 0,
+   "over100": 0,
+   "worst": [
+    44,
+    23,
+    15,
+    12,
+    11
+   ],
+   "median": 3,
+   "heavy": [
+    "38 ms: vehicle physics 36, draw 5, audio 1, hud 1",
+    "14 ms: draw 9, audio 8, ui 4, hud 0",
+    "10 ms: draw 4, vehicle physics 4, car bodies: dents 3, audio 1, hud 1",
+    "7 ms: car bodies: dents 4, draw 3, audio 1, hud 0",
+    "6 ms: draw 5, audio 3, People 1, hud 1, CarFx 0",
+    "6 ms: car bodies: dents 3, draw 2, vehicle physics 1, audio 1, hud 0"
+   ],
+   "over12": "vehicle physics x1 (worst 36)",
+   "speed": 2,
+   "lows": {
+    "n": 1220,
+    "avg": 3.82,
+    "low1": 14.04,
+    "low01": 43.5,
+    "fps": 261.5,
+    "fps1": 71.2,
+    "fps01": 23
+   }
+  }
+ },
+ "hd": {
+  "hd": null,
+  "pack": null,
+  "gpuMB": 98,
+  "textures": 46
+ }
+}

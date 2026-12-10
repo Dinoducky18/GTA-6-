@@ -1,0 +1,179 @@
+{
+ "html": "Mini-after.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 2,
+  "window": "640 x 360"
+ },
+ "secs": 60,
+ "warm": 15,
+ "loadSeconds": 22.7,
+ "playSeconds": 26.5,
+ "frames": {
+  "n": 505,
+  "avg": 118.79,
+  "low1": 295.04,
+  "low01": 436.7,
+  "fps": 8.4,
+  "fps1": 3.4,
+  "fps01": 2.3
+ },
+ "script": {
+  "n": 506,
+  "avg": 23.28,
+  "low1": 70.66,
+  "low01": 99.3,
+  "fps": 43,
+  "fps1": 14.2,
+  "fps01": 10.1
+ },
+ "under27": 100,
+ "start": {
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 1,
+   "dyn": true,
+   "floor": 0,
+   "taken": [],
+   "exhausted": false,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  }
+ },
+ "end": {
+  "newPrograms": 1,
+  "newTextures": 2,
+  "newGeometries": 31,
+  "worst": [
+   437,
+   267,
+   262,
+   255,
+   255,
+   252,
+   235,
+   231
+  ],
+  "heapMB": 410,
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 0.5,
+   "dyn": true,
+   "floor": 14,
+   "taken": [
+    "extras",
+    "post",
+    "veg",
+    "draw",
+    "shadows",
+    "fx",
+    "soft1",
+    "hair",
+    "crowd",
+    "stream",
+    "weather",
+    "interiors",
+    "crowd2",
+    "half"
+   ],
+   "exhausted": true,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  },
+  "route": 67,
+  "moved": 38,
+  "pos": [
+   -1102,
+   -137
+  ],
+  "calls": 68,
+  "tris": 196946,
+  "canvas": [
+   640,
+   360
+  ],
+  "floorLog": [
+   [
+    62.6,
+    3,
+    "gpu slow",
+    ""
+   ],
+   [
+    64.3,
+    5,
+    "gpu slow",
+    ""
+   ],
+   [
+    66,
+    8,
+    "cpu slow",
+    ""
+   ],
+   [
+    67.7,
+    11,
+    "cpu slow",
+    ""
+   ],
+   [
+    69.3,
+    14,
+    "cpu slow",
+    ""
+   ]
+  ],
+  "dynLog": [
+   [
+    48,
+    0.925,
+    "late frames"
+   ],
+   [
+    59.1,
+    0.85,
+    "late frames"
+   ],
+   [
+    59.6,
+    0.775,
+    "late frames"
+   ],
+   [
+    60.2,
+    0.7,
+    "late frames"
+   ],
+   [
+    60.7,
+    0.625,
+    "late frames"
+   ],
+   [
+    62.5,
+    0.55,
+    "late frames"
+   ],
+   [
+    66.8,
+    0.5,
+    "late frames"
+   ]
+  ],
+  "dynOn": true,
+  "dynMin": 0.5,
+  "floorMode": "gentle",
+  "late": 37.03703703703704
+ }
+}

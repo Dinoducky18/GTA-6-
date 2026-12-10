@@ -1,0 +1,77 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 2,
+  "window": "640 x 360"
+ },
+ "secs": 45,
+ "warm": 15,
+ "loadSeconds": 33.3,
+ "playSeconds": 37.9,
+ "frames": {
+  "n": 171,
+  "avg": 262.56,
+  "low1": 519.05,
+  "low01": 595.2,
+  "fps": 3.8,
+  "fps1": 1.9,
+  "fps01": 1.7
+ },
+ "script": {
+  "n": 172,
+  "avg": 36.81,
+  "low1": 120.45,
+  "low01": 169.2,
+  "fps": 27.2,
+  "fps1": 8.3,
+  "fps01": 5.9
+ },
+ "under27": 100,
+ "start": {
+  "q": "medium",
+  "res": 0.6,
+  "dd": 550,
+  "guard": {
+   "look": "modern",
+   "scale": 1,
+   "dyn": true,
+   "floor": 0,
+   "taken": [],
+   "exhausted": false,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  }
+ },
+ "end": {
+  "q": "medium",
+  "res": 0.6,
+  "dd": 550,
+  "guard": {
+   "look": "modern",
+   "scale": 1,
+   "dyn": true,
+   "floor": 0,
+   "taken": [],
+   "exhausted": false,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  },
+  "route": 67,
+  "moved": 20,
+  "pos": [
+   -661,
+   223
+  ],
+  "calls": 124,
+  "tris": 482129,
+  "canvas": [
+   640,
+   360
+  ]
+ }
+}

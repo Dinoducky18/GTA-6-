@@ -1,0 +1,196 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 1,
+  "window": "640 x 360"
+ },
+ "secs": 40,
+ "warm": 15,
+ "loadSeconds": 26.5,
+ "playSeconds": 30.3,
+ "frames": {
+  "n": 801,
+  "avg": 49.95,
+  "low1": 131.33,
+  "low01": 461.2,
+  "fps": 20,
+  "fps1": 7.6,
+  "fps01": 2.2
+ },
+ "script": {
+  "n": 802,
+  "avg": 6.95,
+  "low1": 24.39,
+  "low01": 46,
+  "fps": 144,
+  "fps1": 41,
+  "fps01": 21.7
+ },
+ "under27": 93.01,
+ "start": {
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 0.5,
+   "dyn": true,
+   "floor": 8,
+   "taken": [
+    "extras",
+    "post",
+    "veg",
+    "draw",
+    "shadows",
+    "fx",
+    "soft1",
+    "hair"
+   ],
+   "exhausted": true,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  }
+ },
+ "end": {
+  "newPrograms": 0,
+  "newTextures": 1,
+  "newGeometries": 8,
+  "worst": [
+   461,
+   96,
+   88,
+   83,
+   83,
+   82,
+   79,
+   79
+  ],
+  "heapMB": 364,
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 0.5,
+   "dyn": true,
+   "floor": 10,
+   "taken": [
+    "extras",
+    "post",
+    "veg",
+    "draw",
+    "shadows",
+    "fx",
+    "soft1",
+    "hair",
+    "near",
+    "walls"
+   ],
+   "exhausted": true,
+   "low1ms": 107.9,
+   "low1fps": 9.3,
+   "held": false,
+   "told": true
+  },
+  "route": 67,
+  "moved": 29,
+  "pos": [
+   -763,
+   -73
+  ],
+  "calls": 66,
+  "tris": 162496,
+  "canvas": [
+   640,
+   360
+  ],
+  "floorLog": [
+   [
+    4.5,
+    3,
+    "gpu slow",
+    ""
+   ],
+   [
+    6,
+    5,
+    "gpu slow",
+    ""
+   ],
+   [
+    7.8,
+    8,
+    "cpu slow",
+    ""
+   ],
+   [
+    9.5,
+    11,
+    "cpu slow",
+    ""
+   ],
+   [
+    11.1,
+    14,
+    "cpu slow",
+    ""
+   ],
+   [
+    14.5,
+    8,
+    "no help",
+    ""
+   ],
+   [
+    20.8,
+    10,
+    "gpu slow",
+    ""
+   ]
+  ],
+  "dynLog": [
+   [
+    5.3,
+    0.925,
+    "late frames"
+   ],
+   [
+    5.9,
+    0.85,
+    "late frames"
+   ],
+   [
+    6.5,
+    0.775,
+    "late frames"
+   ],
+   [
+    7.1,
+    0.7,
+    "late frames"
+   ],
+   [
+    7.7,
+    0.625,
+    "late frames"
+   ],
+   [
+    8.2,
+    0.55,
+    "late frames"
+   ],
+   [
+    8.7,
+    0.5,
+    "late frames"
+   ]
+  ],
+  "dynOn": true,
+  "dynMin": 0.5,
+  "floorMode": "gentle",
+  "late": 37.03703703703704
+ }
+}

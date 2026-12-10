@@ -1,0 +1,114 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 1,
+  "window": "640 x 360"
+ },
+ "secs": 40,
+ "warm": 15,
+ "loadSeconds": 15.4,
+ "playSeconds": 17,
+ "frames": {
+  "n": 973,
+  "avg": 41.12,
+  "low1": 113.15,
+  "low01": 288,
+  "fps": 24.3,
+  "fps1": 8.8,
+  "fps01": 3.5
+ },
+ "script": {
+  "n": 974,
+  "avg": 5.21,
+  "low1": 18.84,
+  "low01": 51.9,
+  "fps": 191.9,
+  "fps1": 53.1,
+  "fps01": 19.3
+ },
+ "under27": 60.95,
+ "start": {
+  "q": "verylow",
+  "res": 0.5,
+  "dd": 200,
+  "guard": null
+ },
+ "end": {
+  "q": "verylow",
+  "res": 0.5,
+  "dd": 200,
+  "guard": null,
+  "route": 32,
+  "moved": 27,
+  "pos": [
+   -521,
+   1123
+  ],
+  "calls": 62,
+  "tris": 128994,
+  "canvas": [
+   640,
+   360
+  ],
+  "floorLog": [
+   [
+    1.4,
+    3,
+    "gpu slow",
+    ""
+   ],
+   [
+    3,
+    6,
+    "gpu slow",
+    ""
+   ],
+   [
+    4.6,
+    9,
+    "cpu slow",
+    ""
+   ],
+   [
+    6.2,
+    0,
+    "no help",
+    ""
+   ],
+   [
+    7.6,
+    3,
+    "cpu slow",
+    ""
+   ],
+   [
+    9.2,
+    6,
+    "cpu slow",
+    ""
+   ]
+  ],
+  "dynLog": [
+   [
+    2.2,
+    0.925,
+    "late frames"
+   ],
+   [
+    2.7,
+    0.85,
+    "late frames"
+   ],
+   [
+    3.3,
+    0.8,
+    "late frames"
+   ]
+  ],
+  "dynOn": true,
+  "dynMin": 0.8,
+  "floorMode": "gentle",
+  "late": 41.67500834167501
+ }
+}

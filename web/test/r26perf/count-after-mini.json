@@ -1,0 +1,55 @@
+{
+ "landKm2": 8.1,
+ "extent": [
+  -1908,
+  1892,
+  -1356,
+  1304
+ ],
+ "mapSites": 38,
+ "mapByKind": {
+  "flight": 2,
+  "airrace": 2,
+  "boatrace": 2,
+  "sprint": 1,
+  "bounty": 3,
+  "trial": 3,
+  "ambulance": 3,
+  "fire": 3,
+  "lift": 3,
+  "chase": 2,
+  "tow": 2,
+  "taxi": 1,
+  "rubbish": 2,
+  "breakdown": 4,
+  "drunk": 3,
+  "bus": 2
+ },
+ "markers": 49,
+ "markerKinds": {
+  "race": 6,
+  "taxi": 2,
+  "garage": 3,
+  "bike": 2,
+  "gunshop": 3,
+  "store": 18,
+  "bank": 2,
+  "fence": 1,
+  "chop": 1,
+  "hardware": 4,
+  "clothes": 3,
+  "home": 4
+ },
+ "ramps": 20,
+ "cards": 11,
+ "packages": 13,
+ "races": 6,
+ "missions": 37,
+ "mgroups": {
+  "mission": 24,
+  "setup": 9,
+  "heist": 4
+ },
+ "extra": null,
+ "systems": 38
+}

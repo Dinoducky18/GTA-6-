@@ -1,0 +1,209 @@
+{
+ "html": "Mini-after.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 1,
+  "window": "1366 x 768"
+ },
+ "secs": 60,
+ "warm": 15,
+ "loadSeconds": 21.8,
+ "playSeconds": 28.4,
+ "frames": {
+  "n": 617,
+  "avg": 97.28,
+  "low1": 212.35,
+  "low01": 468.7,
+  "fps": 10.3,
+  "fps1": 4.7,
+  "fps01": 2.1
+ },
+ "script": {
+  "n": 618,
+  "avg": 7.9,
+  "low1": 23.33,
+  "low01": 32.7,
+  "fps": 126.6,
+  "fps1": 42.9,
+  "fps01": 30.6
+ },
+ "under27": 100,
+ "start": {
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 0.5,
+   "dyn": true,
+   "floor": 14,
+   "taken": [
+    "extras",
+    "post",
+    "veg",
+    "draw",
+    "shadows",
+    "fx",
+    "soft1",
+    "hair",
+    "crowd",
+    "stream",
+    "weather",
+    "interiors",
+    "crowd2",
+    "half"
+   ],
+   "exhausted": true,
+   "low1ms": 200,
+   "low1fps": 5,
+   "held": false,
+   "told": false
+  }
+ },
+ "end": {
+  "newPrograms": 0,
+  "newTextures": 1,
+  "newGeometries": 17,
+  "worst": [
+   469,
+   168,
+   167,
+   161,
+   159,
+   151,
+   150,
+   149
+  ],
+  "heapMB": 342,
+  "q": "medium",
+  "res": 0.6,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 0.5,
+   "dyn": true,
+   "floor": 11,
+   "taken": [
+    "extras",
+    "post",
+    "veg",
+    "draw",
+    "shadows",
+    "fx",
+    "soft1",
+    "hair",
+    "crowd",
+    "stream",
+    "weather"
+   ],
+   "exhausted": true,
+   "low1ms": 167.3,
+   "low1fps": 6,
+   "held": false,
+   "told": true
+  },
+  "route": 67,
+  "moved": 38,
+  "pos": [
+   -1119,
+   -137
+  ],
+  "calls": 63,
+  "tris": 175322,
+  "canvas": [
+   1366,
+   768
+  ],
+  "floorLog": [
+   [
+    5.9,
+    3,
+    "gpu slow",
+    ""
+   ],
+   [
+    7.5,
+    5,
+    "gpu slow",
+    ""
+   ],
+   [
+    9,
+    8,
+    "cpu slow",
+    ""
+   ],
+   [
+    10.6,
+    11,
+    "cpu slow",
+    ""
+   ],
+   [
+    12.1,
+    14,
+    "cpu slow",
+    ""
+   ],
+   [
+    17.1,
+    11,
+    "no help",
+    ""
+   ],
+   [
+    57.2,
+    13,
+    "gpu slow",
+    ""
+   ],
+   [
+    62,
+    11,
+    "no help",
+    ""
+   ]
+  ],
+  "dynLog": [
+   [
+    7.6,
+    0.925,
+    "late frames"
+   ],
+   [
+    8.5,
+    0.85,
+    "late frames"
+   ],
+   [
+    9.1,
+    0.775,
+    "late frames"
+   ],
+   [
+    9.6,
+    0.7,
+    "late frames"
+   ],
+   [
+    10.3,
+    0.625,
+    "late frames"
+   ],
+   [
+    10.9,
+    0.55,
+    "late frames"
+   ],
+   [
+    11.4,
+    0.5,
+    "late frames"
+   ]
+  ],
+  "dynOn": true,
+  "dynMin": 0.5,
+  "floorMode": "gentle",
+  "late": 37.03703703703704
+ }
+}

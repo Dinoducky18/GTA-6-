@@ -29,6 +29,7 @@ function storedLook() {
 export const MINI_LOOK = IS_MINI ? storedLook() : 'modern';
 export const MINI_CLASSIC = IS_MINI && MINI_LOOK === 'classic';
 export const MINI_MODERN = IS_MINI && !MINI_CLASSIC;
+export const MINI_LOOK_CHOSEN = (() => { try { return IS_MINI && typeof localStorage !== 'undefined' && localStorage.getItem(MINI_LOOK_KEY) !== null; } catch (e) { return false; } })();
 export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'classic' ? 'classic' : 'modern'); return true; } catch (e) { return false; } }
 
 // The detailed surfaces (assets/proctex.js: painted texture sets with relief and roughness, through the photographic
@@ -69,8 +70,8 @@ export const MINI26_DISTRICT_MAP = {
 export const MINI26_MAP_KINDS = ['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight',
     'delivery', 'tow', 'ambulance', 'fire', 'rubbish', 'bus', 'bounty', 'lift', 'chase', 'breakdown', 'drunk', 'robbery', 'meet', 'hoops', 'golf', 'tennis', 'fishing'];
 // Systems the Modern Mini now keeps (they were left out of Mini in rounds 15 to 25): the service jobs and street
-// encounters (what the job markers above start), skills that grow with use, the slow-motion moments and street events.
-export const MINI26_ON_SYSTEMS = ['jobs', 'skills', 'slowmo', 'streetevents'];
+// encounters (what the job markers above start), skills that grow with use and the slow-motion moments.
+export const MINI26_ON_SYSTEMS = ['jobs', 'skills', 'slowmo'];      // (street events stay out: their processor time on a slow laptop)
 // Missions added to the 16 of rounds 15 to 25 (side jobs; their places of other kinds are found on the island by
 // MINI26_DISTRICT_MAP: the farms and forests in Pine Ridge, the suburbs and the golf course in Sunset Hills...), and the
 // Route 40 haul with its two set-ups. Offered in Act 1 of the Mini campaign (MINI_ACTS), as their story allows.
