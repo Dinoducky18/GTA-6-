@@ -221,7 +221,39 @@ export function readyParked(game) {
     }
     for (let i = 0; i < _cand.length; i++) if (!isBuilt(_cand[i], 0)) prewake(_cand[i]);
     _cand.length = 0; _dist.length = 0;
+    if (v) readyStandby(game, v, P);
     return did;
+}
+
+// (round 26) The rest of that step was the Car itself (Parked.takeOver -> game.spawnCar -> new Car). For the one parked car
+// most likely to be hit next (the nearest to where the player's car will be in a second, within a few metres of its path),
+// the Car is made ahead here, kept out of the scene and out of game.vehicles, and handed over by takeStandby when that
+// parked car is hit. Only a model already ready (above) is made this way, so the making is short; another car, or a car
+// left behind, has its standby dropped.
+const STANDBY_PAINT = (pc) => ({ paint: pc.color, finish: 'metallic', tint: 0.3 });     // (as Parked.takeOver asks)
+function dropStandby(game) {
+    const s = game.standby;
+    game.standby = null;
+    if (s && s.car.dispose) { try { s.car.dispose(); } catch (e) { /* nothing to free */ } }
+}
+function readyStandby(game, v, P) {
+    if (!P.nearest || !v.pos || !v.vel) return;
+    const sp = v.speed || 0;
+    if (sp < 4) { if (game.standby) dropStandby(game); return; }
+    const pc = P.nearest({ x: v.pos.x + v.vel.x, z: v.pos.z + v.vel.z }, 6 + sp * 0.25);
+    const s = game.standby;
+    if (s && s.pc === pc && !pc.taken) return;
+    if (s) dropStandby(game);
+    if (!pc || pc.taken || !READY.has(pc.kind) || !isBuilt(pc.kind, 0)) return;
+    const t0 = performance.now();
+    try { game.standby = { pc, car: new Car(game.world, pc.kind, STANDBY_PAINT(pc)) }; } catch (e) { game.standby = null; }
+    game.standbyMs = performance.now() - t0;      // (the tests read it)
+}
+export function takeStandby(game, pc) {
+    const s = game.standby;
+    if (!s || s.pc !== pc || s.car.kind !== pc.kind) return null;
+    game.standby = null;
+    return s.car;
 }
 function readyKind(kind) {
     READY.add(kind);
