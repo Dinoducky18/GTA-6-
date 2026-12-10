@@ -20,11 +20,11 @@ Branch `sbs-r26-cars`, made from `main` at 56ca151 (round 25). No pull request w
 | 2.1 | Purpose | The owner's car friend should recognise each car (e.g. the 2019 Camaro SS) without being told |
 | 2.2 | In scope | The shape of the most-seen car bodies: proportions, side view, window line, face, tail, bonnet vents, spoilers, wheels; the pictures to check them; the cost; tests |
 | 2.3 | Decision: grow the cars by code, do not import models | The game's 160 cars are generated from numbers (`web/src/vehicles/carbody.js` and friends), and doors, bonnet, boot, bumpers, glass breaking, dents, the soft-body cage, paint, the body shop and baked shading are all built round that. Making the generator draw each real car (a "design sheet" per model) keeps every one of those working with no re-wiring and costs no file size. No free car model with a clear CC0/CC-BY licence was downloaded, so there is **nothing to credit**; nothing from any other game was used |
-| 2.4 | Out of scope | The Mini edition's look, map and content pack (session `sbs-r26-mini`); the HD texture pack (session `sbs-r26-hdpack`). Only `web/src/vehicles/`, the car shading tables (`web/models/cars/ao/`) and the car picture tool (`web/tools/carsheet.mjs`) were edited, so the merge is clean |
+| 2.4 | Out of scope | The first-collision hitch in vehicle physics (session `sbs-r26-perf`); the Mini edition's look, map and content pack (session `sbs-r26-mini`); the HD texture pack (session `sbs-r26-hdpack`). Only `web/src/vehicles/`, the car shading tables (`web/models/cars/ao/`) and the car picture tool (`web/tools/carsheet.mjs`) were edited, so the merge is clean |
 | 2.5 | Assumption | "Most seen" = traffic spawn weights (district mixes × model lists in `ai/traffic.js` and `carprofiles.js`), plus the police, taxi, story/hero cars (Camaro, Mustang, Corvette, Challenger, Charger) and the cars the brief named |
 | 2.6 | Assumption | Sizes are the makers' published figures already in the catalogue (they were checked against what is remembered and kept); shapes are drawn from public knowledge of each design. Nothing was looked up online during the work |
 | 2.7 | Constraint | No new npm packages; no new shader, material, texture or draw call (the Windows 16-texture limit cannot be affected); app security unchanged (no `unsafe-eval`, CSP and IPC untouched) |
-| 2.8 | Constraint: real designs | The owner's private build shows real makes and models. Real car designs are fine for a private build, but **showing these recognisable designs publicly (screenshots, videos, a release) may need the car makers' permission** — their shapes, grilles and lamp signatures are protected as designs and trade dress in many countries **(Needs Discussion)** |
+| 2.8 | Constraint: real designs | The owner confirmed during the round that the game is private only and never shown publicly, so the cars were made as close to the real ones as possible (no look-alikes). Should that ever change, **showing these recognisable designs publicly (screenshots, videos, a release) may need the car makers' permission** — their shapes, grilles and lamp signatures are protected as designs and trade dress in many countries **(Needs Discussion)** |
 | 2.9 | Test machine | 4 processor cores, no graphics chip: all drawing is in software. Timings compare one build with another; they are not a graphics card's |
 
 ## 3.0 What was built
@@ -323,7 +323,7 @@ TEST_TABLE
 | 9.2 | A sheet applies to all three levels of detail and to every edition; there is no separate "HD car" |
 | 9.3 | The shading table of a model must be re-baked whenever its sheet changes (`node --import ./web/test/lib/three-node.mjs web/tools/bake_ao.mjs web/models/cars/ao <ids>`); `carao.test` fails until it is |
 | 9.4 | Lettering only, never logos; no geometry copied from any other game or maker's files |
-| 9.5 | Real makes and designs are for the owner's private build; public use needs the makers' permission (2.8) **(Needs Discussion)** |
+| 9.5 | Real makes and designs are for the owner's private build (confirmed private only); any public use would need the makers' permission (2.8) **(Needs Discussion)** |
 
 ## 10.0 Error handling
 
@@ -338,7 +338,7 @@ TEST_TABLE
 
 | # | Question |
 | --- | --- |
-| 11.1 | Public showing of real car designs and names — get the makers' permission, or keep these designs to the private build and use invented shapes publicly? **(Needs Discussion)** |
+| 11.1 | The game is private only (owner's answer this round). If it is ever shown publicly, the makers' permission for their designs and names would be needed first **(Needs Discussion)** |
 | 11.2 | Look at the cars on a real graphics card (reflections, lettering, night lamps) and list any that still read wrong **(Needs Discussion)** |
 | 11.3 | Rework the other 101 models in later rounds, and in what order? **(Needs Discussion)** |
 | 11.4 | For the very top cars (Camaro, Mustang, Corvette), is a hand-modelled body (Blender, with doors and panels cut by hand) wanted later? It would be closer still but cost more triangles and work per car **(Needs Discussion)** |
