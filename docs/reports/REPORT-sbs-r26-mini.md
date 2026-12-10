@@ -253,3 +253,12 @@ pictures are taken (what a machine that holds the rate sees). The detailed surfa
 | 11.5 | (Needs Discussion) Not done this round: missions and heistgo on Light, the New York boat, The Four in Mini |
 | 11.6 | (Needs Discussion) Hair fitting and human-like animation were asked in the resume message but belong to the people session (sbs-r26-people); this branch did not touch the people code |
 | 11.7 | (Needs Discussion) The one pack holds the people only because their meshes are compressed; a Light player who prefers more texture detail to the people could use a pack built with `--no-people` (17 MB of look) |
+
+## 12.0 Release build note (parent session)
+
+| # | Item | Detail |
+|---|---|---|
+| 12.1 | Built from | main 785ef02 plus this branch, in the full build tree (with every asset) |
+| 12.2 | Sizes | Mini 14,648,108 B; Light 23,314,181 B; SBS-Pack.sbspack 21,504,157 B |
+| 12.3 | Pack contents | In the full build tree the people part is 12.5 MB (round-25 people), which leaves less than LOOK_MIN for the look, so `planOnePack` leaves the people out and the pack carries the five cities (4.42 MB) and 85 look sets (17.0 MB). People HD skins are off at Low in any case **(Needs Discussion: people or more look in the pack)** |
+| 12.4 | Checks | boot passed on the Mini and Light built here. The Look and Content packs in `play/` are replaced by the one pack; the game still reads the older two |
