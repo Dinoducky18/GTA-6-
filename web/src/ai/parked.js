@@ -158,7 +158,8 @@ export class Parked {
 
     takeOver(c, game) {
         this.hide(c);
-        const car = game.spawnCar(c.kind, c.x, c.z, c.rot, { paint: c.color, finish: 'metallic', tint: 0.3 });
+        const pre = game.takeStandby ? game.takeStandby(c) : null;        // (round 26: made ahead when it was the likeliest to be hit, game/collide.js)
+        const car = game.spawnCar(c.kind, c.x, c.z, c.rot, { paint: c.color, finish: 'metallic', tint: 0.3 }, pre);
         car.npc = true;
         car.wokeAt = game.realTime;
         return car;

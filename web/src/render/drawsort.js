@@ -12,6 +12,19 @@
 // The sky is drawn last of the opaque things (world/sky.js renderOrder) with the depth test, so it
 // is only shaded where nothing stands. Transparent things keep three.js's own order (far first).
 
+import * as THREE from 'three';
+
+// (round 26, stutter) three.js draws a see-through, two-sided thing twice (its back faces, then its front) and to do it sets
+// the material's needsUpdate before each pass: every frame, each such material in view had its shader program looked up
+// again twice (the renderer's getParameters, the biggest single maker of garbage while driving, about 20 KB a frame, and
+// a few tenths of a millisecond each). This game's see-through two-sided things are thin (glass, markers, shards), drawn
+// without depth writes, so one pass looks the same; a material that does want the two passes sets twoPassTransparent.
+Object.defineProperty(THREE.Material.prototype, 'forceSinglePass', {
+    configurable: true,
+    get() { return this.twoPassTransparent !== true; },
+    set(v) { /* three.js's own constructor and copy write it: the default above stands */ },
+});
+
 const rank = (o) => (o.userData && o.userData.drawRank) || 0;
 
 function frontToBack(a, b) {

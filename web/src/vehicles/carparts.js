@@ -257,7 +257,16 @@ function dentGeometry(geo, base, lp, ld, amount) {
 }
 
 // Smooth normals over a panel's skin (welded by where its points started).
-export function smoothSkin(geo, base) {
+// (round 26) Which vertices of a panel's skin are one point: worked out once per model (a panel's geometry shares its userData
+// with the model's, three.js copies it by reference) and ahead of the first crash where it can be (game/collide.js readyParked):
+// in the frame of a crash it was up to 25 ms for a car of a model not yet crashed.
+export function skinWeld(geo, base) {
+    const n = geo.userData.skinVerts || 0;
+    if (!n || geo.userData.weld) return geo.userData.weld || null;
+    smoothSkin(geo, base, true);
+    return geo.userData.weld;
+}
+export function smoothSkin(geo, base, weldOnly = false) {
     const n = geo.userData.skinVerts || 0;
     if (!n) return;
     let w = geo.userData.weld;
@@ -273,6 +282,7 @@ export function smoothSkin(geo, base) {
         }
         geo.userData.weldN = new Float32Array(map.size * 3);
     }
+    if (weldOnly) return;
     const pos = geo.attributes.position.array, nor = geo.attributes.normal.array, acc = geo.userData.weldN;
     acc.fill(0);
     for (let t = 0; t < n; t += 3) {

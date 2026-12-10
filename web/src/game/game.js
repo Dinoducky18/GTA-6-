@@ -18,7 +18,7 @@ const NEAR_WANT = { whole: false, urgent: true };
 import { CameraRig } from './camera.js';
 import { Player } from './player.js';
 import { Debris } from './debris.js';
-import { collideVehicles } from './collide.js';
+import { collideVehicles, warmCrashCode, readyParked, takeStandby } from './collide.js';
 import { RoadNet } from '../ai/roadnet.js';
 import { Traffic } from '../ai/traffic.js';
 import { AiDirector } from '../ai/director.js';      // ROUND 20 (AI): the AI's worker, grids, sight lines and the police's plan
@@ -298,6 +298,8 @@ export class Game {
         // the far bodies of every model are grown by now, or nearly (a moment's wait, never a long one)
         prebuild.tick(4000);
         await Promise.race([prebuild.idleFar(), new Promise((r) => setTimeout(r, 6000))]);
+        // (round 26) the crash code run once, optimised before the first crash of play (game/collide.js)
+        try { const sv = hasSave() ? loadGame() : null; this.crashWarmMs = warmCrashCode(world, [(sv && sv.car && sv.car.kind) || 'muscle', 'muscle', 'sedan']); } catch (e) { /* warmed by the first crash instead */ }
     }
 
     async initSystems() {
@@ -731,12 +733,12 @@ export class Game {
         const ag = this.traffic && this.traffic.agents;
         if (ag) for (let i = 0; i < ag.length; i++) { const a = ag[i], dx = a.x - x, dz = a.z - z; if (dx * dx + dz * dz < r2) prewake(a.kind); }
     }
-    spawnCar(kind, x, z, yaw, opts = {}) {
+    spawnCar(kind, x, z, yaw, opts = {}, pre = null) {
         // (the car materials the game was started with: a physical car on a game started on
         // Low would compile its programs on the road; game.applySettings never changes this)
         const B = this.builtQuality;
         if (B && B.name === 'low' && (opts.physical || opts.wear)) opts = { ...opts, physical: false, wear: false };
-        const car = new Car(this.world, kind, opts);
+        const car = (pre && pre.kind === kind) ? pre : new Car(this.world, kind, opts);        // (pre: a parked car's Car made ahead, collide.js readyStandby)
         // (round 22, a city) on the street it was asked for, not on a freeway's deck that passes over it: the ground at the height of the nearest street
         let gy = this.world.groundAt(x, z);
         if (CITYMAP) { const nr = opts.y === undefined ? this.world.plan.nearestRoad(x, z, 14) : null; if (opts.y !== undefined) gy = this.world.groundAt(x, z, opts.y + 1); else if (nr) gy = this.world.groundAt(x, z, this.world.plan.edgeHeight(nr.edge, nr.t) + 1.2); }
@@ -902,6 +904,8 @@ export class Game {
         // a wall that was hit hard enough gives way (game/destruction.js)
         if (this.destruction) this.destruction.crash(car, impact, px, py, pz);
     }
+
+    takeStandby(pc) { return takeStandby(this, pc); }
 
     onParkedHit(pc, car) {
         if (!this.parked || pc.taken) return false;
@@ -1448,7 +1452,8 @@ export class Game {
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
-        if ((this.stats.frames % 20) === 7) this.prewakeNear();      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
+        if ((this.stats.frames % 20) === 7) this.prewakeNear();
+        if ((this.stats.frames % 4) === 3) readyParked(this);      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate

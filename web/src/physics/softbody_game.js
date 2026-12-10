@@ -28,7 +28,7 @@ import { obbVs } from '../world/collision.js';
 import { updateParts } from '../vehicles/carparts.js';
 import { bindLattice, warmSoftCage } from '../vehicles/cage.js';
 import { detachPart } from '../vehicles/carparts.js';
-import { crumple } from '../vehicles/crumple.js';
+import { crumpleSoon } from '../vehicles/crumple.js';
 import { crashDetailOf } from '../core/settings.js';
 import { workersAllowed, threads } from '../core/threads.js';
 
@@ -328,7 +328,9 @@ function promote(game, car, priority) {
             const lp = _v.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
             lp.y += cg;
             const ld = _e.set(dx, 0, dz).applyQuaternion(inv).normalize();
-            crumple(this, lp, ld, impact * 0.75, { soft: true });
+            // (round 26: at most one fold a frame, as for every other car: the car the player drives is folded at once, another
+            // soft body that crashed in the same step waits a frame or two; it was folded at once in the frame of the crash)
+            crumpleSoon(this, lp, ld, impact * 0.75, { soft: true });
             this.damage += Math.min(0.35, (impact - 2) * 0.022) / (this.armour || 1) * 0.5;      // (step() keeps what the game adds)
         }
     };
