@@ -114,6 +114,7 @@ export const BODY = {
     // engine cover falling gently to a high square tail; the huge intake scooped into the side ahead of the rear
     // wheel, the wing tops standing above the bonnet, sharp creases everywhere.
     corvette: {
+        pointed: true,
         top: [[0, 0.38, 0], [0.06, 0.5, 0.05], [0.3, 0.64, 0.06, 'nose'], [0.85, 0.75, 0.4], [1.45, 0.86, 0.06, 'cowl'],
             [2.3, 1.234, 0.3, 'roof0'], [2.78, 1.205, 0.35, 'roof1'], [3.6, 1.06, 0.4], [4.05, 1.005, 0.1, 'deck'], [4.585, 1.0, 0.01, 'tail'], [4.61, 0.82, 0.03], [4.63, 0.55, 0]],
         bot: [[0, 0.38, 0], [0.05, 0.24, 0.03], [0.15, 0.13, 0.04], [0.6, 0.155, 0.12], [4.2, 0.155, 0.12], [4.5, 0.26, 0.04], [4.6, 0.4, 0.03], [4.63, 0.55, 0]],
@@ -367,6 +368,7 @@ export const BODY = {
     // raked almost flat from far forward to the roof's peak, one long falling roof to a cut-off tail with the hatch;
     // a crease climbing from the front wheel to the tail.
     prius: {
+        pointed: true,
         top: [[0, 0.46, 0], [0.06, 0.6, 0.05], [0.18, 0.68, 0.05, 'nose'], [0.8, 0.79, 0.5], [1.28, 0.88, 0.08, 'cowl'],
             [2.38, 1.43, 0.5, 'roof0'], [2.78, 1.42, 0.6, 'roof1'], [4.26, 1.07, 0.12, 'deck'], [4.55, 1.06, 0.03, 'tail'], [4.58, 0.88, 0.04], [4.6, 0.6, 0]],
         bot: [[0, 0.46, 0], [0.06, 0.28, 0.04], [0.16, 0.16, 0.04], [0.6, 0.17, 0.12], [4.25, 0.17, 0.12], [4.53, 0.3, 0.04], [4.59, 0.44, 0.03], [4.6, 0.6, 0]],
@@ -385,6 +387,7 @@ export const BODY = {
     // the screen to the tail; the front wings standing high with the upright lamps, the lid low between them; a
     // narrow waist at the doors and broad hips over the rear wheels; the engine behind.
     p911: {
+        pointed: true,
         top: [[0, 0.46, 0], [0.05, 0.56, 0.05], [0.16, 0.62, 0.05, 'nose'], [0.8, 0.74, 0.4], [1.42, 0.88, 0.07, 'cowl'],
             [2.2, 1.3, 0.35, 'roof0'], [2.5, 1.295, 0.5, 'roof1'], [3.6, 1.1, 0.6], [4.15, 0.975, 0.2, 'deck'], [4.47, 0.965, 0.03, 'tail'], [4.5, 0.8, 0.04], [4.519, 0.55, 0]],
         bot: [[0, 0.46, 0], [0.06, 0.28, 0.04], [0.15, 0.16, 0.04], [0.6, 0.17, 0.12], [4.1, 0.17, 0.12], [4.45, 0.3, 0.04], [4.51, 0.42, 0.03], [4.519, 0.55, 0]],
@@ -425,6 +428,13 @@ export function applyBody(P) {
     let D = BODY[P.id];
     if (!D) return P;
     if (typeof D === 'string') D = BODY[D];          // the same body as another model (a police version)
+    // a square-faced car's plan is nearly full width right up to the face: the corners are rounded by the plan's sweep
+    // (carshape.js bend), and a plan that narrowed early as well left the bumper's lower corners bulging past the lamps
+    if (!D.pointed && !D._full) {
+        const ref = Math.max(...D.plan.filter((q) => q[0] > 0.6 && q[0] < 1.4).map((q) => q[1]));
+        D.plan = D.plan.map(([x, hw]) => [x, x < 0.4 ? Math.max(hw, ref * Math.min(0.985, 0.87 + 0.3 * x / 0.4)) : hw]);
+        D._full = true;
+    }
     if (D.o) Object.assign(P, D.o);
     const t = {};
     for (const p of D.top) if (p[3]) t[p[3]] = p;
