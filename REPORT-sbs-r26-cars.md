@@ -338,7 +338,7 @@ One browser at a time; every run had a time limit. "Timed out" means the limit s
 | 8.12 | First drive (`firstdrive`) | Full | Passed |
 | 8.13 | Missions | Full | 6 of 6 passed |
 | 8.14 | Windows 16-texture limit (`gl_limits`, High) | Full | Miami, Atlanta, Houston, Los Angeles passed (most 13 of 16). Las Vegas, New York timed out at 30 min |
-| 8.15 | Windows 16-texture limit (`gl_limits`, High) | HD | Miami, Atlanta passed (most 15 of 16, same shaders as before). Houston, Las Vegas timed out; the merged build's 12/12 run in the HD pack session covers all six cities |
+| 8.15 | Windows 16-texture limit (`gl_limits`, High) | HD | Miami, Atlanta passed (most 15 of 16, same shaders as before). Houston, Las Vegas timed out; re-checked on the merged round-26 build (see the round 26 summary) |
 
 ## 9.0 Business rules
 
