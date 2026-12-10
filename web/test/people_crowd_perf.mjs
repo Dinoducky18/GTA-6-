@@ -68,6 +68,9 @@ try {
         if (v && v.place) { const cx = A.x + (B.x - A.x) * (t0 / len), cz = A.z + (B.z - A.z) * (t0 / len); v.place(cx, g.world.groundAt(cx, cz), cz, yaw); if (v.vel) v.vel.set(0, 0, 0); }
         const y = g.world.groundAt(pv.x, pv.z) + 1.7;
         g.debugCam = { x: pv.x - Math.sin(yaw) * 0.5, y, z: pv.z - Math.cos(yaw) * 0.5, yaw, pitch: -0.06 };
+        // (their looks from a sequence of their own, so that every run, before or after, has the same crowd whatever else
+        // in the game draws random numbers)
+        let ls = 77; P.lookRng = () => { ls = (ls * 16807) % 2147483647; return ls / 2147483647; };
         let made = 0;
         for (let i = 0; i < n; i++) {
             const t = t0 + 2.2 + i * 1.15 + (i % 3) * 0.3, side = i % 4 === 3 ? -1 : 1;
