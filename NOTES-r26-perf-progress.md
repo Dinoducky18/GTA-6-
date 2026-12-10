@@ -12,6 +12,15 @@ Branch `sbs-r26-perf`, from main `56ca151`. Work is unfinished; nothing here has
 | 1.4 | Parked cars near the player (nearest to where the car will be in 1.5 s first): wheel/suspension shapes and panel/shell weld tables made ahead, 3 ms budget every 4th frame; unbuilt bodies asked of the worker | `game/collide.js` `readyParked`, `vehicles/carparts.js` `skinWeld` (split out of `smoothSkin`, same result), one line in `game/game.js` | Built; on the test drive the two cars hit at frame ~38 are still not ready in time (needs Discussion: the crash is only ~2.5 s into driving) |
 | 1.5 | Result so far (High, software drawing, noisy): worst marked frame 151-196 ms before -> 118 ms on the latest run; vehicle-physics part 91-97 -> about 65 ms. **Target of 33 ms not reached yet** | | Open |
 
+## 1.6 Continued in the parent session (the child session's checker blocked these edits)
+
+| # | What | Where | Result |
+|---|------|-------|--------|
+| 1.6.1 | Standby car: the parked car likeliest to be hit next (nearest to where the player's car will be in 1 s) has its Car made ahead, out of the scene, and handed over by `Parked.takeOver` | `game/collide.js` `readyStandby`/`takeStandby`, `game/game.js` `spawnCar(..., pre)`, `ai/parked.js` | First-crash frame 175 -> 104 ms; vehicle physics 100 -> 48 ms (`r26logs/hitch_standby_high.txt`) |
+| 1.6.2 | See-through two-sided materials drawn in one pass (three.js drew them twice and re-looked-up their shader program each time, every frame) | `render/drawsort.js` (`Material.forceSinglePass` defaults to true; `twoPassTransparent` opts back in) | Material re-checks ~15 a frame -> 0 (`web/test/r26matprobe.mjs`) |
+| 1.6.3 | Building visibility gather: typed array grown when full, list not emptied each time | `world/visibility.js` | |
+| 1.6.4 | Garbage while driving (High, 3 legs): 477 -> 444 KB a frame (`r26logs/alloc_before_high.txt`, `alloc_after1_high.txt`); boot and firstdrive pass | | |
+
 ## 2.0 Next steps when resumed
 
 | # | Step |

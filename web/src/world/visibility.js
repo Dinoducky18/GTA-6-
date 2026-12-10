@@ -81,7 +81,7 @@ export class Occlusion {
         this.coarse = new Float32Array(CB * RB).fill(Infinity);
         this.eye = { x: 1e9, y: 0, z: 0 };
         this.ready = false;             // a picture is there and may be used
-        this.cands = [];                // walls as the mesh had them at its last refresh: [x, z, hw, hd, cos, sin, y0, y1] * n
+        this.cands = new Float64Array(8 * 512);                // (round 26: a typed array grown when full, not a list emptied and refilled every gather) walls as the mesh had them at its last refresh: [x, z, hw, hd, cos, sin, y0, y1] * n
         this.nc = 0;
         this.srcVer = -1;
         this.version = 0;               // goes up each time the picture is redrawn (the culler then rebuilds its view)
@@ -136,11 +136,10 @@ export class Occlusion {
     // radius of where it refreshed, not taken out, and only if nothing was cut off by its
     // capacity), within reach of the eye plus room for moving.
     gather(f) {
-        const C = this.cands;
+        let C = this.cands;
         let n = 0;
         this.items = this.items || [];
-        const items = this.items;
-        items.length = 0;
+        const items = this.items;       // (round 26: kept, not emptied: nc says how many are this gather's)
         if (f.mesh.count >= f.capacity || !f.mesh.visible) { this.nc = 0; return; }
         const r = f.radius - 2, lx = f.lastX, lz = f.lastZ;
         const blank = f.blank && f.blank.size ? f.blank : null, dropped = f.dropped && f.dropped.size ? f.dropped : null;
@@ -164,6 +163,7 @@ export class Occlusion {
                 if ((blank && blank.has(b)) || (dropped && dropped.has(b))) continue;
                 if (Math.hypot(b.x - cam.x, b.z - cam.z) > reach) continue;
                 const k = n * 8;
+                if (k + 8 > C.length) { const G = new Float64Array(C.length * 2); G.set(C); C = this.cands = G; }
                 C[k] = b.x; C[k + 1] = b.z; C[k + 2] = b.w / 2; C[k + 3] = b.d / 2;
                 C[k + 4] = Math.cos(b.rot || 0); C[k + 5] = Math.sin(b.rot || 0);
                 // (a building that stands on the ground has earth below it: its wall goes on down, see GROUNDED)
