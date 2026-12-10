@@ -22,7 +22,7 @@ holds 27 frames a second on that laptop is not proven here** (Needs Discussion: 
 | 1.6 | Content pack rebuilt; Look pack folded in if better | **One pack now: `SBS-Pack.sbspack`, 21,487,950 bytes** (cap 22,000,000): the five other cities (4.42 MB), the realistic people (10.93 MB: their meshes are now compressed, 10.5 MB down to 6.7 MB) and 85 texture sets (6.07 MB). The game still reads the two older packs. Tested on Light and Mini |
 | 1.7 | Light no slower, no bigger than about 23.3 MB | **23,313,564 bytes** (main: 23,270,769; +43 KB of code). Nothing Light draws or runs was changed (4.6) |
 | 1.8 | Mini at most 22,000,000 bytes | **14,648,108 bytes** (round 25: 14,550,322) |
-| 1.9 | Tests | Pass: boot, reload, heistgo (Mini; it failed in round 25), lookpack.mjs on Light and Mini, the pack test with the new one pack on Light and Mini, lookpack.test.mjs. Missions on Mini 5 of 6 (round 25: 1 of 6). Weather and gl_limits: 9.0 |
+| 1.9 | Tests | Pass: boot, reload, heistgo (Mini; it failed in round 25), lookpack.mjs on Light and Mini, the pack test with the new one pack on Light and Mini, lookpack.test.mjs. Missions on Mini 5 of 6 (round 25: 1 of 6). Weather on Light did not finish in its time limit; gl_limits on Full could not check normal maps without the Full textures (limits themselves fine). Section 9.0 |
 | 1.10 | Old Mini faults | Fixed: heists could not be finished in Mini (the "switch to the one going in" step waited for a character switch Mini forbade). Not looked at: the New York boat at the moorings, The Four (9.2) |
 
 ## 2.0 Purpose, scope, assumptions, constraints
@@ -199,7 +199,7 @@ Round 25's Mini could not run this test: its 1 km map has no countryside to driv
 
 `web/test/shots/r26mini/`: street and wide views, day, dusk, night and rain, before (`*_before.jpg`) and after (`*_after.jpg`),
 1280 x 720, and two side-by-side sheets (`sheet_street_before_after.jpg`, `sheet_wide_before_after.jpg`; left before, right after).
-Round 25's Mini has a fixed midday, so its dusk and night pictures are midday. The frame guard is held at full picture while the
+Round 25's Mini has a fixed midday, so its dusk and night pictures are midday. Dusk is taken at 18:24. The frame guard is held at full picture while the
 pictures are taken (what a machine that holds the rate sees). The detailed surfaces are not in these pictures (off by default).
 
 ## 9.0 Test results
@@ -217,8 +217,8 @@ pictures are taken (what a machine that holds the rate sees). The detailed surfa
 | 9.1.7 | lookpack.test.mjs | (node) | **Pass** |
 | 9.1.8 | weather.mjs | Mini | Cannot run: it needs the disasters system, which Mini leaves out by design. Light: see 9.1.10 |
 | 9.1.9 | missions / heistgo | Light | Not run this round (Needs Discussion: 11.5) |
-| 9.1.10 | weather.mjs | Light | WEATHER_RESULT |
-| 9.1.11 | gl_limits.mjs | Full (built without the downloaded Full textures) | GL_RESULT |
+| 9.1.10 | weather.mjs | Light | **Did not finish**: the weather state, rain (road wetness, puddles, grip) and snow parts ran, then the test's own 12-minute limit stopped it on this slow machine. Light's code was not changed by this round, but that is not proven by a pass (Needs Discussion: 11.5) |
+| 9.1.11 | gl_limits.mjs | Full (built without the downloaded Full textures) | **Fail as a test, limits fine**: 171 shaders, at most 8 textures in one (Windows allows 16), every program linked; it stops because the Full textures are not downloaded on this machine, so the normal maps it checks were never read (Needs Discussion: 11.5) |
 | 9.1.12 | r26fps.mjs, r26count.mjs, r26shots.mjs (new) | Mini | Measurements only (sections 6, 3.3, 3.4, 8) |
 
 ### 9.2 Old Mini faults
