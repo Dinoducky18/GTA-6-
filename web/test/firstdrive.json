@@ -4,69 +4,69 @@
  "quality": "ultra",
  "phases": {
   "first drive": {
-   "frames": 206,
+   "frames": 211,
    "programs": 0,
-   "over50": 72,
-   "over100": 13,
+   "over50": 45,
+   "over100": 12,
    "worst": [
-    380,
-    278,
-    255,
-    221,
-    194
+    261,
+    245,
+    232,
+    224,
+    222
    ],
-   "median": 40,
+   "median": 31,
    "heavy": [
-    "90 ms: draw 59, People 43, city other 9, vehicle physics 6, traffic visuals 6",
-    "66 ms: draw 24, buildings 18, People 13, hud 9, building kit 4",
-    "58 ms: audio 20, draw 17, car bodies: skin 13, city other 12, People 6",
-    "57 ms: draw 29, buildings 22, audio 10, vehicle visuals 7, city other 3",
-    "54 ms: draw 36, city other 13, car bodies: skin 12, audio 6, People 5",
-    "51 ms: People 27, draw 16, city other 8, Traffic 5, vehicle physics 3"
+    "59 ms: draw 19, audio 10, traffic visuals 9, phone 8, streaming 7",
+    "51 ms: draw 32, buildings 20, vehicle visuals 8, crash 5, People 3",
+    "50 ms: audio 25, draw 23, People 9, landmarks and rain 8, hud 2",
+    "48 ms: draw 28, city other 18, vehicle visuals 10, People 7, streaming 3",
+    "48 ms: People 42, draw 11, audio 2, animals 1, hud 0",
+    "44 ms: draw 30, People 22, reflection probe 5, instances 4, vehicle visuals 2"
    ],
-   "over12": "draw x184 (worst 141), People x12 (worst 43), audio x8 (worst 22), city other x3 (worst 16), hud x4 (worst 36), vehicle visuals x2 (worst 65), vehicle physics x1 (worst 154), car bodies: skin x1 (worst 13), buildings x3 (worst 22), traffic visuals x1 (worst 15), soft body x1 (worst 31), Peds x2 (worst 21), Parked x1 (worst 18), car bodies: crumple x1 (worst 21)",
+   "over12": "draw x133 (worst 92), People x5 (worst 42), audio x7 (worst 89), city other x5 (worst 18), hud x4 (worst 44), vehicle physics x3 (worst 143), vehicle visuals x1 (worst 12), buildings x2 (worst 20), soft body x1 (worst 28), car bodies: skin x2 (worst 14), Parked x1 (worst 15), WeatherGame x1 (worst 22), crash x1 (worst 13), car bodies: crumple x1 (worst 23)",
    "speed": 0,
    "lows": {
-    "n": 206,
-    "avg": 52.08,
-    "low1": 328.65,
-    "low01": 379.7,
-    "fps": 19.2,
-    "fps1": 3,
-    "fps01": 2.6
+    "n": 211,
+    "avg": 43.02,
+    "low1": 252.85,
+    "low01": 261.1,
+    "fps": 23.2,
+    "fps1": 4,
+    "fps01": 3.8
    }
   },
   "warm drive": {
-   "frames": 204,
+   "frames": 216,
    "programs": 0,
-   "over50": 17,
-   "over100": 2,
+   "over50": 4,
+   "over100": 0,
    "worst": [
-    158,
-    108,
-    81,
-    76,
-    73
+    66,
+    59,
+    53,
+    51,
+    49
    ],
-   "median": 28,
+   "median": 20,
    "heavy": [
-    "54 ms: People 25, draw 22, audio 7, city other 6, animals 6",
-    "30 ms: draw 51, People 14, hud 4, social 3, animals 1",
-    "29 ms: draw 19, People 7, Activities 5, camera 4, car bodies: skin 3",
-    "28 ms: draw 14, vehicle visuals 11, People 4, audio 3, soft body 3",
-    "27 ms: draw 30, audio 13, city other 4, People 3, hud 1",
-    "27 ms: draw 81, People 7, weather 7, ai director 3, streaming 3"
+    "31 ms: draw 22, People 9, city other 9, audio 5, Traffic 3",
+    "29 ms: draw 12, city other 8, Parked 6, Missions 5, audio 5",
+    "28 ms: audio 22, draw 12, People 2, animals 1, weather 0",
+    "25 ms: draw 14, People 14, soft body 4, city other 2, hud 1",
+    "24 ms: draw 35, WeatherGame 8, audio 5, city other 5, People 1",
+    "24 ms: draw 25, camera 17, People 1, city other 1, audio 1"
    ],
-   "over12": "draw x139 (worst 81), People x3 (worst 25), audio x1 (worst 13), city other x1 (worst 24), traffic visuals x1 (worst 15), reflection probe x1 (worst 13), landmarks and rain x1 (worst 19)",
+   "over12": "draw x60 (worst 35), People x1 (worst 14), audio x1 (worst 22), vehicle physics x1 (worst 25), camera x1 (worst 17)",
    "speed": 0,
    "lows": {
-    "n": 204,
-    "avg": 31.55,
-    "low1": 133.3,
-    "low01": 158.4,
-    "fps": 31.7,
-    "fps1": 7.5,
-    "fps01": 6.3
+    "n": 216,
+    "avg": 22.02,
+    "low1": 62.55,
+    "low01": 66.2,
+    "fps": 45.4,
+    "fps1": 16,
+    "fps01": 15.1
    }
   }
  },
@@ -80,21 +80,21 @@
    "size": 2048,
    "heroSlots": 0,
    "slotGpuMB": 288,
-   "resident": 9,
-   "loads": 28,
-   "evictions": 4,
-   "uploads": 97,
-   "uploadMB": 152.3,
+   "resident": 21,
+   "loads": 26,
+   "evictions": 2,
+   "uploads": 127,
+   "uploadMB": 272.3,
    "models": 59,
    "modelsResident": 18,
    "modelLoads": 18,
    "modelEvictions": 0,
    "modelGpuMB": 144.5,
-   "pendingMB": 122.7,
-   "peakPendingMB": 232,
-   "maxStepMs": 15.4,
-   "fetchMs": 263922,
-   "transcodeMs": 28621,
+   "pendingMB": 30.7,
+   "peakPendingMB": 190.7,
+   "maxStepMs": 17.7,
+   "fetchMs": 244860,
+   "transcodeMs": 66167,
    "need": [
     "cobble",
     "pavers",
@@ -119,18 +119,18 @@
     "modelMB": 400,
     "heapMB": 256
    },
-   "packEncodes": 0,
-   "packEncodeMs": 0,
-   "heldUploads": 245,
-   "maxUploadMs": 1.9
+   "packEncodes": 50,
+   "packEncodeMs": 41633,
+   "heldUploads": 120,
+   "maxUploadMs": 14.3
   },
   "pack": {
    "on": true,
-   "version": 1,
+   "version": 2,
    "sets": 72,
-   "read": 35
+   "read": 50
   },
-  "gpuMB": 2239,
-  "textures": 646
+  "gpuMB": 2236,
+  "textures": 607
  }
 }
