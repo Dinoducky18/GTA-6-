@@ -145,7 +145,7 @@ try {
         const me = s.sets.find((x) => x.id === victim.id);
         const v3 = await (async () => { await row(); return clickVerify(); })();
         out.tampered = { file: path.basename(f), set: me, pack: s.pack, othersIn: s.sets.filter((x) => x.pk && x.state === 'in').length, afterVerify: v3 };
-        c3 = { hadVictim: true, refused: me.state !== 'in' && s.pack.failed >= 1 && new RegExp(`${victim.id}_col`).test(s.pack.problem), othersArrive: out.tampered.othersIn > 0, verifyNamesIt: new RegExp(`problem: tex/${victim.id}_col\\.ktx2 does not match its hash`).test(v3) };
+        c3 = { hadVictim: true, refused: me.state !== 'in' && s.pack.failed >= 1 && new RegExp(`${victim.id}_col`).test(s.pack.problem), othersArrive: out.tampered.othersIn > 0, verifyNamesIt: new RegExp(`problem: tex/${victim.id}_col\\.(ktx2|webp) does not match its hash`).test(v3) };
         b[b.length >> 1] ^= 1; fs.writeFileSync(f, b);
     }
 
