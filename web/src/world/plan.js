@@ -30,6 +30,7 @@ import { DISTRICT_NAMES, LANDMARKS, COUNTY_NAMES, setCityNames, CITY as MIAMI_NA
 import { swampMask, marshHeight, US41, isLevee, CANAL } from './everglades/swamp.js';
 import * as KP from './keys/keysplan.js';
 import { MINI, MINI_ISLE, HD } from '../core/edition.js';
+import { MINI26_WORLD } from '../core/mini26.js';      // (round 26: the Mini edition's world, the whole old island)
 import { inField as inCityField, FIELD_BOXES } from './cities/airfield.js';
 import { CREEKS_ON, riverAt, creekWet, fillCreekRoads } from './cities/creeks.js';
 import { HDZ, HD_GRID_NZ, HD_DISTRICTS, HD_AIRPORT, HD_HIGHWAYS, HD_LINKS, hdInland, hdHeight, hdDistrictAt, hdGridWeight, hdHwy } from './hd/hdplan.js';
@@ -224,8 +225,9 @@ if (HD) HD_DISTRICTS.forEach((h, n) => {
 // (a side of the belt may have a depth of its own: data/cities/<id>.js belt.<side>.depth)
 const CITY_M = (side) => { const B = (CITYMAP && CITY_DEF.belt) || {}; return ((B[side] && B[side].depth) || B.depth || 1800) + 256; };
 export const WORLD = CITYMAP ? { x0: Math.floor((MIAMI.x0 - CITY_M('w')) / 256) * 256, z0: Math.floor((MIAMI.z0 - CITY_M('n')) / 256) * 256, x1: Math.ceil((MIAMI.x0 + MIAMI.w + CITY_M('e')) / 256) * 256, z1: Math.ceil((MIAMI.z0 + MIAMI.h + CITY_M('s')) / 256) * 256, cell: 4 }
-    : MINI ? { x0: -1168, z0: -240, x1: 880, z1: 1808, cell: 4 } : { x0: -6800, z0: -10480, x1: 6800, z1: HD ? HDZ.z1 : 14200, cell: 4 };
+    : MINI ? { ...MINI26_WORLD } : { x0: -6800, z0: -10480, x1: 6800, z1: HD ? HDZ.z1 : 14200, cell: 4 };
 const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
+if (typeof window !== 'undefined') window.__NH_WORLD_BOX = WORLD;
 export const HM_NX = Math.round((WORLD.x1 - WORLD.x0) / WORLD.cell) + 1;
 export const HM_NZ = Math.round((WORLD.z1 - WORLD.z0) / WORLD.cell) + 1;
 

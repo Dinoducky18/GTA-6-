@@ -1,0 +1,39 @@
+{
+ "landKm2": 0.79,
+ "extent": [
+  -600,
+  400,
+  260,
+  1240
+ ],
+ "mapSites": 2,
+ "mapByKind": {
+  "sprint": 1,
+  "taxi": 1
+ },
+ "markers": 31,
+ "markerKinds": {
+  "race": 3,
+  "taxi": 2,
+  "garage": 1,
+  "bike": 2,
+  "gunshop": 3,
+  "store": 7,
+  "bank": 2,
+  "hardware": 4,
+  "clothes": 3,
+  "home": 4
+ },
+ "ramps": 3,
+ "cards": 0,
+ "packages": 0,
+ "races": 3,
+ "missions": 23,
+ "mgroups": {
+  "mission": 13,
+  "setup": 7,
+  "heist": 3
+ },
+ "extra": null,
+ "systems": 34
+}

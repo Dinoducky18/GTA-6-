@@ -36,6 +36,7 @@ import { ICONS as MAP_ICONS } from '../ui/maps.js';
 import { ENC_FOOT } from './encounters.js';
 import { SITE_JOB } from './jobs.js';
 import { MINI, MINI_MAP_KINDS, inMini } from '../core/edition.js';
+import { MINI_MODERN } from '../core/mini26.js';
 import { CITYMAP } from '../core/city.js';
 
 
@@ -134,7 +135,11 @@ export class MapActivities {
         const P = planSites(this.plan, this.world.content, { existing, cards });
         this.sites = P.sites; this.cards = P.cards; this.packages = P.packages;
         // (the Mini edition: about half of the kinds of things to do, and no postcards or hidden packages: core/edition.js)
-        if (MINI) { this.sites = this.sites.filter((s) => MINI_MAP_KINDS.has(s.kind) && inMini(s.x, s.z)); this.cards = []; this.packages = []; }
+        if (MINI) {
+            this.sites = this.sites.filter((s) => MINI_MAP_KINDS.has(s.kind) && inMini(s.x, s.z));
+            // (round 26: the Modern Mini keeps the hidden packages and postcards that fall on the island: core/mini26.js)
+            if (MINI_MODERN) { this.cards = this.cards.filter((c) => inMini(c.x, c.z)); this.packages = this.packages.filter((p) => inMini(p.hx ?? p.x, p.hz ?? p.z)); } else { this.cards = []; this.packages = []; }
+        }
         // (round 22, another city: a place the Miami land's rules put where this city has nothing was moved out of the world
         // (world/plan.js); it is not a place here: no marker, no blip, nothing to play)
         // (round 22, another city: a hidden package or a postcard that the rules put inside a building of the map, where nobody

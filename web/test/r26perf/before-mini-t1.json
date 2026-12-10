@@ -1,0 +1,44 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "reference": {
+  "renderer": "SwiftShader (software)",
+  "cpuThrottle": 1,
+  "window": "960 x 540"
+ },
+ "secs": 30,
+ "warm": 10,
+ "loadSeconds": 14.4,
+ "playSeconds": 16,
+ "frames": {
+  "n": 518,
+  "avg": 57.93,
+  "low1": 101.66,
+  "low01": 106.9,
+  "fps": 17.3,
+  "fps1": 9.8,
+  "fps01": 9.4
+ },
+ "under27": 100,
+ "start": {
+  "q": "verylow",
+  "res": 0.5,
+  "dd": 200,
+  "guard": null
+ },
+ "end": {
+  "q": "verylow",
+  "res": 0.5,
+  "dd": 200,
+  "guard": null,
+  "pos": [
+   43,
+   469
+  ],
+  "calls": 73,
+  "tris": 123900,
+  "canvas": [
+   960,
+   540
+  ]
+ }
+}

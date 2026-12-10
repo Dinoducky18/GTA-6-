@@ -10,7 +10,7 @@
 // needs no browser; this file is the browser half.
 
 import { baseTier, refineTier, settingsForTier, describeDevice, touchOnly, tierCeiling, DEVICE_VERSION, TUNED_KEYS, QUALITY_ORDER } from './device.js';
-import { QUALITY, PASSES, UPSCALE_SHARE, saveSettings, qualityOf, MINI_FORCED } from './settings.js';
+import { QUALITY, PASSES, UPSCALE_SHARE, saveSettings, qualityOf, MINI_FORCED, MINI_FORCED_MODERN, MINI_MODERN_ON } from './settings.js';
 import { CANDIDATES, PICK_VERSION, settingsOf as pickSettings, describe as pickDescribe, laptopPreset, drawnSize, runPick as pickRun } from './bestpick.js';
 import { MINI } from './edition.js';
 import { FloorGovernor, FLOOR_FPS, STEPS, floorMode, floorTarget } from './floor.js';
@@ -148,7 +148,7 @@ export class AutoTune {
         // (dedicated, or an Intel Arc), and 16 GB of memory or more as the app reports it (the browser's own figure stops at 8))
         if (hdEligible(this.info, b.cls, tier) && (want.quality === 'ultra' || want.quality === 'high')) want.quality = 'hd';
         // (the Mini edition: its own very low settings whatever the device: core/settings.js MINI_FORCED)
-        if (MINI) for (const k of TUNED_KEYS) if (k in MINI_FORCED) want[k] = MINI_FORCED[k];
+        if (MINI) { const F = MINI_MODERN_ON ? MINI_FORCED_MODERN : MINI_FORCED; for (const k of TUNED_KEYS) if (k in F) want[k] = F[k]; }
         for (const k of TUNED_KEYS) if (!s.manual[k]) s[k] = want[k];
         const chosen = {};
         for (const k of TUNED_KEYS) chosen[k] = s[k];

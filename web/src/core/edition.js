@@ -17,19 +17,24 @@
 
 // (round 20: a worker made from the game's modules has no window; carprebuild.js sets self.__NH_EDITION there)
 import { CITYMAP } from './city.js';
+import { MINI_CLASSIC, MINI_MODERN, MINI26_ISLE, MINI26_BOUNDS, MINI26_DISTRICT_MAP, MINI26_MAP_KINDS, MINI26_ON_SYSTEMS, MINI26_MISSIONS, MINI26_HEISTS } from './mini26.js';
 export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
 export const MINI = EDITION === 'mini';
 // (round 15) "Potato" drawing: the Mini edition is for Intel UHD 6xx laptops and Chromebooks, so it always
 // draws the cheapest way: simple lit materials (render/potato.js), no post-processing passes (the scene is
 // drawn straight to the screen), a 200 m draw distance in a thicker haze, fewer trees, props and buildings.
-export const POTATO = MINI;
+// (round 26: only with the Classic look; the Modern look (the default) draws with the game's own lit pipeline: core/mini26.js)
+export const POTATO = MINI && MINI_CLASSIC;
+export const MINI_MODERN_LOOK = MINI_MODERN;
 
 // The land of the Mini edition: the island and a ring of its sea (metres, game coordinates).
 // Places outside it are not made (spots, activity sites, animals...).
 // (round 15, owner's decision: 1 km x 1 km of land - the heart of Downtown Core with the bay's waterfront; the
 // island's coast is cut to MINI_ISLE in world/plan.js, so the sea is the edge all round)
-export const MINI_ISLE = { x0: -600, x1: 400, z0: 250, z1: 1250 };
-export const MINI_BOUNDS = { x0: -700, x1: 500, z0: 150, z1: 1350 };
+// (round 26: the whole old island, its eight districts: core/mini26.js MINI26_ISLE; was { x0: -600, x1: 400, z0: 250, z1: 1250 }
+// and { x0: -700, x1: 500, z0: 150, z1: 1350 })
+export const MINI_ISLE = MINI26_ISLE;
+export const MINI_BOUNDS = MINI26_BOUNDS;
 // (round 24: in another city, brought to Mini by the Content pack, the city's own map is the land: nothing is cut to the island)
 export const inMini = (x, z) => CITYMAP || (x >= MINI_BOUNDS.x0 && x <= MINI_BOUNDS.x1 && z >= MINI_BOUNDS.z0 && z <= MINI_BOUNDS.z1);
 
@@ -43,6 +48,8 @@ export const MINI_MISSIONS = new Set([
     'chop_classics', 'boardwalk_drop', 'hot_property', 'night_class', 'return_fire',
     // heists
     'glasshouse', 'sparkle', 'counting',
+    // (round 26: more side jobs and the Route 40 haul, found on the whole island: core/mini26.js)
+    ...MINI26_MISSIONS, ...MINI26_HEISTS,
 ]);
 // The campaign of the Mini edition (missions/campaign.js ACTS, replaced in place): Act 3 is the
 // three heists and the end, "Last Light"; the files' choice (Hester or Odile) moves to the end of
@@ -50,27 +57,23 @@ export const MINI_MISSIONS = new Set([
 export const MINI_ACTS = [
     { n: 1, name: 'Strangers', blurb: 'Odile brings four strangers together and finds out what each of them is good for.',
         story: ['prologue', 'fare_game', 'crane_shift', 'long_shot', 'ledger'],
-        side: ['chop_classics', 'boardwalk_drop', 'hot_property', 'night_class', 'return_fire'] },
+        side: ['chop_classics', 'boardwalk_drop', 'hot_property', 'night_class', 'return_fire', ...MINI26_MISSIONS] },
     { n: 2, name: 'Paper Trail', blurb: 'The ledger points to Councillor Marsh: his rooftops, his guns, his friends at the docks.',
         story: ['rooftop_exit', 'hard_shoulder'], side: [] },
     { n: 3, name: 'Last Light', blurb: 'Marsh\'s money moves through a bank, a jeweller\'s and the port. Take two of them, then the last split at the docks.',
-        story: ['last_light'], heists: ['glasshouse', 'sparkle', 'counting'], side: [] },
+        story: ['last_light'], heists: ['glasshouse', 'sparkle', 'counting', ...MINI26_HEISTS], side: [] },
 ];
 export const MINI_TRUST_MISSION = 'hard_shoulder';
 
 // District kinds that are not on the island, and the island's kind that stands in for each.
-export const MINI_DISTRICT_MAP = {
-    // (round 15: the 1 km map is Downtown alone; every other kind of place is looked for there)
-    midtown: 'downtown', towers: 'downtown', civic: 'downtown', blocks: 'downtown', foundry: 'downtown', port: 'downtown', deco: 'downtown', marina: 'downtown',
-    airport: 'downtown', quarry: 'downtown', village: 'downtown', town: 'downtown', suburb: 'downtown', golf: 'downtown', farm: 'downtown', woods: 'downtown', forest: 'downtown',
-    glades: 'downtown', cypress: 'downtown', mangrove: 'downtown', keytown: 'downtown', keys: 'downtown',
-    docks: 'downtown', beach: 'downtown', old: 'downtown', villas: 'downtown', industry: 'downtown', airfield: 'downtown', ridge: 'downtown',
-};
+// (round 26: the whole island's eight districts: each kind goes to the island's district most like it, core/mini26.js)
+export const MINI_DISTRICT_MAP = MINI26_DISTRICT_MAP;
 
 // The things to do over the map that are kept (activities_map.js MAPKIND; about half of them).
 // (tow, paramedic and fire callouts and bounties are played by the job and encounter system, which the Mini edition
 // leaves out: their markers would do nothing, so they are not placed)
-export const MINI_MAP_KINDS = new Set(['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range']);
+// (round 26: many more kinds over the whole island, and the jobs system that plays them: core/mini26.js)
+export const MINI_MAP_KINDS = new Set(MINI26_MAP_KINDS);
 
 // Whole systems (game.js initSystems) left out of the Mini edition.
 export const MINI_OFF_SYSTEMS = new Set([
@@ -92,6 +95,8 @@ export const MINI_OFF_SYSTEMS = new Set([
     'streetevents',  // random street events and reputation
     'disasters',     // hurricanes, floods (the weather stays, gentle)
 ]);
+// (round 26: the Modern look keeps a few of them: core/mini26.js MINI26_ON_SYSTEMS)
+if (MINI_MODERN) for (const k of MINI26_ON_SYSTEMS) MINI_OFF_SYSTEMS.delete(k);
 export const miniOff = (name) => MINI && MINI_OFF_SYSTEMS.has(name);
 
 // The settings the Mini edition holds (core/settings.js): very low, whatever was saved.

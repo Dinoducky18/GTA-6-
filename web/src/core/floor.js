@@ -197,11 +197,12 @@ export class FloorGovernor {
         this.wasLate = false;
         this.exhausted = false;                         // gentle: the last slow look found nothing left that could help
         this.capped = false;                            // the pace holds frames to the target (an even 30 at a target of 30): set by the tuner
+        this.lateCap = 0;                               // (round 26) a frame longer than this (ms) is late whatever the target (Mini: 1000 / 27)
     }
 
     budget() { return 1000 / this.target; }
     // The screen's refresh in ms (from render/pacing.js): the late limit follows it.
-    setPeriod(ms) { if (ms > 3 && ms < 40) { this.period = ms; this.late = 1000 / this.target + ms * 0.5; } }
+    setPeriod(ms) { if (ms > 3 && ms < 40) { this.period = ms; this.late = 1000 / this.target + ms * 0.5; if (this.lateCap > 0) this.late = Math.min(this.late, this.lateCap); } }
     // mode: off | gentle | strict; target 30 or 60. Switching to off gives everything back.
     configure(mode, target = FLOOR_FPS, hiQuality = this.hiQuality) {
         const m = mode === 'off' || mode === 'strict' ? mode : 'gentle';
@@ -209,6 +210,7 @@ export class FloorGovernor {
         const changed = m !== this.mode || tg !== this.target;
         this.mode = m; this.target = tg; this.hiQuality = !!hiQuality;
         this.late = 1000 / tg + this.period * 0.5;
+        if (this.lateCap > 0) this.late = Math.min(this.late, this.lateCap);      // (round 26, Mini: a frame over 37 ms, under 27 a second, is late)
         this.ceiling = m === 'strict' ? LEVELS : GENTLE_LEVELS;
         if (changed) { this.trial = null; this.upAt = null; if (this.taken.length) this.setTaken([], m === 'off' ? 'off' : 'mode'); this.reset(); }
         return changed;

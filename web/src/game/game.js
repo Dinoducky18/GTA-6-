@@ -98,6 +98,8 @@ const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfoc
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
+import { MINI26_DAYNIGHT } from '../core/mini26.js';
+import { installMiniGuard } from '../core/miniguard.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
 import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
@@ -404,6 +406,7 @@ export class Game {
         installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
+        if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
             // (round 15: two settings of the Mini edition's own: no sound at all, and a HUD without the minimap and the extras)
@@ -1412,7 +1415,7 @@ export class Game {
         }
         // (X gives up a crime's lock, search or bar first: crime/crimes.js)
         if (this.nav.waypoint && !(this.crimes && this.crimes.busy()) && input.consume('cancel')) { this.nav.clear('player'); this.ui.toast('Waypoint cleared', { kind: 'nav', key: 'nav', secs: 2 }); }
-        if (MINI) { this.hour = 13; input.consume('earlier'); input.consume('later'); }      // (round 15: the Mini edition has one fixed midday)
+        if (MINI && !MINI26_DAYNIGHT) { this.hour = 13; input.consume('earlier'); input.consume('later'); }      // (round 26: the Modern look keeps the day's clock)      // (round 15: the Mini edition has one fixed midday)
         else {
         // (round 20: the clock runs at half pace through the golden hours, world/sky.js clockRate)
         this.hour = (this.hour + dt * (24 / (this.settings.dayMinutes * 60)) * this.world.sky.clockRate()) % 24;

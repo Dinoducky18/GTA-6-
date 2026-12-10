@@ -58,7 +58,7 @@ export const ARM = 2.5;             // High and above: s of a missed cap before 
 export const FIXED = 0.2;           // the share of the chip's time that does not follow the pixels
 
 // the lowest scale per level (the factor on what the settings draw)
-export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8 };
+export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8, mini26: 0.5 };      // (round 26: mini26, the Mini edition's Modern look: down to half the picture before anything else gives)
 // Settings, Dynamic resolution: 'auto' (by level), 'on', 'off'
 export function dynResMode(settings) { const m = settings && settings.dynRes; return m === 'on' || m === 'off' ? m : 'auto'; }
 
@@ -86,6 +86,7 @@ export class DynRes {
         this.worst = -1;                // lock: the chip's slowest frame in a hundred at this size, as a share of the budget
         this.timer = false;             // a chip time has been seen
         this.changeAt = 0;              // when the scale last moved
+        this.lateCap = 0;               // (round 26) a frame longer than this (ms) is late whatever the cap (Mini: 1000 / 27)
     }
 
     // mode: auto | on | off; level: the quality level ('verylow' .. 'hd', or 'mini'); fps: the cap's rate;
@@ -101,6 +102,7 @@ export class DynRes {
         if (lock !== this.lock) { this.lock = lock; this.hot = 0; this.worst = -1; this.gN = 0; }
         const b = 1000 / Math.max(10, Math.min(240, fps || 60));
         if (Math.abs(b - this.budget) > 0.01) { this.budget = b; this.late = b + this.period * 0.5; this.n = 0; this.gN = 0; }
+        if (this.lateCap > 0) this.late = Math.min(this.late, this.lateCap);      // (round 26, Mini: 1000 / 27)
         const key = `${m}${armed ? 1 : 0}${want ? 1 : 0}`;
         if (key !== this.key) {
             this.key = key; this.mode = m; this.armed = armed && want;
@@ -112,7 +114,7 @@ export class DynRes {
         return this;
     }
     // the screen's refresh (render/pacing.js)
-    setPeriod(ms) { if (ms > 3 && ms < 40) { this.period = ms; this.late = this.budget + ms * 0.5; } }
+    setPeriod(ms) { if (ms > 3 && ms < 40) { this.period = ms; this.late = this.budget + ms * 0.5; if (this.lateCap > 0) this.late = Math.min(this.late, this.lateCap); } }
     get active() { return this.on; }
     // the floor may take a graphics step only when this has nothing left to give
     hasRoom() { return this.on && this.scale > this.min + 0.001; }
@@ -284,7 +286,7 @@ export function dynResFrame(game, ms, cpuMs, floorSteps = null, quickFail = 8) {
         d._lastSet = mode;
         // (round 22: Dynamic resolution On with the frame floor Off, as "Max quality, locked 30" sets them: the picture's
         // size is the only thing that may give, between 50 % and 100 %, to keep the slowest 1 % of frames at 27 or more)
-        d.configure(!mini && s.autoRes === false ? 'off' : mode, mini ? 'mini' : s.quality, fps, s.frameFloor === 'strict', !mini && mode === 'on' && s.frameFloor === 'off');
+        d.configure(!mini && s.autoRes === false ? 'off' : mode, mini ? (game.miniGuard ? 'mini26' : 'mini') : s.quality, fps, s.frameFloor === 'strict', !mini && mode === 'on' && s.frameFloor === 'off');
         if (game.pacing && game.pacing.measured) d.setPeriod(game.pacing.period);
         if (F) F.dynRes = d.on;
         if (!d.hooks.stepDown) d.hooks.stepDown = () => {
