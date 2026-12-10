@@ -34,16 +34,20 @@ export const HDPACK_EMPTY = JSON.stringify({ format: core.FORMAT, version: core.
 // (round 23) the neural voices' data files a pack may carry (desktop/hdpack.js VOICE_PATH_RE); the code files stay in the .exe
 export const HDPACK_VOICE_FILES = ['nv.json', 'nv-model.onnx', 'nv-voices.bin', 'nv-lexicon.json', 'LICENSES.md'];
 
-// textures: [{ id, use, cls, col, nor, ar }] (ar 0 when its file is not wanted); fileOf(id, map) -> path on disk.
+// textures: [{ id, use, cls, col, nor, ar, enc }] (ar 0 when its file is not wanted; enc, round 26: 'uastc' or 'xuastc');
+// fileOf(id, map) -> path on disk.
 // voicesDir (round 23, optional): a folder with the voices' files (web/assets/voices/): its data files go into voices/.
-// Writes outFile and returns { id, sets, files, bytes, size, voices } (size: the pack file's length).
-export function writeHdPack(outFile, textures, fileOf, voicesDir = null) {
-    const sets = textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col | 0, nor: t.nor | 0, ar: t.ar | 0 })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+// maps (round 26, optional): [{ name, from }]: map data files (web/src/world/expanse/), packed as map/<name>.json.
+// A pack with an `enc` or a map file is written as version 2; one without, as version 1 (exactly as before).
+// Writes outFile and returns { id, sets, files, bytes, size, voices, maps, version } (size: the pack file's length).
+export function writeHdPack(outFile, textures, fileOf, voicesDir = null, maps = []) {
+    const v2 = textures.some((t) => t.enc) || maps.length > 0;
+    const sets = textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col | 0, nor: t.nor | 0, ar: t.ar | 0, ...(v2 ? { enc: t.enc || 'uastc' } : {}) })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const files = [];
     for (const t of sets) for (const k of ['col', 'nor', 'ar']) {
         if (!t[k]) continue;
         const from = fileOf(t.id, k), buf = fs.readFileSync(from);
-        files.push({ path: `tex/${t.id}_${k}.ktx2`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from });
+        files.push({ path: `tex/${t.id}_${k}.${t.enc === 'webp' ? 'webp' : 'ktx2'}`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from });
     }
     let voices = 0;
     if (voicesDir) for (const n of HDPACK_VOICE_FILES) {
@@ -53,11 +57,15 @@ export function writeHdPack(outFile, textures, fileOf, voicesDir = null) {
         files.push({ path: `voices/${n}`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from });
         voices++;
     }
+    for (const m of maps) {
+        const buf = fs.readFileSync(m.from);
+        files.push({ path: `map/${m.name}.json`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from: m.from });
+    }
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
     const index = { sets: sets.length, bytes, textures: sets, files: files.map(({ path: p, bytes: b, sha256 }) => ({ path: p, bytes: b, sha256 })) };
     const indexHash = crypto.createHash('sha256').update(Buffer.from(JSON.stringify(index), 'utf8')).digest('hex');
-    const header = { format: core.FORMAT, version: core.VERSION, id: indexHash.slice(0, 16), indexHash, index };
+    const header = { format: core.FORMAT, version: v2 ? 2 : 1, id: indexHash.slice(0, 16), indexHash, index };
     core.checkHeader(header);                      // (the writer may not make what the reader refuses)
     const hbuf = Buffer.from(JSON.stringify(header), 'utf8');
     const head = Buffer.alloc(12);
@@ -75,7 +83,7 @@ export function writeHdPack(outFile, textures, fileOf, voicesDir = null) {
         }
     } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, outFile);
-    return { id: header.id, indexHash, sets: sets.length, files: files.length, bytes, size: 12 + hbuf.length + bytes, voices };
+    return { id: header.id, indexHash, sets: sets.length, files: files.length, bytes, size: 12 + hbuf.length + bytes, voices, maps: maps.length, version: header.version };
 }
 
 // The browser HD build: <assets>/hdpack/ beside the page.

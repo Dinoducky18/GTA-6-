@@ -62,7 +62,7 @@ try {
         }
     });
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.4, weather: 'clear' }));
-    await page.goto(pathToFileURL(html).href);
+    await page.goto(process.env.NH_URL || pathToFileURL(html).href);      // (round 26: NH_URL, the HD edition served over http with its files and a pack: web/test/r26pack_perf.mjs)
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());     // (round 23: the title screen is taller than this small window)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
@@ -220,6 +220,9 @@ try {
         out.alloc = [];
         for (const [k, v] of [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, +arg("top", 45))) { console.log(`  ${(v / allFrames / 1024).toFixed(1)}  ${k}`); out.alloc.push([+(v / allFrames / 1024).toFixed(1), k]); }
     }
+    // (round 26) the HD edition's streamer and graphics memory, when the page has them
+    out.hd = await page.evaluate(() => { const g = window.__NH; let gpu = null; try { gpu = g.gpuMem && g.gpuMem.report ? g.gpuMem.report() : null; } catch (e) { gpu = null; } return { hd: window.__NH_HD_report ? window.__NH_HD_report() : null, pack: window.__NH_HDPACK ? { on: !!window.__NH_HDPACK.on, version: window.__NH_HDPACK.version, sets: window.__NH_HDPACK.sets, read: window.__NH_HDPACK.read } : null, gpuMB: gpu && gpu.total ? Math.round(gpu.total / 1048576) : null, textures: g.renderer.info.memory.textures }; }).catch(() => null);
+    if (out.hd && out.hd.hd) console.log(`[r26] HD streamer: ${JSON.stringify({ resident: out.hd.hd.resident, loads: out.hd.hd.loads, slotGpuMB: out.hd.hd.slotGpuMB, maxStepMs: out.hd.hd.maxStepMs, maxUploadMs: out.hd.hd.maxUploadMs, packEncodes: out.hd.hd.packEncodes, packEncodeMs: out.hd.hd.packEncodeMs, held: out.hd.hd.heldUploads, gpuMB: out.hd.gpuMB })}`);
     if (flag('gate')) {
         const w = out.legs['back: warm'];
         if (w && (w.over50 > 0 || w.programs > 0)) { console.error(`[drive] gate: warm leg has ${w.over50} frames over 50 ms and ${w.programs} new shader programs`); code = 1; }

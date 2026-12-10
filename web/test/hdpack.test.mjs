@@ -134,7 +134,7 @@ await tryPack('a bad SHA-256 field', craft([{ path: 'tex/evil_col.ktx2', sha256:
 await tryPack('a file that is not a KTX2 texture', craft([{ path: 'tex/evil_col.ktx2', data: Buffer.concat([Buffer.from('MZ'), blob(3000)]) }], [tex('evil')]), /not a KTX2 texture/);
 await tryPack('too many files', craft(Array.from({ length: core.MAX_FILES + 1 }, (_, i) => ({ path: `tex/s${i}_col.ktx2`, len: 300 })), Array.from({ length: core.MAX_FILES + 1 }, (_, i) => tex(`s${i}`))), /files \(1 to/);
 await tryPack('no files', craft([], []), /files \(1 to/);
-await tryPack('another version', craft([{ path: 'tex/evil_col.ktx2' }], [tex('evil')], { header: { version: 2 } }), /version 2/);
+await tryPack('another version', craft([{ path: 'tex/evil_col.ktx2' }], [tex('evil')], { header: { version: 3 } }), /version 3.*newer than the game/);      // (round 26: versions 1 and 2 are read)
 await tryPack('another format name', craft([{ path: 'tex/evil_col.ktx2' }], [tex('evil')], { header: { format: 'zip' } }), /not an SBS HD texture pack/);
 await tryPack('a wrong pack id', craft([{ path: 'tex/evil_col.ktx2' }], [tex('evil')], { header: { id: '0123456789abcdef' } }), /pack id/);
 await tryPack('a wrong total', craft([{ path: 'tex/evil_col.ktx2' }], [tex('evil')], { index: { bytes: 5 } }), /total size|not as long/);

@@ -137,15 +137,15 @@ try {
     const victim = pkIn[0];
     let c3 = { hadVictim: !!victim };
     if (victim) {
-        const f = path.join(packDir, 'tex', `${victim.id}_col.ktx2`), b = fs.readFileSync(f);
+        const ext = fs.existsSync(path.join(packDir, "tex", `${victim.id}_col.webp`)) ? "webp" : "ktx2", f = path.join(packDir, "tex", `${victim.id}_col.${ext}`), b = fs.readFileSync(f);      // (round 26: the rebuilt pack is WebP)
         b[b.length >> 1] ^= 1; fs.writeFileSync(f, b);
         asked.tex = 0;
         await page.reload(); await title(); await play();
         s = await state();
         const me = s.sets.find((x) => x.id === victim.id);
         const v3 = await (async () => { await row(); return clickVerify(); })();
-        out.tampered = { file: `${victim.id}_col.ktx2`, set: me, pack: s.pack, othersIn: s.sets.filter((x) => x.pk && x.state === 'in').length, afterVerify: v3 };
-        c3 = { hadVictim: true, refused: me.state !== 'in' && s.pack.failed >= 1 && new RegExp(`${victim.id}_col`).test(s.pack.problem), othersArrive: out.tampered.othersIn > 0, verifyNamesIt: new RegExp(`problem: tex/${victim.id}_col\\.ktx2 does not match its hash`).test(v3) };
+        out.tampered = { file: path.basename(f), set: me, pack: s.pack, othersIn: s.sets.filter((x) => x.pk && x.state === 'in').length, afterVerify: v3 };
+        c3 = { hadVictim: true, refused: me.state !== 'in' && s.pack.failed >= 1 && new RegExp(`${victim.id}_col`).test(s.pack.problem), othersArrive: out.tampered.othersIn > 0, verifyNamesIt: new RegExp(`problem: tex/${victim.id}_col\\.(ktx2|webp) does not match its hash`).test(v3) };
         b[b.length >> 1] ^= 1; fs.writeFileSync(f, b);
     }
 

@@ -27,6 +27,11 @@
 //                                 texture sets that --hd-ai / --hd-real leave OUT of the build (default path
 //                                 web/dist/SBS-HD-Texture-Pack.sbshdpack; format and checks: desktop/hdpack.js,
 //                                 web/tools/hdpack.mjs). The build itself is the same with or without the flag.
+//                                 (round 26) the rebuilt pack, format version 2: those sets as WebP pictures from
+//                                 web/assets/hd/pack/ (node web/tools/hdpack_encode.mjs), every set with its normal map
+//                                 and occlusion + roughness, plus the world expanse's map data (the new land round each
+//                                 city, web/tools/expanse.config.mjs); at most 395,000,000 bytes (--hd-pack-max N),
+//                                 --hd-pack-legacy for the round 22-25 pack, --no-expanse without the map data.
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -58,7 +63,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
 import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
@@ -340,35 +345,62 @@ function hdRealIds(index) {
     return (hdRealCache = ids);
 }
 // (round 22) --hd-pack-file [path]: the sets left out of the build (not in `real`), as one pack file.
-function hdPackFile(index, real) {
+// (round 26) The rebuilt pack (format version 2): every set the build leaves out, from web/assets/hd/pack/ (WebP pictures made
+// by web/tools/hdpack_encode.mjs: colour, normal map and occlusion + roughness for every set), and the world expanse's map
+// data (map/expanse.json from web/tools/expanse.config.mjs: the land each city gains with the pack, web/src/world/expanse/).
+// It must stay within 395,000,000 bytes (--hd-pack-max N to change it): over that, no pack is written. --hd-pack-legacy
+// writes the round 22-25 pack instead (the sets' UASTC files, version 1: what the measurements compare against), and
+// --hd-pack-max applies to it too only when given.
+export const HDPACK_MAX = 395000000;
+async function hdPackFile(index, real) {
     const at = process.argv.indexOf('--hd-pack-file');
     if (at < 0) return;
     const next = process.argv[at + 1];
     const out = path.resolve(next && !next.startsWith('--') ? next : path.join(DIST, HDPACK_DEFAULT));
-    const fileOf = (id, k) => path.join(WEB, 'assets', 'hd', 'tex', `${id}_${k}.ktx2`);
+    const legacy = process.argv.includes('--hd-pack-legacy');
+    const mx = process.argv.indexOf('--hd-pack-max'), max = mx > 0 ? Number(process.argv[mx + 1]) : legacy ? Infinity : HDPACK_MAX;
+    const srcIx = path.join(WEB, 'assets', 'hd', 'pack', 'index.json');
+    const webp = !legacy && fs.existsSync(srcIx) ? JSON.parse(fs.readFileSync(srcIx, 'utf8')) : null;
+    if (!legacy && !webp) { console.warn('warning: --hd-pack-file: web/assets/hd/pack/ is not here (run node web/tools/hdpack_encode.mjs): no pack written (--hd-pack-legacy writes the old one)'); return; }
+    const fileOf = webp ? (id, k) => path.join(WEB, 'assets', 'hd', 'pack', 'tex', `${id}_${k}.webp`) : (id, k) => path.join(WEB, 'assets', 'hd', 'tex', `${id}_${k}.ktx2`);
     if (!index) { console.warn('warning: --hd-pack-file: the 2048 px texture files are not here (run node web/tools/fetch_hd_assets.mjs): no pack written'); return; }
     if (!real) { console.warn('warning: --hd-pack-file: this build holds every texture set itself (no --hd-ai), so nothing is left for a pack: no pack written'); return; }
     const sets = [];
     let skipped = 0;
+    const byId = webp ? new Map(webp.sets.map((s2) => [s2.id, s2])) : null;
     for (const t of index.textures) {
         if (real.has(t.id)) continue;
-        const e = { id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar >= 1024 ? t.ar : 0 };
-        if (['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
+        const w = byId && byId.get(t.id);
+        const e = webp ? (w ? { id: t.id, use: t.use, cls: t.cls, col: w.col, nor: w.nor, ar: w.ar, enc: 'webp' } : null) : { id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar >= 1024 ? t.ar : 0 };
+        if (e && ['col', 'nor', 'ar'].every((k) => !e[k] || fs.existsSync(fileOf(t.id, k))) && e.col) sets.push(e); else skipped++;
     }
-    if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete 2048 px files here and are left out of the pack`);
+    if (skipped) console.warn(`warning: --hd-pack-file: ${skipped} texture set(s) have no complete files here and are left out of the pack`);
     // (round 23) --hd-pack-voices: the neural voices' data files go into the pack too (web/assets/voices/), so that the
     // desktop build may leave them out of the .exe (desktop/build-app.mjs --voices-in-pack)
     const vdir = process.argv.includes('--hd-pack-voices') ? path.join(WEB, 'assets', 'voices') : null;
     if (vdir && !fs.existsSync(path.join(vdir, 'nv.json'))) console.warn('warning: --hd-pack-voices: web/assets/voices/ is not here (run node web/tools/voices/fetch_voices.mjs): the pack has no voices');
     if (!sets.length && !vdir) { console.warn('warning: --hd-pack-file: no texture set to pack: no pack written'); return; }
-    const r = writeHdPack(out, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null);
-    console.log(`HD texture pack: ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}, ${(r.size / 1e6).toFixed(1)} MB, id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+    // (round 26) the world expanse's map data
+    const maps = [];
+    if (!legacy && !process.argv.includes('--no-expanse')) {
+        const { EXPANSE } = await import(pathToFileURL(path.join(WEB, 'tools', 'expanse.config.mjs')).href);
+        const f = path.join(DIST, '.expanse.json');
+        fs.mkdirSync(DIST, { recursive: true });
+        fs.writeFileSync(f, JSON.stringify(EXPANSE));
+        maps.push({ name: 'expanse', from: f });
+    }
+    const tmp = `${out}.check`;
+    const r = writeHdPack(tmp, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null, maps);
+    for (const m of maps) fs.rmSync(m.from, { force: true });
+    if (r.size > max) { fs.rmSync(tmp, { force: true }); console.warn(`warning: --hd-pack-file: the pack would be ${r.size} bytes, over the ${max} allowed (--hd-pack-max): no pack written`); process.exitCode = 1; return; }
+    fs.renameSync(tmp, out);
+    console.log(`HD texture pack (version ${r.version}${webp ? ', WebP' : ', UASTC'}): ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}${r.maps ? `, ${r.maps} map file` : ''}, ${r.size} bytes (${(r.size / 1e6).toFixed(1)} MB${Number.isFinite(max) ? ` of ${max}` : ''}), id ${r.id} -> ${path.relative(process.cwd(), out)}`);
 }
-function hdPack() {
+async function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
     // (round 22: the folder an unpacked HD texture pack lives in beside the browser HD build; empty in every build)
     writePlaceholder(path.join(DIST, 'hd', 'assets'));
-    if (!fs.existsSync(indexFile)) hdPackFile(null, null);
+    if (!fs.existsSync(indexFile)) await hdPackFile(null, null);
     if (!fs.existsSync(indexFile)) { console.warn('warning: web/assets/hd/index.json not found (run node web/tools/fetch_hd_assets.mjs): the HD edition without its pack'); return { html: '', bytes: 0, count: 0 }; }
     const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
     const out = path.join(DIST, 'hd', 'assets', 'hd');
@@ -378,7 +410,7 @@ function hdPack() {
     // (--hd-ai, round 20: the 2048 px texture files stay out; the AI enhancer makes them on the player's computer.
     // --hd-real N with it, round 21: the most-seen sets stay in as real files, see hdRealIds)
     const real = hdRealIds(index);
-    hdPackFile(index, real);
+    await hdPackFile(index, real);
     for (const t of index.textures) {
         if (real && !real.has(t.id)) continue;
         const maps = [['col', t.col], ['nor', t.nor], ['ar', t.ar >= 1024 ? t.ar : 0]];
@@ -633,7 +665,7 @@ async function main() {
     if (!/^[a-z]+$/.test(size || '')) throw new Error('--size needs a profile name (small, standard, large)');
     if (hd) fs.rmSync(path.join(DIST, 'hd', 'assets', 'core'), { recursive: true, force: true });
     const assets = assetBlocks(lite, size, hd);
-    const hdp = hd ? hdPack() : { html: '', bytes: 0, count: 0 };
+    const hdp = hd ? await hdPack() : { html: '', bytes: 0, count: 0 };
     const phd = hd ? peopleHdFiles() : { html: '', bytes: 0, count: 0 };
     if (phd.count) console.log(`HD: People HD, ${phd.count} files beside the page (${(phd.bytes / 1048576).toFixed(1)} MB) in web/dist/hd/assets/peoplehd/`);
     if (hd) console.log(`HD: ${assets.count} files of the full build beside the page (${(assets.bytes / 1048576).toFixed(1)} MB), HD pack ${hdp.textures || 0} texture sets and ${hdp.models || 0} models (${hdp.count} files, ${(hdp.bytes / 1048576).toFixed(1)} MB) in web/dist/hd/assets/`);
@@ -650,7 +682,7 @@ async function main() {
     const fd = fs.openSync(outFile, 'w');
     const ai = aiBlocks(edition, assets.count > 0);
     if (ai.bytes) console.log(`embedding the AI texture enhancer: weights ${(ai.bytes / 1048576).toFixed(2)} MB${ai.sources ? `, ${ai.sources} colour sources beside the page (${(ai.srcBytes / 1048576).toFixed(1)} MB)` : ''}`);
-    const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'), !!ai.bytes);
+    const codecs = lite ? { html: '', bytes: 0, names: [] } : codecBlocks(path.join(WEB, 'assets', size, 'index.json'), process.argv.includes('--codecs'), !!ai.bytes || edition === 'hd');      // (round 26: HD always carries the Basis Universal 2 encoder: the pack's WebP sets are made into GPU textures with it, assets/codecs.js encodePackImage)
     if (codecs.names.length) console.log(`embedding decoders: ${codecs.names.join(', ')} (${(codecs.bytes / 1024).toFixed(0)} KB before base64)`);
     const people = peopleBlocks(lite || light, hd);
     const bkit = buildingKit();

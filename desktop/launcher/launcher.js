@@ -102,6 +102,29 @@
   $('restart').addEventListener('click', () => api.relaunch());
   fillPerf();
 
+  // (round 26) HD textures built on this PC (desktop/hdtex.js): on / paused / off, what is built, delete
+  const hd = api.hdTex;
+  const gb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
+  const showHd = (st) => {
+    if (!st) { $('hdtex').hidden = true; return; }
+    for (const r of document.querySelectorAll('input[name="hdtex"]')) r.checked = r.value === st.mode;
+    const est = st.edition && st.estimate[st.edition] ? st.estimate[st.edition] : st.estimate.hd;
+    const left = st.total > st.done ? st.total - st.done : 0;
+    const time = left && st.perMapSec ? ` About ${Math.max(1, Math.round(left * st.perMapSec / 60))} minutes of building left at the speed measured on this computer (game time while idle or paused).` : left ? ' The time depends on the computer: from under an hour with an NPU to several hours on the processor alone, spread over the times the game is idle.' : '';
+    $('hdtexInfo').textContent = `Built: ${gb(st.bytes)} in ${st.files} files${st.total ? ` (${Math.min(st.done, st.total)} of ${st.total} surfaces)` : ''}. A full set takes about ${gb(est)} of disk space.${time}${st.mode === 'off' ? ' Now off: the game looks as the game file ships it.' : st.mode === 'paused' ? ' Now paused.' : ''}`;
+    $('hdtexDelete').disabled = !st.files;
+  };
+  if (hd) {
+    hd.status().then(showHd).catch(() => showHd(null));
+    for (const r of document.querySelectorAll('input[name="hdtex"]')) r.addEventListener('change', async () => { if (r.checked) showHd(await hd.set(r.value)); });
+    $('hdtexDelete').addEventListener('click', async () => {
+      $('hdtexDelete').disabled = true;
+      const st = await hd.remove();
+      showHd(st);
+      $('hdtexFreed').textContent = st ? `Deleted: ${gb(st.freed)} freed.${st.mode === 'on' ? ' They are built again while you play; choose Paused or Off to stop that.' : ''}` : '';
+    });
+  } else $('hdtex').hidden = true;
+
   // Straight into the last edition, unless the player came back here on purpose.
   if (info.autoStart && !manual && info.available[selected]) {
     let n = info.test ? 1 : 3;
