@@ -34,7 +34,7 @@ makes the HD pack (`web/assets/hd/`, about 600 MB, CC0, listed in `web/assets/MA
 carries them in `resources/hd-assets/` beside `app.asar` (served as `app://hd/assets/...`). The game streams them
 by need within a memory budget (`web/src/assets/hdstream.js`). See `REPORT-sbs-hd-assets.md`.
 
-The optional **HD texture pack** (round 22): `node web/build.mjs --hd --hd-ai --hd-real 140 --hd-pack-file [path]`
+The optional **HD texture pack** (round 22): `node web/build.mjs --hd --hd-ai --hd-real 110 --hd-pack-file [path]` (110 keeps the single-file .exe under 395 MB; 140 is the larger built-in set)
 also writes ONE file (default `web/dist/SBS-HD-Texture-Pack.sbshdpack`, about 463 MB) with the 2048 px texture sets
 that such a build leaves out. It is never part of the app. In the game (HD edition): Settings, Picture, "HD texture
 pack": **Choose file…** opens the system's file dialog, the app checks the file (index hash, every path, every size,

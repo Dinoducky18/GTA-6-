@@ -1,0 +1,2 @@
+[matprobe] 197 frames, light set changed 1 times (last 11/3)
+  2746  MeshStandardMaterial/- @ Xt :1290 < Wt :1290 < Ht :1290

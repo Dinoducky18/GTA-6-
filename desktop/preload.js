@@ -17,6 +17,12 @@ if (isLauncher) {
         setPerf: (key, value) => ipcRenderer.invoke('sbs:perf-set', String(key), !!value),
         resetCaches: () => ipcRenderer.invoke('sbs:reset-caches'),
         relaunch: () => ipcRenderer.invoke('sbs:relaunch'),
+        // (round 26: "Build HD textures on this PC": on / paused / off, what is built, delete; desktop/hdtex.js)
+        hdTex: {
+            status: () => ipcRenderer.invoke('sbs:hdtex-status'),
+            set: (mode) => ipcRenderer.invoke('sbs:hdtex-set', String(mode)),
+            remove: () => ipcRenderer.invoke('sbs:hdtex-delete'),
+        },
     });
 } else if (location.protocol === 'app:') {
     // In the game: a way back to the launcher (also Ctrl+Shift+L) and to full screen (also F11).
@@ -42,6 +48,9 @@ if (isLauncher) {
             put: (version, name, bytes) => ipcRenderer.invoke('sbs:ai-cache-put', String(version), String(name), bytes instanceof Uint8Array ? bytes : new Uint8Array(0)),
             prune: (version, keep) => ipcRenderer.invoke('sbs:ai-cache-prune', String(version), Array.isArray(keep) ? keep.map(String) : []),
             clear: () => ipcRenderer.invoke('sbs:ai-cache-clear'),
+            // (round 26: the launcher's choice for building them, and how far it is: desktop/hdtex.js)
+            mode: () => ipcRenderer.invoke('sbs:hdtex-mode'),
+            progress: (done, total, perMapSec) => ipcRenderer.invoke('sbs:hdtex-progress', Math.round(Number(done) || 0), Math.round(Number(total) || 0), Number(perMapSec) || 0),
         },
         // (round 22: the optional HD texture pack; no call takes a path or a name: the app opens the file dialog
         // itself and checks the chosen file: desktop/hdpack.js)

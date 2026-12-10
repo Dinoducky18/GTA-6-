@@ -34,6 +34,7 @@
 
 import { registerCar } from './vehiclemeta.js';
 import { MINI } from '../core/edition.js';
+import { applyDesign } from './cardesign.js';
 
 const STYLES = {
     saloon: { cls: 'saloon', doors: 4, boot: 'lid', tumble: 24, shoulder: 0.045, crown: 0.035, lean: 0.14, tailLean: 0.09, crease: true, k: { noseH: 0.5, cowl: 0.16, cowlH: 0.675, ws: 28, roofEnd: 0.9, roofDrop: 0.045, rw: 23, deckH: 0.745, tailH: 0.73, cPillar: 0.34 }, face: 'modern', tail: 'wide', rim: 'split' },
@@ -396,7 +397,8 @@ V('shuttle', 'Ford', 'E-450 Shuttle Bus', 2019, 'bus', [7.6, 2.4, 2.95, 4.5, 1.1
 
 export const PROFILES = {};
 const TRUCKS = new Set(['truck', 'bus']);
-for (const e of LIST) {
+for (const e0 of LIST) {
+    const e = applyDesign(e0);      // (round 26) the design sheet of a much-seen model, if it has one
     const st = STYLES[e.style], o = e.o;
     const [L, W, H, wb, fo, track] = e.dim;
     const k = st.k;

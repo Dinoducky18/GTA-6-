@@ -148,9 +148,10 @@ export function addFittings(ctx) {
         add('bonnet', box(0.44, 0.05, 0.5, bodyCol, 0, sy - 0.012, zOf(sx), bodyPaint, -sl));
         add('bonnet', box(0.38, 0.03, 0.02, 0x060606, 0, sy - 0.004 + 0.25 * Math.sin(sl), zOf(sx) + 0.25, TRIM));
     }
-    if (P.vents && full) for (const s of [1, -1]) {
-        const vx = cowlX * 0.6, y = S.top(vx);
-        add('bonnet', box(0.2, 0.004, 0.3, 0x050506, s * 0.3, y + 0.004 + 0.02, zOf(vx), [0, 0.5, 0.3, code(LAMPK.GRILLE, 0)], Math.atan2(S.top(vx - 0.15) - S.top(vx + 0.15), -0.3)));
+    // bonnet vents: a pair by default; (round 26) or a model's own list of [place as a share of the bonnet's length, off centre, width, length]
+    if (P.vents && full) for (const [f, lat, vw, vl] of Array.isArray(P.vents) ? P.vents : [[0.6, 0.3, 0.2, 0.3], [0.6, -0.3, 0.2, 0.3]]) {
+        const vx = cowlX * f, y = S.top(vx);
+        add('bonnet', box(vw, 0.004, vl, 0x050506, lat, y + 0.004 + 0.02, zOf(vx), [0, 0.5, 0.3, code(LAMPK.GRILLE, 0)], Math.atan2(S.top(vx - vl / 2) - S.top(vx + vl / 2), -vl)));
     }
     if (P.splitter) add('bumperF', box(P.W * 0.9, 0.018, 0.2, 0x08080a, 0, S.sill + (P.chin ?? 0.02) - 0.012, zOf(0.06), GLOSSBLK));
     if (P.diffuser && full) { const q = []; for (let i = -3; i <= 3; i++) q.push(box(0.012, 0.09, 0.3, 0x08080a, i * P.W * 0.1, S.sill + 0.05, zOf(L - 0.16), GLOSSBLK, -0.25)); add('bumperR', merge(q)); }

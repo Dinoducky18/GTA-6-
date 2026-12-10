@@ -24,6 +24,7 @@ import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { fbm2 } from '../../core/rng.js';
 import { FIELDS as AIR_FIELDS, fieldLevel } from '../cities/airfield.js';
 import { CREEKS_ON, prepareCreeks, creekLevel, riverAt } from '../cities/creeks.js';
+import { xpAdd, xpPartAt, xpRim } from '../expanse/index.js';
 
 // land classes of the data's raster (web/tools/miami/convert.mjs LC)
 export const LC = { SEA: 0, LAND: 1, PARK: 2, BEACH: 3, PORT: 4, WATER: 5, WOOD: 6, PAVED: 7, GOLF: 8, CEMETERY: 9, SPORT: 10 };
@@ -214,7 +215,7 @@ export class MiamiRegion {
         const B = CITY_DEF.belt || {}, depth = B.depth || 1800;
         // (the rim of each side: the belt's own `rim`, or that side's)
         const RIMS = { hills: 70, mountains: 160, desert: 45, forest: 55, plain: 18, sea: 0 };
-        const RIMK = ['n', 'e', 's', 'w'].map((sd) => RIMS[(B[sd] && B[sd].rim) || B.rim || 'hills'] ?? 60);
+        const RIMK = ['n', 'e', 's', 'w'].map((sd) => RIMS[xpRim(sd) || (B[sd] && B[sd].rim) || B.rim || 'hills'] ?? 60);
         const IN = 6;       // (the edge's own cells can be half a cell: a little inside)
         const edge = this._edge = (x, z, o) => {
             const cx = Math.max(X0 + IN, Math.min(X1 - IN, x)), cz = Math.max(Z0 + IN, Math.min(Z1 - IN, z));
@@ -226,8 +227,20 @@ export class MiamiRegion {
         // nearest side stands for "how far out" in the rim; the land rolls more. Every other city: as it was)
         const sideDepth = ['n', 'e', 's', 'w'].map((k) => (B[k] && B[k].depth) || depth);
         const shaped = sideDepth.some((v) => v !== depth), ROLL = B.roll || 1;
-        const rimAt = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
+        const rimOld = shaped ? (x, z, d) => { const left = Math.min(x - (X0 - sideDepth[3]), X1 + sideDepth[1] - x, z - (Z0 - sideDepth[0]), Z1 + sideDepth[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); }
             : (x, z, d) => sstep(depth * 0.78, depth + 60, d);
+        // (round 26) the world expanse (world/expanse/): beyond the map's edge on a side that grows, the rim is where the new
+        // land ends; everywhere else it is exactly where it was, so the old belt keeps its heights (and its streets)
+        const xpS = xpAdd('s'), xpE = xpAdd('e');
+        const sideDepthXp = [sideDepth[0], sideDepth[1] + xpE, sideDepth[2] + xpS, sideDepth[3]];
+        const rimNew = (x, z, d) => { const left = Math.min(x - (X0 - sideDepthXp[3]), X1 + sideDepthXp[1] - x, z - (Z0 - sideDepthXp[0]), Z1 + sideDepthXp[2] - z); return sstep(depth * 0.22, -60, left) * sstep(0, 200, d); };
+        // (the old belt's rim gives way to the new land's over the last 520 m of the old belt: the streets there are numbered
+        // with the new land's, world/plan.js; every height closer to the map is exactly as it was)
+        const zA = Z1 + sideDepth[2] - 520, zB = zA + 300, xA = X1 + sideDepth[1] - 520, xB = xA + 300;
+        const rimAt = !xpS && !xpE ? rimOld : (x, z, d) => {
+            const t = Math.max(xpS ? sstep(zA, zB, z) : 0, xpE ? sstep(xA, xB, x) : 0);
+            return t <= 0 ? rimOld(x, z, d) : t >= 1 ? rimNew(x, z, d) : rimOld(x, z, d) * (1 - t) + rimNew(x, z, d) * t;
+        };
         // (round 23) a coast the map does not reach: data/cities/<id>.js belt.w.coast = { out, from, to, beach, top, keep }.
         // On the belt's west side, `out` metres beyond the map's edge, the land ends in a sandy beach `beach` metres deep
         // (rising from the water's edge to `top` metres) and the sea beyond it, along the part of the side from `from` to
@@ -273,7 +286,8 @@ export class MiamiRegion {
             return h;
         };
         // (a side with several districts: the nearest of their seeds)
-        const partAt = (side, x, z) => { const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
+        // (round 26: in the world expanse's added band, its own districts, world/expanse/)
+        const partAt = (side, x, z) => { const xd = xpPartAt(x, z); if (xd >= 0) return xd; const P = beltParts && beltParts[side]; if (!P) return beltIds[side]; let b = P[0].id, bd = Infinity; for (const p of P) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; b = p.id; } } return b; };
         const rawAt = (x, z) => (x > X0 && x < X1 && z > Z0 && z < Z1 ? this.heightAt(x, z) : beltH(x, z));
         // (round 23: the city's creeks and rivers, world/cities/creeks.js: their levels from the ground as it will be laid, level places included)
         if (CREEKS_ON) prepareCreeks(WORLD, (x, z) => { let v = rawAt(x, z); if (this.flats) v = this.level(x, z, v, rawAt); if (AIR_FIELDS.length) v = fieldLevel(x, z, v, rawAt); return v; }, this);

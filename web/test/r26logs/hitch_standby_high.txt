@@ -1,0 +1,16 @@
+[hitch] 346 frames, median 15.2 ms; collections in 27 frames; frames with new textures 37, new geometries 71
+  #0 129 ms +7 tex +-5 geo at 0 m/s: Traffic 18.1, draw 12.4, hud 11.1, soft body 9.7, audio 7, People 6.4
+  #1 108.5 ms [collection 19.5 MB] +1 tex +65 geo at 0 m/s: draw 34.3, Places 26.9, Parked 9.2, city other 6.2, WeatherGame 5.5, buildings 4.4
+  #5 105 ms +7 geo at 0 m/s: draw 48.7, People 16.5, vehicle visuals 8.4, buildings 6.7, Parked 6, instances 5.4
+  #24 103.5 ms +1 tex +54 geo at 6 m/s: vehicle physics 48.1, draw 20.5, soft body 17.8, car bodies: dents 3.7, buildings 2.8
+  #342 102.6 ms [collection 119.2 MB] +24 geo at 8 m/s: vehicle physics 33, draw 31.4, soft body 24.3, vehicle visuals 4.5
+  #25 98.2 ms at 6 m/s: draw 34.5, car bodies: crumple 19.5, hud 7.2, vehicle physics 6.3, audio 5.4, People 5.3
+  #2 88.5 ms +14 geo at 0 m/s: draw 37, streetlife 23.4, audio 6.2, buildings 6.2, instances 3.9, hud 2.4
+  #6 76.2 ms [collection 1 MB] +4 geo at 1 m/s: draw 42.2, vehicle visuals 10.1, audio 3.9, instances 3.6, People 3.2, buildings 3.2
+  #32 74.7 ms +26 geo at 7 m/s: vehicle physics 26.5, draw 17.3, CarFx 9.5, soft body 7.1, People 3.4, vehicle visuals 2.4
+  #20 59 ms +-27 geo at 11 m/s: draw 18.1, soft body 13, weather 5.9, streaming 4.1, People 3.7, audio 2.9
+  #48 58.2 ms +1 tex at 6 m/s: draw 26.9, instances 8.4, buildings 5.8, soft body 5, car bodies: skin 4
+  #4 56.8 ms [collection 9.8 MB] +3 geo at 1 m/s: soft body 21.8, draw 18.1, buildings 3.6, audio 3.1
+  #49 56.6 ms [collection 19 MB] +2 tex +2 geo at 6 m/s: draw 22.7, car bodies: skin 15.8, ui 4.8, buildings 3.5
+  #7 56.3 ms [collection 25.1 MB] +1 geo at 2 m/s: draw 26.8, hud 6.7, Traffic 6.3, traffic visuals 3
+  #43 55.8 ms +5 geo at 6 m/s: draw 13.7, vehicle visuals 9.8, car bodies: skin 5.8, vehicle physics 4.3, buildings 3.4, input 3

@@ -1,0 +1,76 @@
+[prof] 1 marked frames: [[118.4,64.7]]
+[prof] crash code warmed at load in 236.70000000018626 ms; first timed calls [frame, what, ms...]: [[3,"fold",1,0.7,1.7,0],[14,"kind muscle","none","foot"],[14,"spawnCar",18.4],[38,"kind outback","pickup,giulia,charger,accord,m3,outback","drive"],[38,"spawnCar",9],[38,"game.onCrash",5.5],[38,"game.onCrash",1.3],[38,"kind m3","pickup,giulia,charger,accord,m3,outback","drive"],[38,"spawnCar",20.4],[38,"game.onCrash",2.2],[39,"fold",3.1,4.4,7,0.4],[40,"fold",1.7,4.8,4.4,21.8],[42,"fold",1.3,6.7,2.8,0.2],[42,"game.onCrash",0.6],[47,"game.onCrash",0.8],[58,"game.onCrash",3.9],[58,"game.onCrash",1],[63,"game.onCrash",2.3]]
+
+=== frame of 118.4 ms ===
+-- self (ms):
+  6.5  copy SBS-SandboxSimulator-lite.html:1290
+  5.1  dent SBS-SandboxSimulator-lite.html:68742
+  5.0  (garbage collector) :0
+  4.9  probePoints SBS-SandboxSimulator-lite.html:68861
+  4.7  floorCar SBS-SandboxSimulator-lite.html:66328
+  4.5  fold SBS-SandboxSimulator-lite.html:67719
+  4.4  (anon) SBS-SandboxSimulator-lite.html:1290
+  4.3  clone SBS-SandboxSimulator-lite.html:1290
+  3.7  attachParts SBS-SandboxSimulator-lite.html:67255
+  3.2  Car SBS-SandboxSimulator-lite.html:68206
+  3.2  smoothNormals SBS-SandboxSimulator-lite.html:68775
+  3.1  groundBody SBS-SandboxSimulator-lite.html:68888
+  3.1  bufferData :0
+  3.1  crumple SBS-SandboxSimulator-lite.html:67758
+  2.7  boxBox SBS-SandboxSimulator-lite.html:70535
+  2.7  move SBS-SandboxSimulator-lite.html:99698
+  2.0  pushAt SBS-SandboxSimulator-lite.html:67705
+  1.8  flushDents SBS-SandboxSimulator-lite.html:68196
+  1.7  update SBS-SandboxSimulator-lite.html:1290
+  1.6  dentGeometry SBS-SandboxSimulator-lite.html:67413
+  1.6  wallsHide SBS-SandboxSimulator-lite.html:41488
+  1.5  refresh SBS-SandboxSimulator-lite.html:35291
+  1.4  geometry SBS-SandboxSimulator-lite.html:108606
+  1.4  unseen SBS-SandboxSimulator-lite.html:102778
+  1.4  Lr SBS-SandboxSimulator-lite.html:1290
+-- inclusive (ms):
+  118.4  (root) :0
+  113.4  frame SBS-SandboxSimulator-lite.html:177701
+  113.4  g.frame :13
+  113.4  loop SBS-SandboxSimulator-lite.html:177599
+  83.6  updatePlay SBS-SandboxSimulator-lite.html:177864
+  37.4  collideVehicles SBS-SandboxSimulator-lite.html:70582
+  37.4  vehicleCollisions SBS-SandboxSimulator-lite.html:176813
+  34.7  o.<computed> :9
+  34.3  resolve SBS-SandboxSimulator-lite.html:70612
+  28.4  spawnCar SBS-SandboxSimulator-lite.html:177204
+  28.4  game.spawnCar SBS-SandboxSimulator-lite.html:102639
+  28.4  g.spawnCar :10
+  28.4  takeOver SBS-SandboxSimulator-lite.html:81006
+  28.4  onParkedHit SBS-SandboxSimulator-lite.html:177376
+  28.4  car.onParked SBS-SandboxSimulator-lite.html:177216
+  21.9  step SBS-SandboxSimulator-lite.html:68383
+  21.0  collideStatic SBS-SandboxSimulator-lite.html:68654
+  20.5  render SBS-SandboxSimulator-lite.html:185258
+  20.2  render SBS-SandboxSimulator-lite.html:182335
+  20.2  car.crash SBS-SandboxSimulator-lite.html:98796
+  19.1  Car SBS-SandboxSimulator-lite.html:68206
+  16.6  crumple SBS-SandboxSimulator-lite.html:67758
+  16.6  crumpleSoon SBS-SandboxSimulator-lite.html:67842
+  15.4  render SBS-SandboxSimulator-lite.html:1290
+  14.9  attachParts SBS-SandboxSimulator-lite.html:67255
+  12.0  crash SBS-SandboxSimulator-lite.html:68727
+  11.6  (anon) SBS-SandboxSimulator-lite.html:1290
+  10.8  copy SBS-SandboxSimulator-lite.html:1290
+  10.5  clone SBS-SandboxSimulator-lite.html:1290
+  9.2  syncVisual SBS-SandboxSimulator-lite.html:68962
+  9.0  Xt SBS-SandboxSimulator-lite.html:1290
+  9.0  Wt SBS-SandboxSimulator-lite.html:1290
+  9.0  Ht SBS-SandboxSimulator-lite.html:1290
+  8.9  place SBS-SandboxSimulator-lite.html:68361
+  8.7  renderBufferDirect SBS-SandboxSimulator-lite.html:1290
+  8.4  dent SBS-SandboxSimulator-lite.html:68742
+  8.0  groundBody SBS-SandboxSimulator-lite.html:68888
+  7.6  props SBS-SandboxSimulator-lite.html:98571
+  7.6  softbodyFrame SBS-SandboxSimulator-lite.html:98875
+  7.0  update SBS-SandboxSimulator-lite.html:115187
+  6.8  work SBS-SandboxSimulator-lite.html:111067
+  6.8  update SBS-SandboxSimulator-lite.html:111060
+  6.7  fold SBS-SandboxSimulator-lite.html:67719
+  6.4  CharVoice.g.onCrash SBS-SandboxSimulator-lite.html:135769
+  6.4  g.onCrash SBS-SandboxSimulator-lite.html:166393

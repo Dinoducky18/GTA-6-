@@ -22,6 +22,7 @@
 
 const { app, BrowserWindow, protocol, net, session, shell, ipcMain, screen, Menu, powerSaveBlocker, dialog } = require('electron');
 const aicache = require('./aicache.js');
+const hdtex = require('./hdtex.js');      // (round 26: the launcher's "Build HD textures on this PC")
 const oldsaves = require('./oldsaves.js');     // (round 22) the older editions' saves, read for the HD game
 const report = require('./report.js');         // (round 22) "Save report to a file"
 const hdpack = require('./hdpack.js');
@@ -648,6 +649,7 @@ ipcMain.handle('sbs:relaunch', (event) => {
     return true;
 });
 aicache.install(ipcMain, app, fromApp);
+hdtex.install(ipcMain, app, prefs, savePrefs, fromLauncher, fromApp);
 // (round 22) A game page of the app's own origin: one of the editions' root pages, in the main frame of the app's window.
 function fromGame(event) {
     try {

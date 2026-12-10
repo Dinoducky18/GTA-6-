@@ -3,6 +3,15 @@
 // Both cars are dented where they meet.
 
 import * as THREE from 'three';
+import { Car, flushDents, carGeometry } from '../vehicles/car.js';
+import { pumpCrumples } from '../vehicles/crumple.js';
+import { isBuilt } from '../vehicles/carbody.js';
+import { buildWheel, buildSuspension } from '../vehicles/wheels.js';
+import { PROFILES } from '../vehicles/carprofiles.js';
+import { SPECS } from '../vehicles/carmodels.js';
+import { skinWeld } from '../vehicles/carparts.js';
+import { weldOf } from '../vehicles/carpack.js';
+import { prewake } from '../vehicles/carprebuild.js';
 
 const _f = new THREE.Vector3();
 // (two boxes and one contact, filled again for every pair: contacts are resolved 120 times
@@ -150,4 +159,115 @@ function resolve(a, b, c, game) {
         if (b.crash && (b.collisionCooldown || 0) <= 0) { b.collisionCooldown = 0.15; b.crash(c.px, y, c.pz, -c.nx, -c.nz, impact * kb); }
         if (game.onCarHit) game.onCarHit(a, b, impact, vaN, vbN);
     }
+}
+
+// (round 26) The first crash of a drive was one frame of 90 to 99 ms of "vehicle physics", every run, at the same moment
+// (the first car met: a parked one). Its parts, from the browser's profiler: the fold of the two bodies (crumple, fold,
+// smoothSkin, floorCar: 58 ms), the dent (dentGeometry, dentParts) and the normals, all of it code that had never run, so
+// the script engine ran it unoptimised over tens of thousands of vertices. A car that is never shown is made here while the
+// title screen shows, crashed at the front, the side and the back, and dropped: the same code then runs optimised in play.
+// Nothing of it stays: it is not in the scene or the game's lists, its materials and geometry are its own, never drawn.
+export function warmCrashCode(world, kinds) {
+    const t0 = performance.now();
+    let car = null;
+    for (const k of kinds) { try { const c = new Car(world, k, {}); if (c.bodyGeo && c.basePos && !c.glb) { car = c; break; } } catch (e) { /* the next kind */ } }
+    if (!car) return 0;
+    car.place(0, 0, 0, 0);
+    const hits = [[0, 2.4, 0, -1, 14], [1.1, 0.3, -1, 0, 11], [0, -2.4, 0, 1, 9], [-1.1, 1.2, 1, 0, 16]];
+    for (let r = 0; r < 2; r++) {
+        for (const [x, z, dx, dz, imp] of hits) { car.collisionCooldown = 0; car.crash(x, car.pos.y, z, dx, dz, imp); pumpCrumples(car, [car]); }
+        flushDents(Infinity);
+        if (car.smoothParts) car.smoothParts();
+        if (car.repair) car.repair();
+    }
+    pumpCrumples(null, []); pumpCrumples(null, []);       // (nothing left queued that names the throwaway car)
+    flushDents(Infinity);
+    return performance.now() - t0;
+}
+
+// (round 26) The same first crash: the parked car that was hit became a car of the game in that step (Parked.takeOver ->
+// game.spawnCar, 13 to 33 ms, most of it its wheels' and their suspension's shapes, made the first time a wheel of that size,
+// rim and colour is needed) and its fold then worked out which vertices of each of its panels are one point (up to 25 ms, once
+// per model). Both are kept per model once made, so they are made here ahead of need: every few frames while the player
+// drives, one model of the parked cars within reach that is not ready yet (its body grown first, in the worker).
+const READY = new Set();
+const _cand = [], _dist = [];
+let _ax = 0, _az = 0;
+const _pickFn = (c) => {
+    if (READY.has(c.kind)) return;
+    const d = (c.x - _ax) * (c.x - _ax) + (c.z - _az) * (c.z - _az), i = _cand.indexOf(c.kind);
+    if (i >= 0) { if (d < _dist[i]) _dist[i] = d; return; }
+    _cand.push(c.kind); _dist.push(d);
+};
+export function readyParked(game) {
+    const v = game.mode === 'drive' ? game.vehicle : null, P = game.parked;
+    game.readyKinds = READY;          // (what is ready: the tests read it)
+    const at = v && v.pos ? v.pos : game.camera && game.camera.position;       // (on foot: round the camera, which is by the player)
+    if (!at || !P || !P.near) return null;
+    // (nearest first to where the car will be in a second and a half)
+    const vel = v && v.vel;
+    _ax = at.x + (vel ? vel.x * 1.5 : 0); _az = at.z + (vel ? vel.z * 1.5 : 0);
+    _cand.length = 0; _dist.length = 0;
+    P.near(_ax, _az, 45 + ((v && v.speed) || 0) * 2, _pickFn);
+    let did = 0;
+    const t0 = performance.now();
+    while (_cand.length && performance.now() - t0 < 3) {
+        let k = 0;
+        for (let i = 1; i < _cand.length; i++) if (_dist[i] < _dist[k]) k = i;
+        const kind = _cand[k];
+        _cand.splice(k, 1); _dist.splice(k, 1);
+        if (!isBuilt(kind, 0)) { prewake(kind); continue; }        // (its body first, grown in the worker)
+        readyKind(kind); did++;
+    }
+    for (let i = 0; i < _cand.length; i++) if (!isBuilt(_cand[i], 0)) prewake(_cand[i]);
+    _cand.length = 0; _dist.length = 0;
+    if (v) readyStandby(game, v, P);
+    return did;
+}
+
+// (round 26) The rest of that step was the Car itself (Parked.takeOver -> game.spawnCar -> new Car). For the one parked car
+// most likely to be hit next (the nearest to where the player's car will be in a second, within a few metres of its path),
+// the Car is made ahead here, kept out of the scene and out of game.vehicles, and handed over by takeStandby when that
+// parked car is hit. Only a model already ready (above) is made this way, so the making is short; another car, or a car
+// left behind, has its standby dropped.
+const STANDBY_PAINT = (pc) => ({ paint: pc.color, finish: 'metallic', tint: 0.3 });     // (as Parked.takeOver asks)
+function dropStandby(game) {
+    const s = game.standby;
+    game.standby = null;
+    if (s && s.car.dispose) { try { s.car.dispose(); } catch (e) { /* nothing to free */ } }
+}
+function readyStandby(game, v, P) {
+    if (!P.nearest || !v.pos || !v.vel) return;
+    const sp = v.speed || 0;
+    if (sp < 4) { if (game.standby) dropStandby(game); return; }
+    const pc = P.nearest({ x: v.pos.x + v.vel.x, z: v.pos.z + v.vel.z }, 6 + sp * 0.25);
+    const s = game.standby;
+    if (s && s.pc === pc && !pc.taken) return;
+    if (s) dropStandby(game);
+    if (!pc || pc.taken || !READY.has(pc.kind) || !isBuilt(pc.kind, 0)) return;
+    const t0 = performance.now();
+    try { game.standby = { pc, car: new Car(game.world, pc.kind, STANDBY_PAINT(pc)) }; } catch (e) { game.standby = null; }
+    game.standbyMs = performance.now() - t0;      // (the tests read it)
+}
+export function takeStandby(game, pc) {
+    const s = game.standby;
+    if (!s || s.pc !== pc || s.car.kind !== pc.kind) return null;
+    game.standby = null;
+    return s.car;
+}
+function readyKind(kind) {
+    READY.add(kind);
+    try {
+        const m = carGeometry(kind), prof = PROFILES[kind] || null;
+        // the wheels as Car.setRims makes them for a car with no rim of its own (Parked.takeOver gives none)
+        const rim = (prof && prof.rim) || 'five', color = (prof && prof.rimColor) ?? 0xc8ccd0, drive = SPECS[kind] && SPECS[kind].drive;
+        for (const w of m.wheels || []) {
+            buildWheel(w.r, w.w, rim, color);
+            if (m.lod === 0) buildSuspension(w.r, w.w, { front: w.front, driven: drive === 'A' || (drive === 'F' ? w.front : !w.front), beam: !w.front && !!(prof && (prof.style === 'truck' || prof.style === 'bus' || prof.style === 'pickup' || prof.duals)), reach: Math.min(0.5, Math.abs(w.x) - 0.2) });
+        }
+        for (const w of m.extraWheels || []) buildWheel(w.r, w.w, rim, color);
+        // the panels' and the shell's welds (kept with the model, shared by every car of it)
+        for (const name in m.parts || {}) { const g = m.parts[name].geometry; if (g && g.attributes.position) skinWeld(g, g.attributes.position.array); }
+        if (m.bodyVerts && (!m.bodyWeld || m.bodyWeld.length !== m.bodyVerts) && m.geometry) { const wd = weldOf(m.geometry.attributes.position.array, m.bodyVerts); m.bodyWeld = wd.weld; m.bodyWeldCount = wd.count; }
+    } catch (e) { /* made in the crash's frame instead, as before */ }
 }

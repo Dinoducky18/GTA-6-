@@ -34,6 +34,7 @@ import { MINI26_WORLD } from '../core/mini26.js';      // (round 26: the Mini ed
 import { inField as inCityField, FIELD_BOXES } from './cities/airfield.js';
 import { CREEKS_ON, riverAt, creekWet, fillCreekRoads } from './cities/creeks.js';
 import { HDZ, HD_GRID_NZ, HD_DISTRICTS, HD_AIRPORT, HD_HIGHWAYS, HD_LINKS, hdInland, hdHeight, hdDistrictAt, hdGridWeight, hdHwy } from './hd/hdplan.js';
+import { XP, xpAdd, xpDistricts, xpBand, EXPANSE } from './expanse/index.js';
 
 export const D = {
     DOWNTOWN: 0, HARBORSIDE: 1, BOARDWALK: 2, OLD_QUARTER: 3, SUNSET_HILLS: 4, RUSTBELT: 5, AIRFIELD: 6, PINE_RIDGE: 7,
@@ -214,6 +215,15 @@ export const HD_D0 = DISTRICTS.length;
 if (HD) HD_DISTRICTS.forEach((h, n) => {
     DISTRICTS.push({ id: HD_D0 + n, name: h.name, seed: h.seed.slice(), w: h.w, color: h.color, landmark: h.landmark, county: h.county, kind: h.kind, dens: h.dens, hd: true, look: h.look });
 });
+// (round 26) the world expanse (world/expanse/): the districts of the land a city's belt gains with the HD texture pack, after
+// every other district (XP_D0 and up), so every id before them is as it was. Only in a city with a description.
+export const XP_D0 = DISTRICTS.length;
+if (CITYMAP && XP) {
+    const B = CITY_DEF.belt || {};
+    xpDistricts({ X0: MIAMI.x0, Z0: MIAMI.z0, X1: MIAMI.x0 + MIAMI.w, Z1: MIAMI.z0 + MIAMI.h }, (side) => (B[side] && B[side].depth) || B.depth || 1800,
+        (d) => { const id = DISTRICTS.length; DISTRICTS.push({ id, ...d }); return id; },
+        (b) => (['suburb', 'village', 'golf', 'villas'].includes(b.kind) ? 1 : ['farm', 'forest', 'woods', 'town', 'quarry'].includes(b.kind) ? 2 : 0));
+}
 
 
 // (z1 was 1600 before the Florida Keys were added south of the old island, 6000 with them;
@@ -223,7 +233,8 @@ if (HD) HD_DISTRICTS.forEach((h, n) => {
 // (HD map: the world reaches on south over the new land, to z 23000)
 // (round 21, another city: the city's rectangle and its belt, and 256 m of rim beyond; corners on the 256 m lattice)
 // (a side of the belt may have a depth of its own: data/cities/<id>.js belt.<side>.depth)
-const CITY_M = (side) => { const B = (CITYMAP && CITY_DEF.belt) || {}; return ((B[side] && B[side].depth) || B.depth || 1800) + 256; };
+// (round 26: and the world expanse's added metres on that side, world/expanse/)
+const CITY_M = (side) => { const B = (CITYMAP && CITY_DEF.belt) || {}; return ((B[side] && B[side].depth) || B.depth || 1800) + (CITYMAP ? xpAdd(side) : 0) + 256; };
 export const WORLD = CITYMAP ? { x0: Math.floor((MIAMI.x0 - CITY_M('w')) / 256) * 256, z0: Math.floor((MIAMI.z0 - CITY_M('n')) / 256) * 256, x1: Math.ceil((MIAMI.x0 + MIAMI.w + CITY_M('e')) / 256) * 256, z1: Math.ceil((MIAMI.z0 + MIAMI.h + CITY_M('s')) / 256) * 256, cell: 4 }
     : MINI ? { ...MINI26_WORLD } : { x0: -6800, z0: -10480, x1: 6800, z1: HD ? HDZ.z1 : 14200, cell: 4 };
 const KEYS_Z1 = 6000;     // (where the Keys' sea ended: the coarse terrain is not worked out beyond it)
@@ -682,8 +693,10 @@ export class Plan {
     // (another city) the land in km2, and where the views of each kind of place are
     measureCity() {
         const a = [0, 0, 0, 0], C = 16;
-        for (let k = 0; k < this.dmap.length; k++) { const d = this.dmap[k]; if (d !== D.SEA) a[DISTRICTS[d].county] += C * C; }
+        let xp = 0;
+        for (let k = 0; k < this.dmap.length; k++) { const d = this.dmap[k]; if (d !== D.SEA) { a[DISTRICTS[d].county] += C * C; if (DISTRICTS[d].xp) xp += C * C; } }
         this.countyAreas = a.map((v) => Math.round(v / 1e4) / 100);
+        if (XP) EXPANSE.km2 = Math.round(xp / 1e5) / 10;      // (round 26: the world expanse's land, km2: the Settings row and the tests)
         this.swampArea = 0;
         // (every name the Miami plan gives, each at the district of this city that stands for it)
         const at = (id) => ({ x: DISTRICTS[id].seed[0], z: DISTRICTS[id].seed[1] });
@@ -1177,6 +1190,9 @@ export class Plan {
             if (hdE) { e.hd = true; if (cause && wet) e.causeway = true; }
             if (bridge) e.bridge = true;
             if (cityBridge) { e.river = true; e.deckW = cls.width + 2.6; }
+            // (round 26: a street of the world expanse's land, or of the old belt's rim that the new land opened up: numbered
+            // after every street the belt had before, below)
+            if (XP && CITYMAP && xpBand(mx, mz, 520)) { e.xp = true; if (xpBand(mx, mz, 0)) e.xpNew = true; }
             edges.push(e);
             return e.id;
         };
@@ -1222,14 +1238,32 @@ export class Plan {
             for (const e of edges) { if (e.ew) { arm[e.a] |= 2; arm[e.b] |= 8; } else { arm[e.a] |= 4; arm[e.b] |= 1; } }
             const links = this.miami.planLinks(lx, lz, nx, nz, GRID.pitch, GRID.x0, GRID.z0, (g) => arm[g]);
             cityKeep = new Set(links.map((L) => comp[L.g]));
+            // (round 26: with the world expanse, a piece of the old belt that the new land now joins to the rest was left
+            // out before: it is counted with the new land's streets, after the old ones, so that the old ones keep their numbers)
+            if (XP) {
+                const adj2 = Array.from({ length: nx * nz }, () => null), comp2 = new Int32Array(nx * nz).fill(-1);
+                for (const e of edges) if (!e.xpNew) { (adj2[e.a] || (adj2[e.a] = [])).push(e.id); (adj2[e.b] || (adj2[e.b] = [])).push(e.id); }
+                let c2 = 0;
+                for (let st = 0; st < nx * nz; st++) {
+                    if (comp2[st] >= 0 || !adj2[st]) continue;
+                    const stack = [st]; comp2[st] = c2;
+                    while (stack.length) { const v = stack.pop(); for (const ei of adj2[v]) { const e = edges[ei], w = e.a === v ? e.b : e.a; if (comp2[w] < 0) { comp2[w] = c2; stack.push(w); } } }
+                    c2++;
+                }
+                const old = new Set(links.map((L) => comp2[L.g]));
+                for (const e of edges) if (!e.xp && !old.has(comp2[e.a])) e.xp = true;
+            }
         }
         const kept = cityKeep ? edges.filter((e) => cityKeep.has(comp[e.a])) : edges.filter((e) => comp[e.a] === bestC || (hdC >= 0 && comp[e.a] === hdC));
         // (the Keys' roads last: every road the map had before keeps its number, and so do its junctions)
         // (HD map: and the new land's after them)
         const isKeys = (e) => e.us1 || DISTRICTS[e.district].keys;
-        const keep = kept.filter((e) => !isKeys(e) && !e.hd);
+        const keep = kept.filter((e) => !isKeys(e) && !e.hd && !e.xp);
         this.keysEdge0 = keep.length;
-        for (const e of kept) if (isKeys(e) && !e.hd) keep.push(e);
+        for (const e of kept) if (isKeys(e) && !e.hd && !e.xp) keep.push(e);
+        // (round 26: the world expanse's streets after the old ones, so every street the belt had keeps its number)
+        this.xpEdge0 = keep.length;
+        for (const e of kept) if (e.xp) keep.push(e);
         // (HD map: the new land's are numbered after the Miami quarter's, below: every old id stays as it was)
         const hdKeep = kept.filter((e) => e.hd);
         // Renumber nodes and edges.

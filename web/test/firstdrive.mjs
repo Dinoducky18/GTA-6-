@@ -28,7 +28,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
     page.on('pageerror', (e) => { console.error('[firstdrive] page error', e.message); code = 1; });
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.4 }));
-    await page.goto(pathToFileURL(html).href);
+    await page.goto(process.env.NH_URL || pathToFileURL(html).href);      // (round 26: NH_URL, the HD edition served over http with its files and a pack: web/test/r26pack_perf.mjs)
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     // the frames from the click on: their script time, by the game's own clock
     await page.evaluate(() => {
@@ -84,6 +84,9 @@ try {
         console.log(`  parts over 12 ms: ${r.over12 || 'none'}`);
         for (const h of r.heavy) console.log(`  ${h}`);
     }
+    // (round 26) the HD edition's streamer and graphics memory, when the page has them
+    out.hd = await page.evaluate(() => { const g = window.__NH; let gpu = null; try { gpu = g.gpuMem && g.gpuMem.report ? g.gpuMem.report() : null; } catch (e) { gpu = null; } return { hd: window.__NH_HD_report ? window.__NH_HD_report() : null, pack: window.__NH_HDPACK ? { on: !!window.__NH_HDPACK.on, version: window.__NH_HDPACK.version, sets: window.__NH_HDPACK.sets, read: window.__NH_HDPACK.read } : null, gpuMB: gpu && gpu.total ? Math.round(gpu.total / 1048576) : null, textures: g.renderer.info.memory.textures }; }).catch(() => null);
+    if (out.hd && out.hd.hd) console.log(`[r26] HD streamer: ${JSON.stringify({ resident: out.hd.hd.resident, loads: out.hd.hd.loads, slotGpuMB: out.hd.hd.slotGpuMB, maxStepMs: out.hd.hd.maxStepMs, maxUploadMs: out.hd.hd.maxUploadMs, packEncodes: out.hd.hd.packEncodes, packEncodeMs: out.hd.hd.packEncodeMs, held: out.hd.hd.heldUploads, gpuMB: out.hd.gpuMB })}`);
 } catch (e) { console.error('[firstdrive] failed', e.message); code = 1; }
 finally { await browser.close(); }
 fs.writeFileSync(path.join(here, process.env.NH_OUT || 'firstdrive.json'), JSON.stringify(out, null, 1));

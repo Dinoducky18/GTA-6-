@@ -153,7 +153,7 @@ async function textureSet(t) {
     fs.writeFileSync(outs.col, encodeKtx2(m, ktx2Pixels(`${job.out}_col.png`, 'rgb', cres), { srgb: true, mode: 'uastc', fast: true }));
     if (outs.nor) fs.writeFileSync(outs.nor, encodeKtx2(m, ktx2Pixels(`${job.out}_nor.png`, 'xy', nres), { srgb: false, mode: 'uastc', fast: true }));
     fs.writeFileSync(outs.ar, encodeKtx2(m, ktx2Pixels(`${job.out}_ar.png`, 'xy', ares), { srgb: false, mode: 'uastc', fast: true }));
-    for (const k of ['col', 'nor', 'ar']) fs.rmSync(`${job.out}_${k}.png`, { force: true });
+    if (!flag('keep-png')) for (const k of ['col', 'nor', 'ar']) fs.rmSync(`${job.out}_${k}.png`, { force: true });
     Object.assign(entry, { cls: t.cls, col: cres, nor: nres, ar: ares, tile: t.tile, gray: !!t.gray, cfg, meta: { avg: r.avg, rough: r.rough }, encodeSeconds: Math.round((Date.now() - t0) / 1000), outputs: Object.values(outs).filter(Boolean).map(outInfo) });
     fs.writeFileSync(entFile, JSON.stringify(entry));
     return entry;
@@ -175,7 +175,7 @@ async function main() {
     const t0 = Date.now();
     if (!flag('no-textures')) {
         const jobs = Math.max(1, Math.min(4, +opt('jobs') || os.cpus().length - 1));
-        const extra = [...(ONLY ? ['--only', [...ONLY].join(',')] : []), ...(flag('force') ? ['--force'] : []), ...(flag('check') ? ['--check'] : []), ...(flag('update') ? ['--update'] : [])];
+        const extra = [...(ONLY ? ['--only', [...ONLY].join(',')] : []), ...(flag('force') ? ['--force'] : []), ...(flag('keep-png') ? ['--keep-png'] : []), ...(flag('check') ? ['--check'] : []), ...(flag('update') ? ['--update'] : [])];
         const codes = await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((ok) => {
             const c = spawn(process.execPath, [fileURLToPath(import.meta.url), '--shard', String(k), '--of', String(jobs), ...extra], { stdio: 'inherit' });
             c.on('exit', (code) => ok(code));

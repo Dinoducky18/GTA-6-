@@ -1,0 +1,100 @@
+[prof] 2 marked frames: [[151.6,91.1],[84.5,33.1]]
+
+=== frame of 151.6 ms ===
+-- self (ms):
+  17.3  floorCar SBS-SandboxSimulator-lite.html:66328
+  11.2  fold SBS-SandboxSimulator-lite.html:67709
+  11.0  crumple SBS-SandboxSimulator-lite.html:67748
+  8.4  (garbage collector) :0
+  8.1  smoothSkin SBS-SandboxSimulator-lite.html:67435
+  7.5  Gn SBS-SandboxSimulator-lite.html:1290
+  6.7  update SBS-SandboxSimulator-lite.html:102476
+  5.8  near SBS-SandboxSimulator-lite.html:108062
+  5.4  probePoints SBS-SandboxSimulator-lite.html:68851
+  4.8  smoothNormals SBS-SandboxSimulator-lite.html:68765
+  4.7  now SBS-SandboxSimulator-lite.html:93866
+  4.1  copy SBS-SandboxSimulator-lite.html:183164
+  3.7  dentGeometry SBS-SandboxSimulator-lite.html:67413
+  3.3  car.crash SBS-SandboxSimulator-lite.html:98698
+  3.3  hypot SBS-SandboxSimulator-lite.html:185581
+  3.1  copy SBS-SandboxSimulator-lite.html:1290
+  2.7  boxBox SBS-SandboxSimulator-lite.html:69728
+  2.7  attachParts SBS-SandboxSimulator-lite.html:67255
+  2.1  createGain :0
+  1.9  breakLamp SBS-SandboxSimulator-lite.html:67520
+  1.9  update SBS-SandboxSimulator-lite.html:127801
+  1.9  updateParts SBS-SandboxSimulator-lite.html:67348
+  1.8  flushDents SBS-SandboxSimulator-lite.html:68186
+  1.8  v SBS-SandboxSimulator-lite.html:59315
+  1.7  draw SBS-SandboxSimulator-lite.html:80049
+-- inclusive (ms):
+  150.0  (root) :0
+  141.6  frame SBS-SandboxSimulator-lite.html:177599
+  141.6  g.frame :9
+  141.6  loop SBS-SandboxSimulator-lite.html:177497
+  119.6  updatePlay SBS-SandboxSimulator-lite.html:177762
+  82.5  vehicleCollisions SBS-SandboxSimulator-lite.html:176711
+  82.2  collideVehicles SBS-SandboxSimulator-lite.html:69775
+  79.1  resolve SBS-SandboxSimulator-lite.html:69805
+  57.6  crumple SBS-SandboxSimulator-lite.html:67748
+  47.3  car.crash SBS-SandboxSimulator-lite.html:98698
+  30.5  crash SBS-SandboxSimulator-lite.html:68717
+  21.0  spawnCar SBS-SandboxSimulator-lite.html:177102
+  21.0  game.spawnCar SBS-SandboxSimulator-lite.html:102539
+  21.0  takeOver SBS-SandboxSimulator-lite.html:80908
+  21.0  onParkedHit SBS-SandboxSimulator-lite.html:177274
+  21.0  car.onParked SBS-SandboxSimulator-lite.html:177114
+  21.0  props SBS-SandboxSimulator-lite.html:98473
+  21.0  softbodyFrame SBS-SandboxSimulator-lite.html:98775
+  19.4  crumpleSoon SBS-SandboxSimulator-lite.html:67832
+  17.3  floorCar SBS-SandboxSimulator-lite.html:66328
+  15.5  Car SBS-SandboxSimulator-lite.html:68196
+  13.0  fold SBS-SandboxSimulator-lite.html:67709
+  12.5  render SBS-SandboxSimulator-lite.html:182232
+  12.5  render SBS-SandboxSimulator-lite.html:185155
+  11.1  dent SBS-SandboxSimulator-lite.html:68732
+  9.7  dentGeometry SBS-SandboxSimulator-lite.html:67413
+  9.7  dentParts SBS-SandboxSimulator-lite.html:67474
+  9.2  setRims SBS-SandboxSimulator-lite.html:68293
+  9.0  buildWheel SBS-SandboxSimulator-lite.html:61815
+  9.0  wheel SBS-SandboxSimulator-lite.html:68301
+  8.4  (garbage collector) :0
+  8.4  render SBS-SandboxSimulator-lite.html:1290
+  8.1  smoothSkin SBS-SandboxSimulator-lite.html:67435
+  7.5  Gn SBS-SandboxSimulator-lite.html:1290
+  7.4  Es SBS-SandboxSimulator-lite.html:1290
+  7.3  syncVisual SBS-SandboxSimulator-lite.html:68952
+  7.2  (anon) SBS-SandboxSimulator-lite.html:1290
+  7.2  toNonIndexed SBS-SandboxSimulator-lite.html:1290
+  7.2  part SBS-SandboxSimulator-lite.html:40161
+  6.8  fx.onGlass SBS-SandboxSimulator-lite.html:128282
+  6.8  crackPane SBS-SandboxSimulator-lite.html:67546
+  6.7  update SBS-SandboxSimulator-lite.html:102476
+  6.5  smoothNormals SBS-SandboxSimulator-lite.html:68765
+  6.5  Ht SBS-SandboxSimulator-lite.html:1290
+  6.3  carShatter SBS-SandboxSimulator-lite.html:128150
+
+=== frame of 84.5 ms ===
+-- self (ms):
+  7.2  floorCar SBS-SandboxSimulator-lite.html:66328
+  6.7  update SBS-SandboxSimulator-lite.html:102476
+  6.1  smoothSkin SBS-SandboxSimulator-lite.html:67435
+  4.7  now SBS-SandboxSimulator-lite.html:93866
+  4.1  copy SBS-SandboxSimulator-lite.html:183164
+  4.0  (garbage collector) :0
+  3.8  crumple SBS-SandboxSimulator-lite.html:67748
+  3.7  dentGeometry SBS-SandboxSimulator-lite.html:67413
+  3.3  car.crash SBS-SandboxSimulator-lite.html:98698
+  2.5  smoothNormals SBS-SandboxSimulator-lite.html:68765
+  2.1  hypot SBS-SandboxSimulator-lite.html:185581
+  2.1  createGain :0
+  1.9  breakLamp SBS-SandboxSimulator-lite.html:67520
+  1.9  update SBS-SandboxSimulator-lite.html:127801
+  1.9  updateParts SBS-SandboxSimulator-lite.html:67348
+  1.8  flushDents SBS-SandboxSimulator-lite.html:68186
+  1.7  draw SBS-SandboxSimulator-lite.html:80049
+  1.4  spawn SBS-SandboxSimulator-lite.html:127787
+  1.3  dent SBS-SandboxSimulator-lite.html:68732
+  1.3  play SBS-SandboxSimulator-lite.html:99564
+  1.1  (anon) SBS-SandboxSimulator-lite.html:1290
+  1.1  bufferData :0
