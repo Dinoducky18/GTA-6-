@@ -64,6 +64,21 @@
     </div>
   </details>
 
+  <details class="perf" id="hdtex">
+    <summary>HD textures built on this PC</summary>
+    <p class="note" id="hdtexWhy">The game file ships many surfaces at 1024 px to stay small enough to send. With this on, the game builds sharper 2048 px copies of them on this computer (a small neural network on the NPU or graphics card where there is one, else the processor) and keeps them in its data folder. It builds only while the game is on the title screen, paused, or while you stand or walk with time to spare, never while you drive, so it cannot make the game stutter; each copy is used as soon as it is ready. Where the HD texture pack has a surface, the pack's is used and none is built.</p>
+    <div class="perfrow" role="radiogroup" aria-label="Build HD textures on this PC">
+      <label class="check"><input type="radio" name="hdtex" value="on"> On: build them</label>
+      <label class="check"><input type="radio" name="hdtex" value="paused"> Paused: keep using what is built, build no more</label>
+      <label class="check"><input type="radio" name="hdtex" value="off"> Off: neither build nor use them</label>
+    </div>
+    <div class="note" id="hdtexInfo">Checking…</div>
+    <div class="perfrow">
+      <button type="button" id="hdtexDelete">Delete built textures</button>
+      <span class="note" id="hdtexFreed"></span>
+    </div>
+  </details>
+
   <footer>
     <span><kbd>F11</kbd> full screen</span>
     <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> back to this launcher</span>

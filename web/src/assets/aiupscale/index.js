@@ -196,6 +196,10 @@ export async function aiPlan(settings) {
     try { await hdPackInit(); } catch (e) { console.warn('HD texture pack:', e); }
     const why = aiEligible(settings);
     if (why) { AI.reason = why; AI.state = 'off'; return false; }
+    // (round 26) the desktop launcher's "Build HD textures on this PC" (desktop/hdtex.js): off = none built or used,
+    // paused = the ones built are used and no more are made, on = as before
+    AI.launcher = await launcherMode();
+    if (AI.launcher === 'off') { AI.reason = 'switched off in the launcher ("HD textures built on this PC")'; AI.state = 'off'; return false; }
     const ix = assetIndex();
     const wbytes = block('nh-ai-weights');
     const meta = aiMeta() || {};
@@ -241,6 +245,25 @@ export async function aiPlan(settings) {
     AI.on = true;
     AI.state = AI.done >= AI.total ? 'done' : 'waiting';
     return true;
+}
+// (round 26) the launcher's choice: 'on' (also outside the desktop app), 'paused' or 'off'
+async function launcherMode() {
+    try {
+        const d = typeof window !== 'undefined' && window.sbsDesktop && window.sbsDesktop.aiCache;
+        const m = d && d.mode ? await d.mode() : 'on';
+        return m === 'paused' || m === 'off' ? m : 'on';
+    } catch (e) { return 'on'; }
+}
+// (round 26) how far the building is, for the launcher's line (two whole numbers and the seconds a map took here)
+let lastReport = 0;
+function reportProgress(force = false) {
+    const d = typeof window !== 'undefined' && window.sbsDesktop && window.sbsDesktop.aiCache;
+    if (!d || !d.progress) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (!force && now - lastReport < 10000) return;
+    lastReport = now;
+    const pm = Object.values(AI.perMap || {}), n = pm.reduce((a, m) => a + (m.n || 0), 0), per = n ? pm.reduce((a, m) => a + (m.ms || 0), 0) / n / 1000 : 0;
+    d.progress(AI.done - AI.failed, AI.total, per).catch(() => {});
 }
 // After the start has read its textures: no more copies.
 export function aiPlanDone() { setAssetTap(null); }
@@ -336,7 +359,9 @@ export function aiDeviceWords() {
 // camera first.
 export async function aiStart(needOrder) {
     if (!AI.on || stopped) return;
+    reportProgress(true);
     if (AI.done >= AI.total) { AI.state = 'done'; return; }
+    if (AI.launcher === 'paused') { AI.state = 'paused in the launcher'; return; }
     AI.state = 'starting'; AI.startedAt = performance.now();
     AI.state = 'running';
     try { await aiInitWorker(TEST.prefer || aiPrefer(settingsRef), TEST.ungoverned !== true); }
@@ -353,7 +378,9 @@ export async function aiStart(needOrder) {
         const rank = (j) => { const i = order.indexOf(j.use); return ((i < 0 ? 1000 : i) * 8 + (cls[j.cls] ?? 4)) * 4 + ({ col: 0, nor: 1, ar: 2 }[j.map] || 3); };
         todo.sort((a, b) => rank(a) - rank(b));
         await runJob(todo[0]);
+        reportProgress();
     }
+    reportProgress(true);
     AI.state = AI.failed ? 'done with errors' : 'done';
     AI.finishedAt = performance.now();
     AI.ms = Math.round(AI.finishedAt - AI.startedAt);
