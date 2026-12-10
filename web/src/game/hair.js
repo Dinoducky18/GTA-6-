@@ -56,7 +56,7 @@ const BEARDS = {
     none: null, stubble: null,
     moustache: { len: 0.013, zone: 'lip', lay: 0.75, clump: 0.2, curl: [0.0008, 2], n: 0.1 },
     goatee: { len: 0.022, zone: 'chin', lay: 0.6, clump: 0.25, curl: [0.001, 2], n: 0.15 },
-    shortbeard: { len: 0.011, zone: 'all', lay: 0.7, clump: 0.15, curl: [0.001, 2], n: 0.5 },
+    shortbeard: { len: 0.009, zone: 'all', lay: 0.88, clump: 0.04, curl: [0.0006, 2], n: 1.2, thin: 0.6 },
     fullbeard: { len: 0.05, zone: 'all', lay: 0.6, clump: 0.3, curl: [0.003, 3], n: 0.6 },
 };
 export const HAIR_STYLE_NAMES = Object.keys(STYLES), BEARD_NAMES = Object.keys(BEARDS);
@@ -84,6 +84,14 @@ const hairVertex = (pts, direct) => /* glsl */`
     vec3 tan = i0 == i1 ? a0 - hGuide(gA, i0 - 1, row0) : a1 - a0;`}
     float su = sqrt(r1), clump = aH2.w;
     vec3 wgt = vec3(1.0 - su, su * (1.0 - r2), su * r2);
+    // (round 26) a strand is laid between a guide and two of its neighbours; where the neighbours have parted from it
+    // (either side of a parting, a lock fallen the other way, the edge of a hat) it keeps to its own guide instead of
+    // spanning the gap: those spans were the stray lines across faces and necks
+    // (how far apart they are here against how far apart their roots are: hair that lies together stays together)
+    vec3 rA = hGuide(gA, 0, row0);
+    float bB = length(hGuide(gB, 0, row0) - rA) * 1.6 + 0.012, bC = length(hGuide(gC, 0, row0) - rA) * 1.6 + 0.012;
+    float gapB = 1.0 - smoothstep(bB, bB * 1.8, length(pB - pA)), gapC = 1.0 - smoothstep(bC, bC * 1.8, length(pC - pA));
+    wgt.y *= gapB; wgt.z *= gapC; wgt.x = 1.0 - wgt.y - wgt.z;
     wgt = mix(wgt, vec3(1.0, 0.0, 0.0), clump * smoothstep(0.0, 0.5, t + clump * 0.5));
     vec3 hp = wgt.x * pA + wgt.y * pB + wgt.z * pC;
     tan = normalize(tan + vec3(0.0, 1e-5, 0.0));
@@ -362,7 +370,11 @@ export class Hair {
     grow(sh) {
         const H = this.humans, e = sh.entry, body = H.pieces.get('body0'), data = body.data, o0 = body.slotOf.get(sh.index) * 1024 * 4;
         // (covered: a mask over the mouth leaves no beard to be seen, one over the whole head no hair either)
-        const st = e.covered === 2 ? STYLES.bald : STYLES[e.hairStyle] || STYLES.short, bd = e.covered ? null : BEARDS[e.beard] || null;
+        let st = e.covered === 2 ? STYLES.bald : STYLES[e.hairStyle] || STYLES.short;
+        const bd = e.covered ? null : BEARDS[e.beard] || null;
+        // (round 26) under a hat the hair that shows below the brim is pressed flat by it: it lies along the head, is a
+        // little shorter and does not frizz out
+        if (e.hat && st.len) st = { ...st, lay: Math.max(st.lay ?? 0.6, 0.94), frizz: (st.frizz || 0) * 0.3, len: st.len * (st.len < 0.06 ? 0.8 : 1), curl: [(st.curl ? st.curl[0] : 0) * 0.5, st.curl ? st.curl[1] : 0], comb: st.comb === 'out' ? 'down' : st.comb };
         const pos = (i, out) => out.set(data[o0 + i * 4], data[o0 + i * 4 + 1], data[o0 + i * 4 + 2]);
         const A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3(), d = new THREE.Vector3(), comb = new THREE.Vector3(), tg = new THREE.Vector3();
         const root = (c) => { pos(c.ia, A); pos(c.ib, Bv); pos(c.ic, Cv); n.crossVectors(_v.subVectors(Bv, A), _v2.subVectors(Cv, A)).normalize(); p.copy(A).multiplyScalar(1 - c.u - c.v).addScaledVector(Bv, c.u).addScaledVector(Cv, c.v); };
@@ -371,6 +383,9 @@ export class Hair {
         const top = J['head-2'].y + 0.012, eyeY = (J['l-eye'].y + J['r-eye'].y) / 2;
         const C = new THREE.Vector3(0, eyeY + 0.3 * (top - eyeY), (hb.C[2] - hb.mouth[2]) * k + J.mouth.z);
         const R = new THREE.Vector3(hb.hx * k * 0.93, top - C.y, (hb.hz1 - hb.hz0) / 2 * k * 0.96);
+        // (round 26) the ellipsoid fitted to this head's own scalp (round 22's head shapes differ): hair laid on it, and the
+        // simulation's head, are then on the scalp and not floating off it at the back or sunk into it at the top
+        this.fitScalp(data, o0, body, C, R);
         const hs = R.y / 0.105;      // the head's size against an average one
         const out = this.rest, r0 = sh.index * ROWS * GW * 4;
         const put = (g, i, v) => { const o = r0 + ((g >> 6) * GW + (g & 63) * 16 + i) * 4; out[o] = v.x; out[o + 1] = v.y; out[o + 2] = v.z; out[o + 3] = 1; };
@@ -388,7 +403,7 @@ export class Hair {
         // (under a hat only the hair below its brim is grown)
         const hatLine = !e.hat ? 9 : e.hat === 'beanie' || e.hat === 'helmet' ? 0.22 : 0.5, key = `${e.covered === 2 ? 'bald' : e.hairStyle}:${hatLine}`;
         for (const c of this.scalpPts) { const len = c.sy > hatLine ? 0 : this.lengthAt(st, c); if (len > 0) use.push([c, len]); if (use.length >= NGH - (st.tail ? st.tail.n * st.gather.length : 0)) break; }
-        const gathers = (st.gather || []).map((gv) => new THREE.Vector3(gv[0], gv[1], gv[2]).normalize().multiply(R).multiplyScalar(1.03).add(C));
+        const gathers = (st.gather || []).map((gv) => new THREE.Vector3(gv[0], gv[1], gv[2]).normalize().multiply(R).multiplyScalar(1.012).add(C));
         let g = 0;
         const roots = [];
         for (const [c, len0] of use) {
@@ -419,6 +434,7 @@ export class Hair {
                     // (short hair keeps to its own roots' height; long hair settles onto the shape of the head)
                     if (len > 0.06) e0 += (1 - e0) * 0.15;
                     push(p, 1 + Math.min(0.02 + (1 - st.lay) * 0.1, len * t * 0.9 / R.x));
+                    if (this.faceGuard(p, C, R)) d.x += Math.sign(p.x) * 0.5;
                     // long hair hangs clear of the neck and lies on the shoulders
                     if (p.y < C.y - R.y * 0.9) { const rr = Math.hypot(p.x, p.z - C.z + R.z * 0.2), want = R.x * (0.7 + 0.5 * c01((C.y - R.y - p.y) / 0.12)); if (rr < want) { p.x *= want / (rr || 1); p.z = C.z - R.z * 0.2 + (p.z - C.z + R.z * 0.2) * want / (rr || 1); } }
                 }
@@ -433,7 +449,7 @@ export class Hair {
         if (st.tail) for (let gi = 0; gi < gathers.length; gi++) for (let j = 0; j < st.tail.n; j++) {
             const T = st.tail, G0 = gathers[gi], a = hash(j * 1.7 + gi) * 6.2832, rr = Math.sqrt(hash(j * 2.3 + gi * 5)) * (T.spread || 0.01);
             const outw = new THREE.Vector3().subVectors(G0, C).normalize();
-            p.copy(G0).addScaledVector(outw, 0.004);
+            p.copy(G0).addScaledVector(outw, 0.002);
             e0 = 1;
             const seg = T.len * hs / (NP - 1) * (0.85 + 0.3 * hash(j * 5.1));
             put(g, 0, p);
@@ -466,6 +482,8 @@ export class Hair {
         if (bd) for (const c of this.beardPts) {
             const zone = bd.zone === 'lip' ? (c.my > 0.04 && c.my < 0.22 && Math.abs(c.sx) < 0.42) : bd.zone === 'chin' ? ((c.my > 0.04 && c.my < 0.22 && Math.abs(c.sx) < 0.4) || (c.by < 0.24 && Math.abs(c.sx) < 0.34 && c.sz > 0.3)) : true;
             if (!zone || c.f < 0.45) continue;
+            // (round 26) nothing grows on the lips or right at the corners of the mouth (strands hung over the mouth)
+            if (Math.abs(c.my) < 0.03 && Math.abs(c.sx) < 0.5 && c.sz > 0.3) continue;
             root(c);
             broots.push(p.clone());
             const len = bd.len * hs * (bd.zone === 'all' && c.my > 0.04 ? 0.55 : 1) * (0.6 + 0.4 * c.f), seg = len / (NP - 1);
@@ -512,6 +530,47 @@ export class Hair {
         info.hat = !!e.hat; info.hatK = e.hat === 'helmet' ? 1.13 : e.hat === 'hardhat' ? 1.15 : e.hat === 'beanie' ? 1.09 : e.hat === 'fedora' ? 1.1 : e.hat ? 1.1 : 0;
         info.key = this.keyOf(e);
         return info;
+    }
+
+    // Fit an ellipsoid (axes along the head's, centre on its middle line, height of the centre kept) to the scalp of a
+    // shape: A x^2 + B (y - cy)^2 + C z^2 + E z = 1 by least squares; kept only if close to the head's box (C, R changed in place)
+    fitScalp(data, o0, body, C, R) {
+        const M = this.humans.mask.scalp, map = body.map, nv = body.nv || (map ? map.length : 0);
+        if (!map || !nv) return false;
+        const N = new Float64Array(16), b = new Float64Array(4);
+        let n = 0;
+        for (let i = 0; i < nv; i++) {
+            if (!(M[map[i]] > 0.5)) continue;
+            const x = data[o0 + i * 4], y = data[o0 + i * 4 + 1] - C.y, z = data[o0 + i * 4 + 2];
+            if (y < -0.3 * R.y) continue;
+            const r = [x * x, y * y, z * z, z];
+            for (let a = 0; a < 4; a++) { b[a] += r[a]; for (let c = 0; c < 4; c++) N[a * 4 + c] += r[a] * r[c]; }
+            n++;
+        }
+        if (n < 40) return false;
+        // Gaussian elimination
+        for (let c = 0; c < 4; c++) {
+            let p = c; for (let r = c + 1; r < 4; r++) if (Math.abs(N[r * 4 + c]) > Math.abs(N[p * 4 + c])) p = r;
+            if (Math.abs(N[p * 4 + c]) < 1e-12) return false;
+            if (p !== c) { for (let k = 0; k < 4; k++) { const t = N[c * 4 + k]; N[c * 4 + k] = N[p * 4 + k]; N[p * 4 + k] = t; } const t = b[c]; b[c] = b[p]; b[p] = t; }
+            for (let r = 0; r < 4; r++) if (r !== c) { const f = N[r * 4 + c] / N[c * 4 + c]; for (let k = 0; k < 4; k++) N[r * 4 + k] -= f * N[c * 4 + k]; b[r] -= f * b[c]; }
+        }
+        const A = b[0] / N[0], B = b[1] / N[5], Cc = b[2] / N[10], E = b[3] / N[15];
+        if (!(A > 0 && B > 0 && Cc > 0)) return false;
+        const cz = -E / (2 * Cc), G = 1 + E * E / (4 * Cc);
+        const rx = Math.sqrt(G / A), ry = Math.sqrt(G / B), rz = Math.sqrt(G / Cc);
+        const ok = (v, o) => v > o * 0.8 && v < o * 1.2;
+        if (!ok(rx, R.x) || !ok(ry, R.y) || !ok(rz, R.z) || Math.abs(cz - C.z) > 0.03) return false;
+        R.set(rx, ry, rz); C.z = cz;
+        return true;
+    }
+    // (round 26) The face is kept clear: hair of the scalp that would hang in front of the face below the brows is moved
+    // out to its side (a fringe above the brows stays). p in the shape's mesh space; C, R the head's ellipsoid
+    faceGuard(p, C, R) {
+        const ly = (p.y - C.y) / R.y, lz = (p.z - C.z) / R.z, lx = p.x / R.x;
+        if (ly > -0.32 || lz < 0.15 || Math.abs(lx) > 0.84 || ly < -2.2) return false;
+        p.x = (lx < 0 ? -0.84 : 0.84) * R.x * (1 + 0.04 * Math.min(1, -ly - 0.32));
+        return true;
     }
 
     // Hair that rests on the body. Each strand grown above is pushed out of the shapes of the body at
@@ -619,7 +678,13 @@ export class Hair {
                 if (inf.nB) {
                     const nS = Math.round(q.strandN * inf.beard.n * (0.3 + 0.7 * k));
                     const o = this.strandsM.add(nS);
-                    if (o >= 0) { const a = this.strandsM.inst; common(a, o, srow, -1, nS, 0.0006 * Math.sqrt(1500 / nS), inf.beardRow, inf.nB, NGH, inf.beard.clump, inf.beard.curl, 0.002, inf.seg[NGH]); a[o + 16] = head.x; a[o + 17] = head.y; a[o + 18] = head.z; this.local(a, o, inf, f); }
+                    if (o >= 0) { const a = this.strandsM.inst; common(a, o, srow, -1, nS, 0.0006 * (inf.beard.thin || 1) * Math.sqrt(1500 / nS), inf.beardRow, inf.nB, NGH, inf.beard.clump, inf.beard.curl, 0.002, inf.seg[NGH]); a[o + 16] = head.x; a[o + 17] = head.y; a[o + 18] = head.z; this.local(a, o, inf, f); }
+                }
+                // (round 26) under the strands of a full head of long hair, a layer of cards on the same guides fills the gaps
+                // between locks, so skin does not show through at the nape and the parting
+                if (inf.nG && st.vol && st.len > 0.15 && !inf.hat) {
+                    const nC = 260, o = this.cardsSimM.add(nC);
+                    if (o >= 0) { const a = this.cardsSimM.inst; common(a, o, srow, -1, nC, 0.016 * inf.hs, inf.styleRow, inf.nG, 0, Math.max(st.clump, 0.5), [0, 0], 0, inf.seg[0]); a[o + 16] = head.x; a[o + 17] = head.y; a[o + 18] = head.z; this.local(a, o, inf, f); }
                 }
                 if (inf.nG && st.vol) { const o = this.shadowM.add(64); if (o >= 0) common(this.shadowM.inst, o, row, f.row, 64, 0.065 * inf.hs, inf.styleRow, inf.nG, 0, st.clump, [0, 0], 0, inf.seg[0]); }
                 continue;
@@ -756,7 +821,8 @@ export class Hair {
                             const o = go + i * 3, ki = g * NP + i, kraw = stiff[ki], seg = segs[ki];
                             const ttx = tgp[o] * fb + tg[o] * fa, tty = tgp[o + 1] * fb + tg[o + 1] * fa, ttz = tgp[o + 2] * fb + tg[o + 2] * fa;
                             if (kraw >= 0.999) { pos[o] = ttx; pos[o + 1] = tty; pos[o + 2] = ttz; vel[o] = vel[o + 1] = vel[o + 2] = 0; gx = px; gy = py; gz = pz; px = ttx; py = tty; pz = ttz; continue; }
-                            const k = kraw * kw;
+                            // (round 26: a little shape memory even at the tips, so a stop or a turn sways long hair instead of throwing it into a ball)
+                            const k = (kraw < 0.035 ? 0.035 : kraw) * kw;
                             let x0 = pos[o], y0 = pos[o + 1], z0 = pos[o + 2], vx = vel[o], vy = vel[o + 1], vz = vel[o + 2];
                             // 1. momentum, damping, gravity, the air
                             const rvx = ax * flut - vx, rvy = ay - vy, rvz = az * flut - vz, sp = Math.sqrt(rvx * rvx + rvy * rvy + rvz * rvz);
@@ -835,6 +901,16 @@ export class Hair {
                                     const wl = Math.sqrt(dx * dx + dy * dy + dz * dz);
                                     if (hh < seg && hh > -seg && wl > 1e-7) { const kk2 = Math.sqrt(seg * seg - hh * hh) / wl; x = px - nx * hh + dx * kk2; y = py - ny * hh + dy * kk2; z = pz - nz * hh + dz * kk2; }
                                     else { dx = x - px; dy = y - py; dz = z - pz; l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; sc = seg / l; x = px + dx * sc; y = py + dy * sc; z = pz + dz * sc; }
+                                }
+                            }
+                            // (round 26) the face kept clear: scalp hair below the brows and in front of the cheeks goes out to the side
+                            if (g < NGH) {
+                                const ddx = x - hp.x, ddy = y - hp.y, ddz = z - hp.z;
+                                const lx = (m00 * ddx + m10 * ddy + m20 * ddz + ox) * iRx, ly = (m01 * ddx + m11 * ddy + m21 * ddz + oy) * iRy, lz = (m02 * ddx + m12 * ddy + m22 * ddz + oz) * iRz;
+                                if (ly < -0.32 && ly > -2.2 && lz > 0.15 && lx < 0.84 && lx > -0.84) {
+                                    const nx2 = (lx < 0 ? -0.84 : 0.84) - lx, ax2 = nx2 * Rr.x;
+                                    x += m00 * ax2; y += m10 * ax2; z += m20 * ax2;
+                                    dx = x - px; dy = y - py; dz = z - pz; l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; sc = seg / l; x = px + dx * sc; y = py + dy * sc; z = pz + dz * sc;
                                 }
                             }
                             // the point before gives up what the length took from this one (so a whipped tip does not gain speed)
