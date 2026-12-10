@@ -16,7 +16,7 @@
 // bottom), hexg (a centred piece: narrower at top and bottom), n and gap (split into n).
 // Lamps: eyes (projector units inside a headlamp), dome (a lens that stands proud in a
 // chrome ring), bezel ('chrome' | 'black' | 'body' | false), d (the design the shader
-// draws: see carmaterial.js). Grilles: pat ('bars', 'slats', 'mesh', 'hex', 'egg',
+// draws: see carmaterial.js); top (a dark piece laid over what is listed before it). Grilles: pat ('bars', 'slats', 'mesh', 'hex', 'egg',
 // 'dots'), frame ('chrome' | 'black' | 'body') and fw (its width in metres).
 
 import * as THREE from 'three';
@@ -150,7 +150,7 @@ export function addFaces(ctx) {
         const [lo, hi] = spanOf[front], hw = front ? hwF : hwR;
         const bumpTop = front ? S.bumpTopF : S.bumpTopR;
         // dark pieces first, so that lamps lie on them
-        const order = list.slice().sort((a, b) => (DARK_FIRST.test(a[0]) ? 0 : 1) - (DARK_FIRST.test(b[0]) ? 0 : 1));
+        const order = list.slice().sort((a, b) => (DARK_FIRST.test(a[0]) && !(a[5] && a[5].top) ? 0 : 1) - (DARK_FIRST.test(b[0]) && !(b[5] && b[5].top) ? 0 : 1));      // (round 26: opts.top keeps a dark piece over the lamps, as the centre of a ring of light)
         let scripted = false;
         for (const [type, a0, a1, r0, r1, o = {}] of order) {
             if (!TYPES[type] || a1 <= a0) continue;

@@ -124,11 +124,18 @@ for (const id of ids) {
     const hex = paintArg ? +paintArg : liveryOf(id) ?? (id === 'taxi' ? 0xf2c200 : PAINTS[k % PAINTS.length]);
     const paint = [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
     const Hc = Math.min(Math.max(P.H, m.profile.box ? m.profile.box.y1 : 0, P.drum ? P.drum.y + P.drum.r : 0), 4.4), span = Math.max(P.L * 1.1, Hc * 2.6);
+    const imgs = [];
     for (const v of views) {
         const [yaw, pitch] = VIEW[v] || VIEW.side;
         const scale = W / span * (v === 'side' || v === 'top' ? 0.98 : 0.86);
         const rgb = draw([...tris, ...glass], yaw, pitch, scale, W / 2, H * 0.5 + Hc * 0.5 * scale * Math.cos(pitch), paint);
-        fs.writeFileSync(path.join(outdir, `${id}_${v}.png`), png(W, H, rgb));
+        if (process.env.NH_SHEET) imgs.push(rgb); else fs.writeFileSync(path.join(outdir, `${id}_${v}.png`), png(W, H, rgb));
+    }
+    // NH_SHEET=1: the views in one picture, two a row (for comparing by eye)
+    if (imgs.length) {
+        const cols = Math.min(2, imgs.length), rows = Math.ceil(imgs.length / cols), out = Buffer.alloc(W * cols * H * rows * 3, 128);
+        imgs.forEach((rgb, i) => { const cx = i % cols, cy = Math.floor(i / cols); for (let y = 0; y < H; y++) rgb.copy(out, ((cy * H + y) * W * cols + cx * W) * 3, y * W * 3, (y + 1) * W * 3); });
+        fs.writeFileSync(path.join(outdir, `${id}.png`), png(W * cols, H * rows, out));
     }
     const mid = buildBody(id, 1).geometry.attributes.position.count / 3, far = buildBody(id, 2).geometry.attributes.position.count / 3;
     console.log(`${id}: ${P.make} ${P.model} (${P.year}) full ${Math.round(count)} mid ${mid} far ${far} triangles, ${ms} ms`);
