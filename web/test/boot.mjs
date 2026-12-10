@@ -20,7 +20,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 let code = 0;
 try {
     const t0 = Date.now();
-    await page.goto(pathToFileURL(html).href);
+    await page.goto(process.env.NH_URL || pathToFileURL(html).href);      // (round 26: NH_URL, the HD edition served over http: web/test/r26pack_perf.mjs --test boot)
     await page.waitForFunction(() => (window.__NH_started && window.__NH && window.__NH.state === 'title') || !document.getElementById('fatal').classList.contains('hidden'), null, { timeout: 900000, polling: 250 });
     const r = await page.evaluate(() => ({ fatal: document.getElementById('fatal').classList.contains('hidden') ? null : document.getElementById('fatal').innerText.slice(0, 300), ed: window.__NH_EDITION, state: window.__NH && window.__NH.state, q: window.__NH && window.__NH.settings.quality }));
     console.log(`[boot] ${path.basename(html)}: edition ${r.ed}, state ${r.state}, quality ${r.q}, title screen in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

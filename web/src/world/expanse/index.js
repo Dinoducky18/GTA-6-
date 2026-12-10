@@ -95,7 +95,7 @@ function read() {
     } catch (e) { return null; }
 }
 export const XP = read();
-export const EXPANSE = { on: !!XP, city: CITY, pack: XP ? XP.pack || '' : '', sides: XP ? Object.keys(XP.sides) : [], km2: 0, next: '' };
+export const EXPANSE = { on: !!XP, city: CITY, pack: XP ? XP.pack || '' : '', sides: XP ? Object.keys(XP.sides) : [], km2: 0, next: '', districts: [] };
 if (typeof window !== 'undefined') window.__NH_EXPANSE = EXPANSE;
 // Extra metres on a side ('n', 'e', 's', 'w'); 0 where the side does not grow.
 export const xpAdd = (side) => (XP && XP.sides[side] ? XP.sides[side].add : 0);
@@ -134,6 +134,7 @@ export function xpDistricts(orig, depth, push, countyOf) {
             const x = side === 's' ? xa + p.at[0] * (xb - xa) : X1 + D.e + out;
             const z = side === 's' ? Z1 + D.s + out : za + p.at[0] * (zb - za);
             const id = push({ name: p.name, seed: [Math.round(x), Math.round(z)], w: 1, color: p.color, landmark: p.landmark, county: p.county ?? countyOf(p), kind: p.kind, dens: p.dens, belt: true, side, xp: true, ...(p.countyName ? { countyName: p.countyName } : {}) });
+            EXPANSE.districts.push({ id, name: p.name, kind: p.kind, side, seed: [Math.round(x), Math.round(z)] });
             return { id, x, z };
         });
     }
