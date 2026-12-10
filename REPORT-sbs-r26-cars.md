@@ -309,11 +309,36 @@ In plain words: **no extra draw calls anywhere, triangles the same within 1 %.**
 
 ### 7.3 Frame time with traffic (`carperf.mjs spawn`, script time a frame, ms)
 
-FRAME_TABLE
+Median script time a frame while traffic spawns and drives, on this machine's **software** graphics (no graphics card), so the numbers are noisy and only show "no big change":
+
+| # | Quality | Before (round 25) | After (round 26) | Note |
+| --- | --- | --- | --- | --- |
+| 7.3.1 | Low | 29.7 ms | 28.8 ms | Same within noise |
+| 7.3.2 | High | 33.0 ms | 36.8 ms | Within noise; triangles and draw calls are unchanged (7.2) |
+| 7.3.3 | Ultra | 31.8 ms | 46.4 ms | The "after" run overlapped a 1 GB asset download and drew a busier scene (96 vs 64 draw calls from street props, not cars). Car draw calls and triangles are identical, so this is very likely machine load. A re-run on a real PC is advised **(Needs Discussion)** |
+| 7.3.4 | First drive (Full) | — | Warm median 11 ms; first drive median 12 ms, worst 204 ms, 1 new shader | The worst frame is the known first-collision hitch, worked on in `sbs-r26-perf` |
 
 ## 8.0 Test results
 
-TEST_TABLE
+One browser at a time; every run had a time limit. "Timed out" means the limit stopped the run while the city was still loading on this slow software-graphics machine, not a texture-limit failure.
+
+| # | Test | Edition | Result |
+| --- | --- | --- | --- |
+| 8.1 | Car body generator (`carbody.test`) | — | Passed |
+| 8.2 | Baked car shading tables (`carao.test`) | — | Passed (re-baked for the 59 cars) |
+| 8.3 | Soft-body crash cage (`softbody.test`, `softbody_budget.test`) | — | Passed |
+| 8.4 | Old crash-shape test (`crumple.test`) | — | 50 fail vs **49 already failing before** (it tests the retired crash model). New fail: Grand Cherokee front at 30 km/h moves 9 cm against a 10 cm floor (shorter nose) **(Needs Discussion)** |
+| 8.5 | Car models load (`r20models`) | Light | Passed |
+| 8.6 | Crash looks (`crashlook`) | Light | All 7 car kinds show damage; stopped by the time limit during the bus |
+| 8.7 | Round-25 crash test (`r25crash`) | Light | Passed |
+| 8.8 | Soft-body in game (`softbody_game`) | Light | Failed once (car ended inside the wall), passed on re-run: intermittent **(Needs Discussion)** |
+| 8.9 | Garage / customs (`customs`) | Light | Passed |
+| 8.10 | Body shop (`bodyshop`) | Light | Passed |
+| 8.11 | Boot | Full, HD | Passed both |
+| 8.12 | First drive (`firstdrive`) | Full | Passed |
+| 8.13 | Missions | Full | 6 of 6 passed |
+| 8.14 | Windows 16-texture limit (`gl_limits`, High) | Full | Miami, Atlanta, Houston, Los Angeles passed (most 13 of 16). Las Vegas, New York timed out at 30 min |
+| 8.15 | Windows 16-texture limit (`gl_limits`, High) | HD | Miami, Atlanta passed (most 15 of 16, same shaders as before). Houston, Las Vegas timed out; the merged build's 12/12 run in the HD pack session covers all six cities |
 
 ## 9.0 Business rules
 
