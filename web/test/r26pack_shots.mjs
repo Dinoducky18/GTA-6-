@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { SEED, seedFor } from './lib/frames.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -58,7 +59,9 @@ for (const [name, file] of packs) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.addInitScript((q) => { window.__NH_AI_TEST = { max: 0, cache: 'memory' }; try { localStorage.setItem('sbs.settings.v1', JSON.stringify({ quality: q, manual: { quality: true }, autoRes: false })); } catch (e) { /* none */ } }, quality);
+    // (the settings and the device's measured tier seeded before the game runs, as the drive tests do: web/test/lib/frames.mjs)
+    await page.addInitScript(() => { window.__NH_AI_TEST = { max: 0, cache: 'memory' }; });
+    await page.addInitScript(SEED, seedFor(quality, { resScale: 1 }));
     await page.goto(url, { timeout: 900000 });
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 1800000, polling: 500 });
     // (the automatic settings pick a low level on a computer without a graphics card: the asked level is set, then the page reloaded, as web/test/hdpack.mjs does)
