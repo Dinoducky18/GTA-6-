@@ -17,3 +17,4 @@ web/test/shots/wip*
 web/tools/.cache/
 web/test/shots/playthrough/
 web/tools/city/cache/
+web/test/shots/r27cars/*.png

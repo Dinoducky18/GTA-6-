@@ -17,7 +17,10 @@ Branch `sbs-r27-carbodies` (from main 78866ff). Brief: real-car bodies, more sur
 ## Cars
 | Car | State |
 | --- | --- |
-| muscle (Camaro), mustang, challenger, charger, corvette | first pass done |
+| All 25 of the brief (muscle, mustang, challenger, charger, corvette, police, policecharger, policesuv/explorer, policetahoe/tahoe, civic, corolla, saloon/taxi, accord, pickup, f250, silverado, rav4, crv, model3, prius, p911, gtr) | done, shading baked, sheets in web/test/shots/r27cars/compare |
 
-## To do
-- remaining brief list; AO re-bake for changed cars (`web/tools/bake_ao.mjs`); frame-time; tests; before/after sheets; report.
+## State at stop
+- Report: docs/reports/REPORT-sbs-r27-carbodies.md. Tests pass (routemaster budget fails on main too).
+- Grid was cut from 2.3x to 1.5x triangles after crash_hitch showed heavier crash frames (coarse liner, 3 rows per side step, 5 cm stations).
+- Next: faces of hero cars (lamps/grilles round 26's), then more models with the 4.0 recipe in the report.
+- Old build for before-pictures: `git worktree add <dir> 78866ff`, copy web/test/studio.mjs there, `NH_TAG=r27cars/before node web/test/studio.mjs sheet ids`.

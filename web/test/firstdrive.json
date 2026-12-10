@@ -1,136 +1,79 @@
 {
- "html": "SBS-SandboxSimulator-HD.html",
- "secs": 40,
- "quality": "ultra",
+ "html": "SBS-SandboxSimulator-lite.html",
+ "secs": 60,
+ "quality": "low",
  "phases": {
   "first drive": {
-   "frames": 211,
+   "frames": 1295,
    "programs": 0,
-   "over50": 45,
-   "over100": 12,
+   "over50": 6,
+   "over100": 2,
    "worst": [
-    261,
-    245,
-    232,
-    224,
-    222
+    136,
+    102,
+    83,
+    80,
+    74
    ],
-   "median": 31,
+   "median": 7,
    "heavy": [
-    "59 ms: draw 19, audio 10, traffic visuals 9, phone 8, streaming 7",
-    "51 ms: draw 32, buildings 20, vehicle visuals 8, crash 5, People 3",
-    "50 ms: audio 25, draw 23, People 9, landmarks and rain 8, hud 2",
-    "48 ms: draw 28, city other 18, vehicle visuals 10, People 7, streaming 3",
-    "48 ms: People 42, draw 11, audio 2, animals 1, hud 0",
-    "44 ms: draw 30, People 22, reflection probe 5, instances 4, vehicle visuals 2"
+    "30 ms: Activities 20, hud 5, draw 5, People 1, car bodies: skin 0",
+    "29 ms: soft body 21, draw 8, audio 5, hud 1, People 1",
+    "28 ms: draw 11, soft body 6, crash 5, vehicle visuals 4, weather 3",
+    "28 ms: draw 21, soft body 9, buildings 3, animals 3, People 2",
+    "28 ms: buildings 21, draw 7, People 1, audio 1, vehicle visuals 1",
+    "22 ms: draw 11, WeatherGame 8, audio 7, People 2, vehicle visuals 1"
    ],
-   "over12": "draw x133 (worst 92), People x5 (worst 42), audio x7 (worst 89), city other x5 (worst 18), hud x4 (worst 44), vehicle physics x3 (worst 143), vehicle visuals x1 (worst 12), buildings x2 (worst 20), soft body x1 (worst 28), car bodies: skin x2 (worst 14), Parked x1 (worst 15), WeatherGame x1 (worst 22), crash x1 (worst 13), car bodies: crumple x1 (worst 23)",
+   "over12": "draw x26 (worst 59), soft body x1 (worst 21), vehicle visuals x1 (worst 14), buildings x2 (worst 49), Activities x1 (worst 20)",
    "speed": 0,
    "lows": {
-    "n": 211,
-    "avg": 43.02,
-    "low1": 252.85,
-    "low01": 261.1,
-    "fps": 23.2,
-    "fps1": 4,
-    "fps01": 3.8
+    "n": 1295,
+    "avg": 8.98,
+    "low1": 63.95,
+    "low01": 136,
+    "fps": 111.3,
+    "fps1": 15.6,
+    "fps01": 7.4
    }
   },
   "warm drive": {
-   "frames": 216,
+   "frames": 1316,
    "programs": 0,
-   "over50": 4,
+   "over50": 0,
    "over100": 0,
    "worst": [
-    66,
-    59,
-    53,
-    51,
-    49
+    16,
+    15,
+    14,
+    13,
+    13
    ],
-   "median": 20,
+   "median": 7,
    "heavy": [
-    "31 ms: draw 22, People 9, city other 9, audio 5, Traffic 3",
-    "29 ms: draw 12, city other 8, Parked 6, Missions 5, audio 5",
-    "28 ms: audio 22, draw 12, People 2, animals 1, weather 0",
-    "25 ms: draw 14, People 14, soft body 4, city other 2, hud 1",
-    "24 ms: draw 35, WeatherGame 8, audio 5, city other 5, People 1",
-    "24 ms: draw 25, camera 17, People 1, city other 1, audio 1"
+    "11 ms: People 9, draw 4, hud 1",
+    "9 ms: draw 4, buildings 3, People 2, vehicle visuals 2, CarFx 0",
+    "8 ms: car bodies: skin 5, draw 4, People 1, CarFx 0",
+    "8 ms: draw 4, Missions 4, People 1, car bodies: skin 1",
+    "8 ms: draw 5, hud 4, People 1, car bodies: skin 1, audio 0",
+    "8 ms: draw 5, car bodies: skin 3, audio 2, People 1, animals 0"
    ],
-   "over12": "draw x60 (worst 35), People x1 (worst 14), audio x1 (worst 22), vehicle physics x1 (worst 25), camera x1 (worst 17)",
+   "over12": "",
    "speed": 0,
    "lows": {
-    "n": 216,
-    "avg": 22.02,
-    "low1": 62.55,
-    "low01": 66.2,
-    "fps": 45.4,
-    "fps1": 16,
-    "fps01": 15.1
+    "n": 1316,
+    "avg": 7.37,
+    "low1": 13.12,
+    "low01": 15.6,
+    "fps": 135.7,
+    "fps1": 76.2,
+    "fps01": 64.1
    }
   }
  },
  "hd": {
-  "hd": {
-   "on": true,
-   "reason": "",
-   "level": "ultra",
-   "format": "BC7 + BC5",
-   "slots": 24,
-   "size": 2048,
-   "heroSlots": 0,
-   "slotGpuMB": 288,
-   "resident": 21,
-   "loads": 26,
-   "evictions": 2,
-   "uploads": 127,
-   "uploadMB": 272.3,
-   "models": 59,
-   "modelsResident": 18,
-   "modelLoads": 18,
-   "modelEvictions": 0,
-   "modelGpuMB": 144.5,
-   "pendingMB": 30.7,
-   "peakPendingMB": 190.7,
-   "maxStepMs": 17.7,
-   "fetchMs": 244860,
-   "transcodeMs": 66167,
-   "need": [
-    "cobble",
-    "pavers",
-    "plazaStone",
-    "brickPainted",
-    "plaster",
-    "concrete",
-    "floorTiles",
-    "floorMarble",
-    "stucco",
-    "hexPaving",
-    "stuccoRough",
-    "renderPainted"
-   ],
-   "budget": {
-    "slots": 24,
-    "size": 2048,
-    "nor": true,
-    "ar": true,
-    "hero": 0,
-    "models": 40,
-    "modelMB": 400,
-    "heapMB": 256
-   },
-   "packEncodes": 50,
-   "packEncodeMs": 41633,
-   "heldUploads": 120,
-   "maxUploadMs": 14.3
-  },
-  "pack": {
-   "on": true,
-   "version": 2,
-   "sets": 72,
-   "read": 50
-  },
-  "gpuMB": 2236,
-  "textures": 607
+  "hd": null,
+  "pack": null,
+  "gpuMB": 249,
+  "textures": 70
  }
 }
