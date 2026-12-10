@@ -74,21 +74,21 @@ try {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
     await page.waitForTimeout(warm * 1000);
     const st0 = await page.evaluate(() => { const g = window.__NH; return { q: g.settings.quality, res: g.settings.resScale, dd: g.settings.drawDistance, guard: g.miniGuard ? g.miniGuard.state() : null }; });
-    await page.evaluate(() => { window.__F.on = true; window.__F.prev = 0; });
+    await page.evaluate(() => { const i = window.__NH.renderer.info; window.__F.c0 = [i.programs.length, i.memory.textures, i.memory.geometries]; window.__F.on = true; window.__F.prev = 0; });
     await page.waitForTimeout(secs * 1000);
     const r = await page.evaluate(() => {
         const g = window.__NH, F = window.__F; F.on = false;
         const v = g.vehicle;
         return { list: F.list, script: F.script, q: g.settings.quality, res: g.settings.resScale, dd: g.settings.drawDistance, guard: g.miniGuard ? g.miniGuard.state() : null,
-            route: window.__routeLen, moved: window.__D.at, pos: v && v.pos ? [Math.round(v.pos.x), Math.round(v.pos.z)] : null, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles,
-            canvas: [g.renderer.domElement.width, g.renderer.domElement.height] };
+            route: window.__routeLen, moved: window.__D.at, newPrograms: g.renderer.info.programs.length - F.c0[0], newTextures: g.renderer.info.memory.textures - F.c0[1], newGeometries: g.renderer.info.memory.geometries - F.c0[2], worst: F.list.slice().sort((a, b) => b - a).slice(0, 8).map((x) => +x.toFixed(0)), heapMB: Math.round(performance.memory ? performance.memory.usedJSHeapSize / 1e6 : 0), pos: v && v.pos ? [Math.round(v.pos.x), Math.round(v.pos.z)] : null, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles,
+            canvas: [g.renderer.domElement.width, g.renderer.domElement.height], floorLog: g.tuner && g.tuner.floor ? g.tuner.floor.log.slice(-12) : null, dynLog: g.dynRes ? g.dynRes.log.slice(-12) : null, dynOn: g.dynRes && g.dynRes.on, dynMin: g.dynRes && g.dynRes.min, floorMode: g.tuner && g.tuner.floor && g.tuner.floor.mode, late: g.tuner && g.tuner.floor && g.tuner.floor.late };
     });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const l = lows(r.list);
     out.frames = l;
     out.script = lows(r.script);
     out.under27 = +(100 * r.list.filter((x) => x > 1000 / 27).length / Math.max(1, r.list.length)).toFixed(2);
-    out.start = st0; out.end = { q: r.q, res: r.res, dd: r.dd, guard: r.guard, route: r.route, moved: r.moved, pos: r.pos, calls: r.calls, tris: r.tris, canvas: r.canvas };
+    out.start = st0; out.end = { newPrograms: r.newPrograms, newTextures: r.newTextures, newGeometries: r.newGeometries, worst: r.worst, heapMB: r.heapMB, q: r.q, res: r.res, dd: r.dd, guard: r.guard, route: r.route, moved: r.moved, pos: r.pos, calls: r.calls, tris: r.tris, canvas: r.canvas, floorLog: r.floorLog, dynLog: r.dynLog, dynOn: r.dynOn, dynMin: r.dynMin, floorMode: r.floorMode, late: r.late };
     console.log(`[r26fps] ${out.html}: ${lowsText(l)}; script ${lowsText(out.script)}; frames under 27/s ${out.under27} %; load ${out.loadSeconds} s; end ${JSON.stringify(out.end)}`);
 } catch (e) {
     console.error('[r26fps] failed:', e.message); code = 1;

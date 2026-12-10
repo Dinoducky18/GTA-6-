@@ -11,12 +11,15 @@
 //   3. both count a frame as late from 37 ms (1000 / 27) instead of the usual target plus half a refresh (41.7 ms);
 //   4. a first start on a software renderer or a weak chip (core/device.js class) starts lower (75 % of the picture,
 //      no shadows) so that the first minute is not the one that teaches the guard;
-//   5. if every step is taken and the slowest 1 % of frames is still under 27 a second for 30 s, the player is told
+//   5. the first play session decides the detailed surfaces (core/mini26.js MINI_SURF): after 25 s of play at the full
+//      picture with no step taken, frames with room for about 60 % more drawing (the slowest 1 % under 22 ms) turn them on
+//      from the next start; otherwise they stay off. Remembered; Settings, "Surface detail" overrides it.
+//   6. if every step is taken and the slowest 1 % of frames is still under 27 a second for 30 s, the player is told
 //      once that the Classic look (Settings, Picture, "Mini look") is the lighter way to play on this machine.
 //
 // game.miniGuard.state() is what the tests read; hold(0) holds the full picture (for pictures), release() lets go.
 
-import { MINI_LOOK, setMiniLook } from './mini26.js';
+import { MINI_LOOK, setMiniLook, MINI_SURF, setMiniSurf } from './mini26.js';
 import { softwareRenderer } from './settings.js';
 
 export const FLOOR_FPS_MINI = 27;
@@ -65,6 +68,20 @@ export function installMiniGuard(game) {
             if (held || game.state !== 'playing') return;
             const ms = dt * 1000;
             if (ms > 0 && ms < 2000) { ring[at] = ms; at = (at + 1) % ring.length; if (n < ring.length) n++; }
+            // the detailed surfaces, decided once by the first play session
+            if (!MINI_SURF && !this._surfDone && d && F) {
+                const full = d.scale >= 0.99 && F.level === 0;
+                this._surfT = full ? (this._surfT || 0) + dt : 0;
+                if (this._surfT > 25 && n >= 300) {
+                    this._surfDone = true;
+                    const room = low1() < 22;
+                    setMiniSurf(room ? 'on' : 'off');
+                    game.settings.miniSurf = 'auto';
+                    if (room && game.ui) game.ui.message('This computer has room for more detail: detailed surfaces from the next start.', 6);
+                } else if (!full && (this._lowT = (this._lowT || 0) + dt) > 60) { this._surfDone = true; setMiniSurf('off'); }
+            }
+            const ws = game.settings.miniSurf;
+            if ((ws === 'on' || ws === 'off') && ws !== this._seenSurf) { if (this._seenSurf !== undefined) { setMiniSurf(ws); if (game.ui) game.ui.message(`Surface detail ${ws === 'on' ? 'On' : 'Off'} from the next start (reload the page).`, 5); } this._seenSurf = ws; }
             // the Classic look offered once, when nothing is left to give
             if (!told && F && F.exhausted) {
                 const l = low1();
@@ -83,11 +100,14 @@ export function installMiniGuard(game) {
         },
     };
     if (game.settings.miniLook !== 'classic' && game.settings.miniLook !== 'modern') game.settings.miniLook = MINI_LOOK;
+    if (!['auto', 'on', 'off'].includes(game.settings.miniSurf)) game.settings.miniSurf = 'auto';
     game.miniGuard = g;
     game.systems.push(g);
     if (game.ui && game.ui.addSettings) game.ui.addSettings(({ row, select }) => {
         row('Mini look', select('miniLook', ['modern', 'classic'], ['Modern: painted textures, shadows, bloom, night lights (held at 27 a second)', 'Classic: the lightest look of earlier versions (fixed midday)']),
             'Applies from the next start. Modern lowers the picture by itself to stay at 27 frames a second or better.');
+        row('Surface detail', select('miniSurf', ['auto', 'on', 'off'], ['Automatic: chosen by the first minute of play', 'On: painted relief and shine on roads, walls and ground', 'Off: the plain painted surfaces (faster)']),
+            'Modern look only. Applies from the next start. On costs about 60 % more drawing time.');
     });
     return g;
 }

@@ -1136,7 +1136,7 @@ export function populate(plan, seed, opts = {}) {
     }
 
     // (round 20) poles and wires, highway signs, billboards, parked lorries, fences, hedges and palms (not in Mini)
-    const roadside = POTATO ? null : makeRoadside({ plan, seed, H, prop, tree, plain, parkedCar, sign, signCount: SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length, col: (c) => C.cols.push(c), PROP, TREE });
+    const roadside = MINI ? null : makeRoadside({ plan, seed, H, prop, tree, plain, parkedCar, sign, signCount: SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length, col: (c) => C.cols.push(c), PROP, TREE });
     // ------------------------------------------------------------ the streets
     // What lines a street, by the kind of district it runs through: lamps every so many
     // metres (0: none, but avenues are always lit), street trees, how much furniture

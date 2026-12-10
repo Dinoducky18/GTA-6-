@@ -31,6 +31,19 @@ export const MINI_CLASSIC = IS_MINI && MINI_LOOK === 'classic';
 export const MINI_MODERN = IS_MINI && !MINI_CLASSIC;
 export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'classic' ? 'classic' : 'modern'); return true; } catch (e) { return false; } }
 
+// The detailed surfaces (assets/proctex.js: painted texture sets with relief and roughness, through the photographic
+// pipeline): about 60 % more drawing time than the plain painted look on the reference machine, so they are an upgrade the
+// frame guard turns on only where the first play session showed the room for them (core/miniguard.js), remembered as
+// sbs.mini.surf ('on' or 'off'; Settings, "Surface detail" sets it by hand). Read once at the start; a restart applies it.
+export const MINI_SURF_KEY = 'sbs.mini.surf';
+function storedSurf() {
+    try { const q = typeof location !== 'undefined' ? /[?&]minitex=(on|off)(&|$)/.exec(location.search || '') : null; if (q) return q[1]; } catch (e) { /* no address */ }
+    try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MINI_SURF_KEY) : null; return v === 'on' || v === 'off' ? v : ''; } catch (e) { return ''; }
+}
+export const MINI_SURF = IS_MINI ? storedSurf() : '';          // '' : not decided yet (the first play session decides)
+export const MINI_SURF_ON = MINI_MODERN && MINI_SURF === 'on';
+export function setMiniSurf(v) { try { localStorage.setItem(MINI_SURF_KEY, v === 'on' ? 'on' : 'off'); return true; } catch (e) { return false; } }
+
 // ---- the map
 // The land (the island's own coast; this box only trims the farthest noise of its outline) and the playable box (the
 // edge holds boats and aircraft 350 m outside it). Round 15 to 25: { x0: -600, x1: 400, z0: 250, z1: 1250 }.

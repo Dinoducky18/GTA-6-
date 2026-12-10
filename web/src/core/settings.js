@@ -47,8 +47,8 @@ if (!HD_EDITION) delete QUALITY.hd;
 const MINI_ED = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
 export const MINI_MODERN_ON = MINI_ED && MINI_MODERN;
 if (MINI_MODERN_ON) Object.assign(QUALITY.medium, {
-    resScale: 0.75, shadows: true, shadowSize: 1024, shadowRange: 60, drawDistance: 550, textureSize: 256, treeNear: 60, treeNearCap: 320, treeFarCap: 2600,
-    propRadius: 70, propCap: 900, plainCap: 14000, waterDetail: 64, antialias: false, dprCap: 1,
+    resScale: 0.85, shadows: true, shadowSize: 512, shadowRange: 45, drawDistance: 380, textureSize: 256, treeNear: 45, treeNearCap: 120, treeFarCap: 900,
+    propRadius: 50, propCap: 600, plainCap: 7000, waterDetail: 48, antialias: false, dprCap: 1,
 });
 if (MINI_ED) Object.assign(QUALITY.verylow, {
     drawDistance: 200, resScale: 0.5, textureSize: 128, treeNear: 0, treeNearCap: 0, treeFarCap: 0, propRadius: 32, propCap: 500, plainCap: 6000, waterDetail: 32,
@@ -143,8 +143,8 @@ if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assi
 // motion blur, screen-space reflections, light shafts, ambient occlusion (the facades carry baked occlusion), heat haze
 // and the sea's refraction.
 if (MINI_MODERN_ON) Object.assign(PASSES.medium, {
-    mblur: false, taa: 0, renderScale: 1, pixels: 640000, cullPx: 8, fxaa: true, ssao: 0, bloom: 3, exposure: true, cascades: 1, shadowFar: 60,
-    shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false,
+    mblur: false, taa: 0, renderScale: 1, pixels: 640000, cullPx: 10, fxaa: false, ssao: 0, bloom: 3, exposure: true, cascades: 1, shadowFar: 45,
+    shadowSize: [512, 512, 512], shadowEvery: [2, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false,
     refraction: false, lampLights: 4, envFrozen: true, moonShadows: false, beams: 4, trimCars: true, aniso: 2, specAA: 1, ssr: 0, ssrWet: false,
     probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 4, heat: false, simpleSky: false, farLite: true,
 });
@@ -375,9 +375,9 @@ export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, 
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
 // (round 26) the Modern look's held settings: Medium with Mini's trims (QUALITY / PASSES above), the frame guard on
 // (dynamic resolution and the gentle frame floor: core/miniguard.js), the day's clock and the weather back
-export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.85, shadows: true, drawDistance: 550, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
+export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.85, shadows: true, drawDistance: 380, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
     traffic: 0.45, people: 0.45, effects: 'reduced',
-    ssao: 'off', bloom: 'on', fxaa: 'on', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
+    ssao: 'off', bloom: 'on', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'auto', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.55,
     disasters: 'off', hurricanes: 'off', weather: 'auto', blood: false, music: 0, voices: 0, logos: false };
 export function miniSettings(out) {

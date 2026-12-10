@@ -18,7 +18,7 @@ import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js
 import { aiIndicator } from '../../assets/aiupscale/ui.js';
 import { lookApply, LP } from '../../assets/lookpack.js';
 import { procApply, PT } from '../../assets/proctex.js';
-import { MINI_MODERN } from '../../core/mini26.js';
+import { MINI_SURF_ON } from '../../core/mini26.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
 
@@ -31,8 +31,9 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 export async function loadPbr(renderer, settings, progress) {
     // (round 24: the Look pack, if one was read at this start, is laid over the page's assets first; nothing without one)
     { const tier = textureTier(settings); lookApply(tier, TEXTURE_TIERS[tier]); }
-    // (round 26: the Mini edition's Modern look without a Look pack: texture sets painted in the browser, kept in IndexedDB)
-    if (MINI_MODERN && !LP.on && !hasAssets()) { const tier = textureTier(settings); await procApply(TEXTURE_TIERS[tier], (f) => progress(f * 0.5, PT.cached ? 'Reading the painted textures' : 'Painting the textures (first start only)')); }
+    // (round 26: the Mini edition's Modern look with Surface detail on (core/mini26.js) and no Look pack: texture sets painted in
+    // the browser, kept in IndexedDB)
+    if (MINI_SURF_ON && !LP.on && !hasAssets()) { const tier = textureTier(settings); await procApply(TEXTURE_TIERS[tier], (f) => progress(f * 0.5, PT.cached ? 'Reading the painted textures' : 'Painting the textures (first start only)')); }
     if (!hasAssets()) return PBR;
     try {
         return await readPbr(renderer, settings, progress);
