@@ -14,7 +14,7 @@ import { InstanceCuller } from '../../render/instcull.js';
 import { PBR_UNIFORMS } from '../../render/pbr.glsl.js';
 import { NightLights } from '../../render/nightlights.js';
 import { QUALITY } from '../../core/settings.js';
-import { MINI } from '../../core/edition.js';
+import { MINI, POTATO } from '../../core/edition.js';      // (round 26: POTATO is the Mini edition's Classic look; the Modern look has the grade, golden hour and filtering)
 import { Decals, DECAL_RING } from '../decals.js';
 import { setDetailQuality, DETAIL } from './detail.js';
 import { setSurfaceQuality } from './surfq.js';     // (round 19: anti-repetition and wall weathering by level)
@@ -220,7 +220,7 @@ export class Post {
         const g = this.game, fx = this.fx, s = g && g.settings ? g.settings : {};
         this.pipeline.lut.set(MINI ? 'natural' : s.colorPreset || 'natural');
         PBR_UNIFORMS.nhLook.value.x = fx.specAA || 0;
-        if (this.aniso.set(MINI ? 0 : fx.aniso || 0) && g && g.scene) this.aniso.apply(g.scene);
+        if (this.aniso.set(POTATO ? 0 : fx.aniso || 0) && g && g.scene) this.aniso.apply(g.scene);
         this.allocateProbe();
     }
 
@@ -364,7 +364,7 @@ export class Post {
         // (round 19, bloom tuning: lights glow without washing the picture out) a higher threshold by day, so that sunlit
         // walls and the sky do not haze over; at night a little less spread but the lamps, neon and tail lights still bloom
         // (round 20) golden hour: a little lower threshold and more spread, the sun-bleached glow of the reference
-        const gold = MINI ? 0 : (sky.golden || 0) * (1 - w.overcast * 0.8);
+        const gold = POTATO ? 0 : (sky.golden || 0) * (1 - w.overcast * 0.8);
         f.threshold = 4.6 - 2.8 * night - 0.6 * gold;
         f.knee = f.threshold * 0.42;
         f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold;
@@ -428,7 +428,7 @@ export class Post {
     // Very low, Low and Medium: the grade only, at a lighter strength, and the warm haze of the fog (world/sky.js); the
     // aerial perspective, a depth read per pixel, High and up). Everything here is numbers in the composite.
     look20(f, sky, w, e, gold) {
-        const lvl = lvlOf(this.quality), L = MINI ? 0 : LOOK20[lvl] ?? 1, s = this.game.settings;
+        const lvl = lvlOf(this.quality), L = POTATO ? 0 : LOOK20[lvl] ?? 1, s = this.game.settings;
         const day = 1 - sky.night, clear = Math.max(0, 1 - w.fog * 3 - w.rain * 2 - w.overcast);
         const a = f.aerial;
         a.k = !(lvl === 'high' || lvl === 'ultra' || lvl === 'hd') || s.effects === 'reduced' ? 0 : L * (0.42 + 0.2 * gold) * day * (0.4 + 0.6 * clear);

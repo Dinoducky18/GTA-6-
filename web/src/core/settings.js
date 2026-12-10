@@ -375,9 +375,9 @@ export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, 
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
 // (round 26) the Modern look's held settings: Medium with Mini's trims (QUALITY / PASSES above), the frame guard on
 // (dynamic resolution and the gentle frame floor: core/miniguard.js), the day's clock and the weather back
-export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.75, shadows: true, drawDistance: 550, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
+export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.85, shadows: true, drawDistance: 550, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
     traffic: 0.45, people: 0.45, effects: 'reduced',
-    ssao: 'off', bloom: 'on', fxaa: 'on', reflections: 'env', upscaling: 'sharp', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
+    ssao: 'off', bloom: 'on', fxaa: 'on', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'auto', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.55,
     disasters: 'off', hurricanes: 'off', weather: 'auto', blood: false, music: 0, voices: 0, logos: false };
 export function miniSettings(out) {

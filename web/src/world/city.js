@@ -14,6 +14,7 @@ import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings, facadeMaterial } from './buildings.js';
 import { bakeFacadeTiles, plainFacadeMaterial, TILES, IMPOSTOR } from './facadeplain.js';     // (round 16)
 import { POTATO } from '../core/edition.js';
+import { MINI_MODERN } from '../core/mini26.js';
 import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';     // (round 12)
 import { frontFace } from './interiors/layout.js';
 import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
@@ -100,7 +101,7 @@ export class City {
         setWorldLod(q);         // which level of the Blender models the street furniture and trees are built with
         // ------------------------------------------------ textures
         this.tex = {
-            facade: PBR.ready ? null : makeFacadeArray(texSize, this.renderer),
+            facade: PBR.ready && !MINI_MODERN ? null : makeFacadeArray(texSize, this.renderer),
             road: PBR.ready ? null : makeRoadArray(texSize, this.renderer),
             signs: makeSignAtlas(texSize >= 512 ? 1 : 0.5, signAniso(q.name, this.renderer)),
             detail: makeDetailTexture(256),
@@ -161,12 +162,14 @@ export class City {
             const mesh = built.mesh;
             // (round 16) the full facade (Medium and above), the plain one (Mini; Low and Very low), and the squares both
             // read for far and plain walls, baked once now by the full one (world/facadeplain.js)
-            let full = POTATO ? null : (pbrFacade(this) || built.mat);
-            const ref = PBR.ready ? (full || pbrFacade(this, { bake: true })) : null;
+            // (round 26: the Mini edition's Modern look keeps the painted window facades: from a distance they read cleaner than the
+            // photographic facade over painted texture sets, and they cost less)
+            let full = POTATO ? null : MINI_MODERN ? built.mat : (pbrFacade(this) || built.mat);
+            const ref = PBR.ready && !MINI_MODERN ? (full || pbrFacade(this, { bake: true })) : null;
             const styleTable = ref ? ref.userData.styleTable : null;
             try {
                 bakeFacadeTiles(this.renderer, () => {
-                    const m = PBR.ready ? pbrFacade(this, { bake: true }) : facadeMaterial(this.tex.facade, { bake: true });
+                    const m = PBR.ready && !MINI_MODERN ? pbrFacade(this, { bake: true }) : facadeMaterial(this.tex.facade, { bake: true });
                     if (m.userData.uDetail) m.userData.uDetail.value = 3;
                     return m;
                 }, styleTable, 128);

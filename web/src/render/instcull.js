@@ -51,7 +51,7 @@
 //               left out that frame (a camera cut never shows a missing person).
 
 import * as THREE from 'three';
-import { MINI } from '../core/edition.js';
+import { MINI, POTATO } from '../core/edition.js';
 import { upload } from '../world/nearfield.js';
 
 const RUN = 64;
@@ -80,7 +80,7 @@ class Entry {
         // [r9 view] a source that casts no shadow gets cascade views of one slot (they are never filled):
         // the far trees, signs, neon, the swamp's grass hold no copy of their instances for each cascade
         // (the Mini edition draws no shadows: no source keeps a copy of its instances for each cascade)
-        this.shadowViews = !!src.castShadow && !MINI;
+        this.shadowViews = !!src.castShadow && !POTATO;      // (round 26: the Mini edition's Modern look casts sun shadows from instanced things too)
         for (let p = 0; p < PASSES; p++) {
             const vcap = p >= 1 && p <= 3 && !this.shadowViews ? 1 : cap;
             const g = new THREE.BufferGeometry();

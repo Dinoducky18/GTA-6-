@@ -15,7 +15,7 @@
 //                in bands that roll in, and on breaking crests when it blows
 // The interface is unchanged: WAVES, waveHeight(), Water.update(), .uniforms, .mesh, .lake.
 
-import { MINI } from '../core/edition.js';
+import { MINI, POTATO } from '../core/edition.js';
 import * as THREE from 'three';
 import { NH_BRDF_GLSL } from '../render/pbr.glsl.js';
 import { envSampleGlsl } from '../render/envprobe.js';
@@ -180,7 +180,7 @@ export class Water {
         u.uAmp.value = 0.7 + weather.wind * 0.9 + (weather.mode === 'storm' ? 0.6 : 0);
         u.uChop.value = 0.75 + 0.5 * weather.wind;
         // (round 15: the Mini edition's sea is flat and still - no waves, no time moving its pattern)
-        if (MINI) { u.uAmp.value = 0; u.uChop.value = 0; u.uTimeW.value = 0; }
+        if (POTATO) { u.uAmp.value = 0; u.uChop.value = 0; u.uTimeW.value = 0; }
         // and turns them, where the weather says which way it blows (weather.windDir, radians)
         if (typeof weather.windDir === 'number' && weather.windDir !== this.windAngle) {
             const d = weather.windDir - BASE_WIND;
