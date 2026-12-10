@@ -127,19 +127,30 @@ export async function lookInstall(file, progress = null) {
         return { ok: false, error: e && e.lookpack ? e.message : `the file could not be read (${(e && e.message) || e})` };
     }
     const kind = checked.header.kind, ix = checked.index;
-    const rec = { kind, id: checked.header.id, size: buf.length, sets: kind === 'look' ? ix.sets.length : 0, cities: kind === 'content' ? ix.cities.slice() : [], people: kind === 'content' ? ix.people.length > 0 : false,
+    const one = kind === 'pack';
+    const rec = { kind, id: checked.header.id, size: buf.length, sets: kind !== 'content' ? ix.sets.length : 0, cities: kind !== 'look' ? ix.cities.slice() : [], people: kind !== 'look' ? ix.people.length > 0 : false,
         files: ix.files.length, bytes: ix.bytes, added: Date.now(), blob: new Blob([buf]) };
     try {
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-        await idbDo('readwrite', (s) => s.put(rec, kind));
+        // (round 26) the one pack: its file kept once under 'pack', and both kinds point at it (it takes the place of
+        // the two older packs; each half can be removed on its own)
+        if (one) {
+            const { blob, ...meta } = rec;
+            await idbDo('readwrite', (s) => { s.put(rec, 'pack'); s.put({ ...meta, ref: 'pack' }, 'look'); return s.put({ ...meta, ref: 'pack' }, 'content'); });
+        } else await idbDo('readwrite', (s) => s.put(rec, kind));
     } catch (e) {
         return { ok: false, error: `not installed: ${storeWords(e)}` };
     }
-    if (kind === 'content') setPackCities(rec.cities);
+    if (kind !== 'look') setPackCities(rec.cities);
     return { ok: true, kind, status: await lookStatus() };
 }
 export async function lookRemove(kind = 'look') {
-    try { await idbDo('readwrite', (s) => s.delete(kind)); } catch (e) { return { ok: false, error: storeWords(e) }; }
+    try {
+        await idbDo('readwrite', (s) => s.delete(kind));
+        // (round 26) the one pack's file goes once neither half points at it
+        const other = await idbDo('readonly', (s) => s.get(kind === 'look' ? 'content' : 'look'));
+        if (!(other && other.ref === 'pack')) await idbDo('readwrite', (s) => s.delete('pack'));
+    } catch (e) { return { ok: false, error: storeWords(e) }; }
     if (kind === 'content') setPackCities([]);
     return { ok: true, kind, status: await lookStatus() };
 }
@@ -155,7 +166,7 @@ export async function lookStatus() {
         const out = {};
         for (const kind of ['look', 'content']) {
             const r = await idbDo('readonly', (s) => s.get(kind));
-            out[kind] = r && r.blob ? { installed: true, id: r.id, sets: r.sets, cities: r.cities || [], people: !!r.people, files: r.files, bytes: r.bytes, size: r.size } : { installed: false };
+            out[kind] = r && (r.blob || r.ref) ? { installed: true, id: r.id, sets: r.sets, cities: r.cities || [], people: !!r.people, files: r.files, bytes: r.bytes, size: r.size } : { installed: false };
         }
         return out;
     } catch (e) { return none(storeWords(e)); }
@@ -166,20 +177,24 @@ export async function lookStatus() {
 // game as without that pack. settings: core/settings.js (packPeople: the Content pack's people On or Off).
 export async function lookStart(settings = {}) {
     if (!lookEdition() || typeof indexedDB === 'undefined') return LP;
+    let onePack = null;
     for (const [kind, S] of [['look', LP], ['content', CP]]) {
         const t0 = performance.now();
         let rec = null;
         try { rec = await idbDo('readonly', (s) => s.get(kind)); } catch (e) { rec = null; }
+        // (round 26) a half of the one pack: its file is kept once, under 'pack' (read and checked once for both halves)
+        let shared = null;
+        if (rec && rec.ref === 'pack') { if (!onePack) { try { onePack = { rec: await idbDo('readonly', (s) => s.get('pack')) }; } catch (e) { onePack = { rec: null }; } } rec = onePack.rec; shared = onePack; }
         if (rec && rec.blob) {
             S.stored = true; S.id = rec.id || ''; S.size = rec.size || 0;
             try {
-                const buf = new Uint8Array(await readFile(rec.blob));
-                const c = await checkPack(buf);
-                if (c.header.kind !== kind) throw lookError('the stored pack is of the wrong kind');
+                let c, buf;
+                if (shared && shared.c) { c = shared.c; buf = shared.buf; } else { buf = new Uint8Array(await readFile(rec.blob)); c = await checkPack(buf); if (shared) { shared.c = c; shared.buf = buf; } }
+                if (c.header.kind !== kind && c.header.kind !== 'pack') throw lookError('the stored pack is of the wrong kind');
                 // (each file copied out on its own: the 22 MB buffer goes as soon as this returns, and each file's bytes go
                 // once its one reader has taken them)
                 const files = new Map();
-                for (const [p, b] of c.files) files.set(p, b.slice());
+                for (const [p, b] of c.files) if (c.header.kind !== 'pack' || (kind === 'look' ? !/^(city|people)\//.test(p) : /^(city|people)\//.test(p))) files.set(p, b.slice());
                 Object.assign(S, { on: true, verified: true, id: c.header.id, files: c.index.files.length, bytes: c.index.bytes, size: buf.length });
                 if (kind === 'look') { packFiles = files; packIndex = c.index; LP.sets = c.index.sets.length; applyCars(); } else applyContent(c.index, files, settings);
             } catch (e) {
@@ -358,7 +373,7 @@ export function lookSettingsRows(row, button, restart, select = null) {
     const [contLine, contText] = line('contentpack-status');
     const [topLine, note] = line('packs-note');
     const input = document.createElement('input');
-    input.type = 'file'; input.id = 'lookpack-file'; input.accept = `.${LOOK.EXT},.${LOOK.CONTENT_EXT}`; input.style.display = 'none';
+    input.type = 'file'; input.id = 'lookpack-file'; input.accept = `.${LOOK.PACK_EXT},.${LOOK.EXT},.${LOOK.CONTENT_EXT}`; input.style.display = 'none';
     const now = (kind) => {
         const S = kind === 'look' ? LP : CP;
         if (S.on) return kind === 'look' ? `In use since this start (${LP.applied ? `${LP.applied.added} texture sets added, ${LP.applied.sharper} sharper` : 'car shading only'}).`

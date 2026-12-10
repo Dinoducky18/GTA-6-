@@ -30,6 +30,7 @@
 export const LOOK = {
     MAGIC: 'SBSLOOK1', FORMAT: 'sbs-look-pack', VERSION: 1, EXT: 'sbslook', FILE: 'SBS-Look-Pack.sbslook',
     CONTENT_EXT: 'sbscontent', CONTENT_FILE: 'SBS-Content-Pack.sbscontent',
+    PACK_EXT: 'sbspack', PACK_FILE: 'SBS-Pack.sbspack',        // (round 26: the one pack, Look and Content in one file, kind 'pack')
     CAP: 22000000,                 // the whole file, bytes (Gmail takes 25 MB a message; the owner's limit)
     MAX_HEADER: 2 * 1048576, MAX_FILE: 16 * 1048576, MIN_FILE: 12, MAX_FILES: 1200,
 };
@@ -41,7 +42,7 @@ export const PATH_RE = /^(a\/[A-Za-z0-9_-]{1,80}\.(webp|glb)|ao\/[A-Za-z0-9_-]{1
 export const CONTENT_PATH_RE = /^(city\/[a-z]{1,20}\.bin\.gz|people\/[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin))$/;
 // the cities a Content pack may carry (core/city.js CITY_IDS without Miami, which Light carries and Mini never draws)
 export const CONTENT_CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
-export const KINDS = { look: 'Look pack', content: 'Content pack' };
+export const KINDS = { look: 'Look pack', content: 'Content pack', pack: 'SBS pack' };
 
 export function lookError(msg) { const e = new Error(msg); e.lookpack = true; return e; }
 const fail = lookError;
@@ -72,14 +73,35 @@ export function checkHeader(h, indexHash) {
     if (!h || typeof h !== 'object' || Array.isArray(h)) throw fail('the header is not an object');
     if (h.format !== LOOK.FORMAT) throw fail('this is not an SBS Look or Content pack');
     if (h.version !== LOOK.VERSION) throw fail(`pack version ${String(h.version).slice(0, 12)}: this game reads version ${LOOK.VERSION}`);
-    if (h.kind !== 'look' && h.kind !== 'content') throw fail('this pack is of a kind this game does not know');
+    if (h.kind !== 'look' && h.kind !== 'content' && h.kind !== 'pack') throw fail('this pack is of a kind this game does not know');
     const content = h.kind === 'content';
     const ix = h.index;
     if (!ix || typeof ix !== 'object' || !Array.isArray(ix.files)) throw fail('the index is missing');
+    if (h.kind === 'pack') {
+        // (round 26) the one pack: the Look pack's index and the Content pack's in one, each half checked as its own kind
+        if (!Array.isArray(ix.sets) || !Array.isArray(ix.atlases) || !Array.isArray(ix.models) || !Array.isArray(ix.cars) || !Array.isArray(ix.cities) || !Array.isArray(ix.people)) throw fail('the index is missing');
+        if (typeof h.indexHash !== 'string' || !SHA_RE.test(h.indexHash)) throw fail('the index hash is missing');
+        if (indexHash !== h.indexHash) throw fail('the index does not match its hash');
+        if (h.id !== h.indexHash.slice(0, 16)) throw fail('the pack id does not match the index');
+        if (!ix.files.length || ix.files.length > LOOK.MAX_FILES) throw fail(`the pack lists ${ix.files.length} files (1 to ${LOOK.MAX_FILES} allowed)`);
+        for (const f of ix.files) if (!f || typeof f.path !== 'string' || !(PATH_RE.test(f.path) || CONTENT_PATH_RE.test(f.path))) throw fail(`file name refused: ${JSON.stringify(String(f && f.path).slice(0, 120))}`);
+        const sum = (a) => a.reduce((n, f) => n + (Number.isInteger(f.bytes) ? f.bytes : 0), 0);
+        const lf = ix.files.filter((f) => PATH_RE.test(f.path)), cf = ix.files.filter((f) => CONTENT_PATH_RE.test(f.path));
+        if (sum(ix.files) !== ix.bytes) throw fail('the total size does not match the files');
+        if (lf.length) checkIndex({ ...ix, files: lf, bytes: sum(lf) }, false);
+        else if (ix.sets.length || ix.atlases.length || ix.models.length || ix.cars.length || ix.detail) throw fail('the look half lists entries without files');
+        if (cf.length) checkIndex({ ...ix, files: cf, bytes: sum(cf) }, true);
+        else if (ix.cities.length || ix.people.length) throw fail('the content half lists entries without files');
+        return ix;
+    }
     if (content ? (!Array.isArray(ix.cities) || !Array.isArray(ix.people)) : (!Array.isArray(ix.sets) || !Array.isArray(ix.atlases) || !Array.isArray(ix.models) || !Array.isArray(ix.cars))) throw fail('the index is missing');
     if (typeof h.indexHash !== 'string' || !SHA_RE.test(h.indexHash)) throw fail('the index hash is missing');
     if (indexHash !== h.indexHash) throw fail('the index does not match its hash');
     if (h.id !== h.indexHash.slice(0, 16)) throw fail('the pack id does not match the index');
+    return checkIndex(ix, content);
+}
+// (round 26) the files and entries of one kind's index (also each half of the one pack)
+function checkIndex(ix, content) {
     if (!ix.files.length || ix.files.length > LOOK.MAX_FILES) throw fail(`the pack lists ${ix.files.length} files (1 to ${LOOK.MAX_FILES} allowed)`);
     // the files
     const byPath = new Map();

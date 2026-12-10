@@ -271,3 +271,33 @@ async function cli() {
     process.exit(cmd ? 2 : 0);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) cli().catch((e) => { console.error(e.message); process.exit(1); });
+
+
+// ---- (round 26) the one pack for Light and Mini: the Content pack's other cities, the people when they fit beside enough
+// of the look, and the Look pack's parts, best first, in at most 22,000,000 bytes (kind 'pack', SBS-Pack.sbspack). The game
+// still reads the two older packs (src/assets/lookpack.js). Choice, in this order:
+//   1. the five cities' map data (4.4 MB: the bigger map again)
+//   2. the look parts that change the picture most per byte (base, trees, cars, xsets, detail, xprops, then sharper)
+//      in the room left after the people, but never less than LOOK_MIN for the look
+//   3. the people (about 11.6 MB) only if 2 still has LOOK_MIN of room beside them; otherwise the look takes the room
+export const PACK_DEFAULT = path.join(WEB, 'dist', LOOK.PACK_FILE);
+export const LOOK_MIN = 5500000;
+export function planOnePack({ cap = LOOK.CAP, people = true } = {}) {
+    const HEADER = 320000;
+    const cities = planContentPack({ parts: ['cities'], cap });
+    const cityBytes = cities.list.reduce((n, x) => n + x.bytes, 0);
+    let ppl = null;
+    if (people) { try { ppl = planContentPack({ parts: ['people'], cap }); } catch (e) { ppl = null; } }
+    const pplBytes = ppl ? ppl.list.reduce((n, x) => n + x.bytes, 0) : 0;
+    let lookCap = cap - cityBytes - pplBytes - HEADER;
+    if (!ppl || lookCap < LOOK_MIN) { ppl = null; lookCap = cap - cityBytes - HEADER; }
+    const look = planLookPack({ cap: lookCap });
+    const list = [...cities.list, ...(ppl ? ppl.list : []), ...look.list].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    return { index: { ...look.index, cities: cities.index.cities, people: ppl ? ppl.index.people : [] }, list, dropped: look.dropped, peopleIn: !!ppl, lookBytes: look.list.reduce((n, x) => n + x.bytes, 0), cityBytes, pplBytes: ppl ? pplBytes : 0 };
+}
+export function writeOnePack(outFile, opts = {}) {
+    const cap = opts.cap || LOOK.CAP;
+    const plan = planOnePack({ ...opts, cap });
+    const r = writePack(outFile, 'pack', plan, cap);
+    return { ...r, cities: plan.index.cities, sets: plan.index.sets.length, peopleIn: plan.peopleIn, lookBytes: plan.lookBytes, cityBytes: plan.cityBytes, pplBytes: plan.pplBytes };
+}

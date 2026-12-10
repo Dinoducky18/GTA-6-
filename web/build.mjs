@@ -9,6 +9,8 @@
 //                                 and Mini (at most 22,000,000 bytes; web/tools/lookpack.mjs, src/assets/lookpack.js)
 //   node web/build.mjs --content-pack [path]  (round 24) writes web/dist/SBS-Content-Pack.sbscontent: the other five cities and
 //                                 the people for Light and Mini (at most 22,000,000 bytes; web/tools/lookpack.mjs)
+//   node web/build.mjs --pack [path]  (round 26) writes web/dist/SBS-Pack.sbspack: the Look and Content packs in ONE file for
+//                                 Light and Mini (at most 22,000,000 bytes; --no-people leaves the people out)
 //   node web/build.mjs --light    (round 12) writes web/dist/SBS-SandboxSimulator-Light.html: the Light
 //                                 edition for weaker computers (the small textures and models, no people
 //                                 pack; the automatic settings suggest it on a weak machine)
@@ -67,7 +69,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
 import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
-import { writeLookPack, LOOK_DEFAULT, writeContentPack, CONTENT_DEFAULT } from './tools/lookpack.mjs';
+import { writeLookPack, LOOK_DEFAULT, writeContentPack, CONTENT_DEFAULT, writeOnePack, PACK_DEFAULT } from './tools/lookpack.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -617,6 +619,14 @@ async function main() {
         const arg = process.argv[lp + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : LOOK_DEFAULT;
         const r = writeLookPack(out);
         console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files, ${r.sets} texture sets, id ${r.id}`);
+        return;
+    }
+    // (round 26) --pack [path]: the one pack for Light and Mini (the Look and Content packs in one file, web/tools/lookpack.mjs)
+    const op = process.argv.indexOf('--pack');
+    if (op >= 0) {
+        const arg = process.argv[op + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : PACK_DEFAULT;
+        const r = writeOnePack(out, { people: !process.argv.includes('--no-people') });
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files: cities ${r.cities.join(', ')} (${(r.cityBytes / 1e6).toFixed(2)} MB), people ${r.peopleIn ? (r.pplBytes / 1e6).toFixed(2) + ' MB' : 'not in it'}, look ${r.sets} texture sets (${(r.lookBytes / 1e6).toFixed(2)} MB), id ${r.id}`);
         return;
     }
     // (round 24) --content-pack [path]: only the Content pack for Light and Mini (the other cities and the people)

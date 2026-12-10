@@ -74,7 +74,7 @@ export const MINI26_ON_SYSTEMS = ['jobs', 'skills', 'slowmo', 'streetevents'];
 // Missions added to the 16 of rounds 15 to 25 (side jobs; their places of other kinds are found on the island by
 // MINI26_DISTRICT_MAP: the farms and forests in Pine Ridge, the suburbs and the golf course in Sunset Hills...), and the
 // Route 40 haul with its two set-ups. Offered in Act 1 of the Mini campaign (MINI_ACTS), as their story allows.
-export const MINI26_MISSIONS = ['chop_modern', 'gull_race', 'lighthouse', 'stormchaser', 'mall_rats', 'harvest_moon', 'night_drop', 'quarry_rules', 'sawdust', 'blackpine', 'route27'];
+export const MINI26_MISSIONS = ['chop_modern', 'gull_race', 'lighthouse', 'stormchaser', 'mall_rats', 'harvest_moon', 'quarry_rules', 'sawdust', 'blackpine', 'route27'];
 export const MINI26_HEISTS = ['route40'];
 // hidden packages and postcards on the island (collectibles: the activities_map.js packages and the round 7 postcards)
 export const MINI26_COLLECTIBLES = true;

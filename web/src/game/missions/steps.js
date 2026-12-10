@@ -556,9 +556,11 @@ export const STEPS = {
             const to = o.def.to, p = M.place(o.def.at, m, o);
             if (p) M.placeChar(to, p, o.def.pose || 'stand');
             o.allowed = true;
+            M.game.missionSwitch = true;      // (round 26: lets the Mini edition switch here; core/roster.js)
             M.game.nav.clear('objective');
         },
         update(M, m, o) { if (M.game.who === o.def.to) return 'done'; },
+        end(M) { M.game.missionSwitch = false; },
         auto(M, m, o) { const g = M.game; if (g.who !== o.def.to) { g.noSwitch = null; g.switchCharacter(o.def.to); } },
     },
 
