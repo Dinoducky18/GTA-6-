@@ -106,8 +106,8 @@ function build(id, lod) {
     const FINE = full && !MINI && P.style !== 'bus' ? 2 : 1;      // (buses are boxes: not worth it)
     // which steps round the section are split: the lower and upper side, the shoulder and the edge to the bonnet
     // or the glass, the rail and the roof's edge (flat glass, the floor and the roof's middle are left as they were)
-    // (round 27) a car with its own body definition (carbodydef.js) is lofted on a denser grid still: about twice the
-    // points round the section and two and a half times the stations, so its creases, edges and arches are crisp
+    // (round 27) a car with its own body definition (carbodydef.js) is lofted on a denser grid still: about one and a half
+    // times the points round the section and twice the stations, so its creases, edges and arches are crisp
     const DENSE = full && !MINI && !!P.body;
     const SEG = DENSE ? DENSE_SEGS : FINE > 1 ? FINE_SEGS : null;
     // ---------------------------------------------------------------- stations
@@ -123,7 +123,7 @@ function build(id, lod) {
     if (P.glassRoof) must.push(roofX0 + 0.12, roofX1 - 0.08);
     if (P.body) for (const l of P.body.lines || []) must.push(l.y[0][0], l.y[l.y.length - 1][0]);
     add(must, full ? 0.012 : 0.05);
-    const na = full ? (DENSE ? 30 : FINE > 1 ? 18 : 14) : 4;
+    const na = full ? (DENSE ? 26 : FINE > 1 ? 18 : 14) : 4;
     for (const ax of [fax, rax]) {
         const a0 = Math.asin(Math.max(-0.95, Math.min(0, (S.sill - P.wr) / archR)));
         const arch = [];
@@ -139,7 +139,7 @@ function build(id, lod) {
     for (const x of S.top.xs) if (x > S.lean + 0.25 && x < L - S.tailLean - 0.25) turns.push(x);
     add(turns, full ? (DENSE ? 0.025 : 0.045) : 0.3);
     const even = [];
-    for (let x = 0.1; x < L - 0.09; x += full ? (DENSE ? Math.max(0.04, L / 118) : 0.1) : 0.45) even.push(x);
+    for (let x = 0.1; x < L - 0.09; x += full ? (DENSE ? Math.max(0.05, L / 100) : 0.1) : 0.45) even.push(x);
     add(even, full ? (DENSE ? 0.02 : 0.05) : 0.22);
     xs.sort((a, b) => a - b);
     const NS = xs.length;
@@ -149,6 +149,8 @@ function build(id, lod) {
     for (let i = 0; i < NS; i++) { const r = new Float32Array(NK * 2); ghs.push(S.ring(xs[i], r, info)); inArch.push(info[0]); rings.push(r); }
     const NKF = SEG ? SEG.rows : NK, RWF = NKF * 2 - 2;
     const baseK = (f) => (SEG ? SEG.base[f] : f);
+    const firstRow = [];          // the first fine row of each original step
+    if (SEG) SEG.base.forEach((k, f) => { if (firstRow[k] === undefined) firstRow[k] = f; });
     const skinRing = (r, x, gh) => { const f = SEG ? fineRing(r, SEG) : r; return S.dress && SEG ? S.dress(f, x, SEG.base, gh) : f; };
     const frings = SEG ? rings.map((r, i) => skinRing(r, xs[i], ghs[i])) : rings;
     const NV = NS * RWF;
@@ -230,7 +232,14 @@ function build(id, lod) {
             if (mat === PAINT && tone && k >= K.EDGE && g1 > 0.001 && xm > cowlX) { mat = [0, 0.35, 0.3, 0]; col = tone; }
             if (glass) { mat = GLASSM; col = C_GLASS; }
             const a = vid(i, f, s), b = vid(i, f2, s), c = vid(i + 1, f, s), d = vid(i + 1, f2, s);
-            quads.push(s > 0 ? { a, b: c, c: b, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k) } : { a, b, c, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k) });
+            // (round 27) on the denser grid the hidden lining inside the panels is laid on the original steps only: one quad per
+            // step of the section instead of three or four (it sits 2 cm behind the skin; finer would cost vertices for nothing)
+            let lin = null;
+            if (DENSE) {
+                if (f === firstRow[k]) { const g2 = firstRow[k + 1] ?? NKF - 1, la = vid(i, f, s), lb = vid(i, g2, s), lc = vid(i + 1, f, s), ld = vid(i + 1, g2, s); lin = s > 0 ? [la, lc, lb, ld] : [la, lb, lc, ld]; }
+                else lin = false;
+            }
+            quads.push(s > 0 ? { a, b: c, c: b, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k), lin } : { a, b, c, d, panel, mat, col, pane, glass, xm, k, s, reg: regOf(k), lin });
         }
     }
     // smooth normals over the grid (taken from the swept shape), kept apart across crisp edges
@@ -273,10 +282,11 @@ function build(id, lod) {
         const t = pb.skin;
         if (q.ok1) { put(t, q.a, q.col, q.mat, q.reg); put(t, q.b, q.col, q.mat, q.reg); put(t, q.c, q.col, q.mat, q.reg); }
         if (q.ok2) { put(t, q.c, q.col, q.mat, q.reg); put(t, q.b, q.col, q.mat, q.reg); put(t, q.d, q.col, q.mat, q.reg); }
-        if (linerOf(q)) {
+        if (q.lin !== false && linerOf(q)) {
             const r = pb.rest, o = -0.02;
-            if (q.ok1) { put(r, q.a, LINER, CLOTH, q.reg, o); put(r, q.c, LINER, CLOTH, q.reg, o); put(r, q.b, LINER, CLOTH, q.reg, o); }
-            if (q.ok2) { put(r, q.c, LINER, CLOTH, q.reg, o); put(r, q.d, LINER, CLOTH, q.reg, o); put(r, q.b, LINER, CLOTH, q.reg, o); }
+            const [a, b, c, d] = q.lin || [q.a, q.b, q.c, q.d], ok1 = q.lin ? true : q.ok1, ok2 = q.lin ? true : q.ok2;
+            if (ok1) { put(r, a, LINER, CLOTH, q.reg, o); put(r, c, LINER, CLOTH, q.reg, o); put(r, b, LINER, CLOTH, q.reg, o); }
+            if (ok2) { put(r, c, LINER, CLOTH, q.reg, o); put(r, d, LINER, CLOTH, q.reg, o); put(r, b, LINER, CLOTH, q.reg, o); }
         }
     }
     // pane uvs (the wider of the pane's two horizontal extents against its height)
@@ -528,10 +538,10 @@ const FINE_SEGS = (() => {
     return { counts, base, rows: base.length };
 })();
 // (round 27) the denser section of a car with its own body definition: the side (sill to the edge of the bonnet or
-// belt) in four, the shoulder, rail and roof edge in three, the glass and the roof's middle in two
+// belt) in three, the shoulder, rail, roof edge and roof in two, the flat side glass as it was
 const DENSE_SEGS = (() => {
     const counts = [], base = [];
-    for (let k = 0; k < NK - 1; k++) { const c = k <= 1 ? 1 : k <= 9 ? 4 : k === 10 || k === 14 || k === 15 ? 3 : 2; counts.push(c); for (let j = 0; j < c; j++) base.push(k); }
+    for (let k = 0; k < NK - 1; k++) { const c = k <= 1 ? 1 : k <= 9 ? 3 : k >= 11 && k <= 13 ? 1 : 2; counts.push(c); for (let j = 0; j < c; j++) base.push(k); }
     base.push(NK - 1);
     // the ledge from the body's edge in to the foot of the glass is straight (a curve through it folded under itself)
     return { counts, base, rows: base.length, linear: new Set([K.EDGE]) };
