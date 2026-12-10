@@ -50,6 +50,7 @@ try {
         const at = await page.evaluate(async ([x, z]) => {
             const g = window.__NH, w = g.world, plan = w.plan;
             const frames = (k) => new Promise((r) => { const f0 = g.stats.frames; const t = () => (g.stats.frames >= f0 + k ? r() : setTimeout(t, 5)); t(); });
+            if (g.mode === 'drive' && g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); await frames(20); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); }
             const nr = plan.nearestRoad(x, z, 900);
             if (!nr) return { road: false };
             const px = nr.x + 5, pz = nr.z + 5;
@@ -61,7 +62,7 @@ try {
             let boxes = 0; for (const r of chunks) boxes += (r.ch.boxes || []).length;
             return { road: true, x: Math.round(P.x), z: Math.round(P.z), name: w.districtName(P.x, P.z), chunks: chunks.length, boxes, onGround: Math.abs(P.y - w.groundAt(P.x, P.z, 1e9)) < 2.5, ground: +w.groundAt(P.x, P.z, 1e9).toFixed(1) };
         }, [d.x, d.z]);
-        check(at.road && at.chunks > 0 && at.onGround, `${d.name} (${d.kind}): a street near its centre; at (${at.x}, ${at.z}) the map says "${at.name}"; ${at.chunks} chunks near, ${at.boxes} buildings; on the ground (${at.ground} m)`);
+        check(at.road && at.chunks > 0 && at.onGround && at.name === d.name, `${d.name} (${d.kind}): a street near its centre; at (${at.x}, ${at.z}) the map says "${at.name}"; ${at.chunks} chunks near, ${at.boxes} buildings; on the ground (${at.ground} m)`);
         if (n < 3) {
             for (const kind of ['street', 'aerial']) {
                 await page.evaluate(([x, z, kind]) => {
