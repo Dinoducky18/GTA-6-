@@ -252,7 +252,11 @@ export function addCabin(ctx) {
         const name = (di === 0 ? 'doorF' : 'doorR') + (s > 0 ? 'L' : 'R');
         if (!ctx.B[name]) continue;
         const d = S.doors[di], xm = (d.x0 + d.x1) / 2, len = d.x1 - d.x0;
-        const y = S.belt(xm) - 0.2, lat = ctx.latAt(xm, y) - 0.05;
+        const y = S.belt(xm) - 0.2;
+        // (round 27) inside the skin over the card's whole height and length: a shoulder that turns in under the glass, or a
+        // crease, must not leave the upper panel standing out through it
+        let lat = ctx.latAt(xm, y) - 0.05;
+        for (const fx of [d.x0 + 0.08, xm, d.x1 - 0.08]) for (const fy of [y, y + 0.1, y + 0.17]) { const l = ctx.latAt(fx, fy); if (l > 0) lat = Math.min(lat, l - 0.04); }
         const g = [];
         g.push(box(0.035, 0.05, len * 0.62, DASH, s * (lat - 0.02), y - 0.03, zOf(xm + 0.05), PLASTIC));                  // armrest
         g.push(box(0.014, 0.16, len * 0.7, SEAT, s * (lat + 0.012), y + 0.09, zOf(xm), SM));                             // the trimmed upper panel

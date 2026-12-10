@@ -35,6 +35,7 @@
 import { registerCar } from './vehiclemeta.js';
 import { MINI } from '../core/edition.js';
 import { applyDesign } from './cardesign.js';
+import { applyBody } from './carbodydef.js';
 
 const STYLES = {
     saloon: { cls: 'saloon', doors: 4, boot: 'lid', tumble: 24, shoulder: 0.045, crown: 0.035, lean: 0.14, tailLean: 0.09, crease: true, k: { noseH: 0.5, cowl: 0.16, cowlH: 0.675, ws: 28, roofEnd: 0.9, roofDrop: 0.045, rw: 23, deckH: 0.745, tailH: 0.73, cPillar: 0.34 }, face: 'modern', tail: 'wide', rim: 'split' },
@@ -415,6 +416,7 @@ for (const e0 of LIST) {
     P.noseTaper = TRUCKS.has(e.style) || e.style === 'van' ? 0.05 : e.style === 'super' ? 0.1 : 0.07;
     P.tailTaper = e.style === 'coupe' || e.style === 'super' ? 0.08 : 0.05;
     Object.assign(P, o);
+    applyBody(P);      // (round 27) the car's own body definition, if it has one
     { const body = P.box || P.flat || P.tipper || P.drum; if (body && o.roofEnd === undefined) P.roofEnd = body.x0 - 0.16; }
     if (P.beltR === undefined) P.beltR = (P.beltF ?? P.cowlH + 0.01) + (e.style === 'coupe' || e.style === 'saloon' ? 0.05 : 0.02);
     if (st.panelAt !== undefined && o.panelAt !== 0 && !P.pillars) P.panel = P.cowl + (o.panelAt ?? st.panelAt);

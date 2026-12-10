@@ -89,8 +89,9 @@ export function carShape(P) {
         up.push([L - tailLean * 0.3, tailTip + (knee - tailTip) * (P.tailK ?? 0.6), 0.05], [L, tailTip, 0]);
         return curve(up);
     };
-    let top = upper(0);
-    for (let it = 0, lift = 0; it < 3; it++) {
+    const D = P.body || null;      // (round 27) the car's own body definition (carbodydef.js), if it has one
+    let top = D ? curve(D.top) : upper(0);
+    for (let it = 0, lift = 0; it < 3 && !D; it++) {
         let mx = 0;
         for (const y of top.ys) if (y > mx) mx = y;
         if (Math.abs(H - mx) < 0.004) break;
@@ -100,12 +101,13 @@ export function carShape(P) {
     // ------------------------------------------------------------ side view: the underside
     const chin = sill + (P.chin ?? 0.02), diff = sill + (P.diff ?? 0.07);
     const chinX = P.chinX ?? Math.max(0.04, lean * 0.5), diffX = P.diffX ?? Math.max(0.04, tailLean * 0.6);
-    const bot = curve([[0, tipH, 0], [chinX * 0.35, chin + (tipH - chin) * 0.3, 0.04], [chinX, chin, 0.04], [Math.max(chinX + 0.05, fax - archR - 0.05), sill, 0.12],
+    const bot = D && D.bot ? curve(D.bot) : curve([[0, tipH, 0], [chinX * 0.35, chin + (tipH - chin) * 0.3, 0.04], [chinX, chin, 0.04], [Math.max(chinX + 0.05, fax - archR - 0.05), sill, 0.12],
         [Math.min(L - diffX - 0.05, rax + archR + 0.05), sill, 0.12], [L - diffX, diff, 0.04], [L - diffX * 0.35, diff + (tailTip - diff) * 0.3, 0.04], [L, tailTip, 0]]);
     // ------------------------------------------------------------ plan: the body's half width at the waist
     const nl = P.noseLen ?? Math.max(0.5, P.fo * 0.95), tl = P.tailLen ?? Math.max(0.5, (L - rax) * 0.95);
     const hn = P.haunch || 0, pinch = P.pinch || 0;
-    const half = (x) => {
+    const planF = D && D.plan ? curve(D.plan) : null;
+    const half = planF ? (x) => Math.max(0.2, planF(x) - flare) : (x) => {
         let w = hwMax - flare - hn;
         const a = clamp01(1 - x / nl), b = clamp01(1 - (L - x) / tl);
         w -= P.noseTaper * Math.pow(a, 2.2) + P.tailTaper * Math.pow(b, 2.2);
@@ -129,27 +131,39 @@ export function carShape(P) {
     };
     // ------------------------------------------------------------ lines along the side
     const beltF = P.beltF ?? cowlH + 0.01, beltR = P.beltR ?? beltF;
-    const belt = (x) => beltF + (beltR - beltF) * clamp01((x - cowlX) / Math.max(0.1, rwX - cowlX)) + (P.kick ? P.kick * sstep((x - (rwX - 0.9)) / 0.7) : 0);
+    const beltD = D && D.belt ? curve(D.belt) : null;
+    const belt = beltD || ((x) => beltF + (beltR - beltF) * clamp01((x - cowlX) / Math.max(0.1, rwX - cowlX)) + (P.kick ? P.kick * sstep((x - (rwX - 0.9)) / 0.7) : 0));
     const waistK = P.waistK ?? 0.5;
     const fp = P.fenderPeak || 0;
     const bedX0 = P.bed ? rwX + 0.07 : 1e9;
     const lowIn = P.lowIn ?? (P.flatSides ? 0.012 : 0.04), upIn = P.upIn ?? (P.flatSides ? 0.008 : 0.045);
-    const tumble = Math.tan(rad(P.tumble)), crown = P.crown;
+    const crown = P.crown;
     const crownB = P.crownB ?? 0.045;
     const band = P.flareBand ?? 0.15;
     const railH = P.rail ?? 0.045, railIn = P.railIn ?? 0.055;
     const wsBow = (P.screenBow ?? 0.1) * Math.tan(rad(P.ws)), rwBow = (P.rearBow ?? 0.08) * Math.min(1.2, Math.tan(rad(P.rw)));
     const wellIn = Math.max(0.2, P.track / 2 - P.tw / 2 - 0.07);
     const BS = [0.03, 0.085, 0.16, 0.26, 0.37, 0.49, 0.61, 0.73, 0.85, 0.94, 1];
+    // (round 27) a body definition may change the section along the car: keys [x, {lowIn, upIn, crown, crownB, shoulder, tumble, topP}]
+    const SECK = ['lowIn', 'upIn', 'crown', 'crownB', 'shoulder', 'tumble', 'topP'];
+    const secBase = { lowIn, upIn, crown, crownB, shoulder: P.shoulder, tumble: P.tumble, topP: P.topP ?? 2.3 };
+    const secF = {};
+    if (D && D.sec) for (const key of SECK) {
+        const pts = D.sec.filter((e) => e[1][key] !== undefined).map((e) => [e[0], e[1][key]]);
+        if (pts.length) secF[key] = pts.length === 1 ? () => pts[0][1] : curve(pts);
+    }
+    const sec = (key, x) => (secF[key] ? secF[key](x) : secBase[key]);
+    const waistD = D && D.waist ? curve(D.waist) : null, edgeD = D && D.edge ? curve(D.edge) : null;
     // one cross-section: out[k*2] = half width, out[k*2+1] = height; returns the glasshouse share.
     // info (optional): [0] 1 inside a wheel arch (no skin between the floor and the lip there)
     const ring = (x, out, info) => {
         const hw = half(x), yT = top(x), bl = belt(x);
+        const lowIn = sec('lowIn', x), upIn = sec('upIn', x), crown = sec('crown', x), crownB = sec('crownB', x), tumble = Math.tan(rad(sec('tumble', x))), shoulderX = sec('shoulder', x), topPX = sec('topP', x);
         const gh = sstep((yT - bl - 0.015) / 0.05);
         let yB = bot(x);
         const yF = Math.min(yB, sill + 0.02);
         // the edge where the side turns into the bonnet or the boot (or the belt, under the glass)
-        let yE = Math.min(bl, yT - crownB * clamp01((yT - yB) / 0.3) + (fp ? fp * Math.exp(-(((x - (x < cowlX ? fax : rax)) / 0.45) ** 2)) : 0));
+        let yE = Math.min(bl, edgeD ? Math.min(edgeD(x) + 2 * sstep((x - cowlX) / 0.08) * sstep((rwX - x) / 0.08), yT - 0.004) : yT - crownB * clamp01((yT - yB) / 0.3) + (fp ? fp * Math.exp(-(((x - (x < cowlX ? fax : rax)) / 0.45) ** 2)) : 0));
         // wheel arch
         const dF = Math.abs(x - fax), dR = Math.abs(x - rax), dA = Math.min(dF, dR), ax = dF < dR ? fax : rax;
         let arch = 0, yA = 0;
@@ -162,7 +176,7 @@ export function carShape(P) {
         const yLow = arch > 0 ? yB + (Math.max(yA, yB) - yB) * arch : yB;
         if (yE < yLow + 0.02) yE = yLow + 0.02;
         const hh = yE - yLow;
-        let yW = yB + (yE - yB) * waistK;
+        let yW = waistD ? waistD(x) : yB + (yE - yB) * waistK;
         if (yW < yLow + hh * 0.3) yW = yLow + hh * 0.3;
         if (yW > yE - hh * 0.22) yW = yE - hh * 0.22;
         // floor and sill, or the lip of the arch
@@ -198,7 +212,7 @@ export function carShape(P) {
             else if (x > roofX1 - 0.05) cr += rwBow * sstep((x - roofX1 + 0.05) / 0.25);
         }
         const yRoof = yT - cr, hs = Math.max(0.02, yRoof - yE - 0.012);
-        const hwG = hwE - P.shoulder, rl = clamp01((hs - railH) / hs), hwR = Math.max(0.22, hwG - hs * rl * tumble);
+        const hwG = hwE - shoulderX, rl = clamp01((hs - railH) / hs), hwR = Math.max(0.22, hwG - hs * rl * tumble);
         const hwRoof = Math.max(0.18, hwR - railIn);
         for (let k = 1; k <= 11; k++) {
             let bx, by, gx, gy;
@@ -209,7 +223,7 @@ export function carShape(P) {
             } else {
                 const s = BS[k - 1];
                 bx = hwE * (1 - s);
-                by = yT >= yE ? yE + (yT - yE) * (1 - Math.pow(1 - s, P.topP ?? 2.3)) : yE + (yT - yE) * sstep(s * 1.5);
+                by = yT >= yE ? yE + (yT - yE) * (1 - Math.pow(1 - s, topPX)) : yE + (yT - yE) * sstep(s * 1.5);
             }
             if (gh > 0) {
                 if (k === 1) { gx = hwG; gy = yE + 0.012; }
@@ -252,8 +266,54 @@ export function carShape(P) {
     const inv = (f, y, x0, x1) => { let a = x0, b = x1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if ((f(m) < y) === (f(x1) > f(x0))) a = m; else b = m; } return (a + b) / 2; };
     const faceF = inv(top, bumpTopF, 0, lean), faceR = inv(top, bumpTopR, L - tailLean, L);
     const lipF = inv(top, P.noseH - 0.012, 0, lean * 1.4 + 0.05);          // where the bonnet's leading edge is
+    const dress = D ? bodyDress(D, { K, rad, curve, sstep, clamp01 }) : null;
     return {
-        P, L, H, hwMax, sill, fax, rax, archR, cowlX, cowlH, roofX0, roofX1, roofY1, rwX, twoBox, top, bot, half, belt, ring, bend, dloF, dloR, doors, pillars, cabEnd, bumpF, bumpR, bedX0,
+        dress, P, L, H, hwMax, sill, fax, rax, archR, cowlX, cowlH, roofX0, roofX1, roofY1, rwX, twoBox, top, bot, half, belt, ring, bend, dloF, dloR, doors, pillars, cabEnd, bumpF, bumpR, bedX0,
         tipH, tailTip, lean, tailLean, chinX, diffX, faceF, faceR, lipF, bumpTopF, bumpTopR, fadeF, fadeR, flare, wellIn, knee, noArch, xMid: P.fo + P.wb / 2,
+    };
+}
+
+// (round 27) Lines drawn into the surface of a car that has its own body definition (carbodydef.js):
+// creases along the side (a ridge, a groove, or a step where the skin below stands out, as over a
+// rear haunch) and raised areas on the bonnet or boot (a power dome, a ridge each side). They move
+// the points of the finer cross-section (carbody.js), so they need its density to be crisp:
+//   lines: [{ y: [[x, height]...], d: depth (m, + out), w: half width (m), kind: 'ridge'|'groove'|'step', below, fade }]
+//   tops:  [{ x: [x0, x1], c: lateral centre (m), w: half width, e: edge width, d: height (m, + up), fade }]
+// dress(ring, x, base, gh): ring = [lat, y] pairs of the finer section at station x, base = the original
+// step of each point (carshape K numbers), gh = the glasshouse share there (tops are not put on glass).
+function bodyDress(D, { K, curve, sstep, clamp01 }) {
+    const lines = (D.lines || []).map((l) => {
+        const ys = curve(l.y), x0 = l.y[0][0], x1 = l.y[l.y.length - 1][0];
+        return { ...l, ys, x0, x1, fade: l.fade ?? 0.15, w: l.w ?? 0.02, kind: l.kind || 'ridge' };
+    });
+    const tops = (D.tops || []).map((t) => ({ ...t, fade: t.fade ?? 0.12, e: t.e ?? 0.04, c: t.c ?? 0 }));
+    const xFade = (x, x0, x1, f) => (x < x0 || x > x1 ? 0 : Math.min(1, sstep((x - x0) / f), sstep((x1 - x) / f)));
+    return (r, x, base, gh = 0) => {
+        const n = r.length / 2;
+        for (const l of lines) {
+            const xf = xFade(x, l.x0, l.x1, l.fade);
+            if (xf <= 0) continue;
+            const yc = l.ys(x);
+            for (let i = 0; i < n; i++) {
+                const k = base[i];
+                if (k < K.ROCKER || k > K.EDGE) continue;
+                const t = (r[i * 2 + 1] - yc) / l.w;
+                let off = 0;
+                if (l.kind === 'step') {
+                    if (t < 0) { off = sstep(-t); if (l.below) off *= clamp01(1 - (yc - l.w - r[i * 2 + 1]) / l.below); }
+                } else if (Math.abs(t) < 1) off = (1 - Math.abs(t)) ** 2 * (l.kind === 'groove' ? -1 : 1);
+                r[i * 2] += off * l.d * xf;
+            }
+        }
+        if (gh < 0.5) for (const t of tops) {
+            const xf = xFade(x, t.x[0], t.x[1], t.fade) * (1 - gh * 2);
+            if (xf <= 0) continue;
+            for (let i = 0; i < n; i++) {
+                if (base[i] <= K.EDGE) continue;
+                const a = Math.abs(Math.abs(r[i * 2]) - t.c) - t.w;
+                if (a < 0) r[i * 2 + 1] += t.d * xf * sstep(-a / t.e);
+            }
+        }
+        return r;
     };
 }

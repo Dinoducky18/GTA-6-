@@ -106,7 +106,10 @@ function build(id, lod) {
     const FINE = full && !MINI && P.style !== 'bus' ? 2 : 1;      // (buses are boxes: not worth it)
     // which steps round the section are split: the lower and upper side, the shoulder and the edge to the bonnet
     // or the glass, the rail and the roof's edge (flat glass, the floor and the roof's middle are left as they were)
-    const SEG = FINE > 1 ? FINE_SEGS : null;
+    // (round 27) a car with its own body definition (carbodydef.js) is lofted on a denser grid still: about twice the
+    // points round the section and two and a half times the stations, so its creases, edges and arches are crisp
+    const DENSE = full && !MINI && !!P.body;
+    const SEG = DENSE ? DENSE_SEGS : FINE > 1 ? FINE_SEGS : null;
     // ---------------------------------------------------------------- stations
     const xs = [];
     const add = (list, gap) => { for (const x of list) if (x >= 0 && x <= L && xs.every((q) => Math.abs(q - x) > gap)) xs.push(x); };
@@ -118,8 +121,9 @@ function build(id, lod) {
     if (P.bed) must.push(S.bedX0, S.bedX0 + 0.02, L - 0.05, L - 0.07);
     if (P.sunroof) must.push(roofX0 + 0.16, roofX0 + 0.16 + (P.sunroof === true ? 0.72 : P.sunroof));
     if (P.glassRoof) must.push(roofX0 + 0.12, roofX1 - 0.08);
+    if (P.body) for (const l of P.body.lines || []) must.push(l.y[0][0], l.y[l.y.length - 1][0]);
     add(must, full ? 0.012 : 0.05);
-    const na = full ? (FINE > 1 ? 18 : 14) : 4;
+    const na = full ? (DENSE ? 30 : FINE > 1 ? 18 : 14) : 4;
     for (const ax of [fax, rax]) {
         const a0 = Math.asin(Math.max(-0.95, Math.min(0, (S.sill - P.wr) / archR)));
         const arch = [];
@@ -133,10 +137,10 @@ function build(id, lod) {
     add(ends, full ? 0.009 : 0.075);
     const turns = [];
     for (const x of S.top.xs) if (x > S.lean + 0.25 && x < L - S.tailLean - 0.25) turns.push(x);
-    add(turns, full ? 0.045 : 0.3);
+    add(turns, full ? (DENSE ? 0.025 : 0.045) : 0.3);
     const even = [];
-    for (let x = 0.1; x < L - 0.09; x += full ? 0.1 : 0.45) even.push(x);
-    add(even, full ? 0.05 : 0.22);
+    for (let x = 0.1; x < L - 0.09; x += full ? (DENSE ? 0.04 : 0.1) : 0.45) even.push(x);
+    add(even, full ? (DENSE ? 0.02 : 0.05) : 0.22);
     xs.sort((a, b) => a - b);
     const NS = xs.length;
     // ---------------------------------------------------------------- rings and vertices
@@ -145,7 +149,8 @@ function build(id, lod) {
     for (let i = 0; i < NS; i++) { const r = new Float32Array(NK * 2); ghs.push(S.ring(xs[i], r, info)); inArch.push(info[0]); rings.push(r); }
     const NKF = SEG ? SEG.rows : NK, RWF = NKF * 2 - 2;
     const baseK = (f) => (SEG ? SEG.base[f] : f);
-    const frings = SEG ? rings.map((r) => fineRing(r, SEG)) : rings;
+    const skinRing = (r, x, gh) => { const f = SEG ? fineRing(r, SEG) : r; return S.dress && SEG ? S.dress(f, x, SEG.base, gh) : f; };
+    const frings = SEG ? rings.map((r, i) => skinRing(r, xs[i], ghs[i])) : rings;
     const NV = NS * RWF;
     const VP = new Float32Array(NV * 3), VB = new Float32Array(NV * 3);      // as lofted, and with the ends swept back
     const vid = (i, k, s) => (s > 0 || k === 0 || k === NKF - 1 ? i * RWF + k : i * RWF + NKF - 1 + k);
@@ -191,8 +196,8 @@ function build(id, lod) {
             else if (k === 2 && !arch && xm > S.bumpF && xm < S.bumpR) { mat = TRIM; col = C_DARK; }
             if (P.cladding && ((k >= 2 && k <= 4) || (arch && k <= 5))) { mat = TRIM; col = C_DARK; }
             // bumpers: the face below a line, and round the corners below the waist as far as the arches
-            if ((k >= 2 || lowFace) && (xm < S.faceF || (xm < S.bumpF && k < K.WAIST))) panel = 'bumperF';
-            if ((k >= 2 || lowFace) && (xm > S.faceR || (xm > S.bumpR && k < K.WAIST))) panel = 'bumperR';
+            if ((k >= 2 || lowFace) && (xm < S.faceF || (xm < S.bumpF && k < (P.bumperK ?? K.WAIST)))) panel = 'bumperF';
+            if ((k >= 2 || lowFace) && (xm > S.faceR || (xm > S.bumpR && k < (P.bumperK ?? K.WAIST)))) panel = 'bumperR';
             if (panel !== 'shell' && P.blackBumpers) { mat = TRIM; col = C_DARK; }
             // doors: from the rocker to the top of the glass
             if (di >= 0 && k >= K.ROCKER && k < K.RAIL) panel = doorName(di, s);
@@ -250,7 +255,7 @@ function build(id, lod) {
         bkt.v(VP[i * 3] + VN[o] * off, VP[i * 3 + 1] + VN[o + 1] * off, VP[i * 3 + 2] + VN[o + 2] * off, VN[o], VN[o + 1], VN[o + 2], col, mat, u, w);
     };
     const paneUV = {};
-    const linerOf = (q) => full && q.k >= 2 && !q.glass && (q.panel !== 'shell' ? !q.panel.startsWith('bumper') : q.xm > cowlX - 0.05 && q.xm < S.cabEnd + 0.05);
+    const linerOf = (q) => !process.env.NOLINER && full && q.k >= 2 && !q.glass && (q.panel !== 'shell' ? !q.panel.startsWith('bumper') : q.xm > cowlX - 0.05 && q.xm < S.cabEnd + 0.05);
     const LINER = P.liner ? hexCol(P.liner) : [0.1, 0.1, 0.105];
     for (const q of quads) {
         const pb = bk(full ? q.panel : 'shell');
@@ -346,12 +351,12 @@ function build(id, lod) {
         return best;
     };
     // (round 20: on the finer section where the full body has one, so what is laid on it sits on the rounded skin)
-    const onSkin = (r) => (SEG ? fineRing(r, SEG) : r);
-    ctx.latAt = (x, y) => { S.ring(x, tmp); return latIn(onSkin(tmp), y); };
+    const onSkin = (r, x, gh) => skinRing(r, x, gh);
+    ctx.latAt = (x, y) => { const gh = S.ring(x, tmp); return latIn(onSkin(tmp, x, gh), y); };
     // how far in from an end the body first reaches (lat, y): cross-sections over the
     // first 60 cm of each end, closer together towards the tip, are worked out once
     const NT = 56, DEPTH = 0.6, tx = (i) => DEPTH * (i / NT) * (i / NT), table = { true: [], false: [] };
-    for (const front of [true, false]) for (let i = 0; i <= NT; i++) { const r = new Float32Array(NK * 2); S.ring(front ? tx(i) : L - tx(i), r); table[front].push(onSkin(r)); }
+    for (const front of [true, false]) for (let i = 0; i <= NT; i++) { const r = new Float32Array(NK * 2); const xq = front ? tx(i) : L - tx(i), gh = S.ring(xq, r); table[front].push(onSkin(r, xq, gh)); }
     ctx.depth = (front, lat, y) => {
         const t = table[front];
         let prev = latIn(t[0], y);
@@ -522,6 +527,15 @@ const FINE_SEGS = (() => {
     base.push(NK - 1);
     return { counts, base, rows: base.length };
 })();
+// (round 27) the denser section of a car with its own body definition: the side (sill to the edge of the bonnet or
+// belt) in four, the shoulder, rail and roof edge in three, the glass and the roof's middle in two
+const DENSE_SEGS = (() => {
+    const counts = [], base = [];
+    for (let k = 0; k < NK - 1; k++) { const c = k <= 1 ? 1 : k <= 9 ? 4 : k === 10 || k === 14 || k === 15 ? 3 : 2; counts.push(c); for (let j = 0; j < c; j++) base.push(k); }
+    base.push(NK - 1);
+    // the ledge from the body's edge in to the foot of the glass is straight (a curve through it folded under itself)
+    return { counts, base, rows: base.length, linear: new Set([K.EDGE]) };
+})();
 function fineRing(r, seg) {
     const out = new Float32Array(seg.rows * 2);
     const P = (k) => { k = Math.max(0, Math.min(NK - 1, k)); return [r[k * 2], r[k * 2 + 1]]; };
@@ -534,7 +548,7 @@ function fineRing(r, seg) {
     };
     let o = 0;
     for (let k = 0; k < NK - 1; k++) {
-        const p1 = P(k), p2 = P(k + 1), t1 = tan(k), t2 = tan(k + 1), fine = seg.counts[k];
+        const p1 = P(k), p2 = P(k + 1), lin = seg.linear && seg.linear.has(k), t1 = lin ? [0, 0] : tan(k), t2 = lin ? [0, 0] : tan(k + 1), fine = seg.counts[k];
         for (let j = 0; j < fine; j++) {
             const t = j / fine, t2_ = t * t, t3 = t2_ * t;
             const h1 = 2 * t3 - 3 * t2_ + 1, h2 = t3 - 2 * t2_ + t, h3 = -2 * t3 + 3 * t2_, h4 = t3 - t2_;
