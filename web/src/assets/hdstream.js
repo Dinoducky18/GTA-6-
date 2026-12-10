@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { gpuFormats, pickTarget } from './ktx2.js';
-import { transcodeKtx2, hasCodec, encodePackImage, canEncodePackImages } from './codecs.js';
+import { transcodeKtx2, hasCodec, encodePackImage, canEncodePackImages, warmPackImages } from './codecs.js';
 import { fetchBytes } from './store.js';
 import { loadModelBytes } from './models.js';
 import { textureTier } from './textures.js';
@@ -193,6 +193,8 @@ export function hdInit(pbr, renderer, settings) {
         // (a WebP set's colour may be stored smaller than its slot, a roof's 1024 px: the worker enlarges it, so it counts as the slot's)
         HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.enc === 'webp' ? Math.max(t.col, B.size) : t.col, nor: t.nor, ar: t.ar, enc: t.enc || 'uastc', ai: !!t.ai, pk: !!t.pk, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
     }
+    // (round 26: the picture worker for the pack's WebP sets, started while the game is still loading)
+    if (HD.sets.some((x) => x.enc === 'webp')) warmPackImages();
     arrays = { col: slotArray(tcol, B.size, B.slots, true, aniso) };
     if (B.nor) arrays.nor = slotArray(txy, B.size, B.slots, false, aniso);
     if (B.ar) arrays.ar = slotArray(txy, B.size / 2, B.slots, false, Math.min(aniso, 4));

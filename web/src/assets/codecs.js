@@ -297,6 +297,9 @@ function packPost(msg, transfer) {
 export function canEncodePackImages() { return hasCodec('basis2') && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined'; }
 // bytes: a .webp of the pack; o: { kind: 'col' | 'xy', size (the slot's edge), format (the slot's GPU format name, as
 // ktx2.js pickTarget names it), basis (its transcoder format, for the UASTC way) }. -> { width, height, levels }
+// (round 26) Start the picture worker and its encoder now (the HD streamer calls it while the game is loading): the
+// encoder's 4.5 MB of base64 is decoded on the page's thread once, which must not happen in the middle of play.
+export function warmPackImages() { if (!packReady && canEncodePackImages()) encodePackImage(null).catch(() => {}); return packReady; }
 export async function encodePackImage(bytes, o) {
     if (!packReady) {
         if (!hasCodec('basis2')) throw new Error('this build has no Basis Universal 2 encoder');
@@ -305,6 +308,7 @@ export async function encodePackImage(bytes, o) {
         packReady = packPost({ type: 'init', js, wasm }, [wasm]);
     }
     await packReady;
+    if (!bytes) return null;
     const b = buf(bytes);
     return packPost({ type: 'image', bytes: b, kind: o.kind, size: o.size, format: o.format, basis: o.basis }, [b]);
 }
