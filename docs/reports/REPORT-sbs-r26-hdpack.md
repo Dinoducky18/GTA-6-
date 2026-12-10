@@ -343,3 +343,12 @@ See 6.2 and 6.3. The browser test visited each new district of Houston and Las V
 | 13.9 | A save made in a city with the new land and loaded without the pack starts at the city's usual start if the saved spot was on the new land | (Needs Discussion) |
 | 13.10 | The voices can still be put into the pack (`--hd-pack-voices`). With them the pack would be about 320 MB + the voices' size; check that it stays under 395,000,000 bytes before sending | (Needs Discussion) |
 | 13.11 | The repeat drive runs at Ultra (9.3) differed a lot from the first ones on one leg. More runs on real hardware would settle whether the High result is a gain or noise | (Needs Discussion) |
+
+## 14.0 Release build note (parent session, after merging)
+
+| # | Item | Detail |
+|---|---|---|
+| 14.1 | .exe size | Built with `--hd-real 140`, the single-file .exe came to 422,316,336 bytes, over the 395,000,000-byte limit for the release zip |
+| 14.2 | What shipped | The round-26 .exe is built with `--hd-real 110`, the same figure the round-25 .exe used. The .exe is 392,050,683 bytes; the textures it no longer carries are in the pack instead (pack 331,723,143 bytes, 72 sets) |
+| 14.3 | Checks on the shipped build | boot (HD), hdpack (browser) passed on the `--hd-real 110` build; hdpack_v2, gl_limits Miami and New York passed on the `--hd-real 140` build (same shaders and code) |
+| 14.4 | Open | Item 13.4 still stands: whether to trade .exe size for built-in look is the owner's call | 
