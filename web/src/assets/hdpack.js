@@ -18,11 +18,13 @@
 // window.__NH_HDPACK (HDPACK below) is the state for the tests and the Settings row.
 
 import { fetchBytes, isStreamedBuild } from './store.js';
+import { rememberExpanse, EXPANSE } from '../world/expanse/index.js';
 
 const BASE = 'assets/hdpack/';
-const FORMAT = 'sbs-hd-pack', VERSION = 1;
-const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.ktx2$/;
+const FORMAT = 'sbs-hd-pack', VERSION = 2, VERSIONS = [1, 2];      // (round 26: version 2 adds XUASTC sets and map data; version 1 packs still load)
+const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.(ktx2|webp)$/;      // (.webp: round 26, version 2)
 const VOICE_RE = /^voices\/(nv\.json|nv-model\.onnx|nv-voices\.bin|nv-lexicon\.json|LICENSES\.md)$/;
+const MAP_RE = /^map\/([a-z0-9_-]{1,40})\.json$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const MAX_FILE = 48 * 1048576, MAX_FILES = 600;
 
@@ -65,10 +67,11 @@ async function sha256Hex(bytes, plainToo = true) {
 }
 export const hdPackSha256 = sha256Hex, hdPackSha256Plain = sha256Plain;           // (the tests)
 
+const extOf = (t) => (t && t.enc === 'webp' ? 'webp' : 'ktx2');
 // The index as the page reads it: the same rules as desktop/hdpack.js checkHeader. Returns the reason it is refused, or ''.
 async function checkIndex(h) {
     if (!h || h.format !== FORMAT) return 'not an SBS HD texture pack';
-    if (h.version !== VERSION) return `pack version ${String(h.version).slice(0, 12)}: this game reads version ${VERSION}`;
+    if (!VERSIONS.includes(h.version)) return `pack version ${String(h.version).slice(0, 12)}: this game reads versions 1 and ${VERSION}${Number(h.version) > VERSION ? ' (the pack is newer than the game: update the game first)' : ''}`;
     const ix = h.index;
     if (!ix || !Array.isArray(ix.files) || !Array.isArray(ix.textures) || typeof h.indexHash !== 'string' || !SHA_RE.test(h.indexHash)) return 'the index is incomplete';
     if (await sha256Hex(new TextEncoder().encode(JSON.stringify(ix))) !== h.indexHash) return 'the index does not match its hash';
@@ -80,11 +83,14 @@ async function checkIndex(h) {
         const m = f && typeof f.path === 'string' ? PATH_RE.exec(f.path) : null;
         // (round 23: the neural voices' five data files may come in the pack too; their own loader reads them, audio/neuralvoice)
         const voice = !m && f && typeof f.path === 'string' && VOICE_RE.test(f.path);
-        if ((!m && !voice) || (m && !ids.has(m[1])) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
+        // (round 26: map data, version 2 only: world/expanse reads it)
+        const map = !m && !voice && h.version >= 2 && f && typeof f.path === 'string' && MAP_RE.test(f.path);
+        if ((!m && !voice && !map) || (m && !ids.has(m[1])) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
         total += f.bytes;
     }
     if (total !== ix.bytes || ix.sets !== ix.textures.length) return 'the totals do not match the files';
-    for (const t of ix.textures) if (!t || typeof t.use !== 'string' || !(t.col > 0) || !ix.files.some((f) => f.path === `tex/${t.id}_col.ktx2`)) return 'a texture set is incomplete';
+    for (const t of ix.textures) if (t && t.enc !== undefined && (h.version < 2 || !['uastc', 'xuastc', 'webp'].includes(t.enc))) return 'a texture set has an unknown encoding';
+    for (const t of ix.textures) if (!t || typeof t.use !== 'string' || !(t.col > 0) || !ix.files.some((f) => f.path === `tex/${t.id}_col.${extOf(t)}`)) return 'a texture set is incomplete';
     return '';
 }
 
@@ -100,29 +106,43 @@ export async function hdPackInit() {
         if (d) {
             // (the app has checked the index and every file's size; a pack with a problem is not used)
             const st = await d.status();
-            if (!st || !st.installed) return false;
-            if (st.problem) { Object.assign(HDPACK, { id: st.id, problem: st.problem }); return false; }
+            if (!st || !st.installed) { rememberExpanse('', null); return false; }
+            if (st.problem) { Object.assign(HDPACK, { id: st.id, problem: st.problem }); rememberExpanse('', null); return false; }
             HDPACK.verified = !!st.verified;
         }
         const r = await fetch(`${BASE}index.json`, { cache: 'no-store' });
-        if (!r.ok) return false;
+        if (!r.ok) { rememberExpanse('', null); return false; }
         const h = await r.json();
-        if (!h || h.empty) return false;
+        if (!h || h.empty) { rememberExpanse('', null); return false; }
         const why = await checkIndex(h);
-        if (why) { HDPACK.problem = why; console.warn(`HD texture pack not used: ${why}`); return false; }
+        if (why) { HDPACK.problem = why; console.warn(`HD texture pack not used: ${why}`); rememberExpanse('', null); return false; }
         index = h.index;
         for (const f of index.files) byPath.set(f.path, f);
-        Object.assign(HDPACK, { on: true, id: h.id, sets: index.sets, files: index.files.length, bytes: index.bytes, voices: byPath.has('voices/nv.json') });      // (round 23: voices: the neural voices' data files are in it, audio/neuralvoice reads them from there first)
+        // (round 26) the world expanse's map data (world/expanse/): checked against its hash, kept for the next start
+        await readExpanse(h.id);
+        Object.assign(HDPACK, { on: true, id: h.id, version: h.version, sets: index.sets, files: index.files.length, bytes: index.bytes, voices: byPath.has('voices/nv.json'), maps: index.files.filter((f) => MAP_RE.test(f.path)).length, xuastc: index.textures.filter((t) => t.enc === 'xuastc').length });      // (round 23: voices: the neural voices' data files are in it, audio/neuralvoice reads them from there first)
         return true;
     } catch (e) { HDPACK.problem = `could not be read: ${e.message || e}`; return false; }
 }
+// (round 26) map/expanse.json: its size and SHA-256 against the index, then world/expanse checks every value; what it keeps is
+// laid out from the next start (the world's size is fixed before the pack can be read: world/expanse/index.js)
+async function readExpanse(packId) {
+    const f = byPath.get('map/expanse.json');
+    if (!f) { rememberExpanse(packId, null); return; }
+    try {
+        const r = await fetch(`${BASE}${f.path}`, { cache: 'no-store' });
+        const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+        if (!b || b.byteLength !== f.bytes || await sha256Hex(b) !== f.sha256) { console.warn('HD texture pack: its map data does not match its hash: not used'); rememberExpanse(packId, null); return; }
+        rememberExpanse(packId, JSON.parse(new TextDecoder().decode(b)));
+    } catch (e) { console.warn('HD texture pack: its map data cannot be read:', e.message || e); rememberExpanse(packId, null); }
+}
 // For assets/hdstream.js and the AI planner: the pack's texture sets as HD-pack entries.
-export function hdPackTextures() { return HDPACK.on && index ? index.textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, pk: true })) : []; }
-export function hdPackHas(id) { return HDPACK.on && byPath.has(`tex/${id}_col.ktx2`); }
+export function hdPackTextures() { return HDPACK.on && index ? index.textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, enc: t.enc || 'uastc', pk: true })) : []; }
+export function hdPackHas(id) { return HDPACK.on && (byPath.has(`tex/${id}_col.ktx2`) || byPath.has(`tex/${id}_col.webp`)); }
 // One file of the pack for the streamer: its length checked, and its SHA-256 where the browser can do that off the
 // main thread. A file that fails is refused (the surface then stays as the build has it).
 export async function hdPackBytes(id, map) {
-    const f = byPath.get(`tex/${id}_${map}.ktx2`);
+    const f = byPath.get(`tex/${id}_${map}.ktx2`) || byPath.get(`tex/${id}_${map}.webp`);
     if (!f) throw new Error(`the HD texture pack has no ${id}_${map}`);
     const b = await fetchBytes(`${BASE}${f.path}`);
     HDPACK.read++;
@@ -198,6 +218,13 @@ export function hdPackSettingsRows(row, button) {
         d.status().then((st) => { if (st) { shown = st; extra = later(); paint(); } }).catch(() => {});
     } else if (HDPACK.on) {
         wrap.appendChild(act('Verify', true, async () => { const r = await hdPackVerify((f) => { extra = `: checking ${Math.floor(f * 100)} %`; paint(); }); shown = r; return ''; }));
+    }
+    // (round 26) the world expanse: the new land this city has from the pack, or what changes at the next start
+    if (EXPANSE.on || EXPANSE.next) {
+        const xp = document.createElement('span');
+        xp.id = 'hdpack-expanse';
+        xp.textContent = EXPANSE.on ? `new land round this city: ${EXPANSE.km2 ? `+${EXPANSE.km2} km²` : 'on'}${EXPANSE.next ? ` (${EXPANSE.next})` : ''}` : `(${EXPANSE.next})`;
+        wrap.appendChild(xp);
     }
     paint();
     row('HD texture pack', wrap,

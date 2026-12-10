@@ -26,6 +26,7 @@ import { farMaterial, farFacadeMaterial, FAR } from './pbr/far.js';
 import { unitBox } from './buildings.js';
 import { makeFacadeArray } from './textures.js';
 import { PBR } from './pbr/pbr.js';
+import { xpRim } from './expanse/index.js';
 
 const STEP = 16;        // heightmap cells between vertices: 64 m
 const WOODS = new Set(['ridge', 'forest', 'woods']);
@@ -143,7 +144,7 @@ export class FarRing {
             let h = at(ei, ej), hi = h;
             for (let q = -4; q <= 4; q++) { const v = Math.abs(dx) >= Math.abs(dz) ? at(ei, ej + q * 30) : at(ei + q * 30, ej); if (v < h) h = v; if (v > hi) hi = v; }
             const side = Math.abs(dx) >= Math.abs(dz) ? (dx < 0 ? 'w' : 'e') : (dz < 0 ? 'n' : 's');
-            const rim = (B[side] && B[side].rim) || B.rim || 'hills', bk = BACK[rim] || BACK.hills;
+            const rim = xpRim(side) || (B[side] && B[side].rim) || B.rim || 'hills', bk = BACK[rim] || BACK.hills;      // (round 26: the world expanse's side may have its own)
             let y, c;
             if (h < 0.5) { y = -8; c = COL.sea; }
             else {

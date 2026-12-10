@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { gpuFormats, pickTarget } from './ktx2.js';
-import { transcodeKtx2, hasCodec } from './codecs.js';
+import { transcodeKtx2, hasCodec, encodePackImage, canEncodePackImages } from './codecs.js';
 import { fetchBytes } from './store.js';
 import { loadModelBytes } from './models.js';
 import { textureTier } from './textures.js';
@@ -85,6 +85,7 @@ let arrays = null;                 // { col, nor, ar, hero } CompressedArrayText
 let freeSlots = [], freeHero = [];
 const queue = [];                  // uploads waiting: { set, map, levels }
 let busy = 0, lastNeedAt = 0, frameNo = 0, lastModelNeed = 0;
+let lastFrameAt = 0, frameEma = 16.7, heldFrames = 0;
 
 function readPack() {
     try {
@@ -187,7 +188,10 @@ export function hdInit(pbr, renderer, settings) {
     for (const [use, layer] of Object.entries(P.surf.L)) {
         const t = byUse.get(use);
         if (!t) continue;
-        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, ai: !!t.ai, pk: !!t.pk, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
+        // (round 26: a WebP set of the pack needs the encoder: without it, the set is left to the AI copy or the build's own)
+        if (t.enc === 'webp' && !canEncodePackImages()) continue;
+        // (a WebP set's colour may be stored smaller than its slot, a roof's 1024 px: the worker enlarges it, so it counts as the slot's)
+        HD.sets.push({ use, id: t.id, layer, cls: t.cls, col: t.enc === 'webp' ? Math.max(t.col, B.size) : t.col, nor: t.nor, ar: t.ar, enc: t.enc || 'uastc', ai: !!t.ai, pk: !!t.pk, slot: -1, hero: -1, state: 'out', score: 0, need: 0, used: 0, maps: 0, want: 0 });
     }
     arrays = { col: slotArray(tcol, B.size, B.slots, true, aniso) };
     if (B.nor) arrays.nor = slotArray(txy, B.size, B.slots, false, aniso);
@@ -219,6 +223,18 @@ function needAt(plan, x, z, w, score) {
     try { if (plan.swampAt && plan.swampAt(x, z) > 0.3) group = 'swamp'; } catch (e) { /* no swamp here */ }
     if (group) for (const u of BY_KIND[group]) score.set(u, (score.get(u) || 0) + w);
 }
+// (round 26) Where the camera is going: its speed over the last half seconds (metres a second, smoothed). The places
+// 3 s and 7 s ahead along it are asked too, so that what the road ahead needs is on the card before the car is there.
+const motion = { x: 0, z: 0, t: 0, vx: 0, vz: 0 };
+function track(cam) {
+    const now = performance.now(), dt = (now - motion.t) / 1000;
+    if (motion.t && dt > 0.05 && dt < 3) {
+        const k = Math.min(1, dt / 1.5);
+        motion.vx += ((cam.x - motion.x) / dt - motion.vx) * k; motion.vz += ((cam.z - motion.z) / dt - motion.vz) * k;
+        if (Math.hypot(motion.vx, motion.vz) > 120) { motion.vx = 0; motion.vz = 0; }        // (a jump: a teleport, a new game)
+    }
+    motion.x = cam.x; motion.z = cam.z; motion.t = now;
+}
 function computeNeed(city, cam) {
     const score = new Map();
     for (const u of ALWAYS) score.set(u, 3);
@@ -226,6 +242,8 @@ function computeNeed(city, cam) {
     if (plan) {
         needAt(plan, cam.x, cam.z, 2, score);
         for (const [r, w] of [[60, 1.2], [160, 0.7]]) for (let a = 0; a < 6; a++) needAt(plan, cam.x + Math.cos(a * 1.047 + r) * r, cam.z + Math.sin(a * 1.047 + r) * r, w, score);
+        // (round 26: ahead of the camera when it moves)
+        if (!HD.override && Math.hypot(motion.vx, motion.vz) > 4) for (const [t, w] of [[3, 1.4], [7, 0.9]]) needAt(plan, cam.x + motion.vx * t, cam.z + motion.vz * t, w, score);
     }
     if (inKeysZone(cam.x, cam.z)) for (const u of BY_KIND.keys) score.set(u, (score.get(u) || 0) + 2);
     const cls = { hero: 1.5, hero2: 1.2, std: 1, minor: 0.8, x: 0.9 };
@@ -272,7 +290,11 @@ async function loadSet(s) {
             const skip = Math.max(0, Math.round(Math.log2(stored / size)));
             const target = map === 'col' ? (s.hero >= 0 ? arrays.hero : tex).userData.hd.target : tex.userData.hd.target;
             const t1 = performance.now();
-            const r = await transcodeKtx2(bytes, target.basis, { skipLevels: skip });
+            // (round 26: a set of the rebuilt pack is WebP: decoded and made into the slot's GPU format, at the slot's size,
+            // in a worker: codecs.js encodePackImage)
+            const r = s.enc === 'webp' ? await encodePackImage(bytes, { kind: map === 'col' ? 'col' : 'xy', size, format: target.name, basis: target.basis })
+                : await transcodeKtx2(bytes, target.basis, { skipLevels: skip });
+            if (s.enc === 'webp') { HD.packEncodes = (HD.packEncodes || 0) + 1; HD.packEncodeMs = (HD.packEncodeMs || 0) + (r.encodeMs || 0) + (r.decodeMs || 0); }
             HD.transcodeMs += performance.now() - t1;
             const n = r.levels.reduce((a, l) => a + l.data.byteLength, 0);
             HD.pendingBytes += n; HD.peakPendingBytes = Math.max(HD.peakPendingBytes, HD.pendingBytes);
@@ -291,6 +313,7 @@ function tickTextures(city, cam) {
     const now = performance.now();
     if (now - lastNeedAt > 500) {
         lastNeedAt = now;
+        track(cam);
         const want = computeNeed(city, cam);
         const wanted = new Set(want);
         for (const s of want) {
@@ -311,6 +334,13 @@ function tickTextures(city, cam) {
     }
     // one map to the card per frame
     const job = queue[0];
+    // (round 26) not in a frame that is already late: when the time since the last frame is well over the usual (a hitch
+    // from elsewhere), the upload waits a frame, so two costs never land in the same frame. It waits at most 6 frames in a row.
+    const gap = now - lastFrameAt;
+    lastFrameAt = now;
+    if (gap > 0 && gap < 250) frameEma += (gap - frameEma) * 0.05;
+    if (job && gap > Math.max(24, frameEma * 1.6) && heldFrames < 6) { heldFrames++; HD.heldUploads = (HD.heldUploads || 0) + 1; return; }
+    heldFrames = 0;
     if (job) {
         // (a piece of it a frame: uploadLayer; the map counts once all of it is there)
         if (job.s.state === 'loading' && job.layer >= 0 && !uploadLayer(job.tex, job.layer, job.levels, job)) return;
@@ -450,5 +480,6 @@ export function hdReport() {
         modelEvictions: HD.modelEvictions, modelGpuMB: +(HD.modelGpuBytes / 1048576).toFixed(1), pendingMB: +(HD.pendingBytes / 1048576).toFixed(1),
         peakPendingMB: +(HD.peakPendingBytes / 1048576).toFixed(1), maxStepMs: +HD.maxStepMs.toFixed(1), fetchMs: Math.round(HD.fetchMs), transcodeMs: Math.round(HD.transcodeMs),
         need: HD.lastNeed.slice(0, 12), budget: HD.budget,
+        packEncodes: HD.packEncodes || 0, packEncodeMs: Math.round(HD.packEncodeMs || 0), heldUploads: HD.heldUploads || 0, maxUploadMs: +(HD.maxUploadMs || 0).toFixed(1),
     };
 }
