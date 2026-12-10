@@ -31,7 +31,7 @@ const VIEWS = [
     ['street_day', 'start', 'street', 13, 'clear'], ['wide_day', 'start', 'wide', 13, 'clear'],
     ['street_night', 'start', 'street', 22.5, 'clear'], ['wide_night', 'start', 'wide', 22.5, 'clear'],
     ['street_rain', 'start', 'street', 15, 'rain'], ['wide_rain', 'start', 'wide', 15, 'rain'],
-    ['old_town_street_day', 'old', 'street', 11, 'clear'], ['homes_street_day', 'suburb', 'street', 16, 'clear'],
+    ['homes_street_day', 'suburb', 'street', 16, 'clear'], ['town_street_day', 'town', 'street', 11, 'clear'],
 ];
 
 let packDir = null;
@@ -61,6 +61,13 @@ for (const [name, file] of packs) {
     await page.addInitScript((q) => { window.__NH_AI_TEST = { max: 0, cache: 'memory' }; try { localStorage.setItem('sbs.settings.v1', JSON.stringify({ quality: q, manual: { quality: true }, autoRes: false })); } catch (e) { /* none */ } }, quality);
     await page.goto(url, { timeout: 900000 });
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 1800000, polling: 500 });
+    // (the automatic settings pick a low level on a computer without a graphics card: the asked level is set, then the page reloaded, as web/test/hdpack.mjs does)
+    if (await page.evaluate((q) => window.__NH.settings.quality !== q, quality)) {
+        await page.evaluate((q) => { const st = window.__NH.settings; st.quality = q; st.manual = { ...(st.manual || {}), quality: true }; st.autoRes = false; localStorage.setItem('sbs.settings.v1', JSON.stringify(st)); }, quality);
+        await page.reload({ timeout: 900000 });
+        await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 1800000, polling: 500 });
+    }
+    console.log(`[r26shots] ${name}: quality ${await page.evaluate(() => window.__NH.settings.quality)}`);
     await page.evaluate(() => { const g = window.__NH; if (g.tuner) { g.tuner.bench = null; g.tuner.tick = () => {}; } if (g.floor) g.floor.tick = () => {}; g.startGame(false); });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 1200000, polling: 500 });
     const start = await page.evaluate(() => { const P = window.__NH.playerPos(); return { x: P.x, z: P.z }; });
