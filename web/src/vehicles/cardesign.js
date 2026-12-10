@@ -255,6 +255,47 @@ export const DESIGN = {
         face: [['grille', 0, 0.56, 0.4, 0.95, { c: 1, pat: 'mesh', frame: 'gloss', fw: 0.012, round: 0.08 }], ['badge', 0, 0.06, 0.74, 0.84, { c: 1 }], ['head', 0.56, 0.99, 0.8, 0.95, { taper: 0.7, eyes: 2 }],
             ['black', 0, 0.985, 0.0, 0.3, { c: 1 }], ['fog', 0.74, 0.92, 0.16, 0.26, {}], PL(0.2, 0.21)],
     },
+    // Ford Transit (2020): a short sloping bonnet under a tall raked screen; a big trapezoid grille of
+    // three bars, lamps that sweep up the wings towards the screen; black bumpers.
+    van: {
+        face: [['grille', 0, 0.6, 0.44, 0.92, { c: 1, pat: 'bars', tp: 0.86, frame: 'black', fw: 0.02 }], ['chrome', 0, 0.56, 0.58, 0.62, { c: 1 }], ['chrome', 0, 0.58, 0.74, 0.78, { c: 1 }], ['badge', 0, 0.1, 0.64, 0.74, { c: 1, round: 1 }],
+            ['head', 0.6, 0.99, 0.7, 1.04, { up: 0.12, taper: 0.65, eyes: 2 }], ['black', 0, 0.985, 0.02, 0.4, { c: 1 }], ['grille', 0, 0.5, 0.1, 0.32, { c: 1, pat: 'mesh' }], ['fog', 0.72, 0.9, 0.18, 0.28, {}], PL(0.42, 0.22)],
+    },
+    // Ram 1500 (2019): a tall nose with the maker's name across a wide split grille, square lamps
+    // with a frame of light; a tailgate with the name in big letters.
+    ram: {
+        cowl: 1.8, cowlH: 1.36, ws: 37, noseH: 1.24, lean: 0.06, tipH: 0.82, faceK: 0.85, tumble: 12, hdrR: 0.1, roofR: 0.08, bowF: 0.05, cornerR: 0.12,
+        face: [['grille', 0, 0.62, 0.42, 0.98, { c: 1, pat: 'mesh', frame: 'chrome', fw: 0.03, hexg: 0.08 }], ['chrome', 0, 0.6, 0.64, 0.8, { c: 1 }], ['script', 0, 0.22, 0.66, 0.78, { c: 1, text: 'make' }],
+            ['head', 0.64, 0.99, 0.62, 0.96, { taper: 0.85, eyes: 2 }], ['drl', 0.66, 0.98, 0.93, 0.955, { bezel: false }], ['drl', 0.66, 0.7, 0.64, 0.95, { bezel: false }], ['fog', 0.7, 0.9, 0.14, 0.26, {}], PL(0.2, 0.2)],
+        tail: [['tail', 0.86, 0.995, 0.5, 0.98, { d: 3 }], ['rev', 0.88, 0.98, 0.7, 0.78, { bezel: false }], ['script', 0, 0.4, 0.6, 0.78, { c: 1, text: 'make' }], PL(0.22, 0.2)],
+    },
+    // Toyota Tacoma (2018): a mid-size pickup with a big six-sided grille in black, lamps swept up at
+    // their outer ends, a bulging bonnet and wide black-clad arches.
+    tacoma: { cowl: 1.72, cowlH: 1.24, ws: 35, noseH: 1.12, lean: 0.08, tipH: 0.74, faceK: 0.8, bonnetBulge: 0.03 },
+    // ---- faces only (round 26): models that wore the generic six-sided grille, now in their makers' looks
+    // Hyundai Elantra (2021): one wide faceted grille right across with the lamps in its top corners.
+    elantra: { face: [['grille', 0, 0.97, 0.3, 0.95, { c: 1, pat: 'hex', tp: 1.08 }], ['head', 0.6, 0.98, 0.82, 0.95, { up: 0.03, tin: 0.7, eyes: 2 }], ['drl', 0.58, 0.97, 0.8, 0.815, { up: 0.03, bezel: false }], ['badge', 0, 0.06, 0.82, 0.92, { c: 1, round: 1 }], PL(0.2)] },
+    // Toyota Yaris (2020): a slim upper slot between narrow lamps over a wide lower grille.
+    yaris: { face: [['head', 0.5, 0.98, 0.78, 0.96, { up: 0.04, taper: 0.45, eyes: 2 }], ['grille', 0, 0.48, 0.82, 0.93, { c: 1 }], ['badge', 0, 0.06, 0.82, 0.94, { c: 1, round: 1 }], ['grille', 0, 0.7, 0.06, 0.58, { c: 1, pat: 'mesh', tp: 0.8 }], ['fog', 0.76, 0.94, 0.14, 0.34, { bezel: false }], PL(0.3)] },
+    // Ford Fiesta (2018): Ford's trapezoid grille of mesh, lamps swept back up the wings.
+    fiesta: { face: [['grille', 0, 0.56, 0.18, 0.86, { c: 1, pat: 'mesh', tp: 1.14, round: 0.2, frame: 'chrome', fw: 0.008 }], ['badge', 0, 0.08, 0.7, 0.8, { c: 1, round: 1 }], ['head', 0.52, 0.98, 0.74, 0.97, { up: 0.07, taper: 0.5, eyes: 2 }], ['fog', 0.7, 0.92, 0.14, 0.32, { round: 0.5 }], PL(0.44)] },
+    // Smart Fortwo (2016): a honeycomb panel across the short nose, big lamps at its corners.
+    smart: { face: [['grille', 0, 0.62, 0.48, 0.8, { c: 1, pat: 'hex', round: 0.2 }], ['badge', 0, 0.08, 0.58, 0.7, { c: 1, round: 1 }], ['head', 0.6, 0.98, 0.56, 0.95, { round: 0.45, eyes: 2 }], ['black', 0, 0.985, 0.04, 0.3, { c: 1 }], PL(0.18, 0.22)] },
+    // Nissan Skyline GT-R R34 (1999): angular lamps, a slim grille, a deep square intake in the bumper.
+    skyline: { face: [['head', 0.52, 0.98, 0.7, 0.95, { taper: 0.72, eyes: 2 }], ['grille', 0, 0.5, 0.72, 0.9, { c: 1, pat: 'mesh' }], ['badge', 0, 0.06, 0.74, 0.86, { c: 1, round: 1 }], ['intake', 0, 0.72, 0.06, 0.5, { c: 1, pat: 'mesh', round: 0.1 }], ['ind', 0.8, 0.96, 0.2, 0.34, {}], PL(0.3, 0.22)] },
+    // Subaru WRX STI (2018): the six-sided grille with its wing bar, swept lamps, the bonnet scoop.
+    wrx: { face: [['grille', 0, 0.5, 0.42, 0.95, { c: 1, pat: 'mesh', hexg: 0.26, frame: 'gloss', fw: 0.014 }], ['chrome', 0, 0.6, 0.66, 0.71, { c: 1, col: 0x1a1a1c }], ['badge', 0, 0.1, 0.63, 0.74, { c: 1, round: 1 }],
+        ['head', 0.5, 0.98, 0.72, 0.96, { up: 0.05, taper: 0.55, eyes: 2 }], ['intake', 0.62, 0.96, 0.08, 0.42, { tin: 0.6, pat: 'mesh' }], ['grille', 0, 0.56, 0.06, 0.34, { c: 1, pat: 'mesh' }], PL(0.24, 0.21)] },
+    // Toyota Hilux (2017): a big chrome-barred trapezoid grille wider at the top, slim swept lamps.
+    hilux: { face: [['grille', 0, 0.62, 0.3, 0.95, { c: 1, pat: 'bars', tp: 1.18, frame: 'chrome', fw: 0.02 }], ['badge', 0, 0.1, 0.62, 0.76, { c: 1, round: 1 }], ['head', 0.6, 0.99, 0.74, 0.95, { up: 0.04, taper: 0.6, eyes: 2 }], ['black', 0, 0.9, 0.02, 0.24, { c: 1 }], ['fog', 0.72, 0.9, 0.12, 0.22, {}], PL(0.18, 0.2)] },
+    // Ford Ranger (2019): the Ford truck grille of two broad bars, lamps framed by light.
+    ranger: { face: [['grille', 0, 0.62, 0.38, 0.97, { c: 1, pat: 'bars', frame: 'chrome', fw: 0.02 }], ['chrome', 0, 0.6, 0.6, 0.66, { c: 1 }], ['chrome', 0, 0.6, 0.78, 0.84, { c: 1 }], ['badge', 0, 0.1, 0.67, 0.77, { c: 1, round: 1 }],
+        ['head', 0.63, 0.99, 0.62, 0.96, { up: 0.02, eyes: 2 }], ['drl', 0.64, 0.99, 0.62, 0.65, { up: 0.02, bezel: false }], ['black', 0, 0.9, 0.02, 0.26, { c: 1 }], ['fog', 0.72, 0.9, 0.12, 0.22, {}], PL(0.18, 0.2)] },
+    // Honda Fit (2019) and Odyssey (2019): Honda's chrome wing across the nose over a slim grille.
+    fit: { face: [['chrome', 0, 0.52, 0.84, 0.9, { c: 1 }], ['badge', 0, 0.06, 0.8, 0.92, { c: 1 }], ['grille', 0, 0.44, 0.72, 0.84, { c: 1, pat: 'mesh' }], ['head', 0.5, 0.98, 0.76, 0.96, { up: 0.05, taper: 0.5, eyes: 2 }],
+        ['grille', 0, 0.66, 0.08, 0.48, { c: 1, pat: 'mesh', tp: 0.84 }], ['fog', 0.74, 0.92, 0.14, 0.3, { bezel: false }], PL(0.3)] },
+    odyssey: { face: [['chrome', 0, 0.56, 0.84, 0.9, { c: 1 }], ['badge', 0, 0.06, 0.8, 0.92, { c: 1 }], ['grille', 0, 0.48, 0.68, 0.84, { c: 1, pat: 'bars' }], ['head', 0.54, 0.98, 0.76, 0.96, { up: 0.04, taper: 0.55, eyes: 2 }],
+        ['grille', 0, 0.7, 0.08, 0.48, { c: 1, pat: 'mesh', tp: 0.88 }], ['fog', 0.76, 0.92, 0.14, 0.28, {}], PL(0.3)] },
 };
 
 // fold a sheet into a catalogue entry (carprofiles.js): sizes replace the arrays, the rest the options.
