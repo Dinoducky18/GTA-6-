@@ -12,10 +12,10 @@ The HD texture pack was rebuilt from scratch. It is now **320,487,228 bytes** (l
 | 1.2 | What is in it | 72 texture sets (every set the HD app does not carry itself), 210 picture files, 1 map file |
 | 1.3 | Look | Colour kept at **46.4 dB on average** (the old pack: about 46 dB). Normal maps 45.1 dB, roughness 45.5 dB. **44 more sets get a sharp normal map** than before; **55 more get sharp roughness** |
 | 1.4 | How it got smaller | The pictures are stored as high-quality **WebP**. The game turns each one into the graphics card's own format (BC7 / BC5) **in a background worker**, as it streams in (section 5) |
-| 1.5 | Smoother | Uploads wait when a frame is already late. The streamer looks ahead along the direction you drive. All decoding and encoding happen off the game's main thread. Measurements: section 9 |
+| 1.5 | Smoother | Uploads wait when a frame is already late. The streamer looks ahead along the direction you drive. All decoding and encoding happen off the game's main thread. At Ultra the slowest frames improve clearly (firstdrive warm 1 % low 133 → 63 ms; drive 0.1 % lows 15–30 % lower). At High the result is mixed within the test machine's noise (section 9) |
 | 1.6 | Bigger map | New land south of New York, Atlanta, Los Angeles, Las Vegas and Houston: **+150.4 km²** in total (section 6). Miami: unchanged (Needs Discussion, 13.3) |
 | 1.7 | Old packs | A round-22 to round-25 pack (version 1) **still installs and loads**. A pack newer than the game is refused, with a plain message |
-| 1.8 | Launcher option | "HD textures built on this PC": On / Paused / Off, progress, "Delete built textures" with the space freed (section 7) |
+| 1.8 | Launcher option | "HD textures built on this PC": On / Paused / Off, progress, "Delete built textures" with the space freed (section 7). Built during play under the existing no-stutter governor; about 45 min and 0.45 GB for the HD edition on the test machine |
 | 1.9 | Tests | Section 10 (honest pass/fail) |
 
 **The command that builds the pack** (after the two asset steps of 8.1):
@@ -120,6 +120,7 @@ Each picture takes the lowest WebP quality that reaches a target fidelity. Calm 
 | 5.4.4 | **New:** an upload waits while a frame is already late (over 1.6× the usual frame time, at most 6 frames in a row) | Two costs never land in the same frame |
 | 5.4.5 | **New:** the streamer also asks what the road 3 s and 7 s ahead needs | Sets arrive before you get there |
 | 5.4.6 | Graphics memory | Unchanged: the same fixed slots (192 MB at High, 16 slots). The pack adds no texture. Measured values in 9.0 |
+| 5.4.7 | **New:** the picture worker and its encoder start while the game is loading | The first pack set in play no longer costs a 50 ms step (9.3: 53.5 → 22.1 ms) |
 
 ### 5.5 Business rules
 
@@ -204,7 +205,7 @@ The game file grows by about 12 KB of code. The land data itself travels in the 
 | 7.1 | Where | Launcher → "HD textures built on this PC" (below Performance) |
 | 7.2 | Choices | **On**: build them. **Paused**: keep using what is built, build no more. **Off**: neither build nor use them (the game looks as the .exe ships it) |
 | 7.3 | What is built | 2048 px copies of the surfaces the game file ships at 1024 px, made by the existing AI enhancer (`web/src/assets/aiupscale`): NPU first, then graphics card, then processor. Kept in the app's data folder (`ai-textures`, existing narrow cache calls) and used as soon as each one is ready |
-| 7.4 | Disk space | Shown: "Built: X MB in N files (done of total surfaces). A full set takes about 1.0 GB" (HD; Full about 0.65 GB). Cap: 2 GB (unchanged) |
+| 7.4 | Disk space | Shown: "Built: X MB in N files (done of total surfaces). A full set takes about …": measured about 0.45 GB for HD without the pack, 0.75 GB for Full at Ultra (9.6). Cap: 2 GB (unchanged). The parent's "about 1 GB" would need more surfaces to build than the game has at 1024 px today (Needs Discussion, 13.4) |
 | 7.5 | Time | Shown from the speed measured on the player's computer once building has started. Test-machine figure: 9.0 (not real hardware) |
 | 7.6 | No stutter | Building runs **during play under the existing governor**: only on the title screen, when paused, or when standing or walking with time to spare; never while driving; at most 4 ms of a frame |
 | 7.7 | Delete | "Delete built textures" removes the built copies and shows the space freed |
@@ -225,11 +226,90 @@ The game file grows by about 12 KB of code. The land data itself travels in the 
 
 ## 9.0 Measurements
 
-(pending: filled in when the browser runs finish)
+The test machine has no graphics card or NPU: Chromium draws in software (SwiftShader). Absolute numbers are many times slower than a real gaming PC. **Only the old-vs-new difference on the same machine means something**, and even that is noisy: the same run repeated differs by about ±10 ms on the slowest frames (9.3). Both packs ran on the same HD build, same route, same settings. "Old" is the full round-22 format pack (all 72 sets, 462.7 MB).
+
+### 9.1 drive_stutter (the game drives itself out of the city, through the countryside and back; game-code time per frame)
+
+| # | Quality | Leg | Average old → new | 1 % low old → new | 0.1 % low old → new |
+|---|---------|-----|-------------------|-------------------|---------------------|
+| 9.1.1 | High | City and highway | 7.73 → 7.62 ms | 43.9 → 38.7 ms | 96.6 → 66.4 ms |
+| 9.1.2 | High | Countryside | 7.41 → 6.27 ms | 33.5 → 36.4 ms | 100.2 → 97.4 ms |
+| 9.1.3 | High | Back (warm) | 7.57 → 5.10 ms | 38.2 → 18.0 ms | 85.7 → 52.6 ms |
+| 9.1.4 | Ultra | City and highway | 9.39 → 9.18 ms | 47.0 → 48.3 ms | 103.9 → 73.4 ms |
+| 9.1.5 | Ultra | Countryside | 7.84 → 6.66 ms | 37.5 → 32.7 ms | 86.9 → 68.9 ms |
+| 9.1.6 | Ultra | Back (warm) | 5.70 → 5.11 ms | 17.9 → 16.6 ms | 47.8 → 33.2 ms |
+
+### 9.2 firstdrive (the first minute from Play, then the same once warm; whole frame time)
+
+| # | Quality | Phase | Average old → new | 1 % low old → new | 0.1 % low old → new |
+|---|---------|-------|-------------------|-------------------|---------------------|
+| 9.2.1 | High | First drive | 37.8 → 43.0 ms | 322 → 285 ms | 412 → 301 ms |
+| 9.2.2 | High | Warm | 18.9 → 20.9 ms | 48.2 → 51.9 ms | 48.4 → 51.9 ms |
+| 9.2.3 | Ultra | First drive | 52.1 → 43.0 ms | 329 → 253 ms | 380 → 261 ms |
+| 9.2.4 | Ultra | Warm | 31.6 → 22.0 ms | 133 → 63 ms | 158 → 66 ms |
+
+Each firstdrive phase has only 200–230 frames, so its 1 % low is about 2 frames. The High warm phase (3–4 ms worse) is within noise. The Ultra gains are well beyond it.
+
+### 9.3 Repeat runs of the new pack (after the worker warm-up fix, 5.4.7)
+
+| # | Quality | Leg | First run 1 % low | Repeat 1 % low | Longest streamer step: first → repeat |
+|---|---------|-----|-------------------|----------------|---------------------------------------|
+| 9.3.1 | High | City / countryside / back | 38.7 / 36.4 / 18.0 ms | 51.6 / 29.1 / 23.6 ms | **53.5 → 22.1 ms** |
+| 9.3.2 | Ultra | City / countryside / back | 48.3 / 32.7 / 16.6 ms | 49.8 / 71.8 / 23.1 ms | 36.6 → 26.0 ms |
+
+The Ultra repeat's countryside leg drove a longer route (2,561 frames instead of 2,476) and loaded 109 sets instead of 70; that leg is not comparable. Old pack's longest streamer step: 18.5 ms (High) and 28.3 ms (Ultra). (Needs Discussion: a run on the owner's PC with a graphics card is the real check, 13.1)
+
+### 9.4 Graphics memory
+
+| # | Quality | Texture slots (both packs) | Whole page, old pack | Whole page, new pack |
+|---|---------|----------------------------|----------------------|----------------------|
+| 9.4.1 | High | 192 MB | 1,557 MB | 1,515–1,538 MB |
+| 9.4.2 | Ultra | 288 MB | 2,519 MB | 2,520–2,545 MB |
+
+**The pack adds no graphics memory.** It fills the same fixed slots, and the whole-page figure is unchanged within noise. Lowering it would mean fewer or smaller slots, which costs look. (Needs Discussion, 13.5)
+
+### 9.5 The picture worker (new pack, in the browser on the test machine)
+
+| # | Item | High | Ultra |
+|---|------|------|-------|
+| 9.5.1 | Pictures turned into GPU textures during the drive | 114 | 141–207 |
+| 9.5.2 | Worker time per picture (decode + encode, off the game's thread) | about 1.0 s | about 1.3–1.5 s |
+| 9.5.3 | Uploads held back because the frame was already late | 218–234 | 323–511 |
+
+### 9.6 "HD textures built on this PC" (test machine: WebNN on the processor, no NPU or graphics card, not real hardware)
+
+| # | Item | Value |
+|---|------|-------|
+| 9.6.1 | Time per map | colour about 32 s, normal map about 14 s, occlusion + roughness about 8 s |
+| 9.6.2 | Whole HD set without the pack | 106 maps, about 45 minutes of title-screen or paused time here. An NPU or graphics card is several times faster (round 20 report) |
+| 9.6.3 | Disk space | about 0.45 GB (HD without the pack), about 0.75 GB (Full at Ultra). With the new pack installed, the HD edition builds almost nothing: the pack covers those sets |
+| 9.6.4 | Stutter while building | Built only under the existing governor (7.6). The aitex test passed: 6 maps made, kept, used in play, no page errors |
+
+### 9.7 The new land (5 cities)
+
+See 6.2 and 6.3. The browser test visited each new district of Houston and Las Vegas: the right name at a street near its centre, chunks and buildings round it, the player on the ground, no page errors.
 
 ## 10.0 Test results
 
-(pending)
+| # | Test | What | Result |
+|---|------|------|--------|
+| 10.1 | `node web/test/hdpack_v2.test.mjs` (new) | Version 2 pack: write, verify, install; v1 ↔ v2 replace each other cleanly; 25 tricks refused; the game reads WebP sets and map data, clears it when it does not match | **Passed** |
+| 10.2 | `node web/test/hdpack.test.mjs` | The round-22 pack checks (version 3 now refused as "newer than the game") | **Passed** |
+| 10.3 | `node web/test/hdpack_voices.test.mjs` | Voices in a pack | **Passed** |
+| 10.4 | `node web/test/expanse.test.mjs` (new) | Five cities planned with and without the new land; checks in 6.2 | **Passed** |
+| 10.5 | `node desktop/test/units.test.mjs` | The app's unit tests | **Passed** (69 checks) |
+| 10.6 | `web/test/hdpack.mjs` (browser, HD edition, new pack, High) | No pack / with pack / one byte changed / index changed | **Passed** (on the second run: the first run failed only because the test itself expected `.ktx2` names; fixed in the test) |
+| 10.7 | `web/test/gl_limits.mjs`, HD edition **with the new pack**, High, all six cities | Windows 16-texture-unit limit, varyings | **Passed 6 of 6** (most textures in one shader: 15; 0 programs failed to link) |
+| 10.8 | `web/test/gl_limits.mjs`, Full edition, High, all six cities | the same | **Passed 6 of 6** (most: 13) |
+| 10.9 | `web/test/boot.mjs`, Full | Title screen, no errors | **Passed** (48 s) |
+| 10.10 | `web/test/boot.mjs`, HD with the new pack (served over http) | the same | **Passed** (53 s; the automatic settings chose "very low" on this machine, so this run does not stream) |
+| 10.11 | `web/test/city_boot.mjs`, Full, Houston and Las Vegas | A city starts and a game begins on the ground | **Passed 2 of 2** |
+| 10.12 | `web/test/missions.mjs` (lite) | Missions, heists, retry, save/load | **Passed** (6 of 6) |
+| 10.13 | `web/test/firstdrive.mjs` (lite) | First minute of driving | **Passed** (warm: avg 9.8 ms, 1 % low 26.2 ms) |
+| 10.14 | `web/test/firstdrive.mjs` and `drive_stutter.mjs`, HD, old vs new pack, High and Ultra | Section 9 | **All 10 runs completed** without page errors |
+| 10.15 | `web/test/expanse.mjs` (browser, lite), Houston and Las Vegas | Section 9.7 | **Passed 2 of 2** |
+| 10.16 | `web/test/aitex.mjs`, HD edition | AI enhancer makes, keeps and uses copies | **Passed** |
+| 10.17 | The packaged Windows app (`desktop/test/run-tests.mjs`) | Choose file / Verify / Remove in the real app; the launcher's new section | **Not run**: Electron is not installed here (no new npm packages). (Needs Discussion, 13.2) |
 
 ## 11.0 Pictures (`web/test/shots/r26hdpack/`)
 
