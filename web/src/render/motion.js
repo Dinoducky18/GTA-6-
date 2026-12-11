@@ -134,6 +134,11 @@ export class Motion {
         const proj = new THREE.Vector4(0.3, 16000, 0.12, 0.004);
         this.uniforms = { uPrevModel: { value: new THREE.Matrix4() }, uCurVP: { value: this.curVP }, uPrevVP: { value: null }, tPrevInst: { value: null }, tDepth: { value: null }, uProj: { value: proj }, uFlag: { value: 1 }, uPad: { value: 0 } };
         this.mat = new THREE.ShaderMaterial({ name: 'motion vectors', glslVersion: THREE.GLSL3, vertexShader: VEL_VERT, fragmentShader: VEL_FRAG, uniforms: this.uniforms, depthTest: true, depthWrite: true, side: THREE.DoubleSide, blending: THREE.NoBlending });
+        // (round 28) one material per kind of mesh it is drawn for (plain, instanced, skinned): one material drawn for both a
+        // mesh and an instanced set made three.js look its program up again at every switch (its parameter list rebuilt, a
+        // few kilobytes of garbage each time, every frame). Same shaders and uniforms: no new program is compiled.
+        this.matI = this.mat.clone(); this.matI.uniforms = this.uniforms;
+        this.matS = this.mat.clone(); this.matS.uniforms = this.uniforms;
         this.capGeo = capsuleGeometry();
         this.capMat = new THREE.RawShaderMaterial({ name: 'motion vectors (people)', glslVersion: THREE.GLSL3, vertexShader: CAP_VERT, fragmentShader: CAP_FRAG,
             uniforms: { uCurVP: this.uniforms.uCurVP, uPrevVP: this.uniforms.uPrevVP, tDepth: this.uniforms.tDepth, uProj: this.uniforms.uProj }, depthTest: true, depthWrite: true, side: THREE.DoubleSide, blending: THREE.NoBlending });
@@ -276,11 +281,12 @@ export class Motion {
         U.uFlag.value = flag;
         o.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld);
         o.normalMatrix.getNormalMatrix(o.modelViewMatrix);
-        this.mat.uniformsNeedUpdate = true;
+        const m = o.isInstancedMesh ? this.matI : o.isSkinnedMesh ? this.matS : this.mat;
+        m.uniformsNeedUpdate = true;
         const g = o.geometry;
         if (g.groups && g.groups.length && Array.isArray(o.material)) {
-            for (const gr of g.groups) renderer.renderBufferDirect(camera, this._scene, g, this.mat, o, gr);
-        } else renderer.renderBufferDirect(camera, this._scene, g, this.mat, o, null);
+            for (const gr of g.groups) renderer.renderBufferDirect(camera, this._scene, g, m, o, gr);
+        } else renderer.renderBufferDirect(camera, this._scene, g, m, o, null);
     }
 
     // an instanced set: its last instance matrices in a float texture of its own (made once, the set's capacity)
