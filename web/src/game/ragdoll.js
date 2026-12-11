@@ -60,7 +60,10 @@ const SELF = [[10, 13, 0.13], [11, 14, 0.12], [10, 14, 0.11], [13, 11, 0.11], [5
 // how much each point floats (the lungs most)
 const FLOAT = [1.0, 1.12, 0.95, 1.0, 0.9, 0.9, 1.0, 0.9, 0.9, 0.97, 0.93, 0.9, 0.97, 0.93, 0.9, 1.08];
 const DEG = Math.PI / 180;
-const MU_GROUND = 0.75, MU_CAR = 0.5, BOUNCE = 0.08, REST = G * H * H;
+// (round 28) MU_CAR 0.5 -> 0.7: a body struck at speed is caught by the bonnet and the windscreen (the glass cracks and
+// pockets it) instead of sliding up over the roof; thrown distances now follow accident reconstruction (Searle's
+// range): 70 km/h 29.5 m (29-42), 50 km/h 22.6 m (15-21), 30 km/h 10.4 m (5-8); web/test/ragdoll_phys.test.mjs
+const MU_GROUND = 0.75, MU_CAR = 0.7, BOUNCE = 0.08, REST = G * H * H;
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _Lp = new THREE.Vector3(), _Up = new THREE.Vector3(), _Fp = new THREE.Vector3(), _Lc = new THREE.Vector3(), _Uc = new THREE.Vector3(), _Fc = new THREE.Vector3();
