@@ -27,7 +27,7 @@ const tag = arg('tag', 'now'), W = +arg('w', 1280), H = +arg('h', 720);
 const doShots = arg('shots', '1') !== '0', doPerf = arg('perf', '1') !== '0';
 const PW = +arg('pw', 640), PH = +arg('ph', 360), NF = +arg('frames', 40);
 const HOUR = { day: 13, night: 22.5 };
-const only = arg('views', 'street,shops,shopnear,store,inside,wide').split(',');
+const only = arg('views', 'street,shops,shopnear,store,inside,counter,wide').split(',');
 const errors = [];
 const log = (m) => console.log(`[r28world] ${m}`);
 
@@ -91,6 +91,13 @@ async function open(w, h) {
             const sy = s.y != null ? s.y - 0.1 : gy(bx, bz);
             look('store', bx + nx * 13 + nz * 2, sy + 2.0, bz + nz * 13 - nx * 2, bx, sy + 2.4, bz);
             const iy = s.y != null ? s.y - 0.1 : g.player.pos.y;
+            // the counter: the camera 4 m from the till, towards the door, looking at it
+            const tl = g.interiors && g.interiors.tillsNear ? g.interiors.tillsNear(bx, bz, 30) : [];
+            if (tl.length) {
+                const t0 = tl.sort((a, b) => Math.hypot(a.x - bx, a.z - bz) - Math.hypot(b.x - bx, b.z - bz))[0];
+                let ux = bx - t0.x, uz = bz - t0.z; const q = Math.hypot(ux, uz) || 1; ux /= q; uz /= q;
+                look('counter', t0.x + ux * 4, iy + 1.7, t0.z + uz * 4, t0.x, iy + 1.3, t0.z);
+            }
             look('inside', bx - nx * 0.7 + nz * 0.8, iy + 1.65, bz - nz * 0.7 - nx * 0.8, bx - nx * 10 - nz * 2.5, iy + 0.9, bz - nz * 10 + nx * 2.5);
         }
         look('wide', x - dx * 50 - dz * 30, gy(x, z) + 40, z - dz * 50 + dx * 30, x + dx * 60, gy(x, z), z + dz * 60);
@@ -116,7 +123,7 @@ try {
         const { browser, page, V } = await open(W, H);
         for (const c of ['day', 'night']) for (const v of V) {
             await setView(page, v, HOUR[c]);
-            await page.waitForTimeout(v.name === 'inside' ? 9000 : 7000);
+            await page.waitForTimeout(v.name === 'inside' || v.name === 'counter' ? 9000 : 7000);
             await page.evaluate((h) => { window.__NH.hour = h; }, HOUR[c]);
             await page.waitForTimeout(1500);
             const f = `${ed}_${v.name}_${c}_${tag}.jpg`;
@@ -129,7 +136,7 @@ try {
         const { browser, page, V } = await open(PW, PH);
         const all = [];
         for (const c of ['day', 'night']) for (const v of V) {
-            if (v.name === 'inside') continue;
+            if (v.name === 'inside' || v.name === 'counter') continue;
             await setView(page, v, HOUR[c]);
             await page.waitForTimeout(4000);
             await frameTimes(page, 6);
