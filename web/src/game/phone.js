@@ -213,6 +213,11 @@ export class Phone {
         // where money changes: the HUD is told the sum every frame (ui.setMoney); a change that
         // is not a change of character goes into the bank's list
         // (a prompt of the cab's takes the place of the game's own for that frame: one write, not two)
+        // (round 28: also as ui.hintFilter, which the controller prompts' own ui.hint (ui/padui.js, installed after the
+        // phone) applies first: their wrapper wrote the prompt itself, so the cab's "E: ride in the cab" was never shown
+        // and the player beside a called cab read "F: get in (not yours ...)")
+        const prevFilter = ui.hintFilter;
+        ui.hintFilter = (t) => this.svc.hintText || (prevFilter ? prevFilter(t) : t);
         const hint = ui.hint.bind(ui);
         ui.hint = (t) => hint(this.svc.hintText || t);
         const setMoney = ui.setMoney.bind(ui);
