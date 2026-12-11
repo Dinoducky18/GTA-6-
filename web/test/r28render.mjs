@@ -25,7 +25,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const flag = (name) => process.argv.includes(`--${name}`);
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-Mini.html'));
 const secs = +arg('secs', 30), warm = +arg('warm', 10), W = +arg('w', 960), H = +arg('h', 540), throttle = +arg('throttle', 1);
-const quality = arg('quality', ''), look = arg('look', '');
+const quality = arg('quality', ''), look = arg('look', ''), evalJs = arg('eval', '');
 const outName = arg('out', path.basename(html, '.html'));
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let code = 0;
@@ -39,7 +39,7 @@ try {
     await page.goto(pathToFileURL(html).href + (look ? `?minilook=${look}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     out.loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
-    await page.evaluate(() => window.__NH.startGame(false));
+    await page.evaluate(() => { const g = window.__NH; if (g.miniGuard) { g.settings.mini26Start = 1; g.miniGuard.hold(); setInterval(() => { const F = g.tuner && g.tuner.floor; if (F && F.mode !== 'off') g.miniGuard.hold(); }, 250); } g.startGame(false); });
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     out.playSeconds = +((Date.now() - t0) / 1000).toFixed(1);
     await page.evaluate(DRIVE);
@@ -82,6 +82,7 @@ try {
         const keep = { q: s.quality, res: s.resScale, dd: s.drawDistance, guard: g.miniGuard ? g.miniGuard.state() : null, scale: g.post && g.post.pipeline ? g.post.pipeline.scale : null };
         return keep;
     });
+    if (evalJs) { await page.evaluate(`window.__EV = setInterval(() => { const g = window.__NH; try { ${evalJs} } catch (e) { console.log('eval', e.message); } }, 100);`); await page.waitForTimeout(3000); }
     await page.evaluate(() => { const F = window.__F; F.on = true; F.prev = 0; });
     await page.waitForTimeout(secs * 1000);
     const r = await page.evaluate(() => { const F = window.__F; F.on = false; const i = window.__NH.renderer.info; return { rows: F.rows, passes: F.passes, parts: F.parts, n: F.n, programs: i.programs ? i.programs.length : 0, textures: i.memory.textures, geometries: i.memory.geometries }; });

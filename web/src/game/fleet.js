@@ -89,6 +89,9 @@ export class Fleet {
         this.timer -= dt;
         if (this.timer > 0) return;
         this.timer = 2;
+        // (round 28: at most one vehicle is made a check, 0.3 s apart while more are due: each is a model built at once, 5 to
+        // 29 ms, and a drive into range of a dealer or the docks met several in one frame)
+        let made = false;
         // (during a round on the shooting range the player's real place is where he comes back to)
         const P = game.range && game.range.active ? game.range.back : game.playerPos();
         for (const sl of this.slots) {
@@ -101,7 +104,10 @@ export class Fleet {
                 const moved = Math.hypot(vp.x - sl.x, vp.z - sl.z) > 15;
                 if (moved && game.vehicle !== v && away > 220 && vp.distanceTo(P) > 220) { game.removeVehicle(v); sl.vehicle = null; }
                 else if (!moved && game.vehicle !== v && away > Fleet.FAR) { game.removeVehicle(v); sl.vehicle = null; }
-            } else if (!sl.pending && away > 220 && away < Fleet.NEAR) this.spawn(sl);
+            } else if (!sl.pending && away > 220 && away < Fleet.NEAR) {
+                if (made) { this.timer = 0.3; continue; }
+                this.spawn(sl); made = true;
+            }
         }
     }
 
