@@ -625,6 +625,33 @@ export class Hair {
         return true;
     }
 
+    // (round 28) For tests: how the grown hair of a figure's shape sits on its head, in the shape's own space. rootGapMm: the
+    // farthest a scalp guide's root is from the head's fitted ellipsoid; insideMm: the deepest any guide point lies inside it
+    // (2 % in, so the scalp's own bumps do not count); nG: scalp guides
+    fitStats(fig) {
+        const sh = fig && fig.h && fig.h.shape, inf = sh && this.info[sh.index];
+        if (!inf || !inf.nG) return { nG: 0 };
+        const rest = this.rest, r0 = sh.index * ROWS * GW * 4, C = inf.C, R = inf.R;
+        let gap = 0, inside = 0;
+        for (let g = 0; g < inf.nG; g++) {
+            const b0 = (g >> 6) * GW + (g & 63) * 16;
+            for (let i = 0; i < NP; i++) {
+                const o = r0 + (b0 + i) * 4, x = (rest[o] - C.x) / R.x, y = (rest[o + 1] - C.y) / R.y, z = (rest[o + 2] - C.z) / R.z;
+                const k = Math.sqrt(x * x + y * y + z * z), rr = Math.min(R.x, R.y, R.z);
+                if (i === 0 && rest[o + 1] > C.y) gap = Math.max(gap, Math.abs(k - 1) * rr);
+                if (i > 0 && rest[o + 1] > C.y - R.y * 0.3 && k < 0.98) inside = Math.max(inside, (0.98 - k) * rr);
+            }
+        }
+        return { nG: inf.nG, rootGapMm: +(gap * 1000).toFixed(1), insideMm: +(inside * 1000).toFixed(1) };
+    }
+    // (round 28) For tests: how far the hair's tips travel in a tenth of a second now (m): under 1 cm is "at rest"
+    restDistance(fig) {
+        const st = this.state.find((s) => s.fig === fig), inf = st && this.info[fig.h.shape.index];
+        if (!inf) return 0;
+        let m = 0;
+        for (let g = 0; g < inf.nG; g++) { const o = (g * NP + NP - 1) * 3, v = st.vel; m = Math.max(m, Math.hypot(v[o], v[o + 1], v[o + 2]) * 0.1); }
+        return m;
+    }
     // For tests: what is simulated for a figure (its slot's points in the world, the guides' data), or null
     inspect(fig) {
         const st = this.state.find((s) => s.fig === fig);

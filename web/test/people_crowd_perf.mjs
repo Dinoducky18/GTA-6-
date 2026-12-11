@@ -110,9 +110,9 @@ try {
     });
     const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1); };
     const mean = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
-    Object.assign(out, { frameMs: { p50: pct(r.iv, 0.5), mean: mean(r.iv), p95: pct(r.iv, 0.95) }, callMs: { p50: pct(r.dr.map((d, i) => d + r.sc[i]), 0.5), mean: mean(r.dr.map((d, i) => d + r.sc[i])) }, drawMs: { p50: pct(r.dr, 0.5), mean: mean(r.dr), p95: pct(r.dr, 0.95) }, scriptMs: { p50: pct(r.sc, 0.5), mean: mean(r.sc) },
+    Object.assign(out, { frameMs: { p50: pct(r.iv, 0.5), mean: mean(r.iv), p95: pct(r.iv, 0.95), max: +Math.max(...r.iv).toFixed(1) }, callMs: { p50: pct(r.dr.map((d, i) => d + r.sc[i]), 0.5), mean: mean(r.dr.map((d, i) => d + r.sc[i])) }, drawMs: { p50: pct(r.dr, 0.5), mean: mean(r.dr), p95: pct(r.dr, 0.95) }, scriptMs: { p50: pct(r.sc, 0.5), mean: mean(r.sc), max: +Math.max(...r.sc).toFixed(1) },
         gpuMB: Math.round(r.gpuMB), gpuCats: r.cats, heapMB: Math.round(r.heapMB), calls: r.calls, tris: r.tris, programs: r.programs, peds: r.peds, levels: r.lv, hd: r.hd, n: r.dr.length });
-    console.log(`[crowd] ${tag} ${out.ed} ${quality}: frame to frame ${out.frameMs.p50} ms median (${out.frameMs.mean} mean, ${out.frameMs.p95} p95; in the frame's call ${out.callMs.p50}: script ${out.scriptMs.p50}, drawing ${out.drawMs.p50}), graphics memory ${out.gpuMB} MB, people at levels ${JSON.stringify(out.levels)}, ${out.peds} people, ${out.calls} draw calls, People HD ${JSON.stringify(out.hd)}`);
+    console.log(`[crowd] ${tag} ${out.ed} ${quality}: frame to frame ${out.frameMs.p50} ms median (${out.frameMs.mean} mean, ${out.frameMs.p95} p95, ${out.frameMs.max} worst; script worst ${out.scriptMs.max}; in the frame's call ${out.callMs.p50}: script ${out.scriptMs.p50}, drawing ${out.drawMs.p50}), graphics memory ${out.gpuMB} MB, people at levels ${JSON.stringify(out.levels)}, ${out.peds} people, ${out.calls} draw calls, People HD ${JSON.stringify(out.hd)}`);
 } catch (e) { console.error('[crowd] failed:', String(e.message).split('\n')[0]); code = 1; }
 await browser.close(); server.close();
 const of = arg('out', '');

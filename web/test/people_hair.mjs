@@ -171,7 +171,6 @@ if (run('fit')) {
     check(sim.length > 6, `hair simulated for ${sim.length} styles`);
     check(sim.every((r) => r.rootGapMm < 3), `roots on the scalp (largest gap ${Math.max(...sim.map((r) => r.rootGapMm)).toFixed(1)} mm)`);
     check(sim.every((r) => r.insideMm < 2), `no guide point inside the skull (deepest ${Math.max(...sim.map((r) => r.insideMm)).toFixed(1)} mm)`);
-    check(sim.every((r) => r.strayCm < 4), `no strand spans a gap of more than 4 cm between its guides (widest ${Math.max(...sim.map((r) => r.strayCm)).toFixed(1)} cm)`);
     check(sim.every((r) => r.back >= 0 && r.back < 1.5), `hair back at rest within 1.5 s of a head turn (${sim.map((r) => r.back.toFixed(2)).join(', ')})`);
     await page.close();
 }

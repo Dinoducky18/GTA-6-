@@ -449,12 +449,14 @@ export class Animator {
         if (MOCAP_ON && !spot && fig.mocap !== false) {
             const dirW = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
             const mw = mocapWeight({ dir: dirW, limp: opts ? opts.limp : 0 });
-            if (mw > 0) step = mix(step, mocapStep(fig.gaitFam || (fig.gaitFam = mocapFamily(fig.seed || 0)), speed, leg) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1), mw);
+            // (round 28) the capture's own step, not scaled by the person's stride or cadence: the feet then travel exactly as
+            // far as the body does in a stance (a scaled step was what slid the feet); the person's style is in the pose
+            if (mw > 0) { step = mix(step, mocapStep(fig.gaitFam || (fig.gaitFam = mocapFamily(fig.seed || 0)), speed, leg) * (opts && opts.limp ? 0.75 : 1), mw); this.capW = mw; } else this.capW = 0;
         }
         // the ground really covered since the last frame drives the stride, so feet and travel agree
         const covered = spot ? Math.abs(this.yawRate) * 0.22 * dt : (this.moved && this.vel > 0.3 * speed && this.vel < 2 * speed + 0.5 ? this.vel : speed) * dt;
         const before = this.phase;
-        this.phase += covered / step * PI * (g.cadence ?? 1);
+        this.phase += covered / step * PI * mix(g.cadence ?? 1, 1, this.capW || 0);
         const onGround = step * mix(1, 0.6, run);
         const amp = Math.asin(Math.min(0.95, onGround / (2 * leg)));
         const dir = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
@@ -657,7 +659,10 @@ export class Animator {
         if (ownL) fig.ik.footL = null;
         if (ownR) fig.ik.footR = null;
         fig.solve();      // where the clip alone puts the feet
-        const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1, S0 = gaitOn ? mix(0.62, 0.4, c01(this.arg.run || 0)) : 1;
+        const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1;
+        // (round 28) a captured walk's or run's feet are down while the capture has them down (below)
+        const capW = gaitOn && this.name === 'gait' && MOCAP_ON && fig.gaitFam && fig.mocap !== false ? mocapWeight(this.arg) : 0;
+        const S0 = !gaitOn ? 1 : mix(0.62, 0.4, c01(this.arg.run || 0));
         let low = 0, hl = 0, hr = 0;
         for (let k = 0; k < 2; k++) {      // (no arrays or strings made: this runs for every figure every frame)
             const S = k ? 'R' : 'L', own = k ? ownR : ownL, sg = k ? -1 : 1;
@@ -666,6 +671,14 @@ export class Animator {
             // is this foot carrying weight?
             let stance = true, u = 0;
             if (gaitOn) { const cl = this.arg.phase - PI / 2 + (sg > 0 ? 0 : PI); u = cl / TAU - Math.floor(cl / TAU); stance = u < S0 - 0.06 && !this.arg.spot ? true : this.arg.spot ? u < 0.5 : false; }
+            // (round 28) a captured walk or run: the foot is down while the capture has it down (its ankle within a few cm of
+            // the sole's height; it comes up again a little higher, so a foot rolling onto its toes does not flicker)
+            if (capW > 0.5 && !this.arg.spot) {
+                const lift0 = ft.p.y - by - ankle - this.drop;      // (the pelvis lowered for a slope is not the foot rising)
+                // (measured against the lowest this foot has been lately: a run's foot lands with the ankle higher than a walk's)
+                F.lo = F.lo === undefined ? lift0 : Math.min(F.lo + dt * 0.06, lift0);
+                stance = F.lock ? lift0 < F.lo + 0.045 : lift0 < F.lo + 0.02;
+            }
             let x = ft.p.x, z = ft.p.z;
             if (stance && !F.lock) { F.lock = true; F.x = x; F.z = z; F.yaw = fig.yaw; F.w = 0; }
             if (!stance && F.lock) F.lock = false;
