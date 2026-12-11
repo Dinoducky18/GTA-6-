@@ -72,7 +72,7 @@ try {
                 await ev((a) => window.__NH_STUDIO.view(...a), [-e.x * 0.25, e.y + 0.08, e.z - 0.3, e.x * 0.3, e.y - 0.32, e.z + 1.3, 68]);
                 await shot(`${tag}_${kind}_interior`);
                 if (cam.kind === 'mid8') await ev((a) => window.__NH_STUDIO.view(...a), [1.4, 2.4, -len / 2 - 0.4, 0, 0.8, -0.5, 34]);
-                else { await ev((k) => window.__NH_STUDIO.open(k === 'flat6' ? 'boot' : 'bonnet', 1), cam.kind); await ev((a) => window.__NH_STUDIO.view(...a), [1.5, 2.3, len / 2 + 1.7, 0, 0.75, len / 2 - 1.0, 34]); }
+                else { await ev((k) => { if (window.__NH_STUDIO.open) window.__NH_STUDIO.open(k === 'flat6' ? 'boot' : 'bonnet', 1); }, cam.kind); await ev((a) => window.__NH_STUDIO.view(...a), [1.5, 2.3, len / 2 + 1.7, 0, 0.75, len / 2 - 1.0, 34]); }
                 await shot(`${tag}_${kind}_engine`);
             }
         }
