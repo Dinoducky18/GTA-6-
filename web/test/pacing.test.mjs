@@ -70,7 +70,9 @@ for (const [hz, cap, fps, kinds] of [
 
 // ---- the tuner: a game that takes `ms` of work a frame at a level, on a 60 Hz screen
 function world(fpsCap, costOf) {
-    const settings = { ...DEFAULTS, fpsCap, quality: 'high', autoRes: false, manual: {}, device: { v: 1, raw: '', tier: 4, stepped: null } };
+    // (round 28: the frame floor's Strict mode, the old behaviour this test was written for: since round 8 the default
+    // Gentle floor lowers the picture level only after its own steps are used up, and floor30.test.mjs tests that)
+    const settings = { ...DEFAULTS, fpsCap, quality: 'high', autoRes: false, manual: {}, frameFloor: 'strict', device: { v: 1, raw: '', tier: 4, stepped: null } };
     const T = new AutoTune(settings);
     const P = new Pacing();
     for (let i = 0; i < 120; i++) P.tick(i * 16.667, 60);
