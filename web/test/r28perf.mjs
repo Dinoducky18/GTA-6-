@@ -23,9 +23,9 @@ try {
         D.fixedStep(60); D.record(4); D.follow(pts);
         D.on = true;
     }, hour);
-    await wait(60 * 5);
+    for (let i = 0; i < 5; i++) await wait(60);
     await page.evaluate(() => window.__D.take());
-    await wait(60 * secs);
+    for (let i = 0; i < secs; i++) await wait(60);      // (in pieces: a test-machine frame can take a fifth of a second)
     const r = await page.evaluate(() => { const D = window.__D; D.on = false; const t = D.take(), s = []; for (let i = 0; i < t.rows.length; i += 5) s.push(t.rows[i]); s.sort((a, b) => a - b); const q = (p) => s[Math.min(s.length - 1, Math.floor(s.length * p))]; return { n: s.length, med: q(0.5), p95: q(0.95), p99: q(0.99), worst: s[s.length - 1], over33: s.filter((x) => x > 33).length, km: window.__NH.vehicle ? Math.round(window.__NH.vehicle.speed * 3.6) : -1 }; });
     console.log(`[r28perf] ${secs} s at ${hour} h: ${r.n} frames, script median ${r.med.toFixed(2)} ms, 95th ${r.p95.toFixed(2)}, 99th ${r.p99.toFixed(2)}, worst ${r.worst.toFixed(1)}, ${r.over33} over 33 ms (car at ${r.km} km/h at the end)`);
 } catch (e) {
