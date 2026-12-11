@@ -241,7 +241,9 @@ export async function crimeChecks({ page, check, log, shot, waitFrames, shots = 
         T.ff(0.2);
         const st = W.stats, it = W.item();
         // pour: over the car, then a trail away from it, walking backwards
-        g.player.pos.x += fx * 1.3; g.player.pos.z += fz * 1.3;
+        // (round 28: from where the car really stands, 1.3 m out from its side: the car is put down on the kerb's lane
+        // and can end up a metre from where it was asked for, out of the can's reach)
+        { const cp = car.group.position, d = (car.hw || 0.95) + 1.3; g.player.pos.x = cp.x - fx * d; g.player.pos.z = cp.z - fz * d; }
         for (let i = 0; i < 16; i++) C.tools.use(W, st, true, i === 0, 0.12);
         out.doused = +(car.doused || 0).toFixed(2);
         out.dbg = { inVehicles: g.vehicles.includes(car), rigYaw: +g.rig.yaw.toFixed(2), atYaw: +at.yaw.toFixed(2), car: [+car.group.position.x.toFixed(1), +car.group.position.z.toFixed(1), +(car.yaw || 0).toFixed(2), car.hl, car.hw], pl: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)], type: car.type };
