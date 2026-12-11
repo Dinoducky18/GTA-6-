@@ -280,7 +280,7 @@ export function physFor(id, P, base) {
         abs, tc, esc, lsd,
         // how readily the body folds in a crash: a ladder-frame truck or a big old car of thick steel less, a small
         // car and a car of before the crumple-zone era more, a carbon tub less (the panels on it still fly)
-        crushK: heavy ? 0.55 : P.style === 'pickup' ? 0.75 : year < 1975 ? (mass > 1500 ? 0.85 : 1.2) : (layout === 'MR' || layout === 'MA') && year > 2010 ? 0.85 : mass < 1100 ? 1.2 : 1, slipPeak: st.slip * (year < 1980 ? 1.25 : 1), eta,
+        crushK: P.style === 'bus' ? 1 : heavy ? 0.85 : P.style === 'pickup' ? 0.9 : year < 1975 ? (mass > 1500 ? 0.85 : 1.2) : (layout === 'MR' || layout === 'MA') && year > 2010 ? 0.85 : mass < 1100 ? 1.2 : 1, slipPeak: st.slip * (year < 1980 ? 1.25 : 1), eta,
     };
     if (r) out.real = { z60: r[0], qm: r[1], top: r[2], b60: r[3] };
     return out;
