@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { FullScreen, Target } from './fsq.js';
+import { MINI } from '../core/edition.js';
 import { Ssao } from './ssao.js';
 import { Bloom } from './bloom.js';
 import { Grade } from './grade.js';
@@ -449,14 +450,18 @@ export class Pipeline {
         try {
             if (this.planar) this.planar.frame = 0;
             this.render(scene, camera, f);
-            // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
-            if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
-            // (round 20) the motion vectors' three programs
-            this.motion.culler = this.culler;
-            this.motion.warm(r, camera, this.scene.depth, this.taa.prevVP, scene);
-            // (round 19) the reflections and the shafts, also where this level has no target for them
-            if (this.half) this.ssr.warm(this.scene, this.half, camera);
-            if (f.shaft) this.shafts.warm(this.scene, camera, f, this.csm ? this.csm.sun : null);
+            // (round 28: not in the Mini edition, which holds these passes off whatever the level (core/settings.js
+            // MINI_FORCED_MODERN): their nine programs were a second of its first start on a weak machine)
+            if (!MINI) {
+                // temporal upscaling's resolve, also when this level does not use it (switched on in play: no compile)
+                if (this.grade.ldr) this.taa.warm(this.grade.ldr, this.scene.depth, camera);
+                // (round 20) the motion vectors' three programs
+                this.motion.culler = this.culler;
+                this.motion.warm(r, camera, this.scene.depth, this.taa.prevVP, scene);
+                // (round 19) the reflections and the shafts, also where this level has no target for them
+                if (this.half) this.ssr.warm(this.scene, this.half, camera);
+                if (f.shaft) this.shafts.warm(this.scene, camera, f, this.csm ? this.csm.sun : null);
+            }
             if (this.probe) this.probe.warm(r, scene);
             // the passes that write to the canvas when FXAA is off
             this.on.fxaa = false;
