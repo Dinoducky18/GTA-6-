@@ -95,7 +95,7 @@ try {
     log(`started: ${JSON.stringify(start)}`);
     // (street: the Street app of the street events, SBS r11)
     // (round 11: the business empire's own app, 'business', may come before or after 'property')
-    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,photomode|,crew|,story|,business|,property|,street)*(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
+    check(start.phone && /^map,contacts,messages,jobs,weather,bank,camera,radio,stats,uber,ubereats,instagram,photos,zillow,carvana,findmy,clock,settings(,photomode|,crew|,grand|,story|,business|,property|,street|,flights|,sidejobs|,landlord)*(,wardrobe|,style)?$/.test(start.apps.filter((a) => a !== 'feed').join()), `the eighteen apps are not there (${start.apps})`);
     check(start.hidden, 'the phone is on screen before T is pressed');
 
     // ------------------------------------------------------------------ every screen, in a car
@@ -107,7 +107,7 @@ try {
         let s = await state();
         const car = await ev(() => { const g = window.__NH, ph = g.phone; return { k: ph.k, held: g.people.playerFig.held === ph.mesh, vis: ph.mesh.visible, lock: !!document.pointerLockElement, state: g.state }; });
         log(`T in the car: ${JSON.stringify(s)} ${JSON.stringify(car)}`);
-        check(s.open && !s.hidden && s.depth === 1 && s.items >= 18 && s.items <= 26, `T did not show the home screen with eighteen apps (${JSON.stringify(s)})`);
+        check(s.open && !s.hidden && s.depth === 1 && s.items >= 18 && s.items <= 32, `T did not show the home screen with eighteen apps (${JSON.stringify(s)})`);
         check(car.k > 0.3 && car.state === 'playing', `the world is not running slower under the phone (k ${car.k}, ${car.state})`);
         check(car.held && car.vis, `the driver is not holding the phone (held ${car.held}, drawn ${car.vis})`);
         await pic('01_home_car');
@@ -619,7 +619,8 @@ try {
         const h1 = await ev(() => window.__NH.hour);
         await key('BracketLeft'); await frames(3); await key('BracketLeft'); await frames(3);
         const h2 = await ev(() => window.__NH.hour);
-        check(h1 > h0 + 0.9 && h1 < h0 + 1.2 && h2 < h0 - 0.8 && h2 > h0 - 1.2, `[ and ] do not move the hour (${h0} -> ${h1} -> ${h2})`);
+        // (the clock runs on between the presses: a slow software-drawn frame is a few game minutes)
+        check(h1 > h0 + 0.9 && h1 < h0 + 1.3 && h2 < h0 - 0.6 && h2 > h0 - 1.2, `[ and ] do not move the hour (${h0} -> ${h1} -> ${h2})`);
         await putAway();
     }
 

@@ -25,7 +25,7 @@ try {
     await page.addInitScript(SEED, seedFor(quality, { resScale: 0.4 }));
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 300000 });
     const ev = (fn, a) => page.evaluate(fn, a);
     await ev((d) => { const g = window.__NH; g.noDraw = !d; if (g.mode !== 'foot' && g.exitVehicle) g.exitVehicle(true); }, draw);

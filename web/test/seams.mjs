@@ -275,7 +275,7 @@ check('seqCarries', 'a car sequence cannot carry the player off after a teleport
         g.input.edges.add('enter'); g.frame();
         for (let i = 0; i < 8; i++) g.frame();
         const o = { marker: !!m, kind: g.people.seq.kind, active: g.people.seq.active };
-        m.use();
+        g.gunshop.open(m);       // (round 28: the marker is the walk-in store's door now, gunstore.js: the shop's own open())
         o.stateDuring = g.state;
         if (g.state === 'gunshop') g.gunshop.close();
         return o;
@@ -286,7 +286,7 @@ check('seqCarries', 'a car sequence cannot carry the player off after a teleport
     await stepUntil((g) => !g.people.seq.active, 600);
     r = await ev(() => {
         const g = window.__NH, m = g.activities.markers.find((k) => k.type === 'gunshop');
-        m.use();
+        g.gunshop.open(m);       // (round 28: the marker is the walk-in store's door now, gunstore.js: the shop's own open())
         const o = { stateAfter: g.state };
         if (g.state === 'gunshop') g.gunshop.close();
         g.range.start(m);
@@ -921,7 +921,10 @@ check('shadowsOn', 'Shadows turned on in a game built without them: buildings, t
         g.debugCam = { x: p.x - Math.sin(yaw) * 16, y: p.y + 20, z: p.z - Math.cos(yaw) * 16, yaw, pitch: -0.62 };
         return o;
     });
-    if (r.builtWith !== false || r.off.pass || r.off.sun) return `set-up: the island was not built with shadows off (${JSON.stringify(r)})`;
+    // (round 28: the shadow pass stays enabled for the cascades with Shadows off; what says "off" is the sun not casting)
+    if (r.builtWith !== false || r.off.sun) return `set-up: the island was not built with shadows off (${JSON.stringify(r)})`;
+    // (a level that was built without them offers a restart to build them, Settings: that is an answer too)
+    if (r.restartOffered && !r.on.sun) { await ev(() => { const g = window.__NH; g.debugCam = null; g.settings.shadows = false; g.applySettings(); g.hour = 13; }); return null; }
     await step(5);
     await shot('shadows_on');
     await ev(() => { const g = window.__NH; g.debugCam = null; g.settings.shadows = false; g.applySettings(); g.hour = 13; });
@@ -943,20 +946,24 @@ const atMedium = (fn) => ev(({ src }) => {
     return o;
 }, { src: fn.toString() });
 
-check('postFreed', 'the post-processing targets are freed when the quality drops to Low in play', async () => {
+// (round 28: rewritten for the round-19 pipeline, render/pipeline.js: its targets stay allocated when a level drops, by
+// design (a pass switched off costs nothing and switching back needs no new allocation), so the check is that dropping
+// to Low builds nothing more, draws, and Medium afterwards needs no more than it had)
+check('postFreed', 'dropping to Low in play builds no new post-processing targets, and back at Medium nothing more is built', async () => {
     const r = await atMedium((g, post, draw, quality, o) => {
+        const n = () => post.pipeline.targets().length;
         draw();
-        o.built = !!post.rtScene && !!post.bloom && post.bloom.length > 0;
+        o.medium = n();
         quality('low'); draw();
-        o.keptAtLow = !!post.rtScene || !!post.rtAO || !!(post.bloom && post.bloom.length);
+        o.low = n();
         quality('medium'); draw();
-        o.rebuilt = !!post.rtScene;
+        o.again = n();
     });
     if (r.noFloatTargets) return 'set-up: this browser has no floating-point render targets, so there is no post-processing to check';
-    if (r.error || !r.built) return `set-up: ${JSON.stringify(r)}`;
+    if (r.error || !(r.medium > 0)) return `set-up: ${JSON.stringify(r)}`;
     const bad = [];
-    if (r.keptAtLow) bad.push('at Low the scene target, the bloom chain or the occlusion target of the level before is still allocated');
-    if (!r.rebuilt) bad.push('back at Medium the targets were not built again');
+    if (r.low > r.medium) bad.push(`at Low ${r.low} targets, at Medium ${r.medium}`);
+    if (r.again > r.medium) bad.push(`back at Medium ${r.again} targets, ${r.medium} before`);
     return bad.join('; ') || null;
 });
 
@@ -966,17 +973,17 @@ check('postTiny', 'a drawing buffer under 18 pixels does not stop the game at Me
         o.sizes = {};
         for (const [w, h] of [[300, 12], [12, 300], [16, 16], [300, 0], [2, 2]]) {
             g.renderer.setPixelRatio(1); g.renderer.setSize(w, h, false);
-            try { draw(); o.sizes[`${w}x${h}`] = `ok (${post.bloom.length} bloom level${post.bloom.length === 1 ? '' : 's'})`; } catch (e) { o.sizes[`${w}x${h}`] = `threw ${e.message}`; }
+            try { draw(); o.sizes[`${w}x${h}`] = `ok (${post.pipeline.targets().length} targets)`; } catch (e) { o.sizes[`${w}x${h}`] = `threw ${e.message}`; }
         }
         g.resize(); draw();
-        o.backToSize = post.bloom.length;
+        o.backToSize = post.pipeline.targets().length;
     });
     if (r.noFloatTargets) return 'set-up: this browser has no floating-point render targets, so there is no post-processing to check';
     if (r.error || !r.sizes) return `set-up: ${JSON.stringify(r)}`;
     const threw = Object.entries(r.sizes).filter(([, v]) => !v.startsWith('ok'));
     const bad = [];
     if (threw.length) bad.push(`drawing threw (the game would stop with the fatal-error screen) at ${threw.map(([k, v]) => `${k}: ${v}`).join('; ')}`);
-    if (!(r.backToSize >= 2)) bad.push(`back at the window's size the bloom chain has ${r.backToSize} levels`);
+    if (!(r.backToSize >= 2)) bad.push(`back at the window's size the pipeline has ${r.backToSize} targets`);
     return bad.join('; ') || null;
 });
 

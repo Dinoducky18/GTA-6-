@@ -858,6 +858,9 @@ try {
         delete g.loadouts[0].inv.m4a1; if (g.loadouts[0].current === 'm4a1') g.loadouts[0].current = 'glock17';
         const blip = g.blips().some((b) => Math.abs(b.x - m.x) < 0.1 && Math.abs(b.z - m.z) < 0.1);
         // the shop is a building now: through its door to the counter (the marker is the dot on the map, at the door)
+        // (round 28: on foot first: the steps before can leave the player in a car, and placing a driver beside the counter
+        // left him driving, so E did nothing)
+        if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; g.exitVehicle(true); }
         const I = g.interiors, o = I.ensure(m.store.id, true);
         I.flush(o);
         const it = o.floors.get(0).uses.find((u) => u.use === 'guncounter');
@@ -865,8 +868,9 @@ try {
         g.rig.yaw = it.rot + Math.PI;
         return { shops: g.gunshop.markers.length, blip, legend: g.activities.legend().includes('Harbor Arms') };
     });
-    await waitFrames(2);
-    const hint = await page.evaluate(() => document.getElementById('hint').textContent);
+    await waitFrames(30);       // (round 28: the store's room is furnished and its prompt offered over a few frames)
+    // (the prompts of places and crimes are one line of their own, #crimehint: crime/crimes.js prompt())
+    const hint = await page.evaluate(() => document.getElementById('hint').textContent + ' ' + document.getElementById('crimehint').textContent);
     await press('KeyE', 2);
     const inShop = await page.evaluate(() => ({ state: window.__NH.state, hud: document.getElementById('hud').classList.contains('hidden'), cards: document.querySelectorAll('#shopbody .card').length }));
     log(`gun shop: ${JSON.stringify(shopInfo)}, hint "${hint}", inside ${JSON.stringify(inShop)}`);

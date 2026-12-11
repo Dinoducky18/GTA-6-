@@ -230,6 +230,7 @@ export function installPadUi(game) {
     ui.hint = function (text) {
         const el = this.e && this.e.hint;
         text = text || '';
+        if (this.hintFilter) text = this.hintFilter(text) || '';       // (round 28: the phone's cab prompt, game/phone.js hook)
         if (this.hintKey === text) return;
         this.hintKey = text;
         this.hintText = text;

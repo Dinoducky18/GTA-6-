@@ -31,7 +31,7 @@ try {
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 600000 });
     const titlePrograms = await page.evaluate(() => { const P = window.__NH.renderer.info.programs; window.__keys = new Set(P.map((p) => p.cacheKey)); return P.length; });
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 120000 });
     const waitFrames = async (n) => { const f0 = await page.evaluate(() => window.__NH.stats.frames); await page.waitForFunction((f) => window.__NH.stats.frames >= f, f0 + n, { timeout: 1200000 }); };
     await page.evaluate((d) => { window.__draw = d; }, draw);

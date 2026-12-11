@@ -18,7 +18,7 @@
 //
 //   node web/test/floor30.test.mjs
 import { Pacing } from '../src/render/pacing.js';
-import { AutoTune } from '../src/core/autotune.js';
+import { AutoTune, FLOOR_EPOCH } from '../src/core/autotune.js';
 import { DEFAULTS } from '../src/core/settings.js';
 import { LADDER, LEVELS, knobsAt, knobsOf, floorSettings, FloorGovernor, GPU_ORDER, CPU_ORDER } from '../src/core/floor.js';
 
@@ -292,7 +292,8 @@ console.log('## 7. The state kept in the settings\n');
     play(m, 30);
     const saved = JSON.parse(JSON.stringify(m.settings.device.floor));
     check(saved && saved.v === 2 && saved.level === m.game.floorLevel && saved.level > 0 && saved.taken.length === saved.level, `the settings hold the steps (${JSON.stringify(saved)})`);
-    const n = makeGame(1.5, { device: { v: 1, raw: '', tier: 4, stepped: null, floor: saved } });
+    // (round 28: with the epoch the game writes since round 21; without it the state is dropped once, by design)
+    const n = makeGame(1.5, { device: { v: 1, raw: '', tier: 4, stepped: null, floor: saved, floorEpoch: FLOOR_EPOCH } });
     n.T.attach(n.game, n.game.ui);
     check(n.T.floor.level === saved.level && n.game.floorLevel === saved.level && n.applied.at(-1) === saved.level, 'a saved state is applied at the start');
     play(n, 12);

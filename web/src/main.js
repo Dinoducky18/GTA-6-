@@ -135,7 +135,8 @@ async function main() {
         }
         // (setting a canvas's size, even to what it is, throws its picture away: only when it changed)
         let changed = false;
-        if (ratio !== lastRatio || w !== lastW || h !== lastH) {
+        // (round 28: or the canvas is not that size: something else set it, as photo mode or a test can, and it stayed)
+        if (ratio !== lastRatio || w !== lastW || h !== lastH || canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
             lastRatio = ratio; lastW = w; lastH = h;
             renderer.setPixelRatio(ratio);
             renderer.setSize(w, h, false);

@@ -546,7 +546,8 @@ try {
     page.on('request', (r) => { if (!/^(file|data|blob):/i.test(r.url())) problems.push('network request: ' + r.url()); });
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000 });
-    await page.click('#btn-play', { force: true, timeout: LONG });
+    // (round 28: the 480 x 270 window cuts the title screen; a click from the page itself, as web/test/lib/play.mjs does)
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: LONG }); await page.evaluate(() => document.getElementById('btn-play').click());
     await waitFor(() => window.__NH.state === 'playing' && window.__NH.soft);
     await softReady();
     await install();

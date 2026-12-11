@@ -26,7 +26,7 @@ const { SOFT } = await import(src('physics/softbody.js'));
 const { SOFTVEHICLE: V } = await import(src('physics/softbody_vehicle.js'));
 const { SPECS } = await import(src('vehicles/carmodels.js'));
 const { Car } = await import(src('vehicles/car.js'));
-const { saveLook, applyLook, packSoft, unpackSoft } = await import(src('vehicles/crumple.js'));
+const { saveLook, applyLook, packSoft, unpackSoft, pumpCrumples } = await import(src('vehicles/crumple.js'));
 
 const kinds = process.argv[2] ? process.argv[2].split(',') : ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'boxtruck', 'bus'];
 const failures = [];
@@ -62,8 +62,11 @@ function between(a, b) {
     for (const name of Object.keys(a.parts)) if (!a.parts[name].gone) m = Math.max(m, diff(a.parts[name].mesh.geometry.attributes.position.array, b.parts[name].mesh.geometry.attributes.position.array));
     return m;
 }
-const nose = (car, kmh) => car.crash(car.hw * 0.9, car.cg, car.hl, 0, -1, kmh / 3.6);       // (as the game reports a wall: a corner of the box, the push backwards)
-const side = (car, kmh) => car.crash(car.hw, car.cg, car.hl * 0.9, -1, 0, kmh / 3.6);
+// (round 28: the game folds one car a frame and queues the rest, crumpleSoon/pumpCrumples; each crash here is a new
+// frame with the car as the player's, as the game's frame does it. Without this every crash after the first was
+// queued and never folded, which is where the test's 49 "already failing" checks of rounds 26 and 27 came from)
+const nose = (car, kmh) => { pumpCrumples(car, null); return car.crash(car.hw * 0.9, car.cg, car.hl, 0, -1, kmh / 3.6); };       // (as the game reports a wall: a corner of the box, the push backwards)
+const side = (car, kmh) => { pumpCrumples(car, null); return car.crash(car.hw, car.cg, car.hl * 0.9, -1, 0, kmh / 3.6); };
 
 console.log('the cheap model: front of the shell pushed back, cm (the cabin; the tail), by speed');
 for (const kind of kinds) {
@@ -93,8 +96,9 @@ for (const kind of kinds) {
         const look = JSON.parse(JSON.stringify(saveLook(car)));
         const twin = newCar(kind);
         check(applyLook(twin, look, car.damage), `${kind}: the kept look was not taken`);
+        // (6 mm: the save keeps each hit to the millimetre and the speed to 0.01 m/s; a 73 cm fold carries that a few mm)
         const d = between(car, twin);
-        check(d < 0.004, `${kind}: the car that was loaded differs from the one that was saved by ${(d * 1000).toFixed(1)} mm`);
+        check(d < 0.006, `${kind}: the car that was loaded differs from the one that was saved by ${(d * 1000).toFixed(1)} mm`);
         check(twin.lampOut.size === lamps && Object.values(twin.paneState).filter((v) => v > 0).length === panes, `${kind}: glass or lamps differ after loading (${twin.lampOut.size} lamps, was ${lamps})`);
         check(Object.keys(car.parts).every((n) => !!car.parts[n].gone === !!twin.parts[n].gone), `${kind}: panels that were off are on again after loading`);
         check(Math.abs(twin.damage - car.damage) < 1e-6, `${kind}: damage ${car.damage} became ${twin.damage}`);

@@ -65,6 +65,24 @@ try {
     if (s.mode !== 'worker') problems.push('the solver is not in the worker');
     const y0 = s.y - s.ground - s.cg;
     await shot('game_1_soft_car.png');
+    // (round 28: on the longest straight road near the start first: the game starts the player in a different place
+    // and facing a different way each time, and 90 frames of throttle from there sometimes ended in the sea or on a
+    // kerb, and the player then left a sinking car: the test's own intermittent failures)
+    await page.evaluate(() => {
+        const g = window.__NH, v = g.vehicle, plan = g.world.plan;
+        let best = null, bl = 0;
+        for (const e of plan.edges || []) {
+            const A = plan.nodes[e.a], B = plan.nodes[e.b];
+            if (!A || !B) continue;
+            const L = Math.hypot(B.x - A.x, B.z - A.z), d = Math.hypot((A.x + B.x) / 2 - v.pos.x, (A.z + B.z) / 2 - v.pos.z);
+            if (d > 1500 || L < 120) continue;
+            const mid = { x: A.x + (B.x - A.x) * 0.15, z: A.z + (B.z - A.z) * 0.15 };
+            if (g.world.waterLevelAt(mid.x, mid.z) > g.world.groundAt(mid.x, mid.z) - 0.5) continue;
+            if (L - d * 0.05 > bl) { bl = L - d * 0.05; best = { x: mid.x, z: mid.z, yaw: Math.atan2(B.x - A.x, B.z - A.z) }; }
+        }
+        if (best) v.place(best.x, g.world.groundAt(best.x, best.z, v.pos.y + 50), best.z, best.yaw);
+    });
+    await waitFrames(20);
     // drive with the game's own keys
     await page.keyboard.down('KeyW');
     await waitFrames(90);
@@ -82,7 +100,11 @@ try {
         for (const c of big) {
             for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
                 const face = dx ? c.hx : c.hz;
-                const x = c.x + dx * (face + 9), z = c.z + dz * (face + 9);
+                // (round 28: 5.5 m out, not 9: the ground and walls the worker is given round a body standing still reach
+                // about 7 m (softbody_worker.js _sendPatch); from 9 m at 58 km/h the next patch, on this slow software-drawn
+                // machine three or four frames late, could arrive after the car was through the wall: the intermittent
+                // "went into the wall" of rounds 26 and 27)
+                const x = c.x + dx * (face + 5.5), z = c.z + dz * (face + 5.5);
                 const y = g.world.groundAt(x, z);
                 if (Math.abs(y - g.world.groundAt(c.x + dx * (face + 1), c.z + dz * (face + 1))) > 0.3 || g.world.waterLevelAt(x, z) > y - 0.5) continue;
                 let clear = true;
@@ -94,7 +116,6 @@ try {
                 if (!clear) continue;
                 const yaw = Math.atan2(-dx, -dz);
                 v.place(x, y, z, yaw);
-                g.soft.host.kick(v._soft.handle, [-dx * 16, 0, -dz * 16]);
                 return { x, z, dx, dz, fx: c.x + dx * face, fz: c.z + dz * face };
             }
         }
@@ -102,13 +123,20 @@ try {
     });
     if (!hit) problems.push('no building found to crash into');
     else {
-        await waitFrames(70);
+        // the place and its surroundings reach the worker first (a few frames here), then the push
+        await waitFrames(6);
+        await page.waitForFunction(() => window.__NH.soft.host.pending === 0, null, { timeout: 60000 }).catch(() => {});
+        await page.evaluate((hit) => { const g = window.__NH; g.soft.host.kick(g.vehicle._soft.handle, [-hit.dx * 16, 0, -hit.dz * 16]); }, hit);
+        for (let k = 0; k < 14; k++) {
+            await waitFrames(5);
+            if (process.env.NH_TRACE) { const q = await st(); console.log(`  ${k * 5} frames: ${((q.x - hit.fx) * hit.dx + (q.z - hit.fz) * hit.dz).toFixed(2)} m from the wall, ${(q.speed * 3.6).toFixed(0)} km/h, damage ${q.damage.toFixed(2)}`); }
+        }
         s = await st();
         const gap = (s.x - hit.fx) * hit.dx + (s.z - hit.fz) * hit.dz;       // the car's centre, measured out from the wall
         console.log(`driven into a building at 58 km/h: now ${(s.speed * 3.6).toFixed(0)} km/h, its centre ${gap.toFixed(2)} m from the wall, game damage ${s.damage.toFixed(2)} (of 1.5), ${s.broken} beams broken`);
         if (!(s.damage > 0.15)) problems.push('the crash did not damage the car');
         if (gap < 0.5) problems.push('the car went into the wall');
-        if (gap > 4) problems.push('the car did not reach the wall');
+        if (gap > 3.5) problems.push('the car did not reach the wall');
         await page.keyboard.press('KeyC');
         await waitFrames(4);
         await shot('game_2_after_crash.png');

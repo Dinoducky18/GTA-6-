@@ -43,7 +43,7 @@ try {
     if (fatal) throw new Error(`start-up error screen: ${fatal}`);
     // (the first start measures the device: wait for it, so that it does not change the quality under the test)
     await page.waitForFunction(() => { const d = window.__NH.settings.device; return d && d.ms > 0 && !window.__NH.tuner.bench; }, null, { timeout: 120000 }).catch(() => {});
-    await page.click('#btn-play', { force: true, timeout: 180000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 180000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 180000 });
     // (small and without screenshots: the game's own code only, nothing drawn)
     if (small) await page.evaluate(() => { const g = window.__NH; g.settings.autoRes = false; g.settings.resScale = 0.4; g.resScale = 0.4; g.pendingResize = true; });

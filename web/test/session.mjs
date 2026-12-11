@@ -78,7 +78,7 @@ async function run(quality) {
     await cdp.send('Tracing.start', { categories: 'v8,disabled-by-default-v8.gc', transferMode: 'ReportEvents' });
     const programs0 = await page.evaluate(() => { const P = window.__NH.renderer.info.programs; window.__keys = new Set(P.map((p) => p.cacheKey)); return P.length; });
     await page.evaluate(() => window.__R.begin('click on Play'));
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 120000 });
     // (headless Chromium with the mouse captured sends itself mouse moves without end: the
     // browser process and the page's compositor thread then use a whole processor each and
