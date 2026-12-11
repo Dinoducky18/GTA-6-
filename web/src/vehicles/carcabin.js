@@ -14,6 +14,7 @@ import { part, merge, box, cyl } from '../core/geom.js';
 import { LAMPK, code, TRIM, CHROME, RUBBER, CLOTH, PLASTIC, GLOSSBLK, STEEL, LEATHER, tube, Bucket } from './carkit.js';
 import { dialRect } from './cardecals.js';
 import { MINI } from '../core/edition.js';
+import { interiorOf, interiorParts, interiorWheel } from './carinterior.js';
 
 // (round 20) a unit block with rounded edges and smooth normals: seat cushions, backs, head rests
 let CUSHION = null;
@@ -68,6 +69,7 @@ export function addCabin(ctx) {
     const zOf = (x) => xMid - x;
     const year = P.year || 2018, sec = P.securityLevel || 3, old = year < 1990, modern = year >= 2012;
     const T = trimOf(P);
+    const I = full && !MINI ? interiorOf(P) : null;      // (round 28) the car's own dashboard and controls (carinterior.js)
     const cabEnd = Math.min(S.cabEnd, S.rax + 0.2);
     const beltY = S.belt(cowlX + 0.3);
     const dashY = Math.min(beltY - 0.05, S.top(cowlX + 0.3) - 0.2);     // the top of the dashboard
@@ -93,6 +95,9 @@ export function addCabin(ctx) {
     pts.pedals = { throttle: V3(seatLat - 0.13, floorY + 0.12, zOf(seatX - 0.84)), brake: V3(seatLat + 0.02, floorY + 0.14, zOf(seatX - 0.82)) };
     pts.sillY = +(S.sill + 0.09).toFixed(3);
     pts.roofY = +S.top(seatX).toFixed(3);
+    // (round 28) where loose things may stand (carclutter.js): the two cup holders, the top of the dash
+    pts.cups = [V3(0.045, floorY + 0.235, zOf(seatX - 0.08)), V3(-0.045, floorY + 0.235, zOf(seatX - 0.08))];
+    pts.dashTop = V3(Math.min(0.5, cabW * 0.7), dashY + 0.005, zOf(cowlX + 0.22));
     pts.year = year; pts.securityLevel = sec; pts.keyed = sec <= 2; pts.handbrakeKind = modern && sec >= 3 ? 'switch' : 'lever';
     if (!full) return;
     const t = ctx.bk('shell').rest;
@@ -113,12 +118,13 @@ export function addCabin(ctx) {
     parts.push(box(dw, 0.22, 0.1, DASH, 0, dashY - 0.15, zOf(dashX - 0.04), PLASTIC, -0.18));               // the face
     parts.push(box(dw * 0.96, 0.012, 0.012, T.accent, 0, dashY - 0.075, zOf(dashX) - 0.012, old ? CHROME : PLASTIC));   // a trim line
     // vents
-    for (const lat of [cabW - 0.08, -cabW + 0.08, 0.13, -0.13]) parts.push(box(0.13, 0.06, 0.01, 0x050506, lat, dashY - 0.11, zOf(dashX) - 0.022, [0, 0.5, 0.2, code(LAMPK.GRILLE, 0)], -0.18));
+    if (!I || I.vents === 'square') for (const lat of [cabW - 0.08, -cabW + 0.08, 0.13, -0.13]) parts.push(box(0.13, 0.06, 0.01, 0x050506, lat, dashY - 0.11, zOf(dashX) - 0.022, [0, 0.5, 0.2, code(LAMPK.GRILLE, 0)], -0.18));
     // the binnacle over the dials and the cluster
     const bz = zOf(dashX - 0.04), by = dashY + 0.045;
-    parts.push(box(0.4, 0.035, 0.2, DASH, seatLat, by + 0.055, bz + 0.02, PLASTIC, 0.1));
-    for (const sx of [-0.2, 0.2]) parts.push(box(0.02, 0.11, 0.18, DASH, seatLat + sx, by + 0.005, bz + 0.02, PLASTIC));
-    {
+    const binnacle = !I || I.cluster === 'dials2' || I.cluster === 'screen' || I.cluster === 'dials5';
+    if (binnacle) parts.push(box(0.4, 0.035, 0.2, DASH, seatLat, by + 0.055, bz + 0.02, PLASTIC, 0.1));
+    if (binnacle) for (const sx of [-0.2, 0.2]) parts.push(box(0.02, 0.11, 0.18, DASH, seatLat + sx, by + 0.005, bz + 0.02, PLASTIC));
+    if (!I || I.cluster === 'dials2') {
         // the cluster's face: two large dials and two small ones, lettered from the decal texture
         const b = new Bucket();
         const face = (cx, cy, r, i) => {
@@ -132,7 +138,7 @@ export function addCabin(ctx) {
         ctx.dials = { speed: [seatLat + 0.085, by, bz - 0.042], revs: [seatLat - 0.085, by, bz - 0.042], fuel: [seatLat, by + 0.028, bz - 0.042], r: 0.05 };
     }
     // the centre: a screen on a modern car, a radio and heater slides on an old one
-    if (modern) {
+    if (I) { /* the car's own screen, or none (carinterior.js) */ } else if (modern) {
         const w = P.ev ? 0.36 : 0.26, h = P.ev ? 0.22 : 0.15;
         parts.push(box(w + 0.02, h + 0.02, 0.02, 0x050506, 0, dashY + (P.ev ? 0.04 : -0.02), zOf(dashX) - 0.03, GLOSSBLK, -0.2));
         // the screen glows its own colour (uv 0: the shader then letters nothing on it)
@@ -152,7 +158,7 @@ export function addCabin(ctx) {
     parts.push(box(0.17, 0.05, 0.3, SEAT, 0, floorY + 0.26, zOf(seatX + 0.1), SM));                                // the armrest
     {
         const g = pts.gearLever;
-        if (P.ev || (modern && sec >= 3 && P.cls !== 'muscle' && P.cls !== 'super')) parts.push(box(0.045, 0.05, 0.08, 0x0a0a0c, g.x, g.y - 0.03, g.z, GLOSSBLK));       // a stubby selector
+        if (I) { /* the car's own selector (carinterior.js) */ } else if (P.ev || (modern && sec >= 3 && P.cls !== 'muscle' && P.cls !== 'super')) parts.push(box(0.045, 0.05, 0.08, 0x0a0a0c, g.x, g.y - 0.03, g.z, GLOSSBLK));       // a stubby selector
         else {
             parts.push(tube([[g.x, floorY + 0.2, g.z + 0.02], [g.x, g.y - 0.01, g.z]], 0.008, 5, 0xb0b4b8, CHROME));
             parts.push(part(new THREE.SphereGeometry(0.022, 8, 6), old ? 0x101012 : 0x1a1a1c, g.x, g.y, g.z, 0, 0, 0, old ? GLOSSBLK : LEATHER));
@@ -247,6 +253,10 @@ export function addCabin(ctx) {
     }
     t.geo(merge(parts));
     if (pads.length) { const sb = ctx.bk('shell'); (sb.tail || (sb.tail = new Bucket(ctx.warp))).geo(merge(pads)); }
+    if (I) {
+        const sb = ctx.bk('shell');
+        (sb.tail || (sb.tail = new Bucket(ctx.warp))).geo(interiorParts(I, { P, zOf, seatLat, seatX, seatY, swX, swY, swR, dashX, dashY, cabW, floorY, DASH, SEAT, SM, dw, roofY: S.top(seatX) - P.crown }));
+    }
     // ---------------------------------------------------------------- door cards
     for (let di = 0; di < S.doors.length; di++) for (const s of [1, -1]) {
         const name = (di === 0 ? 'doorF' : 'doorR') + (s > 0 ? 'L' : 'R');
@@ -277,13 +287,16 @@ export function addCabin(ctx) {
         g.push(cyl(old ? 0.03 : 0.055, 0.03, old ? 0xc8ccd0 : DASH, 0, 0, -0.012, old ? CHROME : PLASTIC, 12, Math.PI / 2));
         const spokes = old ? [Math.PI / 2, -Math.PI / 2, Math.PI] : P.cls === 'super' || P.cls === 'muscle' ? [Math.PI / 2, -Math.PI / 2, Math.PI] : [Math.PI / 2 + 0.3, -Math.PI / 2 - 0.3, Math.PI];
         for (const a of spokes) g.push(box(old ? 0.014 : 0.035, swR, 0.012, old ? 0xc8ccd0 : DASH, -Math.sin(a) * swR / 2, Math.cos(a) * swR / 2, -0.008, old ? CHROME : PLASTIC, 0, 0, a));
-        mv.steer = { geometry: merge(g), at: [seatLat, swY, zOf(swX)], rot: [tilt, 0, 0] };
+        mv.steer = { geometry: I ? interiorWheel(I, swR, DASH) : merge(g), at: [seatLat, swY, zOf(swX)], rot: [tilt, 0, 0] };
         // needles
         const needle = (len) => merge([box(0.004, len, 0.003, 0xe03020, 0, len / 2 - 0.006, 0, [0, 0.4, 0, LAMPK.DIAL]), cyl(0.008, 0.006, 0x101012, 0, 0, 0, PLASTIC, 8, Math.PI / 2)]);
+        // (round 28: a car whose instruments are a screen, or that has none, has no needles)
         const D = ctx.dials;
-        mv.speed = { geometry: needle(0.046), at: D.speed, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
-        mv.revs = { geometry: needle(0.046), at: D.revs, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
-        if (!P.ev) mv.fuel = { geometry: needle(0.02), at: D.fuel, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
+        if (D) {
+            mv.speed = { geometry: needle(0.046), at: D.speed, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
+            mv.revs = { geometry: needle(0.046), at: D.revs, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
+            if (!P.ev) mv.fuel = { geometry: needle(0.02), at: D.fuel, rot: [-0.12, 0, 0], sweep: [2.356, -2.356] };
+        }
         // the cover on the column and the panel under the dash: both come away in a theft
         mv.columnCover = { geometry: merge([box(0.1, 0.085, 0.24, DASH, 0, 0, 0, PLASTIC, -0.42), box(0.105, 0.004, 0.24, 0x050506, 0, -0.002, 0, PLASTIC, -0.42)]), at: [seatLat, swY - 0.075, zOf(swX - 0.17)], rot: [0, 0, 0] };
         mv.kneePanel = { geometry: merge([box(0.5, 0.2, 0.02, DASH, 0, 0, 0, PLASTIC), box(0.3, 0.012, 0.024, 0x050506, 0, -0.07, 0, PLASTIC)]), at: [pts.kneePanel.x, pts.kneePanel.y, pts.kneePanel.z], rot: [-0.3, 0, 0] };

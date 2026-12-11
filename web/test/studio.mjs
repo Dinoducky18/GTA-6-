@@ -64,6 +64,16 @@ try {
             const len = PROFILES[kind] ? PROFILES[kind].L : 4.8, f = Math.max(0.85, len / 4.8);
             const views = { front34: [5.2 * f, 1.7 * f, 6.2 * f, 0, 0.6, 0, 30], side: [9 * f, 0.9, 0, 0, 0.7, 0, 30], rear34: [5.2 * f, 1.9 * f, -6.4 * f, 0, 0.6, 0, 30], face: [1.6, 1.0, len / 2 + 2.4, 0, 0.62, len / 2 - 0.2, 30] };
             for (const [n, v] of Object.entries(views)) { await ev((a) => window.__NH_STUDIO.view(...a), v); await shot(`${tag}_${kind}_${n}`); }
+            // (round 28) the cabin from behind the front seats, and the engine with the bonnet (or a mid engine's glass) open
+            if (process.env.NH_INSIDE !== '0') {
+                const cam = await ev(() => { const c = window.__NH_STUDIO.cars[0], p = c.model.points || {}, e = p.eye || { x: 0.35, y: 1.1, z: 0.5 }; return { e, kind: p.engineKind || '' }; });
+                const e = cam.e;
+                await ev((a) => window.__NH_STUDIO.view(...a), [-e.x * 0.25, e.y + 0.08, e.z - 0.3, e.x * 0.3, e.y - 0.32, e.z + 1.3, 68]);
+                await shot(`${tag}_${kind}_interior`);
+                if (cam.kind === 'mid8') await ev((a) => window.__NH_STUDIO.view(...a), [1.4, 2.4, -len / 2 - 0.4, 0, 0.8, -0.5, 34]);
+                else { await ev((k) => window.__NH_STUDIO.open(k === 'flat6' ? 'boot' : 'bonnet', 1), cam.kind); await ev((a) => window.__NH_STUDIO.view(...a), [1.5, 2.3, len / 2 + 1.7, 0, 0.75, len / 2 - 1.0, 34]); }
+                await shot(`${tag}_${kind}_engine`);
+            }
         }
     }
 

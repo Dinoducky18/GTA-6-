@@ -130,7 +130,7 @@ export const BODY = {
         ],
         tops: [{ x: [0.35, 1.35], c: 0.42, w: 0.12, e: 0.08, d: 0.02, fade: 0.2 }],
         pockets: [{ x0: 2.72, x1: 3.3, y0: 0.42, y1: 0.8, lean: -0.22, d: 0.07, e: 0.05, dark: true }],      // the big intake ahead of the rear wheel
-        o: { sideIntake: false, bumperK: 6, flare: 0.01, haunch: 0, fenderPeak: 0, bowF: 0.1, cornerR: 0.22, cPillar: 0.35 },
+        o: { cabEnd: 2.98, sideIntake: false, bumperK: 6, flare: 0.01, haunch: 0, fenderPeak: 0, bowF: 0.1, cornerR: 0.22, cPillar: 0.35 },
     },
 
     policecharger: 'charger',

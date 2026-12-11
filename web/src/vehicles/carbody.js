@@ -20,6 +20,7 @@ import { Bucket, LAMPK, PAINT, TRIM, CHROME, RUBBER, CLOTH, GLASSM, GLOSSBLK, he
 import { addFaces } from './carface.js';
 import { addFittings } from './carfit.js';
 import { addCabin, addUnderside } from './carcabin.js';
+import { addEngineBay } from './carengine.js';
 import { indexed } from './carpack.js';
 import { applyAo, aoFactor, aoOfMerged } from './carao.js';
 import { MINI } from '../core/edition.js';
@@ -416,6 +417,7 @@ function build(id, lod) {
     addFaces(ctx);
     addFittings(ctx);
     if (full) addUnderside(ctx);
+    if (full && !MINI) addEngineBay(ctx);      // (round 28) the engine of the car's real layout under the bonnet or lid
     // ---------------------------------------------------------------- geometries
     const out = { id, lod, profile: P, shape: S, xMid, panes };
     // (round 20) detail added after the shading was baked goes last, so the baked values still
