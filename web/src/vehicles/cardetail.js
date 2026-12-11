@@ -26,11 +26,12 @@ export function addDetail(ctx) {
     const { P, S } = ctx;
     if (!ctx.facePatch || !ctx.faceAt) return;
     const patch = ctx.facePatch, list = { true: P.F || [], false: P.R || [] };
-    const spanOf = { true: [S.sill + (P.chin ?? 0.02), P.noseH], false: [S.sill + (P.diff ?? 0.07), S.knee] };
+    const spanOf = ctx.faceSpan || { true: [S.sill + (P.chin ?? 0.02), P.noseH], false: [S.sill + (P.diff ?? 0.07), S.knee] };
     const LED = [0, 0.05, 0.5, code(LAMPK.DRL, 2)];
     for (const front of [true, false]) {
         const [lo, hi] = spanOf[front];
-        ctx.faceLayer(list[front].length + 1);
+        const topLayer = P.body ? 2 : list[front].length + 1;      // (round 28: close over the lamp on a reworked body; further out it folded)
+        ctx.faceLayer(topLayer);
         const bumpTop = front ? S.bumpTopF : S.bumpTopR;
         for (const [type, a0, a1, r0, r1, o = {}] of list[front]) {
             if (a1 <= a0) continue;
@@ -66,7 +67,7 @@ export function addDetail(ctx) {
                 const hw = (o.c ? a1 * 2 : a1 - a0), ph = hw * (S.half(S.L) + S.flare) / 4 / 2, pm = mid;
                 ctx.faceLayer(0);      // (under the plate, which lies on its own layer)
                 patch(false, t, 'gloss', o.c ? 0 : a0 - 0.03, o.c ? a1 * 1.12 : a1 + 0.03, pm - ph - 0.02, pm + ph + 0.025, {}, o.c ? 0 : (o.one || 1), { lift: -0.0015 });
-                ctx.faceLayer(list[front].length + 1);
+                ctx.faceLayer(topLayer);
                 for (const sx of [-1, 1]) {
                     const cx = o.c ? sx * a1 * 0.55 : (a0 + a1) / 2 + sx * hw * 0.3;
                     const r = patch(false, t, 'glow', Math.abs(cx) - 0.025, Math.abs(cx) + 0.025, pm + ph + 0.006, pm + ph + 0.02, {}, Math.sign(cx) || 1, { col: 0xf4f0e0, mat: [0, 0.3, 0, code(LAMPK.SIDE)], lift: 0.004 });

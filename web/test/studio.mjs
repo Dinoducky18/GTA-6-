@@ -62,8 +62,9 @@ try {
             await ev((k) => { const s = window.__NH_STUDIO; s.clear(); s.paused = true; s.add(k, 0, 0, 0, { paint: 0xb0121a }); }, kind);
             const { PROFILES } = await import(pathToFileURL(path.resolve(here, '..', 'src', 'vehicles', 'carprofiles.js')).href);
             const len = PROFILES[kind] ? PROFILES[kind].L : 4.8, f = Math.max(0.85, len / 4.8);
-            const views = { front34: [5.2 * f, 1.7 * f, 6.2 * f, 0, 0.6, 0, 30], side: [9 * f, 0.9, 0, 0, 0.7, 0, 30], rear34: [5.2 * f, 1.9 * f, -6.4 * f, 0, 0.6, 0, 30], face: [1.6, 1.0, len / 2 + 2.4, 0, 0.62, len / 2 - 0.2, 30] };
-            for (const [n, v] of Object.entries(views)) { await ev((a) => window.__NH_STUDIO.view(...a), v); await shot(`${tag}_${kind}_${n}`); }
+            const views = { front34: [5.2 * f, 1.7 * f, 6.2 * f, 0, 0.6, 0, 30], side: [9 * f, 0.9, 0, 0, 0.7, 0, 30], rear34: [5.2 * f, 1.9 * f, -6.4 * f, 0, 0.6, 0, 30], face: [1.6, 1.0, len / 2 + 2.4, 0, 0.62, len / 2 - 0.2, 30], lamp: [0.9, 0.85, len / 2 + 1.0, 0.55, 0.72, len / 2 - 0.1, 22] };
+            const only = process.env.NH_VIEWS ? process.env.NH_VIEWS.split(',') : null;
+            for (const [n, v] of Object.entries(views)) { if (only && !only.includes(n)) continue; await ev((a) => window.__NH_STUDIO.view(...a), v); await shot(`${tag}_${kind}_${n}`); }
             // (round 28) the cabin from behind the front seats, and the engine with the bonnet (or a mid engine's glass) open
             if (process.env.NH_INSIDE !== '0') {
                 const cam = await ev(() => { const c = window.__NH_STUDIO.cars[0], p = c.model.points || {}, e = p.eye || { x: 0.35, y: 1.1, z: 0.5 }; return { e, kind: p.engineKind || '' }; });

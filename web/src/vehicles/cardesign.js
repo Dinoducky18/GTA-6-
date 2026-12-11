@@ -147,7 +147,7 @@ export const DESIGN = {
     pickup: {
         cowl: 1.78, cowlH: 1.36, ws: 37, roofEnd: 3.56, noseH: 1.24, lean: 0.05, tipH: 0.82, faceK: 0.85, tumble: 12, beltF: 1.38, beltR: 1.4, hdrR: 0.1, roofR: 0.08, bowF: 0.04, cornerR: 0.1,
         face: [['grille', 0, 0.64, 0.4, 0.98, { c: 1, pat: 'bars', frame: 'chrome', fw: 0.025 }], ['chrome', 0, 0.62, 0.62, 0.68, { c: 1 }], ['chrome', 0, 0.62, 0.8, 0.86, { c: 1 }], ['badge', 0, 0.1, 0.69, 0.79, { c: 1, round: 1 }],
-            ['head', 0.65, 0.99, 0.6, 0.97, { eyes: 2 }], ['drl', 0.66, 0.99, 0.93, 0.965, { bezel: false }], ['drl', 0.95, 0.99, 0.6, 0.96, { bezel: false }], ['drl', 0.66, 0.99, 0.6, 0.635, { bezel: false }],
+            ['head', 0.65, 0.99, 0.6, 0.97, { eyes: 2, eyeR: 0.2 }], ['drl', 0.66, 0.99, 0.93, 0.965, { bezel: false }], ['drl', 0.95, 0.99, 0.6, 0.96, { bezel: false }], ['drl', 0.66, 0.99, 0.6, 0.635, { bezel: false }],
             ['fog', 0.72, 0.9, 0.12, 0.24, {}], PL(0.22, 0.2)],
     },
     // Chevrolet Silverado (2019): a towering grille crossed right across by a broad chrome bar with the
@@ -217,7 +217,7 @@ export const DESIGN = {
     f250: {
         cowl: 1.82, cowlH: 1.44, ws: 40, noseH: 1.32, lean: 0.04, tipH: 0.86, faceK: 0.85, tumble: 10, hdrR: 0.1, roofR: 0.08, bowF: 0.03, cornerR: 0.08,
         face: [['grille', 0, 0.64, 0.36, 0.98, { c: 1, pat: 'bars', frame: 'chrome', fw: 0.035 }], ['chrome', 0, 0.62, 0.56, 0.62, { c: 1 }], ['chrome', 0, 0.62, 0.72, 0.78, { c: 1 }], ['chrome', 0, 0.62, 0.86, 0.92, { c: 1 }], ['badge', 0, 0.1, 0.62, 0.72, { c: 1, round: 1 }],
-            ['head', 0.66, 0.99, 0.56, 0.97, { eyes: 2 }], ['drl', 0.66, 0.99, 0.935, 0.965, { bezel: false }], ['drl', 0.95, 0.99, 0.56, 0.96, { bezel: false }], ['drl', 0.66, 0.99, 0.56, 0.59, { bezel: false }], ['fog', 0.72, 0.9, 0.12, 0.22, {}], PL(0.2, 0.2)],
+            ['head', 0.66, 0.99, 0.56, 0.97, { eyes: 2, eyeR: 0.2 }], ['drl', 0.66, 0.99, 0.935, 0.965, { bezel: false }], ['drl', 0.95, 0.99, 0.56, 0.96, { bezel: false }], ['drl', 0.66, 0.99, 0.56, 0.59, { bezel: false }], ['fog', 0.72, 0.9, 0.12, 0.22, {}], PL(0.2, 0.2)],
     },
     // Nissan GT-R (2017): the V-shaped grille wider at the top, boomerang lamps, vents in the corners;
     // a chunky roof with a sharp kink to the C-pillar; four round tail lamps; a body-coloured wing.
