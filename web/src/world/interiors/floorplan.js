@@ -305,7 +305,7 @@ const R = {
         for (let i = 0; i < 5; i++) if (F.opt(0.9)) F.wall(r, i % 2 ? 'crates' : 'shelf', { tint: F.tint(), clear: 0.5 });
         F.lamp(r);
     },
-    dining(F, r) {
+    dining(F, r, o = {}) {
         const rc = F.wall(r, 'bar', { gap: 1.0, clear: 1.1 });
         if (rc) counterTill(F, rc, 'food', 'keeper');
         const w = r.x1 - r.x0, d = r.z1 - r.z0;
@@ -322,6 +322,17 @@ const R = {
             }
         }
         for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
+        // (round 28, world) a cafe or a diner as one: a lit menu board, a glass case of pastries by the counter, a coffee
+        // bar, booths along a wall, posters, plants, warm pendant lamps over the tables
+        if (!o.plain) {
+            F.wall(r, 'menuboard', { tint: o.band ?? F.tint(), clear: 0, gap: 0.0, ghost: true });
+            if (rc) { const fx = Math.sin(rc.rot), fz = Math.cos(rc.rot); for (const sd of [1, -1]) if (F.at('pastrycase', rc.x + fz * 1.95 * sd, rc.z - fx * 1.95 * sd, rc.rot, { room: r })) break; }
+            if (F.opt(0.8)) F.wall(r, 'coffeebar', { tint: o.band ?? F.tint(), clear: 0.9 });
+            for (let i = 0; i < 2; i++) if (F.opt(0.6)) F.wall(r, 'booth', { tint: o.seat ?? 0x7a3b2a, clear: 0.2 });
+            for (let i = 0; i < 3; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true });
+            for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
+            for (const it of F.items) if ((it.t === 'table' || it.t === 'round') && it.x >= r.x0 && it.x <= r.x1 && it.z >= r.z0 && it.z <= r.z1) F.items.push({ t: 'pendant', x: it.x, y: F.ceil, z: it.z, rot: 0, tint: o.lampTint ?? 0x1f4a3a });
+        }
         F.lamp(r, 'striplamp');
     },
     galley(F, r) {
@@ -956,6 +967,7 @@ export function* planSteps(B, s, density = 1) {
         else if (role === 'shop') R.shop(F, r, { buy: use === 'petrol' ? 'fuelshop' : 'buy', kind: shopKind(B, use), band: B.special && B.special.chain && CHAINS[B.special.chain] ? CHAINS[B.special.chain].band : undefined });
         else if (role === 'store') R.store(F, r, {});
         else if (V[role]) V[role](F, r, B);
+        else if (role === 'dining') R.dining(F, r, { band: B.special && B.special.chain && CHAINS[B.special.chain] ? CHAINS[B.special.chain].band : undefined });
         else if (R[role]) R[role](F, r);
         // (which room a thing is in: only the rooms that can be seen are drawn)
         for (let i = n0; i < F.items.length; i++) F.items[i].room = ri;
