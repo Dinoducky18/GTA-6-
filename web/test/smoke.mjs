@@ -860,7 +860,7 @@ try {
         // the shop is a building now: through its door to the counter (the marker is the dot on the map, at the door)
         // (round 28: on foot first: the steps before can leave the player in a car, and placing a driver beside the counter
         // left him driving, so E did nothing)
-        if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; g.exitVehicle(true); }
+        if (g.mode === 'drive') { if (g.vehicle) { g.vehicle.vel.set(0, 0, 0); g.vehicle.speed = 0; } g.exitVehicle(true); }
         const I = g.interiors, o = I.ensure(m.store.id, true);
         I.flush(o);
         const it = o.floors.get(0).uses.find((u) => u.use === 'guncounter');
