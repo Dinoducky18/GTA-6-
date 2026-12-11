@@ -51,7 +51,17 @@ export class Fleet {
         const plan = this.world.plan;
         if (!(plan.heightAt(x, z) < -1.5)) return false;
         let n = 0; for (let a = 0; a < 8; a++) if (plan.heightAt(x + Math.cos(a * Math.PI / 4) * 70, z + Math.sin(a * Math.PI / 4) * 70) < -0.5) n++;
-        return n >= 5;
+        if (n >= 5) return true;
+        // Round 28: or moorings in a river, a basin or a slip: water that runs on for 250 m one way or another. The test
+        // above (water all round at 70 m) took out every boat at New York's moorings, and the story's "Take a boat from
+        // the moorings" found none there. A pond is still left out: its water does not run on.
+        for (let a = 0; a < 16; a++) {
+            const dx = Math.cos(a * Math.PI / 8), dz = Math.sin(a * Math.PI / 8);
+            let d = 10;
+            while (d <= 250 && plan.heightAt(x + dx * d, z + dz * d) < -0.5) d += 10;
+            if (d > 250) return true;
+        }
+        return false;
     }
     findWater(x, z) {
         const plan = this.world.plan;

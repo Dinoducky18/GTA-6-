@@ -244,7 +244,7 @@ export async function crimeChecks({ page, check, log, shot, waitFrames, shots = 
         g.player.pos.x += fx * 1.3; g.player.pos.z += fz * 1.3;
         for (let i = 0; i < 16; i++) C.tools.use(W, st, true, i === 0, 0.12);
         out.doused = +(car.doused || 0).toFixed(2);
-        if (process.env.NH_DEBUG) out.dbg = { inVehicles: g.vehicles.includes(car), rigYaw: +g.rig.yaw.toFixed(2), atYaw: +at.yaw.toFixed(2), car: [+car.group.position.x.toFixed(1), +car.group.position.z.toFixed(1), +(car.yaw || 0).toFixed(2), car.hl, car.hw], pl: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)], type: car.type };
+        out.dbg = { inVehicles: g.vehicles.includes(car), rigYaw: +g.rig.yaw.toFixed(2), atYaw: +at.yaw.toFixed(2), car: [+car.group.position.x.toFixed(1), +car.group.position.z.toFixed(1), +(car.yaw || 0).toFixed(2), car.hl, car.hw], pl: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)], type: car.type };
         for (let i = 0; i < 14; i++) { g.player.pos.x -= fx * 0.45; g.player.pos.z -= fz * 0.45; C.tools.use(W, st, true, false, 0.12); }
         out.trail = F.petrol.length;
         out.poured = { left: it.mag, stains: F.petrol.length, doused: out.doused, clip: W.toolClip };
