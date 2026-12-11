@@ -983,7 +983,9 @@ export class Humans {
     // The clothes of the pack a shape has rows for: what it wears, or (the four who can be
     // played) everything it may wear; and the same for hats, glasses, bags and masks.
     wearOf(e) { return e.wearable ? [...e.wearable, ...e.shoesAll, 'fedora'] : [e.outfit, e.shoes, e.hat === 'fedora' ? 'fedora' : null].filter(Boolean); }
-    propsOf(e) { return e.propsAll || [...new Set((e.props || []).map((pr) => pr.kind))]; }
+    // (round 28) every ordinary person also has rows for the glasses and bags any of them may be given when met (humanroster.js
+    // varyLook): the same shape is then seen with or without glasses, sunglasses, a backpack or a shoulder bag
+    propsOf(e) { return e.propsAll || [...new Set((e.props || []).map((pr) => pr.kind).concat(e.propExtra || []))]; }
     bodyGeo(f) {
         const P = this.pack, M = this.mask, nv = f.map.length;
         const skinI = new Uint8Array(nv * 4), skinW = new Uint8Array(nv * 4), mask = new Uint8Array(nv * 4), mask2 = new Uint8Array(nv * 4), face = new Uint8Array(nv * 4);
@@ -1349,7 +1351,7 @@ export class Humans {
             shoe: shoeC, shoeA: shoe !== undefined && shoe !== null ? 1 : 0, shoeLum: (shoeC[0] + shoeC[1] + shoeC[2]) / 3,
             brow: lin(entry.browColor ?? entry.hairColor), eye: entry.eye || 0, browStyle: entry.brow || 0, scar: (entry.scar ? entry.scarAt || 1 : 0) + 0.98 * c01(entry.faceLines || 0), tattoo: entry.ink !== undefined ? 2 + entry.ink : entry.tattoo ? 1 : 0,
             sleeve: entry.sleeve || 0, leg: entry.leg || 0, bare: entry.bare || of.bare ? 1 : 0, hatC: typeof entry.hatColor === 'number' ? lin(entry.hatColor) : null,
-            props: (entry.props || []).map((p) => ({ kind: p.kind, c: [lin(p.c[0]), lin(p.c[1] ?? p.c[0]), lin(p.c[2] ?? p.c[1] ?? p.c[0])] })),
+            props: (over.props || entry.props || []).filter((p) => this.propF[p.kind]).map((p) => ({ kind: p.kind, c: [lin(p.c[0]), lin(p.c[1] ?? p.c[0]), lin(p.c[2] ?? p.c[1] ?? p.c[0])] })),
         };
     }
 }

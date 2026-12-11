@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { P, UPPER, FACE, BODY } from './figure.js';
+import { MOCAP_ON, mocapFamily, mocapGait, mocapStep } from './mocapgait.js';
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI, TAU = Math.PI * 2;
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -93,11 +94,20 @@ function gait(o, t, f, a) {
     o[P.LSP] = al * (al > 0 ? 1 : 0.75) - r * 0.12 + stoop * 0.4; o[P.RSP] = ar * (ar > 0 ? 1 : 0.75) - r * 0.12 + stoop * 0.4;
     o[P.LE] = el + Math.max(0, al) * mix(0.9, 0.45, r); o[P.RE] = el + Math.max(0, ar) * mix(0.9, 0.45, r);
     o[P.LSR] = 0.07 + r * 0.07; o[P.RSR] = 0.07 + r * 0.07; o[P.LST] = -0.2 - r * 0.25; o[P.RST] = -0.2 - r * 0.25;
+    // (round 26) walking and running forwards are the captured cycles (mocapgait.js), blended in as the way of travel
+    // comes round to ahead; sideways and backwards steps, the shuffle of a turn on the spot and a limp stay drawn by rule
+    const mw = MOCAP_ON && f.mocap !== false ? mocapWeight(a) : 0;
+    if (mw > 0) mocapGait(o, f, a, f.gaitFam || (f.gaitFam = mocapFamily(f.seed || 0)), legOf(f), mw);
     o[P.LGRIP] = r * 0.55; o[P.RGRIP] = r * 0.55;
     o[P.MOUTH] = r * 0.3; o[P.BROW] = a.fear ? 0.9 : 0;
     if (a.fear) { o[P.MOUTH] = 0.8; o[P.LSR] += 0.25; o[P.RSR] += 0.25; }
     if (a.drunk) { const d = a.drunk; o[P.X] += sin(t * 1.1 + f.seed) * 0.06 * d; o[P.SR] += sin(t * 0.9 + f.seed * 2) * 0.16 * d; o[P.HR] += sin(t * 0.7) * 0.14 * d; o[P.SP] += 0.1 * d; o[P.HP] += 0.12 * d; }
 }
+
+// (round 26) how much of a gait is the captured one: all of it walking or running ahead, none on the spot, sideways or
+// backwards, less with a limp
+function mocapWeight(a) { return a.spot ? 0 : c01((cos(a.dir || 0) - 0.55) / 0.35) * (1 - 0.7 * c01(a.limp || 0)); }
+const legOf = (f) => (f.dims && f.dims.leg ? f.dims.leg[1].thigh + f.dims.leg[1].shin : 0) || 0.86 * (f.look.height || 1);
 
 // in the air: a.vy the vertical speed (rising, the legs trail and the arms reach; falling, the feet look for the ground)
 function air(o, t, f, a) {
@@ -434,7 +444,13 @@ export class Animator {
         const run = c01((speed - 2.6) / 3.2);
         // a step: longer the faster one goes; running adds the flight between steps
         const leg = (fig.dims.leg[1].thigh + fig.dims.leg[1].shin) || 0.86 * L.height;
-        const step = (spot ? 0.25 : mix(0.3 + 0.3 * Math.min(speed, 1.9), 0.85 + 0.18 * speed, run)) * (leg / 0.8) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1);
+        let step = (spot ? 0.25 : mix(0.3 + 0.3 * Math.min(speed, 1.9), 0.85 + 0.18 * speed, run)) * (leg / 0.8) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1);
+        // (round 26) a captured walk or run takes the steps of its capture at that speed (so the feet are not dragged)
+        if (MOCAP_ON && !spot && fig.mocap !== false) {
+            const dirW = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
+            const mw = mocapWeight({ dir: dirW, limp: opts ? opts.limp : 0 });
+            if (mw > 0) step = mix(step, mocapStep(fig.gaitFam || (fig.gaitFam = mocapFamily(fig.seed || 0)), speed, leg) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1), mw);
+        }
         // the ground really covered since the last frame drives the stride, so feet and travel agree
         const covered = spot ? Math.abs(this.yawRate) * 0.22 * dt : (this.moved && this.vel > 0.3 * speed && this.vel < 2 * speed + 0.5 ? this.vel : speed) * dt;
         const before = this.phase;
