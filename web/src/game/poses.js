@@ -106,6 +106,8 @@ function gait(o, t, f, a) {
 
 // (round 26) how much of a gait is the captured one: all of it walking or running ahead, none on the spot, sideways or
 // backwards, less with a limp
+const PLANT = [0.02, 0.045, 0.12];      // (round 28) a captured foot is down below these heights over its lowest (m): to put down, to lift; and lifts when it would
+// be held more than the third (m) from where the capture has it (a held foot bends the knees)
 function mocapWeight(a) { return a.spot ? 0 : c01((cos(a.dir || 0) - 0.55) / 0.35) * (1 - 0.7 * c01(a.limp || 0)); }
 const legOf = (f) => (f.dims && f.dims.leg ? f.dims.leg[1].thigh + f.dims.leg[1].shin : 0) || 0.86 * (f.look.height || 1);
 
@@ -677,7 +679,9 @@ export class Animator {
                 const lift0 = ft.p.y - by - ankle - this.drop;      // (the pelvis lowered for a slope is not the foot rising)
                 // (measured against the lowest this foot has been lately: a run's foot lands with the ankle higher than a walk's)
                 F.lo = F.lo === undefined ? lift0 : Math.min(F.lo + dt * 0.06, lift0);
-                stance = F.lock ? lift0 < F.lo + 0.045 : lift0 < F.lo + 0.02;
+                const PL = globalThis.__NH_PLANT || PLANT;
+                if (PL !== 'phase') stance = F.lock ? lift0 < F.lo + PL[1] && (ft.p.x - F.x) ** 2 + (ft.p.z - F.z) ** 2 < PL[2] * PL[2] : lift0 < F.lo + PL[0];
+                if (F.lock) this.holdMax = Math.max(this.holdMax || 0, Math.hypot(ft.p.x - F.x, ft.p.z - F.z));      // (for the tests)
             }
             let x = ft.p.x, z = ft.p.z;
             if (stance && !F.lock) { F.lock = true; F.x = x; F.z = z; F.yaw = fig.yaw; F.w = 0; }
