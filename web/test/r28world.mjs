@@ -59,7 +59,7 @@ async function open(w, h) {
         await page.evaluate(() => { const g = window.__NH, s = window.__site; g.player.place(s.x, g.world.groundAt(s.x, s.z, 500) + 0.05, s.z, 0); g.player.vel.set(0, 0, 0); });
         await page.waitForTimeout(4000);
         // the player steps in through the door, so that the store is opened and furnished round them
-        await page.evaluate(() => { const g = window.__NH, s = window.__site, d = s.place && s.place.door; if (!d) return; const x = d.x - d.nx * 2.2, z = d.z - d.nz * 2.2; g.player.place(x, g.world.groundAt(x, z, 500) + 0.05, z, 0); g.player.vel.set(0, 0, 0); });
+        await page.evaluate(() => { const g = window.__NH, s = window.__site, d = s.place && s.place.door; if (!d) return; const x = d.x - d.nx * 2.2, z = d.z - d.nz * 2.2; g.player.place(x, (s.y != null ? s.y - 0.1 : g.world.groundAt(x, z)) + 0.1, z, 0); g.player.vel.set(0, 0, 0); });
         await page.waitForFunction(() => { const g = window.__NH, s = window.__site, o = s.place && g.interiors.open.get(s.place.id); return !s.place || (o && o.floors && o.floors.get(0) && !o.job); }, null, { polling: 500, timeout: 120000 }).catch(() => log('the store was not furnished in time'));
         await page.waitForTimeout(2000);
     }
@@ -90,7 +90,7 @@ async function open(w, h) {
             const nx = d ? d.nx : Math.sin(s.yaw || 0), nz = d ? d.nz : Math.cos(s.yaw || 0), bx = d ? d.x : s.x, bz = d ? d.z : s.z;
             const sy = s.y != null ? s.y - 0.1 : gy(bx, bz);
             look('store', bx + nx * 13 + nz * 2, sy + 2.0, bz + nz * 13 - nx * 2, bx, sy + 2.4, bz);
-            const iy = g.player.pos.y;
+            const iy = s.y != null ? s.y - 0.1 : g.player.pos.y;
             look('inside', bx - nx * 0.7 + nz * 0.8, iy + 1.65, bz - nz * 0.7 - nx * 0.8, bx - nx * 10 - nz * 2.5, iy + 0.9, bz - nz * 10 + nx * 2.5);
         }
         look('wide', x - dx * 50 - dz * 30, gy(x, z) + 40, z - dz * 50 + dx * 30, x + dx * 60, gy(x, z), z + dz * 60);
