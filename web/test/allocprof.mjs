@@ -24,7 +24,7 @@ try {
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     await page.evaluate(AUTOPILOT);
     await page.evaluate((d) => { window.__NH.noDraw = !d; }, arg('draw', '0') === '1');
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 120000 });
     if (setup) await page.evaluate(setup);
     await page.waitForTimeout(after * 1000);

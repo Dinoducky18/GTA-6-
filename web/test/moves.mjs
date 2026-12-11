@@ -46,7 +46,7 @@ try {
     page.on('request', (r) => { if (!/^(file|data|blob):/i.test(r.url())) problems.push('network request: ' + r.url()); });
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000 });
-    await page.click('#btn-play', { force: true, timeout: 600000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 600000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: the 480 x 270 window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing' && window.__NH.deaths && window.__NH.reloads, null, { timeout: 600000 });
     const ev = (fn, arg) => page.evaluate(fn, arg);
     const step = (s) => ev((s) => new Promise((res) => { const g = window.__NH, t0 = g.realTime; const id = setInterval(() => { if (g.realTime >= t0 + s) { clearInterval(id); res(); } }, 20); }), s);

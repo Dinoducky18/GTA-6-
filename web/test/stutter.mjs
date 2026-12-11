@@ -80,7 +80,7 @@ async function open(quality, soft = false) {
     await page.goto(pathToFileURL(html).href);
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 600000, polling: 500 });
     const title = await page.evaluate(() => { const P = window.__NH.renderer.info.programs; window.__keys = new Set(P.map((p) => p.cacheKey)); window.__jobsAtTitle = window.__NH.audio && window.__NH.audio.jobs ? window.__NH.audio.jobs.length : 0; return P.length; });
-    await page.click('#btn-play', { force: true, timeout: 120000 });
+    await page.waitForSelector('#btn-play', { state: 'attached', timeout: 120000 }); await page.evaluate(() => document.getElementById('btn-play').click());      // (round 28: a small window cuts the title screen)
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 120000 });
     const atPlay = await page.evaluate(() => window.__NH.renderer.info.programs.length);
     log(`${quality}: title after ${((Date.now() - t0) / 1000).toFixed(0)} s, ${title} shader programs at the title, ${atPlay} when play began`);
