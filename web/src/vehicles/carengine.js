@@ -23,6 +23,8 @@ import { STEEL, PLASTIC, RUBBER, CHROME, GLOSSBLK, CLOTH, LAMPK, code, tube, Buc
 export const ENGINE_OF = {
     muscle: 'v8', mustang: 'v8', challenger: 'v8', charger: 'v8', policecharger: 'v8', corvette: 'mid8', p911: 'flat6', gtr: 'v6t',
     police: 'tv6', civic: 'ti4', corolla: 'ti4', saloon: 'ti4', taxi: 'ti4', accord: 'ti4', crv: 'ti4', rav4: 'ti4', prius: 'hybrid',
+    highlander: 'tv6', pilot: 'tv6', traverse: 'tv6', telluride: 'tv6', santafe: 'ti4', cherokee: 'ti4', forester: 'ti4', tucson: 'ti4', sportage: 'ti4', rogue: 'ti4', equinox: 'ti4', escape: 'ti4', cx5: 'ti4',
+    yukon: 'v8', wagoneer: 'v8', tundra: 'v6t', sierra: 'v8', maverick: 'ti4', sentra: 'ti4',
     explorer: 'v6l', policesuv: 'v6l', tahoe: 'v8', policetahoe: 'v8', pickup: 'v8', f250: 'v8', silverado: 'v8', model3: 'ev', modely: 'ev', models: 'ev',
 };
 export function engineKind(P) {

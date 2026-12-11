@@ -450,3 +450,70 @@ export function applyBody(P) {
     P.body = D;
     return P;
 }
+
+// ------------------------------------------------------------------ (round 28) common US models added
+// A new model's body starts from the reworked body nearest to it in kind (a three-row SUV from the Explorer, a
+// boxy one from the Tahoe, a compact crossover from the CR-V or RAV4, a pickup from the F-150 or Silverado) and is
+// moved onto its own published sizes: the front overhang, the wheelbase and the rear overhang each stretched to
+// fit, heights and widths scaled; then its own changes (nose height, roof end, window line, creases) on top.
+const BASEDIM = {      // [length, width, height, wheelbase, front overhang] of the bodies new ones start from
+    explorer: [5.05, 2.004, 1.775, 3.025, 0.93], tahoe: [5.352, 2.058, 1.927, 3.071, 0.98], crv: [4.694, 1.866, 1.68, 2.7, 0.93], rav4: [4.6, 1.855, 1.685, 2.69, 0.92],
+    pickup: [5.885, 2.03, 1.96, 3.69, 0.95], silverado: [5.885, 2.063, 1.92, 3.745, 0.97], corolla: [4.63, 1.78, 1.435, 2.7, 0.94],
+};
+function derive(base, [L, W, H, wb, fo], own = {}) {
+    const B = BODY[base], [L0, W0, H0, wb0, fo0] = BASEDIM[base];
+    const ro = L - fo - wb, ro0 = L0 - fo0 - wb0;
+    const mx = (x) => (x <= fo0 ? x * fo / fo0 : x <= fo0 + wb0 ? fo + (x - fo0) * wb / wb0 : fo + wb + (x - fo0 - wb0) * ro / ro0);
+    const ky = H / H0, kw = W / W0;
+    const pt = (p) => [mx(p[0]), p[1] * ky, ...p.slice(2)];
+    const xy = (list) => list && list.map((p) => [mx(p[0]), p[1] * ky]);
+    const D = {
+        top: B.top.map(pt), bot: B.bot && B.bot.map(pt), plan: B.plan.map((p) => [mx(p[0]), p[1] * kw]), belt: xy(B.belt), waist: xy(B.waist), edge: xy(B.edge),
+        sec: B.sec && B.sec.map(([x, v]) => [mx(x), v]), lines: (B.lines || []).map((l) => ({ ...l, y: xy(l.y) })),
+        tops: (B.tops || []).map((t) => ({ ...t, x: [mx(t.x[0]), mx(t.x[1])] })), o: { ...(B.o || {}) }, from: base,
+    };
+    for (const [k, v] of Object.entries(own)) D[k] = typeof v === 'function' ? v(D) : k === 'o' ? { ...D.o, ...v } : v;
+    return D;
+}
+// move tagged points of the upper line: { tag: [x, y] } (either may be null to keep it)
+const retop = (moves) => (D) => D.top.map((p) => (p[3] && moves[p[3]] ? [moves[p[3]][0] ?? p[0], moves[p[3]][1] ?? p[1], p[2], p[3]] : p));
+Object.assign(BODY, {
+    // Toyota Highlander (2020): a smooth three-row SUV, the roof falling a little to a raked hatch, flared rear arches
+    highlander: derive('explorer', [4.95, 1.93, 1.73, 2.85, 0.96], { top: retop({ roof1: [4.5, 1.69], deck: [4.9, 1.18] }) }),
+    // Honda Pilot (2023): squarer, a long flat roof, an upright tail
+    pilot: derive('explorer', [5.08, 2.0, 1.81, 2.89, 1.0], { o: { hardEdge: true } }),
+    // Chevrolet Traverse (2018): long and low for a three-row SUV, a long flat bonnet
+    traverse: derive('explorer', [5.19, 2.0, 1.8, 3.07, 0.98]),
+    // Kia Telluride (2020): a tall upright box, a flat bonnet, a near-vertical face, a squared tail
+    telluride: derive('tahoe', [5.0, 1.99, 1.75, 2.9, 0.98], { o: { hardEdge: true } }),
+    // GMC Yukon (2021): the Tahoe's body under a taller, squarer face
+    yukon: derive('tahoe', [5.34, 2.06, 1.94, 3.07, 0.98]),
+    // Jeep Grand Wagoneer (2022): the biggest box, a long flat bonnet, a very upright face
+    wagoneer: derive('tahoe', [5.45, 2.12, 1.92, 3.12, 1.0], { o: { hardEdge: true } }),
+    // Hyundai Santa Fe (2021): squared shoulders, a short bonnet
+    santafe: derive('rav4', [4.79, 1.9, 1.71, 2.77, 0.95]),
+    // Jeep Cherokee (2019): compact, a rounded tall nose, a raked rear window
+    cherokee: derive('rav4', [4.62, 1.86, 1.68, 2.7, 0.95], { o: { hardEdge: false } }),
+    // Subaru Forester (2019): upright and boxy, a tall glasshouse
+    forester: derive('rav4', [4.625, 1.815, 1.73, 2.67, 0.93], { belt: (D) => D.belt.map(([x, y]) => [x, y - 0.03]) }),
+    // Hyundai Tucson (2022): a crossover with sharp creases, a raked rear pillar
+    tucson: derive('crv', [4.63, 1.87, 1.66, 2.76, 0.92]),
+    // Kia Sportage (2023): long, low-roofed crossover with a sloping roof at the rear
+    sportage: derive('crv', [4.66, 1.865, 1.66, 2.755, 0.93], { top: retop({ roof1: [4.0, 1.62], deck: [4.55, 1.12] }) }),
+    // Nissan Rogue (2021): a rounded crossover, a floating roof
+    rogue: derive('crv', [4.65, 1.84, 1.69, 2.71, 0.95]),
+    // Chevrolet Equinox (2018): a smooth crossover with a falling roof
+    equinox: derive('crv', [4.65, 1.84, 1.66, 2.725, 0.93], { top: retop({ roof1: [4.05, 1.62], deck: [4.55, 1.1] }) }),
+    // Ford Escape (2020): low and rounded, a long sloping bonnet
+    escape: derive('crv', [4.59, 1.88, 1.68, 2.71, 0.92]),
+    // Mazda CX-5 (2017): a long bonnet, the cabin set back, a sloping tail
+    cx5: derive('crv', [4.55, 1.84, 1.68, 2.7, 0.92], { top: retop({ cowl: [1.66, null], roof1: [3.95, 1.64], deck: [4.47, 1.12] }) }),
+    // Toyota Tundra (2022 CrewMax): the biggest Toyota pickup, a towering face
+    tundra: derive('pickup', [5.93, 2.04, 1.98, 3.7, 0.98]),
+    // GMC Sierra (2019): the Silverado's body under a taller, squarer face
+    sierra: derive('silverado', [5.89, 2.06, 1.92, 3.745, 0.97]),
+    // Ford Maverick (2022): a small unibody pickup, a short bed, a lower nose
+    maverick: derive('pickup', [5.07, 1.84, 1.745, 3.076, 0.92], { top: retop({ roof1: [3.52, null], deck: [3.57, null] }) }),      // (a crew cab on a short bed)
+    // Nissan Sentra (2020): a low compact saloon with a fast roof
+    sentra: derive('corolla', [4.64, 1.82, 1.45, 2.71, 0.93]),
+});

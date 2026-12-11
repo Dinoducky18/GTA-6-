@@ -48,6 +48,26 @@ export const INTERIOR = {
     prius: { dash: 'flat', cluster: 'top', screen: [0.3, 0.17, 'float'], vents: 'square', shifter: 'shortstick', wheel: 'round', seats: 'comfort', accent: 0x6a6d72 },
     p911: { dash: 'flat', cluster: 'dials5', screen: [0.25, 0.11, 'inset'], vents: 'square', shifter: 'shortstick', wheel: 'round', seats: 'sport', accent: 0x9a9da2 },
     gtr: { dash: 'wrap', cluster: 'dials2', screen: [0.2, 0.12, 'inset'], vents: 'round', shifter: 'stick', wheel: 'round', seats: 'sport', accent: 0xb01818 },
+    // (round 28) the common models added
+    highlander: { dash: 'tall', cluster: 'dials2', screen: [0.25, 0.15, 'float'], vents: 'square', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    pilot: { dash: 'tall', cluster: 'screen', screen: [0.23, 0.14, 'float'], vents: 'strip', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x6a6d72 },
+    traverse: { dash: 'tall', cluster: 'dials2', screen: [0.2, 0.12, 'inset'], vents: 'square', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    telluride: { dash: 'tall', cluster: 'screen', screen: [0.3, 0.13, 'inset'], vents: 'strip', shifter: 'rotary', wheel: 'round', seats: 'comfort', accent: 0x8a6a48 },
+    yukon: { dash: 'tall', cluster: 'screen', screen: [0.26, 0.16, 'inset'], vents: 'square', shifter: 'push', wheel: 'truck', seats: 'comfort', accent: 0x8a8d92 },
+    wagoneer: { dash: 'tall', cluster: 'screen', screen: [0.3, 0.17, 'inset'], vents: 'strip', shifter: 'rotary', wheel: 'round', seats: 'comfort', accent: 0x8a6a48 },
+    santafe: { dash: 'tall', cluster: 'screen', screen: [0.25, 0.14, 'float'], vents: 'square', shifter: 'push', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    cherokee: { dash: 'tall', cluster: 'dials2', screen: [0.2, 0.12, 'inset'], vents: 'round', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    forester: { dash: 'tall', cluster: 'dials2', screen: [0.2, 0.12, 'inset'], vents: 'square', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x6a6d72 },
+    tucson: { dash: 'flat', cluster: 'screen', screen: [0.25, 0.13, 'inset'], vents: 'strip', shifter: 'push', wheel: 'round', seats: 'comfort', accent: 0x6a6d72 },
+    sportage: { dash: 'flat', cluster: 'screen', screen: [0.3, 0.12, 'float'], vents: 'strip', shifter: 'rotary', wheel: 'round', seats: 'comfort', accent: 0x6a6d72 },
+    rogue: { dash: 'flat', cluster: 'screen', screen: [0.23, 0.14, 'float'], vents: 'square', shifter: 'stick', wheel: 'flat', seats: 'comfort', accent: 0x8a6a48 },
+    equinox: { dash: 'flat', cluster: 'dials2', screen: [0.2, 0.12, 'inset'], vents: 'square', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    escape: { dash: 'flat', cluster: 'screen', screen: [0.2, 0.12, 'float'], vents: 'square', shifter: 'rotary', wheel: 'round', seats: 'comfort', accent: 0x8a8d92 },
+    cx5: { dash: 'flat', cluster: 'dials2', screen: [0.2, 0.12, 'float'], vents: 'strip', shifter: 'stick', wheel: 'round', seats: 'comfort', accent: 0x9a9da2 },
+    tundra: { dash: 'tall', cluster: 'screen', screen: [0.34, 0.19, 'inset'], vents: 'square', shifter: 'stick', wheel: 'truck', seats: 'comfort', accent: 0x8a8d92 },
+    sierra: { dash: 'tall', cluster: 'dials2', screen: [0.22, 0.13, 'inset'], vents: 'square', shifter: 'column', wheel: 'truck', seats: 'comfort', accent: 0x8a8d92 },
+    maverick: { dash: 'flat', cluster: 'screen', screen: [0.2, 0.12, 'float'], vents: 'square', shifter: 'rotary', wheel: 'round', seats: 'comfort', accent: 0xe86a10 },
+    sentra: { dash: 'flat', cluster: 'dials2', screen: [0.2, 0.12, 'float'], vents: 'round', shifter: 'stick', wheel: 'flat', seats: 'comfort', accent: 0x8a8d92 },
 };
 export function interiorOf(P) { return INTERIOR[P.id] || null; }
 
