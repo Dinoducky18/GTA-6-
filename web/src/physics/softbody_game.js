@@ -31,6 +31,7 @@ import { detachPart } from '../vehicles/carparts.js';
 import { crumpleSoon } from '../vehicles/crumple.js';
 import { crashDetailOf } from '../core/settings.js';
 import { workersAllowed, threads } from '../core/threads.js';
+import { surfaceAt, SURFACE } from '../vehicles/realperf.js';
 
 const NEAR = 30, FAR = 45;        // metres from the player: promote inside NEAR, demote beyond FAR
 const HIT_RANGE = 90;             // a physics car that has just been hit within this range is promoted too
@@ -58,7 +59,10 @@ function makeHost(game) {
         },
         grip(x, z) {
             const wx = world.weather, wet = wx ? wx.wet : 0, h = world.plan.heightAt(x, z);
-            return (wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22) * (h < 2.2 && h > -0.5 ? 0.75 : 1);       // wet roads and sand, as the cheap model has them
+            // (round 28) road, dirt, grass or sand as the rigid model has them (vehicles/realperf.js)
+            const kind = surfaceAt(world, x, z), sf = SURFACE[kind] || SURFACE.road;
+            void h;
+            return (kind === 'road' ? (wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22) : kind === 'sand' ? 1 : 1 - wet * 0.35) * sf.grip;
         },
     };
     // (PERF r12: the shared worker switch, and the host in the threads report)

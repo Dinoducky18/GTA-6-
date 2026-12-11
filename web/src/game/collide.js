@@ -132,7 +132,9 @@ function resolve(a, b, c, game) {
     if (vn >= 0) return;
     // each car's own speed along the normal, before the impulse (who hit whom)
     const vaN = a.vel.x * c.nx + a.vel.z * c.nz, vbN = b.vel.x * c.nx + b.vel.z * c.nz;
-    const e = 0.2;
+    // (round 28) how much the cars spring apart: crash tests find a fifth to a third at parking speeds (the
+    // bumpers' foam and springs give it back) and a twentieth at 50 km/h and up (the metal stays bent)
+    const e = Math.max(0.05, 0.32 * Math.exp(-Math.max(0, -vn) / 6));
     const rna = raz * c.nx - rax * c.nz, rnb = rbz * c.nx - rbx * c.nz;
     const j = -(1 + e) * vn / (1 / ma + 1 / mb + rna * rna * ia + rnb * rnb * ib);
     if (!both) {
@@ -154,7 +156,12 @@ function resolve(a, b, c, game) {
         const y = (a.pos.y + b.pos.y) / 2;
         // (what a crash does to a vehicle goes with the mass of what hit it: a motorbike does not fold a car as a
         // car would; two of the same mass, or anything against something heavier, take the closing speed as before)
-        const ka = Math.min(1, 2 * mb / tot), kb = Math.min(1, 2 * ma / tot);
+        // (round 28) each car's own change of speed is what hurts it: the closing speed times twice the other's share
+        // of the mass (two of the same mass: the closing speed, as before; a car hit by a truck nearly twice that, a
+        // truck hit by a car a small part of it). Capped at 1.8: the folding code was tuned to closing speeds.
+        const ka = Math.min(1.8, 2 * mb / tot), kb = Math.min(1.8, 2 * ma / tot);
+        // (each car's real change of speed, for what goes by it: the airbags, vehicles/car.js crash)
+        a._dv = (1 + e) * impact * mb / tot; b._dv = (1 + e) * impact * ma / tot;
         if (a.crash && (a.collisionCooldown || 0) <= 0) { a.collisionCooldown = 0.15; a.crash(c.px, y, c.pz, c.nx, c.nz, impact * ka); }
         if (b.crash && (b.collisionCooldown || 0) <= 0) { b.collisionCooldown = 0.15; b.crash(c.px, y, c.pz, -c.nx, -c.nz, impact * kb); }
         if (game.onCarHit) game.onCarHit(a, b, impact, vaN, vbN);

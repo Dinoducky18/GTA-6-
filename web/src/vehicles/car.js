@@ -11,6 +11,7 @@ import { buildWheel, buildSuspension } from './wheels.js';
 import { PROFILES } from './carprofiles.js';
 import { obbVs } from '../world/collision.js';
 import { clamp } from '../core/rng.js';
+import { surfaceAt, SURFACE } from './realperf.js';
 import { attachParts, updateParts, dentParts, repairParts } from './carparts.js';
 import { metaOf } from './vehiclemeta.js';
 import { crumple, crumpleSoon, repairCrumple } from './crumple.js';
@@ -47,6 +48,7 @@ export const DEFAULT_TUNE = { engine: 0, turbo: 0, super: 0, armour: 0, brakes: 
 // pile-up's normals are spread over a few frames; a car's own syncVisual, where no game
 // calls this: all of them).
 const dented = [];
+let AIRBAG_GEO = null, AIRBAG_MAT = null;
 let pumped = false;
 export function flushDents(most = Infinity, first = null) {
     if (most !== Infinity) pumped = true;
@@ -375,7 +377,7 @@ export class Car {
                     if (S.abs && fb > room) { fb = room * 0.97; slide = 0.15; }
                     Fx -= Math.sign(vLong) * Math.min(fb, Math.abs(vLong) * (m / 4) / dt);
                 }
-                Fx -= (S.crr || 0.012) * (w.flat ? 8 : 1) * Fs * clamp(vLong / 0.5, -1, 1);
+                Fx -= (S.crr || 0.012) * (w.flat ? 8 : 1) * (this.surfRR || 1) * Fs * clamp(vLong / 0.5, -1, 1);
                 // the friction circle: no tyre pushes harder than its grip, whatever it is asked
                 // (driving, a tyre pulls about a tenth harder than it slides sideways: the friction "circle" is an ellipse)
                 const ex = Fx * vLong > 0 || Math.abs(vLong) < 1 ? 1.1 : 1;
@@ -506,10 +508,16 @@ export class Car {
         // wet roads and sand cost grip
         // (wet, snow, ice and hail together when the weather knows them: world/weather/weather.js)
         const wx = this.world.weather, wet = wx ? wx.wet : 0;
-        const h = this.world.plan.heightAt(x, z);
         let g = wx && wx.gripK !== undefined ? wx.gripK : 1 - wet * 0.22;
-        if (h < 2.2 && h > -0.5) g *= 0.75;   // beach sand
-        return g;
+        // (round 28) what the tyre stands on: road, dirt, grass or sand (realperf.js surfaceAt), and how much an
+        // off-road car's tyres keep of their grip there; soft ground also drags (this.surfRR)
+        const kind = this.world.plan && this.world.plan.nearestRoad ? surfaceAt(this.world, x, z) : 'road';
+        const sf = SURFACE[kind] || SURFACE.road;
+        const off = this.spec.drive === 'A' && (this.profile ? this.profile.style === 'suv' || this.profile.style === 'pickup' : this.kind === 'suv' || this.kind === 'pickup');
+        this.surface = kind; this.surfRR = sf.rr;
+        // (wet grass and mud are worse than dry, wet sand a little firmer)
+        if (kind !== 'road') g = kind === 'sand' ? 1 : 1 - wet * 0.35;
+        return g * (off ? sf.gripOff : sf.grip);
     }
 
     updateDrivetrain(dt, vF) {
@@ -678,15 +686,44 @@ export class Car {
     crash(px, py, pz, dx, dz, impact, dy = 0) {
         this.lastImpact = impact;
         if (this.onCrash) this.onCrash(this, impact, px, py, pz);
-        const amount = Math.min(0.35, (impact - 2) * 0.022) / this.armour;
+        const amount = Math.min(0.35, (impact - 2) * 0.022) / this.armour * (this.spec.crushK || 1);
         this.damage += amount * 0.9;
         const inv = _q.copy(this.quat).invert();
         const lp = _v4.set(px - this.pos.x, py - this.pos.y, pz - this.pos.z).applyQuaternion(inv);
         lp.y += this.cg;
         const ld = new THREE.Vector3(dx, dy, dz).applyQuaternion(inv).normalize();
         this.dent(lp, ld, amount);
+        // (round 28) airbags: a blow from ahead hard enough (the car's own change of speed, game/collide.js _dv, or
+        // the speed into a wall; the bags fire at 20 to 30 km/h of it) sets off the front bags of a car from 1995 on, a
+        // blow on a side the side bags of one from 2005; they inflate in a few hundredths of a second and vent
+        imp: {
+            const yr = this.profile ? this.profile.year : 2010, dv = this._dv ?? impact;
+            this._dv = undefined;
+            if (MINI || yr < 1995 || !this.model.steer) break imp;
+            if (ld.z < -0.55 && dv > 7) this.deployAirbags(false);
+            else if (Math.abs(ld.x) > 0.6 && dv > 5.5 && yr >= 2005) this.deployAirbags(true);
+        }
         // at speed the end, the side or the roof that was hit folds as well (crumple.js)
         if (impact > 5 && !MINI) crumpleSoon(this, lp, ld, impact, { dent: amount });      // (round 15: no crumpling in the Mini edition)
+    }
+
+    // The bags themselves: white cushions from the steering wheel and the dashboard (side: curtains along the
+    // side glass too). Drawn full at once and let down over two seconds to a slack bag (syncVisual).
+    deployAirbags(side) {
+        const st = this.model.steer;
+        if (!this.bags) {
+            const geo = AIRBAG_GEO || (AIRBAG_GEO = new THREE.SphereGeometry(0.3, 12, 8));
+            const mat = AIRBAG_MAT || (AIRBAG_MAT = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9 }));
+            this.bags = [];
+            const add = (x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y - this.cg, z); m.userData.full = [sx, sy, sz]; m.visible = false; this.group.add(m); this.bags.push(m); return m; };
+            add(st.x, st.y + 0.02, st.z - 0.18, 1.0, 0.95, 0.55);                        // driver, from the wheel
+            add(-st.x, st.y + 0.1, st.z + 0.08, 1.15, 0.9, 0.7);                        // passenger, from the dashboard
+            const hw = this.spec.W / 2 - 0.12;
+            add(Math.sign(st.x || 1) * hw, st.y + 0.32, st.z - 0.9, 0.18, 0.6, 2.6).userData.side = true;     // curtains
+            add(-Math.sign(st.x || 1) * hw, st.y + 0.32, st.z - 0.9, 0.18, 0.6, 2.6).userData.side = true;
+        }
+        for (const b of this.bags) if (!b.userData.side || side) { b.visible = true; b.userData.t = 0; }
+        this.airbags = true;
     }
 
     // radius: a small sharp dent (a bullet) instead of the wide one a crash leaves
@@ -774,6 +811,7 @@ export class Car {
         clearHits(this.material);
         repairParts(this);
         repairCrumple(this);
+        if (this.bags) { for (const b of this.bags) b.visible = false; this.airbags = false; }
     }
 
     // Where a point of model.points is in the world (or any point given in the car's own frame).
@@ -922,6 +960,11 @@ export class Car {
         // (dt 0) and a car near the camera always.
         const adt = dt > 0 && this.driver !== 'player' ? animLod.step(this, g.position.x, g.position.z, dt, REACH.cars) : dt;
         if (adt >= 0) this.animWheels(adt);
+        if (this.bags) for (const b of this.bags) {
+            if (!b.visible) continue;
+            const t = (b.userData.t += dt), f = b.userData.full, k = t < 0.05 ? t / 0.05 : Math.max(0.35, 1 - (t - 0.05) * 0.33);
+            b.scale.set(f[0] * (0.6 + 0.4 * k), f[1] * k, f[2] * k);
+        }
         const u = this.material.userData;
         this.syncLamps(u, dt);
         updateParts(this, dt, adt);

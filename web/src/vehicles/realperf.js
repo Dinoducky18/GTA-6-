@@ -277,8 +277,48 @@ export function physFor(id, P, base) {
         front: r ? r[6] : st.front, layout, curve: eng,
         grip: +grip.toFixed(3), brake: +brake.toFixed(3),
         gears, final: +final.toFixed(3), redline, vmax: +vmax.toFixed(2),
-        abs, tc, esc, lsd, slipPeak: st.slip * (year < 1980 ? 1.25 : 1), eta,
+        abs, tc, esc, lsd,
+        // how readily the body folds in a crash: a ladder-frame truck or a big old car of thick steel less, a small
+        // car and a car of before the crumple-zone era more, a carbon tub less (the panels on it still fly)
+        crushK: heavy ? 0.55 : P.style === 'pickup' ? 0.75 : year < 1975 ? (mass > 1500 ? 0.85 : 1.2) : (layout === 'MR' || layout === 'MA') && year > 2010 ? 0.85 : mass < 1100 ? 1.2 : 1, slipPeak: st.slip * (year < 1980 ? 1.25 : 1), eta,
     };
     if (r) out.real = { z60: r[0], qm: r[1], top: r[2], b60: r[3] };
     return out;
 }
+
+// ------------------------------------------------------------------ the ground under the tyres
+// What a tyre stands on, from the road network: 'road' (asphalt or concrete, the pavement too), 'dirt' (a dirt
+// road, gravel), 'grass' (earth and grass off the road) or 'sand' (a beach). Looked up per 4 m square and kept
+// (a few thousand squares; the network does not change while a car drives over it).
+const SURF = new Map();
+const DIRT_CLS = 5;
+const EVERY_ROAD = () => false;      // (a freeway's carriageway is road too: plan.js ANY_ROAD)
+export function surfaceAt(world, x, z) {
+    const key = Math.round(x / 4) * 65536 + Math.round(z / 4);
+    let s = SURF.get(key);
+    if (s !== undefined) return s;
+    const plan = world.plan;
+    s = 'road';
+    if (plan && plan.nearestRoad) {
+        const nr = plan.nearestRoad(x, z, 24, EVERY_ROAD);
+        const half = nr && nr.edge ? (plan.tubeHalf ? plan.tubeHalf(nr.edge) - 0.9 : 6) : 0;
+        if (nr && nr.dist <= half) s = nr.edge.cls === DIRT_CLS ? 'dirt' : 'road';
+        else if (world.surfaceAt && world.surfaceAt(x, z)) s = 'road';       // a car park, a forecourt, a yard
+        else {
+            const h = plan.heightAt ? plan.heightAt(x, z) : 10;
+            s = h < 2.2 && h > -0.5 ? 'sand' : 'grass';
+        }
+    }
+    if (SURF.size > 8000) SURF.clear();
+    SURF.set(key, s);
+    return s;
+}
+// Peak friction on each, as a share of dry asphalt's, for road tyres and for the chunkier tyres of off-road
+// cars and trucks (measured values run: dry asphalt 0.9-1.1, gravel 0.6-0.7, dry grass 0.4-0.55, dry sand
+// 0.3-0.5, wet asphalt 0.6-0.8); and the extra rolling resistance (soft ground gives way under a tyre).
+export const SURFACE = {
+    road: { grip: 1, gripOff: 1, rr: 1 },
+    dirt: { grip: 0.66, gripOff: 0.78, rr: 2.5 },
+    grass: { grip: 0.5, gripOff: 0.66, rr: 5 },
+    sand: { grip: 0.42, gripOff: 0.6, rr: 12 },
+};
