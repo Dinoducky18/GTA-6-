@@ -207,7 +207,8 @@ Software rendering in a cloud machine, 40 s of self-driving after Play ("first d
 |---|-----------------|-------------------------------|---------------------------------------|
 | 7.1 | Lite, warm drive | 11 ms / 31.7 ms / 54 ms | 10 ms / 27.1 ms / 30 ms |
 | 7.2 | Lite, first drive | 15 ms / 140.5 ms / 188 ms | 15 ms / 234.6 ms / 285 ms (Needs Discussion: likely run-to-run noise of first-time code compiling; not repeated) |
-MINIROWS
+| 7.3 | Mini, warm drive | 5 ms / 10.0 ms / 12 ms | 6 ms / 15.6 ms / 23 ms (slightly heavier; well under the 37 ms a frame that 27 fps allows) (Needs Discussion: one run each) |
+| 7.4 | Mini, first drive | 6 ms / 86.6 ms / 190 ms | 6 ms / 86.4 ms / 175 ms |
 | 7.5 | Physics step alone (node, per car per step at 120 steps/s) | 1.8-2.1 µs | 2.5-2.8 µs (ten physics cars: under 0.04 ms a frame) |
 
 ## 8.0 Tests

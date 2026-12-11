@@ -7,3 +7,5 @@
 | 3 | Soft-body car: gets layout, front share (held at >= 0.48), LSD, top speed limit, TC from the same data; rear tyre stagger | done |
 | 4 | web/test/realperf.test.mjs: game vs real table, rigid and soft | done |
 | 5 | Pre-existing: the soft-body solver weaves above ~250 km/h on a straight (on main too) | open |
+| 6 | Surfaces, crash restitution and damage by change of speed, crush strength, airbags, flooding cars, boat hydrostatics, rotating inertia, power curve | done |
+| 7 | Tests: realperf rigid 122/130, soft 30/34; boot, softbody_game, r25crash, softbody, ragdoll pass; crumple same 50 failures as main; firstdrive Lite and Mini measured | done |
