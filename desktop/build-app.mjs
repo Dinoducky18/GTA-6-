@@ -132,7 +132,16 @@ async function main() {
     // ---- 2. stage ----
     fs.rmSync(STAGE, { recursive: true, force: true });
     fs.mkdirSync(path.join(STAGE, 'game'), { recursive: true });
-    for (const f of ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    for (const f of ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js', 'hdtex.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    // (round 27) every local file the app's own scripts require must be staged: a missing one only shows on the
+    // player's PC as "Cannot find module" at start (round 26's hdtex.js), so the build stops here instead
+    for (const f of fs.readdirSync(STAGE).filter((x) => x.endsWith('.js'))) {
+        const src = fs.readFileSync(path.join(STAGE, f), 'utf8');
+        for (const m of src.matchAll(/require\(\s*['"](\.\/[^'"]+)['"]\s*\)/g)) {
+            if (m[1] === './test-hooks.js') continue;   // optional, loaded inside try only in test builds
+            if (!fs.existsSync(path.join(STAGE, m[1]))) throw new Error(`${f} requires ${m[1]}, which is not staged: add it to the file list above`);
+        }
+    }
     if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
     copyDir(path.join(DESKTOP, 'launcher'), path.join(STAGE, 'launcher'));
     const csp = {};
