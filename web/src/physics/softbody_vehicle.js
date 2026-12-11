@@ -846,6 +846,15 @@ export function softbodyVehicleLib(core) {
             this._frame();
             const R = this.R, vf = vx * R[6] + vy * R[7] + vz * R[8];
             for (let i = 0; i < this.nw; i++) this.wOmega[i] = vf / this.wR[i];
+            // Round 28: the engine too. It kept its speed through a reset (the road, the garage, a mission's place): at
+            // 4,700 rpm in third the clutch drove the wheels of the car just set down at rest, and it lurched off at
+            // 30 km/h, into whatever was in front (softbody_game.mjs: through a wall). At rest: first gear, idle.
+            if (this.params && this.params.gears && this.gear !== undefined) {
+                const p = this.params;
+                if (Math.abs(vf) < 0.5) { this.gear = 1; this.shiftTimer = 0; this.shiftHold = 0; this.reverseTimer = 0; this._setRatio(); }
+                this.we = Math.max(p.idle * Math.PI / 30, Math.min(p.redline * Math.PI / 30, Math.abs(vf / this.wR[0] * this.ratio)));
+                if (this.tcF !== undefined) this.tcF = 1;
+            }
             if (this.world.env) b.refreshEnv(this.world.env, true);
             this._outputs();
         }
