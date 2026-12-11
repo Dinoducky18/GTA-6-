@@ -979,7 +979,17 @@ export function softbodyVehicleLib(core) {
             const p = this.params, ctl = this.controls, m = this.meta, body = this.body, R = this.R;
             const vf = body.avx * R[6] + body.avy * R[7] + body.avz * R[8];
             // steering: less lock at speed, eased; positive angle is to the left
-            const lock = (m.single ? 0.5 : 0.62) / (1 + Math.abs(vf) / (m.single ? 9 : 14));
+            let lock = (m.single ? 0.5 : 0.62) / (1 + Math.abs(vf) / (m.single ? 9 : 14));
+            // Round 28: and never more than the road wheels' angle that would ask for more sideways pull than the car can
+            // take without tipping (the static rollover threshold, track / 2 cg height, in g, less a margin; at most
+            // 1.25 g). A tap of a steering key reaches full lock in a twentieth of a second, and at 100 km/h that lock
+            // (12 deg) asked for over 5 g: a van rolled over from a 0.15 s tap and an SUV at 150 km/h, on a straight
+            // runway (web/test/cars_ground.mjs straight). Below 18 km/h nothing changes.
+            if (!m.single && p.track > 0 && vf * vf > 25) {
+                const aMax = G * Math.min(1.25, 0.8 * p.track / (2 * Math.max(0.3, m.cgH)));
+                const lim = 2.5 * Math.atan(aMax * m.wheelbase / (vf * vf));      // (2.5: the tyres slip, a car turns well short of the angle of its wheels)
+                if (lim < lock) lock = lim;
+            }
             const target = -Math.max(-1, Math.min(1, ctl.steer)) * lock;
             const rate = (3.2 + Math.abs(ctl.steer) * 1.5) * dt;
             const ds = target - this.steerAngle;
