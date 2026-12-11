@@ -46,7 +46,9 @@ ids.forEach((id, n) => {
     for (const [name, p] of Object.entries(full.parts)) { finite(p.geometry, id, name); nFull += tris(p.geometry); if (p.geometry.userData.skinVerts === undefined) bad(id, `${name} has no skin count`); }
     maxFull = Math.max(maxFull, nFull); sumFull += nFull; sumMid += tris(mid.geometry); sumFar += tris(far.geometry);
     // (round 27) a car with its own body definition (carbodydef.js) has the denser grid: its budget is higher
-    if (nFull > (PROFILES[id].body ? 50000 : 34000)) bad(id, `full body is ${nFull} triangles`);
+    // (round 28) a double-decker (deck2: the Routemaster) has a second row of windows, seats and stairs: 40,000
+    const budget = PROFILES[id].body ? 50000 : PROFILES[id].deck2 ? 40000 : 34000;
+    if (nFull > budget) bad(id, `full body is ${nFull} triangles (budget ${budget})`);
     if (tris(mid.geometry) > 6500) bad(id, `mid body is ${tris(mid.geometry)} triangles`);
     if (tris(far.geometry) > 700) bad(id, `far body is ${tris(far.geometry)} triangles`);
     // panels by the names the rest of the game uses
