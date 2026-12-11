@@ -40,7 +40,7 @@ const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 
 // Until every model carries its own: a year for the ones that are plainly of their time,
 // and one for each class of car for the rest.
-const YEARS = { mustang65: 1965, charger69: 1969, impala67: 1967, belair: 1957, beetle: 1967, vwbus: 1968, etype: 1965, db5: 1964, delorean: 1982, countach: 1988, f40: 1989, ae86: 1985, rx7: 1993, defender: 1994, supra: 1998, skyline: 1999, s2000: 2004, mini: 2006, evo: 2008, crownvic: 2008, fiat500: 2012, smart: 2012, z370: 2012, cybertruck: 2024, model3: 2021, models: 2020, modely: 2022, jimny: 2019, taxi: 2010, police: 2016 };
+const YEARS = { mustang65: 1965, charger69: 1969, impala67: 1967, belair: 1957, beetle: 1967, etype: 1965, db5: 1964, countach: 1988, f40: 1989, ae86: 1985, rx7: 1993, defender: 1994, supra: 1998, skyline: 1999, s2000: 2004, mini: 2006, evo: 2008, crownvic: 2008, fiat500: 2012, smart: 2012, z370: 2012, cybertruck: 2024, model3: 2021, models: 2020, modely: 2022, jimny: 2019, taxi: 2010, police: 2016 };
 const CLASS_YEAR = { saloon: 2014, hatch: 2010, suv: 2016, pickup: 2011, van: 2007, muscle: 2015, super: 2019 };
 const LUXURY = new Set(['eclass', 'a4', 'm3', 'models', 'gclass', 'rangerover', 'escalade', 'landcruiser', 'limo', 'modely', 'model3']);
 const GROUP = {};

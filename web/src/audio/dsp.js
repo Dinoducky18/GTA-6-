@@ -432,15 +432,15 @@ export function firingHz(rpm, engine, idle) { const c = ENGINES[engine]; return 
 // something else (a small flat four, a straight six, a V10 or W12, a mid-engined V8).
 const CAR_ENGINE = {
     gr86: 'boxer4', wrx: 'boxer4', evo: 'i4sport', rx7: 'i4sport', s2000: 'i4sport', elise: 'i4sport', mx5: 'i4sport',
-    z370: 'v6', typer: 'i4sport', giulia: 'v6', gtr: 'v6', nsx: 'v6', fordgt: 'v6', delorean: 'v6',
+    z370: 'v6', typer: 'i4sport', giulia: 'v6', gtr: 'v6', nsx: 'v6', fordgt: 'v6',
     // (round 11: straight sixes, flat-plane eights and tens where the real car has one)
     skyline: 'i6', supra: 'i6', sl300: 'i6', etype: 'i6', db5: 'i6', m3: 'i6', bmw5: 'i6', ae86: 'i4sport',
     corvette: 'v8', belair: 'v8', impala67: 'v8', eldorado: 'v8', limo: 'v8', mustang: 'v8', challenger: 'v8', charger69: 'v8', camaro69: 'v8', mustang65: 'v8', gto: 'v8', transam: 'v8', cobra: 'v8', corvette63: 'v8',
     f40: 'v8flat', f488: 'v8flat', mclaren: 'v8flat', p918: 'v8flat', amggt: 'v8',
     r8: 'v10', huracan: 'v10', viper: 'v10',
     countach: 'v12', diablo: 'v12', contgt: 'v12', phantom: 'v12', huayra: 'v12', mclarenf1: 'v12', chiron: 'v12',
-    p911: 'boxer6', cayman: 'boxer6', beetle: 'boxer4', c2cv: 'i3', fiat500: 'i3', mini65: 'i4',
-    hummer: 'v8truck', crownvic: 'v8truck', vwbus: 'boxer4', smart: 'i3', series3: 'i4',
+    p911: 'boxer6', cayman: 'boxer6', beetle: 'boxer4', fiat500: 'i3',
+    hummer: 'v8truck', crownvic: 'v8truck', smart: 'i3', series3: 'i4',
 };
 
 // The engine of a vehicle as the game builds it: its own profile and driving spec say what it

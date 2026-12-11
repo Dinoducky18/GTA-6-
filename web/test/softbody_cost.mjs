@@ -105,7 +105,7 @@ try {
     // one Car of each of these kinds, if the build has it (the classes, then models of the catalogue)
     const list = await page.evaluate((n) => {
         const g = window.__NH;
-        const names = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'super', 'police', 'bus', 'civic', 'eclass', 'mustang', 'p911', 'rav4', 'wrangler', 'silverado', 'sprinter', 'vwbus', 'ambulance', 'boxtruck',
+        const names = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'super', 'police', 'bus', 'civic', 'eclass', 'mustang', 'p911', 'rav4', 'wrangler', 'silverado', 'sprinter', 'ambulance', 'boxtruck',
             'semi', 'schoolbus', 'limo', 'mini', 'gtr', 'huracan', 'hummer', 'cybertruck', 'firetruck', 'coach', 'corolla'];
         const out = [];
         for (const k of names) { if (out.length >= n) break; try { const c = g.spawnCar(k, g.vehicle.pos.x, g.vehicle.pos.z + 400, 0, {}); g.removeVehicle(c); out.push(k); } catch (e) { /* not a kind of this build */ } }
