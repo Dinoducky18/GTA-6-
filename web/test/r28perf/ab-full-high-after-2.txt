@@ -1,0 +1,16 @@
+[drive] out: city and highway lows, script: avg 5.23 ms (191.1/s), 1 % low 30.78 ms (32.5/s), 0.1 % low 42.1 ms (23.8/s) over 2407 frames; script + drawing (drawn frames): avg 22.15 ms (45.1/s), 1 % low 75.57 ms (13.2/s), 0.1 % low 86.9 ms (11.5/s) over 401 frames
+[drive] out: city and highway: 8957 m planned, 2407 frames (40.1 s), script median 4.1 p95 11.6 p99 22.4 worst 43 ms; over 8 ms 304, over 16.7 ms 46, over 33 ms 7, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 15 p99 49 worst 73 ms; streaming longest step 4.4 ms (state 2, step 16/0/0), over budget 3; heap 1420 MB, 1335 geometries, 303 textures; ended at -670,224 at 32 m/s, traffic cars cleared 10, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 6 over 8 ms, 4 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 388 times, 292.4 ms in all, worst 27.8 ms
+    worker 1: k,m: 34 times, 4.6 ms in all, worst 2.6 ms
+  average parts: draw 2.85, People 1.12, audio 0.55, animals 0.31, hud 0.30, ready parked 0.30, traffic visuals 0.18, soft body 0.18, buildings 0.18, vehicle visuals 0.17
+  parts over 12 ms: draw x337 (worst 73), People x1 (worst 14), audio x6 (worst 32), animals x1 (worst 19), hud x1 (worst 13), ready parked x4 (worst 24), traffic visuals x1 (worst 16), soft body x1 (worst 29), buildings x2 (worst 25), vehicle visuals x1 (worst 19), input x1 (worst 14), streaming x1 (worst 15), Peds x2 (worst 16), car bodies: skin x2 (worst 23), Roster x1 (worst 30)
+  43 ms at 1 m/s: draw 28.6, buildings 24.6, People 5.9, hud 4.2, weather 3.6
+  41.2 ms at 10 m/s: audio 31.8, People 3.6, soft body 3.2
+  38 ms at 17 m/s: soft body 29.2, buildings 3.1, People 2.6, traffic visuals 0.6
+  37.7 ms at 16 m/s: draw 49.1, input 11.9, People 7.2, traffic visuals 5.8, animals 5.4
+  36.6 ms at 0 m/s: vehicle visuals 18.5, People 6.9, instances 2.1, Parked 1.8, building kit 1.2
+  36.6 ms at 32 m/s: Roster 30.3, vehicle physics 1.4, People 1.4, instances 0.8, Parked 0.5
+  34.9 ms at 16 m/s: Parked 8.5, hud 8, audio 5, weather 4.2, streaming 2.8
+  32.7 ms at 17 m/s: audio 28.6, People 1, ready parked 0.7, city other 0.4

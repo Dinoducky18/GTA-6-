@@ -32,10 +32,10 @@ Branch `sbs-r28-perf` (from main `bb90772`, main `eb0a373` merged). Machine: 4 c
 | 3.5 | Motion vectors: one material per mesh kind (no program flip) | `render/motion.js` |
 | 3.6 | Mini warm-up skips upscaler, motion vectors, SSR, shafts (128 -> 118 programs) | `render/pipeline.js` |
 
-## 4.0 Next
-| # | Step |
-|---|------|
-| 4.1 | A/B drives running: `r28perf/ab-*.txt` (before = main build in scratch worktree) |
-| 4.2 | Pictures before/after per edition into `web/test/shots/r28perf/` |
-| 4.3 | Tests: boot (3 editions), r25crash, firstdrive, carbody quick, softbody_game |
-| 4.4 | Report `REPORT-sbs-r28-perf.md` |
+## 4.0 State
+| # | Step | State |
+|---|------|-------|
+| 4.1 | A/B drives (`r28perf/ab-*.txt`) | Done |
+| 4.2 | Pictures `web/test/shots/r28perf/` | Done (identical) |
+| 4.3 | Tests: boot x3, r25crash, r25hitch, firstdrive pass; softbody_game fails on main too | Done |
+| 4.4 | Report `REPORT-sbs-r28-perf.md` | Done |

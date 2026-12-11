@@ -1,0 +1,14 @@
+[drive] out: city and highway lows, script: avg 2.08 ms (480.7/s), 1 % low 9.79 ms (102.1/s), 0.1 % low 20.8 ms (48.1/s) over 2402 frames; script + drawing (drawn frames): avg 7.86 ms (127.2/s), 1 % low 15.38 ms (65/s), 0.1 % low 16.9 ms (59.2/s) over 400 frames
+[drive] out: city and highway: 2970 m planned, 2402 frames (40 s), script median 1.8 p95 4 p99 6.5 worst 24.9 ms; over 8 ms 13, over 16.7 ms 2, over 33 ms 0, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 6 p99 12 worst 13 ms; streaming longest step 11.7 ms (state 3, step 20/1/0), over budget 3; heap 351 MB, 622 geometries, 61 textures; ended at -701,223 at 26 m/s, traffic cars cleared 1, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+  average parts: draw 0.98, People 0.27, audio 0.26, hud 0.22, input 0.14, soft body 0.10, vehicle physics 0.08, vehicle visuals 0.07, streaming 0.07, Activities 0.06
+  parts over 12 ms: draw x2 (worst 13), streaming x1 (worst 13), Fleet x1 (worst 23), Roster x1 (worst 15)
+  24.9 ms at 35 m/s: Fleet 23.1
+  16.7 ms at 32 m/s: Roster 14.8, audio 0.5, People 0.5
+  15.4 ms at 33 m/s: streaming 13.4, audio 0.4
+  13.5 ms at 33 m/s: soft body 11.6, audio 0.5
+  11.8 ms at 29 m/s: building kit 8.7, hud 1.2
+  11 ms at 35 m/s: streaming 4, soft body 2.8, building kit 1.2
+  9.8 ms at 0 m/s: soft body 3.4, crash 1.8, audio 1.3, People 0.6
+  9.5 ms at 15 m/s: Parked 6.6, vehicle physics 1, hud 0.4
