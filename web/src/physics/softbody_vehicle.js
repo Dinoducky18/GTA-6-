@@ -141,7 +141,7 @@ export function softbodyVehicleLib(core) {
         if (S.lsd > 1) o.lsd = +((S.lsd - 1) / (S.lsd + 1)).toFixed(3);
         if (S.vmax) o.vmax = S.vmax;
         if (S.tc === false) o.tc = false;
-        if (S.curve === 'e') o.curve = 'e';
+        if (S.curve) o.curve = S.curve;
         if (kind === 'super') Object.assign(o, { engine: 'mid', front: 0.43, lsd: 0.4, rideHz: 2.1, bonnet: null });
         return vehicleParams(type, Object.assign(o, over || {}));
     }
@@ -1148,7 +1148,14 @@ export function softbodyVehicleLib(core) {
             const idle = p.idle * 0.10472, red = p.redline * 0.10472;
             let we = this.we;
             const x = we / red;
-            const curve = p.curve === 'e' ? 1 : x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;     // (round 28: an electric motor's torque is flat)
+            // (round 28) the torque curve by kind of engine, as vehicles/car.js has it: electric flat, turbo flat from low revs,
+            // diesel early, naturally aspirated building to a peak high up; the old curve for a vehicle that names none
+            const cv = p.curve;
+            const curve = cv === 'e' ? 1
+                : cv === 't' ? (x < 0.18 ? 0.6 : x < 0.32 ? 0.6 + 0.4 * (x - 0.18) / 0.14 : x < 0.75 ? 1 : 1 - (x - 0.75) * 0.9)
+                : cv === 'd' ? (x < 0.3 ? 0.7 + 0.3 * x / 0.3 : x < 0.6 ? 1 : 1 - (x - 0.6) * 0.9)
+                : cv === 'n' ? (x < 0.6 ? 0.72 + 0.28 * (x / 0.6) : x < 0.8 ? 1 : 1 - (x - 0.8) * 0.8)
+                : x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;
             // traction control: ease the throttle while a driven wheel slips past the grip peak (it used to allow
             // 0.16 against a peak at 0.10: past the peak the wheel that slips more grips less, and a car pulling
             // away at full throttle turned with the slightest difference between its driven wheels)
@@ -1289,6 +1296,9 @@ export function softbodyVehicleLib(core) {
                                 const f = mu * fz * Math.sin(TYRE_C * Math.atan(TYRE_B * sig)) / sig;
                                 fxl = f * sxn; fyl = f * syn;
                             }
+                            // (round 28) pulling, a tyre grips about a tenth harder than it does sideways (the friction ellipse, as vehicles/car.js)
+                            const eL = fxl * vl > 0 && vr > 1.5 ? 1.1 : 1;
+                            fxl *= eL;
                             // at a crawl the deflection is a spring: damp it
                             // (sideways as a dashpot between the hub's centre and the road: taken at the
                             // patch its leverage on the two axle nodes would break the stability rule)
@@ -1300,7 +1310,7 @@ export function softbodyVehicleLib(core) {
                                 if (this.wLocked[w]) fdx = -q * this.czHub * vl; else fxl -= q * this.czLow * vsx;
                                 fd = -q * this.czHub * (vx * sx + vy * sy + vz * sz);
                             }
-                            const lim = mu * fz, ft = Math.sqrt((fxl + fdx) * (fxl + fdx) + (fyl + fd) * (fyl + fd));
+                            const lim = mu * fz, ft = Math.sqrt((fxl + fdx) * (fxl + fdx) / (eL * eL) + (fyl + fd) * (fyl + fd));
                             if (ft > lim) { const q = lim / ft; fxl *= q; fyl *= q; fd *= q; fdx *= q; }
                             // rolling resistance
                             const rr = (burst ? 0.12 : 0.012) * fz * (vl > 0.5 ? 1 : vl < -0.5 ? -1 : vl * 2);
