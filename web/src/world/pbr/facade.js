@@ -376,9 +376,11 @@ export function pbrFacadeMaterial(P, opts = {}) {
                                 if (mull * (1.0 - inDoor) + dfr + top + handle > 0.5) { fCol = mix(trim * 0.6 + 0.02, vec3(0.6), handle); fRough = 0.4; fMetal = 0.5 * handle; fNt = vec3(0.0, 0.0, 1.0); }
                                 else {
                                     vec3 o = vec3(sx - bw * 0.5, y - SHOP_H * 0.5, 0.0);
-                                    room(o, vd, vec3(bw * 0.5, SHOP_H * 0.5, 6.0), sid, step(h * 0.999, 0.72), 1.0, vec3(0.2, 0.25, 0.28), D > 1.5 ? 0.6 : 0.3);
+                                    room(o, vd, vec3(bw * 0.5, SHOP_H * 0.5, 6.0), sid, step(h * 0.999, 0.72), 1.0, vec3(0.2, 0.25, 0.28), D > 1.5 ? 0.45 : 0.25);
                                     // at street level a window mirrors the other side of the street, not the sky
-                                    fAO = 0.18; fEmis *= D > 1.5 ? 1.0 + 1.3 * (1.0 - uNight) : 1.0 + 2.5 * (1.0 - uNight);
+                                    fAO = 0.18;
+                                    // (round 28) a real shop behind the glass (world/shopwin.js): its kind, shelves, lights and opening hours
+                                    fEmis = nhShopWin(vec2(sx - bw * 0.5, y), normalize(vd), bw, h, uNight, D > 0.5 ? 1.0 : 0.0) * mix(0.15, 0.42, uNight);
                                 }
                             }
                         }

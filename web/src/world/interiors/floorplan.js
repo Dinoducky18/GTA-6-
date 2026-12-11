@@ -13,6 +13,7 @@
 import { Rng } from '../../core/rng.js';
 import { PROPS } from './props.js';
 import { WALL_T } from './layout.js';
+import { CHAINS } from '../../data/chains.js';     // (round 28: what kind of shop a chain's building is)
 
 const TINTS = [0x8a3b32, 0x2f5f8a, 0x3c7a4a, 0xb8862a, 0x6a4a8a, 0x4a4e58, 0xb86a3a, 0x2a7a7a, 0x9a9488, 0x7a2a4a];
 const FLOORS = { wood: 0x9a7248, tile: 0xb9b4a8, carpet: 0x5a6672, concrete: 0x7c7a76, lino: 0xa8b0a4, dark: 0x4a3626, marble: 0xcfc8ba, plank: 0x7a5a3a };
@@ -279,6 +280,11 @@ const R = {
         F.lamp(r);
     },
     shop(F, r, o = {}) {
+        // (round 28, world) a shop fitted out by its kind: convenience (and a petrol station's shop), grocery, pharmacy,
+        // electronics (and phones), or a big box store; a wall of lit fridges, end caps, a coffee bar, a candy rack at
+        // the till, magazines, baskets by the door, posters
+        const kind = o.kind || 'convenience';
+        if (!o.plain) return fitShop(F, r, o, kind);
         const cnt = F.wall(r, 'shopcounter', { tint: F.tint(), gap: 1.0, clear: 1.2, sides: o.counterSides });
         if (cnt) counterTill(F, cnt, o.buy || 'buy', 'keeper');
         // rows of shelving with aisles between
@@ -299,7 +305,7 @@ const R = {
         for (let i = 0; i < 5; i++) if (F.opt(0.9)) F.wall(r, i % 2 ? 'crates' : 'shelf', { tint: F.tint(), clear: 0.5 });
         F.lamp(r);
     },
-    dining(F, r) {
+    dining(F, r, o = {}) {
         const rc = F.wall(r, 'bar', { gap: 1.0, clear: 1.1 });
         if (rc) counterTill(F, rc, 'food', 'keeper');
         const w = r.x1 - r.x0, d = r.z1 - r.z0;
@@ -316,6 +322,17 @@ const R = {
             }
         }
         for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
+        // (round 28, world) a cafe or a diner as one: a lit menu board, a glass case of pastries by the counter, a coffee
+        // bar, booths along a wall, posters, plants, warm pendant lamps over the tables
+        if (!o.plain) {
+            F.wall(r, 'menuboard', { tint: o.band ?? F.tint(), clear: 0, gap: 0.0, ghost: true });
+            if (rc) { const fx = Math.sin(rc.rot), fz = Math.cos(rc.rot); for (const sd of [1, -1]) if (F.at('pastrycase', rc.x + fz * 1.95 * sd, rc.z - fx * 1.95 * sd, rc.rot, { room: r })) break; }
+            if (F.opt(0.8)) F.wall(r, 'coffeebar', { tint: o.band ?? F.tint(), clear: 0.9 });
+            for (let i = 0; i < 2; i++) if (F.opt(0.6)) F.wall(r, 'booth', { tint: o.seat ?? 0x7a3b2a, clear: 0.2 });
+            for (let i = 0; i < 3; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true });
+            for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
+            for (const it of F.items) if ((it.t === 'table' || it.t === 'round') && it.x >= r.x0 && it.x <= r.x1 && it.z >= r.z0 && it.z <= r.z1) F.items.push({ t: 'pendant', x: it.x, y: F.ceil, z: it.z, rot: 0, tint: o.lampTint ?? 0x1f4a3a });
+        }
         F.lamp(r, 'striplamp');
     },
     galley(F, r) {
@@ -756,6 +773,62 @@ const VFRONT = {
 };
 
 // A till on a counter, the keeper behind it, and what can be bought there.
+// (round 28, world) What kind of shop a building is: its chain's kind when a real store took it (game/stores.js), a
+// petrol station's shop, else by the building's seed (most are convenience stores).
+function shopKind(B, use) {
+    const sp = B.special, c = sp && sp.chain && CHAINS[sp.chain];
+    if (c) return c.kind === 'fuel' ? 'convenience' : c.kind;
+    if (use === 'petrol') return 'convenience';
+    const r = ((B.seed || 0) * 917.31) % 1;
+    return r < 0.5 ? 'convenience' : r < 0.66 ? 'pharmacy' : r < 0.82 ? 'grocery' : 'electronics';
+}
+function fitShop(F, r, o, kind) {
+    const tech = kind === 'electronics' || kind === 'phones', pharm = kind === 'pharmacy', groc = kind === 'grocery' || kind === 'bigbox' || kind === 'tools' || kind === 'autoparts';
+    const brand = o.band ?? F.tint();
+    const cnt = F.wall(r, 'shopcounter', { tint: brand, gap: 1.0, clear: 1.2, sides: o.counterSides });
+    if (cnt) {
+        counterTill(F, cnt, o.buy || 'buy', 'keeper');
+        // a candy rack and a magazine rack beside the till, facing the customers
+        const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
+        for (const sd of [1, -1]) if (F.at(sd > 0 ? 'candy' : 'magrack', cnt.x + fz * 1.65 * sd + fx * 0.9, cnt.z - fx * 1.65 * sd + fz * 0.9, cnt.rot, { room: r, tint: brand })) break;
+    }
+    // the back wall: lit fridges (the drinks), a whole row in a convenience store or a grocer's
+    const nCool = tech ? 1 : pharm ? 2 : groc ? 4 : 3;
+    const coolers = [];
+    for (let k = 0; k < nCool; k++) coolers.push('cooler');
+    for (const side of [0, 2, 1, 3]) {
+        if (cnt && cnt.side === side) continue;
+        const got = F.row(r, coolers, side, { cooler: { use: 'drinks', tint: brand } });
+        if (got.length) break;
+    }
+    if (pharm) F.wall(r, 'rxcounter', { tint: brand, clear: 1.0 });
+    if (tech) for (let k = 0; k < 2; k++) F.wall(r, 'tvwall', { clear: 0.8 });
+    // the floor: aisles of shelving (display tables in an electronics shop), end caps with a sign at the row ends
+    const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d;
+    const rows = Math.floor(((alongX ? d : w) - 2.6) / (tech ? 2.4 : 2.6)), per = Math.floor(((alongX ? w : d) - 3.0) / (tech ? 2.6 : 2.5));
+    for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < per; i++) {
+            if (!F.opt(0.95)) continue;
+            const u = (alongX ? r.x0 : r.z0) + 1.5 + (i + 0.5) * ((alongX ? w : d) - 3.0) / per, v = (alongX ? r.z0 : r.x0) + 1.3 + (j + 0.5) * ((alongX ? d : w) - 2.6) / rows;
+            F.at(tech && (i + j) % 3 ? 'techtable' : 'gondola', alongX ? u : v, alongX ? v : u, alongX ? 0 : HALF, { room: r, tint: F.tint() });
+        }
+        if (!tech && per > 0 && F.opt(0.8)) {
+            const v = (alongX ? r.z0 : r.x0) + 1.3 + (j + 0.5) * ((alongX ? d : w) - 2.6) / rows, u = (alongX ? r.x0 : r.z0) + 1.5 - 0.1;
+            const u2 = (alongX ? r.x0 : r.z0) + 1.5 + ((alongX ? w : d) - 3.0) + 0.1;
+            F.at('endcap', alongX ? u - 0.3 : v, alongX ? v : u - 0.3, alongX ? -HALF : Math.PI, { room: r, tint: brand });
+            if (F.opt(0.6)) F.at('endcap', alongX ? u2 + 0.3 : v, alongX ? v : u2 + 0.3, alongX ? HALF : 0, { room: r, tint: F.tint() });
+        }
+    }
+    if (kind === 'convenience') { F.wall(r, 'coffeebar', { tint: brand, clear: 0.9 }); if (F.opt(0.8)) F.wall(r, 'freezer', { use: 'drinks', clear: 0.8 }); }
+    if (groc && F.opt(0.8)) F.wall(r, 'freezer', { use: 'drinks', clear: 0.8 });
+    for (let i = 0; i < (tech ? 2 : 3); i++) if (F.opt(0.9)) F.wall(r, 'shelf', { tint: F.tint(), clear: 0.6 });
+    if (!tech && F.opt(0.7)) F.wall(r, 'magrack', { clear: 0.6 });
+    if (F.opt(0.6)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+    F.wall(r, 'baskets', { clear: 0.3 });
+    for (let i = 0; i < 3; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: i === 0 ? brand : F.tint(), clear: 0.1, gap: 0.0, ghost: true });
+    F.lamp(r, 'striplamp');
+}
+
 function counterTill(F, cnt, buy, role, cash) {
     const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
     const h = PROPS[cnt.t].size[2];
@@ -891,9 +964,10 @@ export function* planSteps(B, s, density = 1) {
         const n0 = F.items.length, p0 = F.people.length;
         if (role === 'bedroom1') R.bedroom(F, r, { single: true });
         else if (role === 'hotelroom') R.bedroom(F, r, { hotel: true });
-        else if (role === 'shop') R.shop(F, r, { buy: use === 'petrol' ? 'fuelshop' : 'buy' });
+        else if (role === 'shop') R.shop(F, r, { buy: use === 'petrol' ? 'fuelshop' : 'buy', kind: shopKind(B, use), band: B.special && B.special.chain && CHAINS[B.special.chain] ? CHAINS[B.special.chain].band : undefined });
         else if (role === 'store') R.store(F, r, {});
         else if (V[role]) V[role](F, r, B);
+        else if (role === 'dining') R.dining(F, r, { band: B.special && B.special.chain && CHAINS[B.special.chain] ? CHAINS[B.special.chain].band : undefined });
         else if (R[role]) R[role](F, r);
         // (which room a thing is in: only the rooms that can be seen are drawn)
         for (let i = n0; i < F.items.length; i++) F.items[i].room = ri;
