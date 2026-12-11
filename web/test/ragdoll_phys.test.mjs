@@ -131,7 +131,9 @@ const flat = () => 0;
     check(r.p[1] > -1.2 && r.p[1] < 0.1, `water: floats near the surface at the end (hips ${r.p[1].toFixed(2)} m, surface -0.30)`);
     check(depth < 2.2, `water: sank no deeper than ${depth.toFixed(2)} m before coming up (slowly, held by drag)`);
 }
-for (const [name, prof, kmh, lo, hi] of [['car 30 km/h', SALOON, 30, 2, 12], ['car 70 km/h', SALOON, 70, 10, 38], ['van 50 km/h', VAN, 50, 6, 30]]) {
+// (round 28) bounds from accident reconstruction (Searle's formula, friction 0.66: 30 km/h 5.4-7.7 m, 50 km/h 15-21 m,
+// 70 km/h 29-42 m), widened at low speed where the body rides the braking car before it is thrown
+for (const [name, prof, kmh, lo, hi] of [['car 30 km/h', SALOON, 30, 4, 11], ['car 50 km/h', SALOON, 50, 11, 24], ['car 70 km/h', SALOON, 70, 23, 36], ['van 50 km/h', VAN, 50, 10, 28]]) {
     const v = kmh / 3.6, c = carBox(prof, v, -2.3 - 0.3);
     c.brakeAt = 0.5;
     const r = body(0, 0, 0, 0, { hitBy: c, cause: kmh > 50 ? 'car' : 'down', alive: kmh < 50, tone: kmh < 50 ? 1 : 0.1 });

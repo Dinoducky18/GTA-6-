@@ -156,10 +156,15 @@ function resolve(a, b, c, game) {
         const y = (a.pos.y + b.pos.y) / 2;
         // (what a crash does to a vehicle goes with the mass of what hit it: a motorbike does not fold a car as a
         // car would; two of the same mass, or anything against something heavier, take the closing speed as before)
-        // (round 28) each car's own change of speed is what hurts it: the closing speed times twice the other's share
-        // of the mass (two of the same mass: the closing speed, as before; a car hit by a truck nearly twice that, a
-        // truck hit by a car a small part of it). Capped at 1.8: the folding code was tuned to closing speeds.
-        const ka = Math.min(1.8, 2 * mb / tot), kb = Math.min(1.8, 2 * ma / tot);
+        // (round 28) How hard each car is hit, as the speed into a rigid wall that would crush it as much (its
+        // "equivalent barrier speed"; a wall crash passes its own speed, Car.collideStatic, so the two agree). The
+        // kinetic energy the crash takes out of the pair, 1/2 x reduced mass x closing speed^2 x (1 - e^2), goes into
+        // the two crush zones like two springs pressed together: the softer takes more (stiffness grows with a car's
+        // mass and falls with its crushK, vehicles/realperf.js). Two equal cars meeting at 50 km/h each are each hit
+        // as a car driven into a wall at 50; a car hit by a truck takes nearly all of it, the truck little.
+        const mu = ma * mb / tot, E = 0.5 * mu * impact * impact * (1 - e * e);
+        const kA = ma / ((a.spec && a.spec.crushK) || 1), kB = mb / ((b.spec && b.spec.crushK) || 1);
+        const ka = Math.sqrt(2 * E * (kB / (kA + kB)) / ma) / impact, kb = Math.sqrt(2 * E * (kA / (kA + kB)) / mb) / impact;
         // (each car's real change of speed, for what goes by it: the airbags, vehicles/car.js crash)
         a._dv = (1 + e) * impact * mb / tot; b._dv = (1 + e) * impact * ma / tot;
         if (a.crash && (a.collisionCooldown || 0) <= 0) { a.collisionCooldown = 0.15; a.crash(c.px, y, c.pz, c.nx, c.nz, impact * ka); }
