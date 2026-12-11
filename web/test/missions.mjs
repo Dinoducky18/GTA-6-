@@ -187,9 +187,11 @@ check('story', 'the acts open in order, the choices give their endings, the phon
     await fresh();
     const r = await ev(() => {
         const g = window.__NH, M = g.missions;
+        // (round 28: the Mini edition leaves the story out, core/edition.js 'story', game.js installStory)
+        if (window.__NH_EDITION === 'mini' && !M.defs.get('prologue')) return { skipped: true, mini: true };
         M.state.done = {}; M.state.flags = {};
         const a1 = M.available();
-        const lockedAct2 = !!M.locked(M.defs.get('greens_fees'));
+        const lockedAct2 = M.defs.get('greens_fees') ? !!M.locked(M.defs.get('greens_fees')) : 'absent';
         // the phone: an offer, and told when a mission is done
         let told = null;
         M.on('done', (e) => { told = e.id; });
@@ -213,7 +215,9 @@ check('story', 'the acts open in order, the choices give their endings, the phon
         // the finale, twice, with different choices
         for (const id of ['fare_game', 'crane_shift', 'long_shot', 'ledger', 'greens_fees', 'rooftop_exit', 'hard_shoulder', 'grain_truth', 'covered_bridge', 'glasshouse', 'counting']) M.state.done[id] = { n: 1, best: 1 };
         const endings = [];
-        for (const [trust, tomas] of [['hester', 'save'], ['odile', 'run']]) {
+        // (round 28: the Mini edition leaves Acts 5 and 6 and the finale out, core/edition.js 'story': no endings to play there)
+        const finale = !!M.defs.get('last_light');
+        if (finale) for (const [trust, tomas] of [['hester', 'save'], ['odile', 'run']]) {
             M.state.flags.trust = trust; delete M.state.done.last_light; M.state.lost = null;
             M.autoChoice = { tomas };
             M.start('last_light');
@@ -223,13 +227,16 @@ check('story', 'the acts open in order, the choices give their endings, the phon
             endings.push({ ending: M.state.ending, stuck, tomasLocked: g.roster.refusal(3) });
         }
         M.state.lost = null;
-        return { a1: a1.length, lockedAct2, offered, listed, needs, opened, endings };
+        return { a1: a1.length, lockedAct2, offered, listed, needs, opened, endings, finale, mini: window.__NH_EDITION === 'mini' };
     });
+    if (r.skipped) { log('  the Mini edition leaves the story out (by design): nothing to check'); return null; }
     log(`  act one open: ${r.a1} missions; endings ${JSON.stringify(r.endings)}`);
     if (!r.lockedAct2) return 'act two was open from the start';
+    if (r.lockedAct2 === 'absent' && !r.mini) return 'act two (greens_fees) is missing';
     if (!r.offered || !r.listed) return 'offer() was not shown';
     if (!r.needs) return `a property that was asked for did not lock the mission (${JSON.stringify(await page.evaluate(() => ({ ...window.__needsWhy, ...window.__trail })))})`;
     if (!r.opened) return `the prologue did not pass, tell the phone, give the property and open the next: ${JSON.stringify(r)}`;
+    if (!r.finale) return r.mini ? null : 'the finale (last_light) is missing outside the Mini edition';
     if (r.endings[0].ending !== 'clean') return `trusting Hester and saving Tomas gave ${JSON.stringify(r.endings[0])}`;
     if (r.endings[1].ending !== 'lastlight') return `running gave ${JSON.stringify(r.endings[1])}`;
     if (!/port/.test(r.endings[1].tomasLocked || '')) return 'Tomas could still be switched to after the Last Light ending';
