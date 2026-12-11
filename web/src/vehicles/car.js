@@ -666,6 +666,10 @@ export class Car {
         this.bodyGeo.attributes.position.needsUpdate = true;
         this.smoothNormals();
         this.damage = 0;
+        // (round 28: and a fire in it is out: a burning car mended by "Back on the road" or a garage kept burning, its
+        // fire (crime/fire.js) went on hurting the driver of the mended car until he was down. The fire's own node is
+        // dropped by fire.js once the car's fire is gone)
+        if (this.fire && !this.wreck) { this.fire = null; this.scorch = 0; this.doused = 0; }
         this._probeNow = null; this._gbStamp = undefined;      // (the body is as built again: Car.probePoints)
         clearHits(this.material);
         repairParts(this);

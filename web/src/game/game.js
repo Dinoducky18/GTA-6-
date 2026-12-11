@@ -868,6 +868,10 @@ export class Game {
             const off = cls.lanes === 2 ? cls.laneW * 1.5 : cls.laneW * 0.5;
             s.x += dz * off * 2; s.z -= dx * off * 2;
         }
+        // (round 28: nothing left where the car is set down: a traffic car in that lane, or a parked car standing out
+        // into it, overlapped the reset car and the push apart threw it in the air)
+        if (this.traffic && this.traffic.agents) for (const t of this.traffic.agents.slice()) if ((t.x - s.x) ** 2 + (t.z - s.z) ** 2 < 49 && this.traffic.remove) this.traffic.remove(t);
+        if (this.parked && this.parked.near && this.parked.hide) this.parked.near(s.x, s.z, 4, (c) => { if (Math.hypot(c.x - s.x, c.z - s.z) < 3) this.parked.hide(c); });
         v.place(s.x, CITYMAP ? this.world.groundAt(s.x, s.z, s.y + 1.2) : this.world.groundAt(s.x, s.z), s.z, yaw);      // (round 22, a city: the street's own height, not a deck over it)
         if (this.activities) this.activities.airborne = false;
         if (v === this.ownCar || v.owned) v.repair();
