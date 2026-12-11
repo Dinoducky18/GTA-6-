@@ -473,25 +473,19 @@ export class Car {
     // use; without it the wheel with less grip spins (it pushes with 88 percent of its grip, and smokes).
     // Fills _gx (drive force per wheel) and _dr (0 not driven, 1 driven, 2 spinning).
     axleDrive(D, ctl) {
-        const S = this.spec, W = this.wheels;
+        const S = this.spec;
         _gx.fill(0); _dr.fill(0);
         if (D === 0) return;
-        const sf = S.drive === 'A' ? [0.4, 0.6] : S.drive === 'F' ? [1, 0] : [0, 1];
-        const split = this.fa === 0 ? sf : [sf[1], sf[0]];
-        const tbr = S.lsd || 1, base = 1.05 * S.grip;
+        const sF = S.drive === 'A' ? 0.4 : S.drive === 'F' ? 1 : 0;       // the front axle's share
         for (let a = 0; a < 2; a++) {
-            if (!split[a]) continue;
-            const i = a * 2, j = i + 1, Da = D * split[a], half = Math.abs(Da) / 2, sg = Math.sign(Da);
-            const avail = (k) => {
-                const w = W[k];
-                if (!w.grounded) return 0;
-                const muF = 1.1 * base * (w.surf ?? 1) * (w.flat ? 0.5 : 1) * loadMu(w.load, this.load0[a]) * w.load;
-                return Math.sqrt(Math.max(0, muF * muF - (w.fy || 0) * (w.fy || 0) * 0.6));
-            };
-            const gi = avail(i), gj = avail(j);
+            const share = (a === this.fa) ? sF : 1 - sF;
+            if (!share) continue;
+            const i = a * 2, j = i + 1, Da = D * share, half = Math.abs(Da) / 2, sg = Math.sign(Da);
+            const gi = this.wheelAvail(i, a), gj = this.wheelAvail(j, a);
             _dr[i] = _dr[j] = 1;
             const lo = Math.min(gi, gj), loK = gi <= gj ? i : j, hiK = loK === i ? j : i, hiG = Math.max(gi, gj);
             if (half <= lo) { _gx[i] = _gx[j] = sg * half; continue; }
+            const tbr = S.lsd || 1;
             if (S.tc && !(ctl && ctl.handbrake > 0.5)) {
                 // traction control: no more than the pair can take without the weaker wheel spinning
                 _gx[loK] = sg * lo; _gx[hiK] = sg * Math.min(half * 2 - lo, lo * tbr, hiG);
@@ -502,6 +496,13 @@ export class Car {
                 _gx[hiK] = sg * hf; if (hf > hiG) _dr[hiK] = 2;
             }
         }
+    }
+    // what wheel k (of the pair a) can push with lengthways, after what its last side force took
+    wheelAvail(k, a) {
+        const w = this.wheels[k];
+        if (!w.grounded) return 0;
+        const muF = 1.1 * 1.05 * this.spec.grip * (w.surf ?? 1) * (w.flat ? 0.5 : 1) * loadMu(w.load, this.load0[a]) * w.load, fy = w.fy || 0;
+        return Math.sqrt(Math.max(0, muF * muF - fy * fy * 0.6));
     }
 
     surfaceGrip(x, z) {
@@ -539,7 +540,7 @@ export class Car {
         if (this.skidAmount > 0.3 && throttle > 0.5) rpm = Math.max(rpm, S.redline * (0.55 + 0.35 * this.skidAmount));
         // (round 28) pulling away the clutch slips (or the torque converter does) and holds the engine near the
         // middle of its range until the wheels catch up; electric motors need none of it
-        const launch = S.curve === 'e' ? 0 : this.gear <= 1 ? Math.min(S.redline * (S.curve === 'd' ? 0.42 : 0.5), 4200) * throttle : 0;
+        const launch = S.curve === 'e' ? 0 : this.gear <= 1 ? Math.min(S.redline * (S.curve === 'd' ? 0.36 : 0.42), 3600) * throttle : 0;
         rpm = Math.max(S.idle + throttle * 1200 * (wheelRpm < 50 ? 1 : 0), launch, rpm);
         // shifting
         this.shiftTimer = Math.max(0, this.shiftTimer - dt);
@@ -564,10 +565,23 @@ export class Car {
         const torque = S.torque * curve * throttle * (this.rpm > S.redline ? 0 : 1);
         let force = torque * ratio * S.final * (S.eta || 0.88) / S.wr;
         // power limit
-        const pwr = S.power * throttle * (S.eta || 0.88);
+        // (round 28) an engine makes its full power only near one speed (peak-power rpm, xp of the red line) and
+        // less either side of it; an electric motor holds it over its whole range
+        let pk = 1;
+        if (c !== 'e') {
+            const xp = clamp(S.power / S.torque * 30 / Math.PI / S.redline * 1.12, 0.6, 0.95), dx = x - xp;
+            pk = clamp(1 - (dx < 0 ? 1.6 : 2.5) * dx * dx, 0.55, 1);
+        }
+        const pwr = S.power * pk * throttle * (S.eta || 0.88);
         if (Math.abs(vF) > 1) force = Math.min(force, pwr / Math.abs(vF));
         // a governor (or the rev limit in top gear) holds the car at its published top speed
         if (S.vmax && vF > S.vmax - 1) force *= clamp(S.vmax - vF, 0, 1);
+        // (round 28) the engine's spinning parts and the wheels must be sped up with the car: through the gearing they
+        // weigh like extra mass, a quarter or more of the car in first gear, a few percent in top
+        if (force > 0 && this.gear !== 0) {
+            const g = ratio * S.final, Ie = c === 'e' ? 0.06 : 0.03 + S.torque / 2000, Iw = 4 * 1.1 * (S.wr / 0.33) ** 3;
+            force *= this.mass / (this.mass + (Ie * g * g + Iw) / (S.wr * S.wr));
+        }
         if (this.shiftTimer > 0.05) force *= 0.15;
         // engine braking off throttle
         if (throttle < 0.05 && this.gear > 0) force -= Math.sign(vF) * Math.min(Math.abs(vF) * 40, this.mass * 0.6);
