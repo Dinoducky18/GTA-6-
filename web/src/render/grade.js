@@ -77,7 +77,7 @@ uniform highp sampler2D tDepth; uniform vec4 uProj;
 uniform sampler2D tAO; uniform vec2 uAOSize; uniform float uAO;
 uniform sampler2D tBloom; uniform vec4 uB; uniform float uBloom; uniform vec2 uThreshold;
 uniform sampler2D tExposure; uniform float uExposure;
-uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec4 uLook;    // saturation, contrast, night tint, highlight roll-off
+uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec4 uLook; uniform float uVib;    // saturation, contrast, night tint, highlight roll-off
 uniform vec3 uSh; uniform vec3 uHi;                                    // split toning: added to the shadows, to the highlights
 uniform vec4 uLens;         // vignette, chromatic aberration, drops, grain
 uniform float uTime; uniform float uAspect;
@@ -259,6 +259,9 @@ void main() {
     c += uSh * (1.0 - smoothstep(0.0, 0.55, l)) + uHi * smoothstep(0.45, 1.0, l);
     c = mix(c, vec3(l), uLook.w * smoothstep(0.7, 1.0, l));
     c = mix(vec3(l), c, uLook.x);
+    // (round 28, world) vibrance: dull colours gain more than bright ones, so painted walls, awnings and signs come up
+    // while skin, skies and already strong colours stay natural
+    { float cs = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = max(mix(vec3(l), c, 1.0 + uVib * (1.0 - smoothstep(0.0, 0.45, cs))), 0.0); }
     c = mix(c, c * c * (3.0 - 2.0 * c), uLook.y);
     c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.09), uLook.z * (1.0 - smoothstep(0.0, 0.45, l)));
     // ---- (round 20) the golden-hour look: greens a little towards olive (less of the plastic green of lawns and
@@ -400,7 +403,7 @@ export class Grade {
             tAO: { value: white }, uAOSize: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 },
             tBloom: { value: white }, uB: { value: new THREE.Vector4(1, 1, 1, 1) }, uBloom: { value: 0 }, uThreshold: { value: new THREE.Vector2(4, 2) },
             tExposure: { value: white }, uExposure: { value: 1 },
-            uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) },
+            uLift: { value: new THREE.Vector3() }, uGamma: v3(), uGain: v3(), uLook: { value: new THREE.Vector4(1, 0, 0, 0) }, uVib: { value: 0 },
             uLens: { value: new THREE.Vector4(0.16, 0, 0, 0) }, uTime: { value: 0 }, uAspect: { value: 1.78 },
             uMBInv: { value: new THREE.Matrix4() }, uMBPrev: { value: new THREE.Matrix4() }, uMB: { value: new THREE.Vector2(0, 0.035) },
             tSsr: { value: white }, uSsrSt: { value: new THREE.Vector4(1, 1, 1, 1) }, uSsr: { value: 0 },
@@ -484,6 +487,8 @@ export class Grade {
         const sat = (L.day.sat * wd + L.sunset.sat * ws + L.night.sat * wn) / sum, con = (L.day.con * wd + L.sunset.con * ws + L.night.con * wn) / sum, roll = (L.day.roll * wd + L.sunset.roll * ws + L.night.roll * wn) / sum;
         T.tl.set(1 + (sat - 1) * (1 - 0.6 * oc) - 0.06 * oc * gr - 0.05 * wet * gr, con, this.gradeOn ? wn / sum * 0.6 : 0, roll);
         u.uLook.value.lerp(T.tl, k);
+        // (round 28) vibrance by the hour: most by day, less at sunset, a little at night; less under cloud and rain
+        if (u.uVib) { const vib = gr * (0.2 * wd + 0.14 * ws + 0.1 * wn) / sum * (1 - 0.5 * oc) * (1 - 0.4 * wet); u.uVib.value += (vib - u.uVib.value) * k; }
         u.uHi.value.addScaledVector(T.tmp, k);
         this.lookSnap = false;
     }

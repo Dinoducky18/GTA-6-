@@ -168,8 +168,126 @@ export function propGeometry(type) {
             p.push(box(0.95, 0.2, 0.95, 0xf0f0f0, 0, 2.2, 0, [0, 0.4, 0, 0.8]));
             break;
         }
+        default: shopProp(type, p);
     }
     return merge(p);
+}
+
+// (round 28, world) The shop fronts' street furniture (world/lots.js shopDress). Local +Z faces the road; y from the
+// pavement. Plain boxes and cylinders, a few dozen triangles to a few hundred each, one instanced draw per kind.
+const ICO = (r, d = 0) => new THREE.IcosahedronGeometry(r, d);
+function shopProp(type, p) {
+    switch (type) {
+        case PROP.ASIGN: {
+            // an A-frame board: two chalkboards leaning together in wooden frames, a few lines of chalk
+            const a = 0.27, ca = Math.cos(a), sa = Math.sin(a);
+            for (const sd of [1, -1]) {
+                const th = -a * sd, zc = 0.17 * sd, nz = ca * sd, ny = sa;
+                p.push(box(0.62, 0.98, 0.035, 0x6b4a2c, 0, 0.49, zc, ROUGH, th));
+                p.push(box(0.52, 0.86, 0.04, 0x1b2620, 0, 0.5, zc + nz * 0.004, ROUGH, th));
+                for (let k = 0; k < 4; k++) {
+                    const dy = 0.3 - k * 0.15, w = [0.4, 0.3, 0.36, 0.22][k];
+                    const col = k === 0 ? 0xffd27a : k === 2 ? 0xf4a0a0 : 0xeeeeea;
+                    p.push(box(w, 0.05, 0.01, col, (k % 2) * 0.03, 0.5 + dy * ca + ny * 0.025, zc - dy * sa * sd + nz * 0.025, ROUGH, th));
+                }
+            }
+            break;
+        }
+        case PROP.PLANTER: {
+            // a concrete trough with a clipped shrub and a row of flowers
+            p.push(box(1.2, 0.5, 0.5, 0x8a857c, 0, 0.25, 0, ROUGH));
+            p.push(box(1.12, 0.04, 0.42, 0x3a2a1e, 0, 0.5, 0, ROUGH));
+            for (let k = 0; k < 3; k++) p.push(part(ICO(0.26, 1), 0x2f6a32, -0.36 + k * 0.36, 0.72 + (k === 1 ? 0.08 : 0), 0, 0, k, 0, ROUGH, 1, 1.1, 0.8));
+            const fl = [0xe8487a, 0xf6d23a, 0xf4f4f0, 0xd8402e];
+            for (let k = 0; k < 6; k++) p.push(box(0.09, 0.09, 0.09, fl[k % 4], -0.48 + k * 0.19, 0.6, 0.19, ROUGH));
+            break;
+        }
+        case PROP.NEWSBOX: {
+            // two coin-operated newspaper boxes on a bar
+            const cols = [0x1d4f9a, 0xc8241c];
+            for (let k = 0; k < 2; k++) {
+                const x = -0.27 + k * 0.54;
+                p.push(box(0.46, 0.62, 0.4, cols[k], x, 0.62, 0, PAINTED));
+                p.push(box(0.36, 0.26, 0.02, 0xd8dee4, x, 0.74, 0.205, [0, 0.1, 0.4, 0]));
+                p.push(box(0.3, 0.06, 0.01, 0x202020, x, 0.74, 0.218, ROUGH));
+                p.push(box(0.46, 0.04, 0.42, 0x202224, x, 0.94, 0, MET));
+                p.push(box(0.05, 0.3, 0.05, 0x3a3d40, x, 0.15, 0, MET));
+            }
+            p.push(box(1.0, 0.04, 0.3, 0x3a3d40, 0, 0.3, 0, MET));
+            break;
+        }
+        case PROP.BIKERACK: {
+            // three steel hoops and a bike leaning in one (along the wall)
+            for (let k = 0; k < 3; k++) {
+                const x = -0.8 + k * 0.8;
+                p.push(part(new THREE.TorusGeometry(0.36, 0.025, 4, 10, Math.PI), 0x9aa0a6, x, 0.5, 0, 0, Math.PI / 2, 0, MET));
+                for (const dz of [-0.36, 0.36]) p.push(box(0.05, 0.5, 0.05, 0x9aa0a6, x, 0.25, dz, MET));
+            }
+            const bc = 0x1f6fb2, bx = 0.4;
+            for (const dz of [-0.52, 0.52]) {
+                p.push(part(new THREE.TorusGeometry(0.33, 0.03, 4, 14), 0x16171a, bx - 0.12, 0.35, dz, 0, Math.PI / 2, 0, ROUGH));
+                p.push(cyl(0.02, 0.6, 0xb8bcc0, bx - 0.12, 0.35, dz, MET, 4, Math.PI / 2, 0, 0));
+            }
+            p.push(box(0.04, 0.04, 1.0, bc, bx - 0.12, 0.62, -0.02, PAINTED, 0.18));
+            p.push(box(0.04, 0.04, 0.72, bc, bx - 0.12, 0.47, -0.2, PAINTED, -0.75));
+            p.push(box(0.04, 0.5, 0.04, bc, bx - 0.12, 0.6, 0.2, PAINTED, 0.3));
+            p.push(box(0.1, 0.04, 0.24, 0x1a1a1a, bx - 0.12, 0.86, 0.28, ROUGH));
+            p.push(box(0.5, 0.03, 0.03, 0x2a2a2a, bx - 0.12, 0.95, -0.47, MET));
+            p.push(box(0.04, 0.32, 0.04, bc, bx - 0.12, 0.8, -0.45, PAINTED, -0.3));
+            break;
+        }
+        case PROP.CAFESET: {
+            // a round bistro table, two chairs and a parasol
+            p.push(cyl(0.36, 0.03, 0xe8e4dc, 0, 0.74, 0, PAINTED, 14));
+            p.push(cyl(0.03, 0.72, 0x2a2c2e, 0, 0.37, 0, MET, 6));
+            p.push(cyl(0.22, 0.03, 0x2a2c2e, 0, 0.02, 0, MET, 10));
+            for (const sx of [-0.6, 0.6]) {
+                const r = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+                p.push(box(0.4, 0.04, 0.4, 0x2a2c2e, sx, 0.45, 0, MET));
+                p.push(box(0.04, 0.42, 0.4, 0x2a2c2e, sx + Math.sign(sx) * 0.19, 0.67, 0, MET));
+                for (const [dx, dz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) p.push(box(0.03, 0.45, 0.03, 0x2a2c2e, sx + dx, 0.225, dz, MET));
+                void r;
+            }
+            p.push(cyl(0.025, 2.2, 0xd8d8d8, 0, 1.1, 0, MET, 5));
+            p.push(cyl(1.15, 0.32, 0x1f5a3a, 0, 2.15, 0, ROUGH, 8, 0, 0, 0, 0.04));
+            p.push(cyl(1.16, 0.12, 0xf2eee4, 0, 1.95, 0, ROUGH, 8));
+            break;
+        }
+        case PROP.PRODUCE: {
+            // a stepped stand of crates: oranges, apples, limes, bananas, flowers in buckets
+            p.push(box(1.5, 0.4, 0.8, 0x7a5432, 0, 0.2, 0, ROUGH));
+            p.push(box(1.5, 0.35, 0.4, 0x7a5432, 0, 0.57, -0.2, ROUGH));
+            const fruit = [0xf08a1a, 0xc8201c, 0x7cc23a, 0xf4d23a, 0xe8487a];
+            for (let k = 0; k < 3; k++) {
+                p.push(box(0.46, 0.08, 0.36, fruit[k], -0.5 + k * 0.5, 0.44, 0.2, ROUGH));
+                p.push(box(0.46, 0.08, 0.36, fruit[(k + 3) % 5], -0.5 + k * 0.5, 0.79, -0.2, ROUGH));
+                for (let j = 0; j < 3; j++) p.push(part(ICO(0.06, 0), fruit[k], -0.62 + k * 0.5 + j * 0.12, 0.52, 0.16 + (j % 2) * 0.1, 0, j, 0, ROUGH));
+            }
+            p.push(box(0.5, 0.25, 0.02, 0xf4f0e6, 0.4, 1.12, -0.38, ROUGH));
+            p.push(box(0.03, 0.45, 0.03, 0x5a3a20, 0.4, 0.95, -0.38, ROUGH));
+            break;
+        }
+        case PROP.ICECHEST: {
+            // a white ice merchandiser with a blue band and frosted lid
+            p.push(box(1.2, 0.95, 0.7, 0xf2f4f6, 0, 0.5, 0, PAINTED));
+            p.push(box(1.21, 0.28, 0.71, 0x1e5fb4, 0, 0.62, 0, PAINTED));
+            p.push(box(0.5, 0.12, 0.01, 0xf2f4f6, 0, 0.62, 0.356, ROUGH));
+            p.push(box(1.16, 0.05, 0.66, 0xcfdde8, 0, 0.99, 0, [0, 0.2, 0.3, 0]));
+            p.push(box(1.2, 0.03, 0.7, 0x404448, 0, 0.015, 0, MET));
+            break;
+        }
+        case PROP.BARBERPOLE: {
+            // a barber's pole on a wall bracket: red, white and blue bands under a glass cover, chrome caps
+            const cols = [0xc8201c, 0xf4f4f0, 0x1d4f9a, 0xf4f4f0];
+            for (let k = 0; k < 8; k++) p.push(cyl(0.075, 0.1, cols[k % 4], 0, 1.65 + k * 0.1, 0.16, PAINTED, 10, 0, 0, 0.35));
+            p.push(cyl(0.1, 0.1, 0xd0d4d8, 0, 1.55, 0.16, MET, 10));
+            p.push(cyl(0.1, 0.1, 0xd0d4d8, 0, 2.5, 0.16, MET, 10));
+            p.push(part(new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xd0d4d8, 0, 2.55, 0.16, 0, 0, 0, MET));
+            p.push(box(0.06, 0.06, 0.16, 0x3a3d40, 0, 1.6, 0.06, MET));
+            p.push(box(0.06, 0.06, 0.16, 0x3a3d40, 0, 2.45, 0.06, MET));
+            break;
+        }
+    }
 }
 
 // (round 20) A span of overhead wires from one utility pole to the next: unit length along +Z (the instance is
@@ -228,6 +346,14 @@ export const PROP_PHYS = {
     [PROP.WINDSOCK]: { r: 0.12, h: 6.2, breakSpeed: 6, mass: 60 },
     [PROP.RLIGHT]: { r: 0.12, h: 0.45, breakSpeed: 0.6, mass: 4 },
     [PROP.UPOLE]: { r: 0.2, h: 10.6, breakSpeed: 14, mass: 700, solid: true },
+    // (round 28) the shop fronts' street furniture
+    [PROP.ASIGN]: { r: 0.32, h: 1.0, breakSpeed: 0.4, mass: 8 },
+    [PROP.PLANTER]: { r: 0.55, h: 0.9, breakSpeed: 6, mass: 350 },
+    [PROP.NEWSBOX]: { r: 0.5, h: 1.0, breakSpeed: 1.5, mass: 45 },
+    [PROP.BIKERACK]: { r: 0.7, h: 1.0, breakSpeed: 3, mass: 50 },
+    [PROP.CAFESET]: { r: 0.8, h: 1.0, breakSpeed: 0.6, mass: 25 },
+    [PROP.PRODUCE]: { r: 0.7, h: 1.1, breakSpeed: 0.7, mass: 30 },
+    [PROP.ICECHEST]: { r: 0.6, h: 1.0, breakSpeed: 2.5, mass: 90 },
 };
 
 // ---------------------------------------------------------------------- trees

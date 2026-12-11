@@ -124,6 +124,15 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     vec4 fac = textureGrad(uFacade, tc, ddx, ddy);
                     glassM = fac.a;
                     vec3 tint = vec3(vTint, vTint * 0.985 + 0.015, vTint * 0.97 + 0.03);
+                    // (round 28, world) painted walls in the colours of a Florida street: cream, terracotta, sage, sky,
+                    // salmon, mint, ochre, lilac (two buildings in three; full strength on render and houses, softer on
+                    // offices and concrete; brick, glass, sheds and the shop fronts keep their own)
+                    if (vFac.z < 0.5 && isShop < 0.5 && (st == 2 || st == 6 || st == 7 || st == 10 || st == 11 || st == 18) && fract(vBox.y * 71.37) > 0.33) {
+                        int pi = int(fract(vBox.y * 13.37) * 7.99);
+                        vec3 pc = pi == 0 ? vec3(1.04, 0.97, 0.84) : pi == 1 ? vec3(1.06, 0.8, 0.64) : pi == 2 ? vec3(0.86, 0.97, 0.82) : pi == 3 ? vec3(0.82, 0.92, 1.05)
+                            : pi == 4 ? vec3(1.07, 0.84, 0.78) : pi == 5 ? vec3(0.8, 1.0, 0.9) : pi == 6 ? vec3(1.07, 0.92, 0.66) : vec3(0.94, 0.87, 1.03);
+                        tint *= mix(vec3(1.0), pc, (st == 6 || st == 7 || st == 10) ? 1.0 : 0.6);
+                    }
                     vec3 col = fac.rgb * mix(tint, vec3(1.0), glassM);
                     if (vFac.z < 0.5) col *= mix(0.62, 1.0, smoothstep(-0.2, 2.2, vFac.y));
                     diffuseColor.rgb *= col;
