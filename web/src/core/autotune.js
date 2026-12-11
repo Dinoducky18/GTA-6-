@@ -42,7 +42,7 @@ const WINDOW = 5, MISS = 1.6, MISSES = 3, STEP_PAUSE = 10, TIGHT = 0.85, ROOM = 
 const media = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
 
 // The build whose frame-floor steps are kept between sessions (see attach).
-const FLOOR_EPOCH = 21;
+export const FLOOR_EPOCH = 21;
 
 // What the browser will say about the device. Nothing here can throw.
 export function probe() {
