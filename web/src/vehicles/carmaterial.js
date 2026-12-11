@@ -155,11 +155,15 @@ ${LOOK_FUNCS}
                         lit = carKind == 1.0 ? step(0.5, lamps) : carKind == 11.0 ? step(1.5, lamps) : carKind == 12.0 ? drlOn * mix(1.0, 0.35, step(0.5, lamps)) : fogOn;
                         float power = carKind == 12.0 ? 3.2 : carKind == 13.0 ? 3.0 : 6.5;
                         if (carDesign == 1.0) {
-                            // a projector: a lens in a dark shroud inside a bright ring
+                            // (round 28) a projector as it looks in a photograph: a dark glass lens with a soft highlight high on it,
+                            // a dark shroud round it, a thin satin-chrome ring; it glows only from the lens (the bright ring and
+                            // white centre it had read as a cartoon eye)
                             float r = length(uv - 0.5) * 2.0;
-                            col = mix(vec3(0.75, 0.8, 0.85), vec3(0.02), smoothstep(0.5, 0.56, r) * (1.0 - smoothstep(0.78, 0.84, r)));
-                            col = mix(col, vec3(0.8), smoothstep(0.86, 0.9, r));
-                            metal = 0.9; rough = mix(0.04, 0.25, smoothstep(0.5, 0.56, r));
+                            float hl = 1.0 - smoothstep(0.0, 0.32, length(uv - vec2(0.4, 0.62)));
+                            vec3 lens = mix(vec3(0.05, 0.055, 0.065), vec3(0.55, 0.6, 0.66), hl * 0.6);
+                            col = mix(lens, vec3(0.07, 0.075, 0.08), smoothstep(0.52, 0.58, r));
+                            col = mix(col, vec3(0.42, 0.44, 0.47), smoothstep(0.82, 0.88, r) * (1.0 - smoothstep(0.95, 1.0, r)));
+                            metal = mix(0.3, 0.8, smoothstep(0.52, 0.58, r)); rough = mix(0.03, 0.3, smoothstep(0.52, 0.58, r));
                             carEmissive = glow * lit * power * 1.4 * (1.0 - smoothstep(0.1, 0.56, r));
                         } else if (carDesign == 2.0) {
                             // a strip of diodes
@@ -172,15 +176,14 @@ ${MINI ? `// a fluted reflector behind a clear lens
                             col *= 0.7 + 0.2 * fl + 0.1 * fv;
                             carEmissive = glow * lit * power * (0.7 + 0.3 * fl);` : `// (round 20) a row of chrome reflector bowls behind a clear lens: by day bright silver
                             // rings round a dark bulb, a darker housing between them, fine flutes in the lens
+                            // (round 28) one smooth chrome reflector behind a clear lens, darker towards the bottom of the housing,
+                            // with fine flutes (the row of ringed bowls it had read as eyes in close-ups)
                             float fl = 0.5 + 0.5 * sin(uv.x * 420.0);
-                            vec2 bq = vec2((fract(uv.x * 9.0) - 0.5) / 9.0, uv.y - 0.045);
-                            float br = length(bq) / 0.05;
-                            float bowl = 1.0 - smoothstep(0.92, 1.0, br);
-                            vec3 refl = mix(vec3(0.86, 0.88, 0.9), vec3(0.5, 0.52, 0.55), smoothstep(0.25, 0.9, br));
-                            refl = mix(vec3(0.08), refl, smoothstep(0.16, 0.24, br));
-                            col = mix(col * vec3(0.32, 0.33, 0.35), refl * col, bowl) * (0.92 + 0.08 * fl);
-                            metal = mix(0.6, 0.95, bowl); rough = mix(0.3, 0.06, bowl);
-                            carEmissive = glow * lit * power * (0.55 + 0.45 * bowl) * (0.8 + 0.2 * fl);`}
+                            float h = smoothstep(-0.01, 0.09, uv.y), sweep = 0.5 + 0.5 * sin(uv.x * 9.0 + 1.3);
+                            vec3 refl = mix(vec3(0.22, 0.23, 0.25), vec3(0.8, 0.82, 0.85), h * (0.75 + 0.25 * sweep));
+                            col = refl * col * (0.94 + 0.06 * fl);
+                            metal = 0.7; rough = mix(0.5, 0.32, h);      // satin: a mirror finish showed the sky in jagged pieces
+                            carEmissive = glow * lit * power * (0.6 + 0.4 * h) * (0.85 + 0.15 * fl);`}
                         }
                         col *= mix(vec3(1.0), uHeadT.rgb, uHeadT.w * 0.6);
                         carEmissive += col * 0.05;

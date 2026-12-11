@@ -615,7 +615,9 @@ export class Game {
             this.money = save.money ?? 500;
             this.hour = save.hour ?? 15.5;
             this.progress = { postcards: [], races: {}, stunts: [], jumps: 0, ...(save.progress || {}) };
-            this.carConfig = save.car || null;
+            // (round 28) a save whose car was a model since taken out of the game (DeLorean, Microbus, the Citroens, the
+            // Austin Mini) comes back in the Camaro, with its paint and wheels
+            this.carConfig = save.car ? (SPECS[save.car.kind] ? save.car : { ...save.car, kind: 'muscle', tune: {} }) : null;
             this.playTime = save.playTime || 0;
         } else {
             this.money = 500;

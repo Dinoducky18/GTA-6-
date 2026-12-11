@@ -7,6 +7,7 @@
 // "Deforming a vehicle with a cage" in web/README.md).
 
 import * as THREE from 'three';
+import { clutterGeometry, CLUTTER_VARIANTS } from './carclutter.js';
 import { buildWheel, buildCaliper } from './wheels.js';
 import { applyGlb } from './carglb.js';
 import { applySoftCage, bindSoftCage, setSmoothSkin } from './cage.js';
@@ -124,6 +125,11 @@ export function attachParts(car) {
         mesh.userData.sweep = m.sweep || null;
         car.body.add(mesh);
         car.cockpit[name] = mesh;
+    }
+    // (round 28) a few things left in the car: one of the model's variations, shared by every car that has it
+    if (!car.glb && car.opts.clutter !== false) {
+        const geo = clutterGeometry(model, Math.floor(Math.random() * CLUTTER_VARIANTS));
+        if (geo) { const m = new THREE.Mesh(geo.clone(), car.material); m.name = 'clutter'; car.body.add(m); car.cockpit.clutter = m; }      // (its own copy: a crash bends it with the cabin)
     }
     car.paneMesh = paneMesh;
     car.paneState = {};

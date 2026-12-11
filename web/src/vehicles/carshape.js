@@ -266,7 +266,7 @@ export function carShape(P) {
     let dloF = cowlX;
     for (let x = cowlX; x < roofX0 + 0.3; x += 0.01) if (ring(x, tmp) >= 0.999) { dloF = x; break; }
     const d0 = Math.max(fax + archR + 0.06, Math.min(cowlX - 0.02, dloF - 0.3));
-    const cabEnd = twoBox ? L - tailLean - 0.1 : rwX;
+    const cabEnd = P.cabEnd ?? (twoBox ? L - tailLean - 0.1 : rwX);      // (round 28: a mid-engined car ends its cabin behind the seats)
     const dEnd = Math.min(rax - archR - 0.05, P.style === 'pickup' ? rwX - 0.06 : 1e9, P.panel ? P.panel : 1e9);
     const doors = [];
     if (cowlX < fax - 0.2 && P.doors) {
