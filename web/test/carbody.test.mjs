@@ -18,6 +18,7 @@ const imp = (f) => import(pathToFileURL(path.resolve(here, '..', 'src', 'vehicle
 const { buildBody, wholeBody, dropBody, adoptBody, isBuilt, hasDoors } = await imp('carbody.js');
 const { PROFILES, VARIANTS, SERVICE } = await imp('carprofiles.js');
 const { VEHICLE_META, TIERS } = await imp('vehiclemeta.js');
+const { INTERIOR } = await imp('carinterior.js');
 const { buildWheel, buildCaliper, buildSuspension, RIM_DESIGNS } = await imp('wheels.js');
 const { packModel, unpackModel } = await imp('carpack.js');
 const { answer } = await imp('carworker.js');
@@ -70,7 +71,9 @@ ids.forEach((id, n) => {
     if (nd >= 1 && pts && !(pts.doorHandle && pts.windowDriver && pts.doors && pts.doors.fl && pts.doors.fr)) bad(id, 'no door points (doorHandle, windowDriver, doors.fl / fr)');
     if (nd >= 1 && pts && (P.securityLevel <= 2) !== !!pts.doorLock) bad(id, 'door lock does not match the security level');
     if (pts && (P.securityLevel <= 2) !== !!pts.ignition) bad(id, 'ignition does not match the security level');
-    for (const k of ['steer', 'speed', 'revs', 'columnCover', 'kneePanel']) if (!full.moving || !full.moving[k]) bad(id, `no moving piece ${k}`);
+    // (round 28) a car whose instruments are a screen (or none, or a dial face drawn in place) has no needles to turn
+    const needles = !INTERIOR[id] || INTERIOR[id].cluster === 'dials2';
+    for (const k of needles ? ['steer', 'speed', 'revs', 'columnCover', 'kneePanel'] : ['steer', 'columnCover', 'kneePanel']) if (!full.moving || !full.moving[k]) bad(id, `no moving piece ${k}`);
     if (full.wheels.length !== 4) bad(id, 'not four wheels');
     if (!full.lamps.some((l) => l.kind === 1) && !P.tractor) bad(id, 'no headlamp');
     if (!full.lamps.some((l) => l.kind === 2)) bad(id, 'no tail lamp');
