@@ -141,6 +141,7 @@ export function softbodyVehicleLib(core) {
         if (S.lsd > 1) o.lsd = +((S.lsd - 1) / (S.lsd + 1)).toFixed(3);
         if (S.vmax) o.vmax = S.vmax;
         if (S.tc === false) o.tc = false;
+        if (S.curve === 'e') o.curve = 'e';
         if (kind === 'super') Object.assign(o, { engine: 'mid', front: 0.43, lsd: 0.4, rideHz: 2.1, bonnet: null });
         return vehicleParams(type, Object.assign(o, over || {}));
     }
@@ -1147,7 +1148,7 @@ export function softbodyVehicleLib(core) {
             const idle = p.idle * 0.10472, red = p.redline * 0.10472;
             let we = this.we;
             const x = we / red;
-            const curve = x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;
+            const curve = p.curve === 'e' ? 1 : x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;     // (round 28: an electric motor's torque is flat)
             // traction control: ease the throttle while a driven wheel slips past the grip peak (it used to allow
             // 0.16 against a peak at 0.10: past the peak the wheel that slips more grips less, and a car pulling
             // away at full throttle turned with the slightest difference between its driven wheels)
