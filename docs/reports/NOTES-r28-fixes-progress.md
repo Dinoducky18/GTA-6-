@@ -42,3 +42,14 @@ Branch `sbs-r28-fixes`, made from `main` at bb90772. Notes kept so the work can 
 | 3.14 | ragdoll_real game section fails on lite | Lite has no realistic people, so no ragdolls by design; test is for the Full build | Run on Full | ragdoll_real on Full | To run |
 | 3.15 | render.mjs: graphics memory over level budget (463/256 MB low, 725/448 medium, 1163/704 high) | Performance area | Reported to performance session | render.mjs | Open (Needs Discussion) |
 | 3.16 | seams taxiPassenger | Taxi shift now runs through jobs.js; test expects the old activities taxi | Not changed | seams | Open (test stale) |
+
+## 4.0 Later findings (see the report draft REPORT-sbs-r28-fixes.md section 3.0 for the full table)
+
+| # | Item | Status |
+| --- | --- | --- |
+| 4.1 | Steering lock at speed capped by rollover threshold (van rolled from a tap at 100 km/h on main too) | Fixed, cars_ground straight before/after in scratch logs |
+| 4.2 | NY moorings: fleet openWater also accepts 250 m of running water | Fixed; probe shows 3 more NY spots kept |
+| 4.3 | Mini missions 6/6, heistgo, reload, boot pass | Done |
+| 4.4 | Full: ragdoll_real all game cases pass (1 studio knee item), gl_limits passes (13 textures max, 0 link failures) | Done |
+| 4.5 | crimes arson test: player placed from the car's real position | Rerun pending |
+| 4.6 | Remaining: r28perf before/after (main build in scratch worktree), r28tour lite/mini/full pictures, report | In progress |
