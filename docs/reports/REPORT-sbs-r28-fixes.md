@@ -69,6 +69,7 @@ Status: **Fixed** (the game changed), **Fixed (test)** (the game was right, the 
 | 4.12 | `seams.mjs smokeSize` | Since round 19 the resolution scale no longer changes the canvas size, which this check still expects (stale test) **(Needs Discussion)** |
 | 4.13 | Cars driven into shops | At 60 km/h a car goes through a shop's ground-floor front into the shop | The fronts are breakable shop windows by design (glass.js); a ram raid is allowed. Say if it should not be **(Needs Discussion)** |
 | 4.14 | Muscle car at 150 km/h on the runway test | It never reaches 150 (held 0 to 4 km/h at the end, tilted 5 degrees): on round 27 too | Not traced **(Needs Discussion)** |
+| 4.15 | Soft-body car weaves and spins above about 250 km/h on a straight road (reported by the physics session, also on round 27) | Not worked on this round; the physics session added a stopgap (weight split). Root cause (sub-step size or tyre force at high slip speed) still to find **(Needs Discussion)** |
 
 ## 5.0 What changed (files)
 
