@@ -92,12 +92,25 @@ const JOBS = [
     { job: 'beach', n: 5, f: 0.5, age: [0.0, 0.5], m: ['beach', 'swim', 'swim'], w: ['bikini', 'bikini', 'beach'], top: [null], bottom: [null], shoes: ['shoes06', 'shoes02'], hat: [null, null, 'cap'], glasses: 0.6, fit: 0.75 },
     { job: 'nightlife', n: 4, f: 0.5, age: [0.0, 0.3], m: ['club', 'club', 'baggy'], w: ['clubf', 'clubf', 'smart'], top: [null], bottom: [null], shoes: ['shoes04', 'shoes01', 'shoes06'], glasses: 0.1 },
     { job: 'street', n: 15, f: 0.5, age: [0.0, 0.6], m: ['tee', 'tee', 'shirt', 'jacket', 'baggy', 'track'], w: ['tee', 'shorts', 'smart', 'sport', 'track'], top: [null, P.red, P.black, P.white, P.green, P.orange, P.teal, P.purple, P.blue, P.grey, P.yellow], bottom: [P.denim, P.denim, P.black, P.khaki, P.olive, P.grey], shoes: ['shoes06', 'shoes05', 'shoes02', 'shoes01', 'shoes04'], hat: [null, null, null, 'cap', 'beanie'], glasses: 0.15, bag: 0.2 },
+    // (round 28) more people: school teens, the gym, store staff, nurses, security, delivery riders, commuters dressed for rain
+    // and cold, parents out with shopping, the very old. They come after the hundred (built from a random sequence of their own,
+    // so the hundred are exactly as before) and each draws a body type (slim, average, heavy, athletic, tall, short)
+    { job: 'teen', n: 14, f: 0.5, age: [0.0, 0.0], teen: true, m: ['tee', 'tee', 'track', 'jacket', 'baggy'], w: ['tee', 'shorts', 'sport', 'track'], top: [null, P.purple, P.red, P.black, P.white, P.green, P.sky, P.yellow, P.grey, P.pink], bottom: [P.denim, P.black, P.grey, P.navy, P.olive], shoes: ['shoes06', 'shoes05', 'shoes02'], bag: 0.85, bagKind: 'backpack', hat: [null, null, null, 'cap', 'beanie'] },
+    { job: 'gym', n: 8, f: 0.5, age: [0.0, 0.35], m: ['tee', 'tee', 'track'], w: ['sport', 'sport', 'shorts'], top: [P.black, P.grey, P.white, P.red, P.teal, P.pink, P.sky], bottom: [P.black, P.charcoal, P.navy, P.grey], shoes: ['shoes05', 'shoes02'], fit: 0.95, bag: 0.6, bagKind: 'shoulder', hat: [null, null, 'cap'], bodies: ['athletic', 'athletic', 'slim', 'average', 'heavy'] },
+    { job: 'staff', n: 8, f: 0.55, age: [0.0, 0.6], m: ['tee', 'shirt'], w: ['tee', 'smart', 'shirt'], top: [0x1f5a9a, 0xc02a2a, 0x2a7a3a, 0xe8a020, 0x5a2a6a, P.black], bottom: [P.black, P.khaki, P.charcoal], shoes: ['shoes06', 'shoes04', 'shoes01'], hat: [null, null, null, 'cap'] },
+    { job: 'nurse', n: 6, f: 0.65, age: [0.05, 0.55], m: ['tee'], w: ['tee'], top: [P.scrubs, 0x6a8ac8, 0x5a2a4a, 0x2a3a6a, 0x7ab0c8], bottom: [P.scrubs], same: true, shoes: ['shoes05', 'shoes06'], glasses: 0.25 },
+    { job: 'security', n: 5, f: 0.2, age: [0.1, 0.6], m: ['shirt', 'jacket'], w: ['shirt'], top: [P.black, P.white, 0x2a2e3a], bottom: [P.black, P.charcoal], shoes: ['shoes03'], hat: [null, 'peaked'], fit: 0.6, bodies: ['heavy', 'athletic', 'tall', 'average'] },
+    { job: 'delivery', n: 5, f: 0.3, age: [0.0, 0.4], m: ['tee', 'work'], w: ['tee'], top: [0x5a3a20, P.orange, 0x2a5a9a, P.red, P.green], bottom: [P.black, P.khaki, P.navy], shoes: ['shoes06', 'shoes03'], hat: ['cap', 'cap', null], bag: 0.75, bagKind: 'backpack' },
+    { job: 'commuter', n: 10, f: 0.5, age: [0.05, 0.6], m: ['jacket', 'jacket', 'suit'], w: ['jacket', 'smart', 'suit'], top: [P.charcoal, P.navy, P.olive, P.black, P.tan, P.burgundy, 0x3a4a5a], bottom: [P.charcoal, P.black, P.navy, P.denim], shoes: ['shoes04', 'shoes01', 'shoes03'], hat: [null, null, 'beanie'], bag: 0.5, glasses: 0.3, rain: true },
+    { job: 'parent', n: 8, f: 0.55, age: [0.1, 0.4], m: ['tee', 'shirt', 'jacket'], w: ['tee', 'shorts', 'smart'], top: [null, P.cream, P.sky, P.green, P.white, P.burgundy, P.grey], bottom: [P.denim, P.khaki, P.black], shoes: ['shoes06', 'shoes02', 'shoes04'], bag: 0.6, glasses: 0.25, hat: [null, null, 'cap'] },
+    { job: 'elder', n: 6, f: 0.5, age: [0.78, 1.0], m: ['shirt', 'jacket'], w: ['smart', 'tee'], top: [P.cream, P.grey, P.tan, P.olive, P.white], bottom: [P.grey, P.brown, P.khaki], shoes: ['shoes01', 'shoes04'], glasses: 0.75, hat: [null, 'fedora', 'beanie'], bodies: ['slim', 'average', 'short', 'short', 'heavy'] },
 ];
 // outfits that bring their own shoes need none
 const OWN_SHOES = {};
 const SLEEVE = { male_casualsuit01: 1, male_casualsuit03: 1, male_casualsuit05: 1, male_elegantsuit01: 1, female_elegantsuit01: 1, r10_track: 1 };
 
-function person(r, id, job, female, o = {}) {
+function person(r, id, job, female, o0 = {}) {
+    let o = o0;
     const J = JOBS.find((j) => j.job === job) || JOBS[JOBS.length - 1];
     const pick = (a) => a[Math.floor(r() * a.length) % a.length];
     const g = () => (r() + r() + r()) / 1.5 - 1;                       // -1 .. 1, mostly near 0
@@ -112,6 +125,15 @@ function person(r, id, job, female, o = {}) {
     const tl = dark ? 0.72 + r() * 0.36 : lead === 1 ? 0.9 + r() * 0.1 : r() < 0.3 ? 0.74 + r() * 0.12 : 0.92 + r() * 0.1;
     const tone = dark ? [tl, tl, tl] : [tl, tl * (0.97 - (1 - tl) * 0.25), tl * (0.95 - (1 - tl) * 0.5)];
     const fitness = J.fit ?? 0.5;
+    // (round 28) the newer groups draw a body type (the hundred keep theirs: this uses the random sequence only for them)
+    if (J.n && JOBS.indexOf(J) > JOBS.findIndex((j) => j.job === 'street') && !o.body) {
+        const bt = J.teen ? 'teen' : pick(J.bodies || ['slim', 'average', 'average', 'average', 'heavy', 'heavy', 'athletic', 'tall', 'short']);
+        const B = { slim: [0.18, 0.34, 0.35, 0.5, 0], average: [0.42, 0.58, 0.4, 0.6, 0], heavy: [0.72, 0.96, 0.4, 0.62, 0], athletic: [0.3, 0.45, 0.75, 0.95, 0.01],
+            tall: [0.35, 0.6, 0.45, 0.65, 0.07], short: [0.4, 0.65, 0.4, 0.55, -0.07], teen: [0.22, 0.42, 0.3, 0.45, -0.09] }[bt];
+        o = { ...o, body: bt, weight: B[0] + r() * (B[1] - B[0]), muscle: B[2] + r() * (B[3] - B[2]) };
+        o.height = (female ? 0.93 : 1.0) + B[4] + (r() - 0.5) * 0.04 - (age > 0.85 ? 0.03 : 0);
+        if (J.teen) o.face = { 'head-age': -0.06, 'chin-width': -0.25, 'chin-prominent': -0.2, 'eye-scale': 0.15, 'nose-scale-vert': -0.2, 'nose-scale-horiz': -0.1, 'neck-scale-horiz': -0.35, 'head-fat': -0.15, 'cheek-volume': 0.15, ...(o.face || {}) };
+    }
     const weight = o.weight ?? c01(0.5 + g() * 0.3 + (age > 0.5 ? 0.06 : 0) - (fitness - 0.5) * 0.2);
     const muscle = o.muscle ?? c01(0.45 + g() * 0.25 + (fitness - 0.5) * 0.4 - (age > 0.6 ? 0.12 : 0) + (female ? -0.05 : 0.05));
     const face = {};
@@ -130,7 +152,7 @@ function person(r, id, job, female, o = {}) {
     else hairStyle = pick(age > 0.5 ? ['receding', 'bald', 'short', 'cropped', 'receding', 'buzz'] : dark ? ['cropped', 'afro', 'buzz', 'dreads', 'curls', 'bald', 'short'] : ['short', 'cropped', 'fringe', 'undercut', 'buzz', 'curls', 'short', 'long', 'mohawk', 'ponytail']);
     const hat = o.hat !== undefined ? o.hat : J.hat ? pick(J.hat) : null;
     if (hat && ['afro', 'mohawk', 'bun', 'dreads', 'curls', 'long', 'fringe'].includes(hairStyle) && hat !== 'beanie') hairStyle = female ? 'ponytail' : 'short';
-    const beard = female ? 'none' : r() < (J.beard ?? 0.45) ? pick(['stubble', 'stubble', 'moustache', 'goatee', 'shortbeard', 'shortbeard', 'fullbeard']) : 'none';
+    const beard = female || J.teen ? 'none' : r() < (J.beard ?? 0.45) ? pick(['stubble', 'stubble', 'moustache', 'goatee', 'shortbeard', 'shortbeard', 'fullbeard']) : 'none';
     const kind = pick(female ? J.w : J.m), outfit = o.outfit ?? pick((female ? F : M)[kind]);
     let top = o.top !== undefined ? o.top : pick(J.top), bottom = o.bottom !== undefined ? o.bottom : J.same ? top : pick(J.bottom);
     if (R10_OWN.has(outfit) && o.top === undefined) { top = null; bottom = null; }       // (printed and uniform: worn as made)
@@ -138,14 +160,17 @@ function person(r, id, job, female, o = {}) {
     const e = {
         id, job, female, height, body: { sex: female ? 0 : 1, age, muscle, weight, race, cup: female ? c01(0.45 + g() * 0.3) : undefined }, face,
         skin, tone, freckles: lead === 0 && !dark && r() < 0.3 ? 0.08 + r() * 0.2 : 0, scar: r() < 0.08, tattoo: !J.fit && r() < 0.12,
-        outfit, top, bottom, shoes: OWN_SHOES[outfit] ? null : pick(J.shoes), shoeColor: null, hat, glasses: r() < (J.glasses ?? 0.1), bag: r() < (J.bag ?? 0.05) ? (job === 'student' ? 'backpack' : 'shoulder') : null,
+        outfit, top, bottom, shoes: OWN_SHOES[outfit] ? null : pick(J.shoes), shoeColor: null, hat, glasses: r() < (J.glasses ?? 0.1), bag: r() < (J.bag ?? 0.05) ? (J.bagKind || (job === 'student' ? 'backpack' : 'shoulder')) : null,
         hairStyle, hairColor, beard, stubble: beard === 'none' ? (female ? 0 : r() * 0.25) : beard === 'stubble' ? 0.75 : beard === 'moustache' || beard === 'goatee' ? 0.4 : 0.85,
         eye: lead === 0 && !dark ? Math.floor(r() * 4) : 0, brow: Math.floor(r() * 4), browColor: grey > 0.75 ? HAIR_COL.grey : HAIR_COL[base === 'blond' || base === 'sand' ? 'sand' : base],
         voice: +((female ? 1.18 : 0.86) + g() * 0.1 - (age > 0.6 ? 0.04 : 0)).toFixed(3),
         mood: pick(['calm', 'calm', 'calm', 'brisk', 'tired', 'cheerful', 'wary']),
         seed: r(),
     };
-    e.faceLines = MINI ? 0 : Math.max(0, Math.min(1, (age - 0.22) * 1.25));      // (round 22: drawn on the skin near the camera, humans.js; not on the four who are played)
+    if (o.body) e.build = o.body;      // (round 28: the body type drawn, for the tests and the report)
+    if (J.teen) { e.teen = true; e.stubble = 0; e.voice = +(e.voice * 1.06).toFixed(3); }
+    if (J.rain) e.rain = true;
+    e.faceLines = MINI || J.teen ? 0 : Math.max(0, Math.min(1, (age - 0.22) * 1.25));      // (round 22: drawn on the skin near the camera, humans.js; not on the four who are played)
     // what they wear on the head, the nose and the back, with its colours [main, second, shiny]
     e.props = [];
     const HATC = { peaked: job === 'pilot' ? [0x1a2644, 0x101216, 0x08080a] : [0x18223c, 0x0c0e14, 0x08080a], hardhat: [[0xe8c818, 0xe8c818, 0xe8c818], [0xe8e8e4, 0xe8e8e4, 0xe8e8e4], [0xe86818, 0xe86818, 0xe86818]][Math.floor(r() * 3)], chef: [0xf0f0ec, 0xf0f0ec, 0xf0f0ec],
@@ -188,9 +213,19 @@ function build() {
         { name: 'Tomas Reyes', hairStyle: 'short', hairColor: HAIR_COL.grey, browColor: HAIR_COL.grey, beard: 'moustache', stubble: 0.4, eye: 0, hat: 'cap', glasses: true, shoes: 'shoes01', shoeColor: 0x141414, body: { sex: 1, age: 0.46, muscle: 0.42, weight: 0.56, race: [0.72, 0, 0.28] }, skin: 9, tone: [0.8, 0.68, 0.54],
             props: [{ kind: 'cap', c: [0x1c1d21, 0x1c1d21, 0x141416] }, { kind: 'glasses', c: [0x101010, 0x3a2412, 0x0a0a0c] }] }));
     for (const J of JOBS) {
+        if (JOBS.indexOf(J) > JOBS.findIndex((j) => j.job === 'street')) continue;      // (round 28: the newer groups below)
         const n = J.job === 'street' ? 100 - list.length : J.n;      // (the street fills the hundred)
         const women = Math.round(n * J.f);
         for (let i = 0; i < n; i++) list.push(person(r, `${J.job}_${String(i + 1).padStart(2, '0')}`, J.job, i < women));
+    }
+    // (round 28) the newer groups, from a random sequence of their own (the hundred above are unchanged); the Mini edition
+    // keeps its hundred (its people are drawn as blocks unless realistic people are switched on)
+    if (!MINI) {
+        const r2 = rng(0x28_7e09e);
+        for (let k = JOBS.findIndex((j) => j.job === 'street') + 1; k < JOBS.length; k++) {
+            const J = JOBS[k], women = Math.round(J.n * J.f);
+            for (let i = 0; i < J.n; i++) list.push(person(r2, `${J.job}_${String(i + 1).padStart(2, '0')}`, J.job, i < women));
+        }
     }
     return list;
 }
@@ -246,20 +281,24 @@ export function rosterLook(idOrEntry) {
 // (round 21: exported so that a city's own module, world/cities/<id>/, can set its own shares; and CITY_PEOPLE.vary(look, entry,
 // role, where, rnd), when a city sets it, has the last word on each look that is picked: the clothes of its climate. Unset: nothing changes)
 export const CITY_PEOPLE = { vary: null };
+// (round 28) the weather now, set by people.js every frame (rain 0 .. 1)
+export const PEOPLE_WEATHER = { rain: 0 };
 export const PLACE = {
-    downtown: { office: 6, street: 3, nightlife: 0.8, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
-    harbor: { builder: 3, mechanic: 2, street: 2, office: 0.5, biker: 0.6, tourist: 0.4 },
-    industry: { builder: 3, mechanic: 3, street: 1.5, biker: 0.8 },
-    airfield: { pilot: 3, mechanic: 1.5, tourist: 2, office: 1, street: 1 },
-    beach: { tourist: 5, beach: 5, jogger: 3, student: 2, street: 2, pensioner: 1, shop: 0.6, nightlife: 0.5 },
-    hills: { jogger: 3, pensioner: 2, office: 2, street: 2, tourist: 0.6 },
-    old: { pensioner: 3, street: 3, nightlife: 1, shop: 1.5, student: 1.5, tourist: 1.5, chef: 0.6, office: 1 },
-    forest: { farmer: 4, jogger: 2, tourist: 2, street: 1, biker: 0.6 },
-    '': { street: 3, office: 2, student: 1, tourist: 1, pensioner: 1, jogger: 0.7, shop: 0.6, builder: 0.6, biker: 0.3, mechanic: 0.3 },
+    downtown: { commuter: 2.5, staff: 1, security: 0.6, delivery: 0.8, teen: 0.8, parent: 0.8, nurse: 0.4, gym: 0.4, office: 6, street: 3, nightlife: 0.8, student: 1.5, tourist: 1.5, shop: 1, pensioner: 0.8, jogger: 0.6, biker: 0.3 },
+    harbor: { delivery: 0.8, security: 0.6, commuter: 0.5, builder: 3, mechanic: 2, street: 2, office: 0.5, biker: 0.6, tourist: 0.4 },
+    industry: { delivery: 0.6, security: 0.5, builder: 3, mechanic: 3, street: 1.5, biker: 0.8 },
+    airfield: { security: 0.8, commuter: 1, staff: 0.6, pilot: 3, mechanic: 1.5, tourist: 2, office: 1, street: 1 },
+    beach: { gym: 1.5, teen: 2, parent: 2, elder: 0.6, tourist: 5, beach: 5, jogger: 3, student: 2, street: 2, pensioner: 1, shop: 0.6, nightlife: 0.5 },
+    hills: { gym: 1, parent: 1.5, elder: 1.2, teen: 0.6, jogger: 3, pensioner: 2, office: 2, street: 2, tourist: 0.6 },
+    old: { elder: 1.5, parent: 1, teen: 1, staff: 1, commuter: 1, delivery: 0.6, nurse: 0.4, pensioner: 3, street: 3, nightlife: 1, shop: 1.5, student: 1.5, tourist: 1.5, chef: 0.6, office: 1 },
+    forest: { parent: 0.8, elder: 0.4, farmer: 4, jogger: 2, tourist: 2, street: 1, biker: 0.6 },
+    '': { commuter: 1.2, parent: 1, teen: 0.8, staff: 0.6, delivery: 0.5, gym: 0.4, elder: 0.5, nurse: 0.3, security: 0.3, street: 3, office: 2, student: 1, tourist: 1, pensioner: 1, jogger: 0.7, shop: 0.6, builder: 0.6, biker: 0.3, mechanic: 0.3 },
 };
 const ROLE = { officer: ['police'], police: ['police'], medic: ['medic'], beach: ['beach'], nightlife: ['nightlife'], club: ['nightlife'], shop: ['shop', 'chef'], chef: ['chef'], pilot: ['pilot'], farmer: ['farmer'], builder: ['builder'], mechanic: ['mechanic'],
     // (round 22: the roles the scenes of street life ask for, game/streetlife.js)
-    jogger: ['jogger'], tourist: ['tourist'], office: ['office'], student: ['student'], pensioner: ['pensioner'] };
+    jogger: ['jogger'], tourist: ['tourist'], office: ['office'], student: ['student', 'teen'], pensioner: ['pensioner', 'elder'],
+    // (round 28)
+    teen: ['teen'], gym: ['gym'], staff: ['staff'], nurse: ['nurse', 'medic'], security: ['security'], delivery: ['delivery'], commuter: ['commuter'], parent: ['parent'], elder: ['elder'] };
 export function pickLook(role = 'ped', where = '', rnd = Math.random) {
     let pool;
     if (ROLE[role]) pool = ROSTER.filter((e) => ROLE[role].includes(e.job) && !e.playable);
@@ -269,6 +308,8 @@ export function pickLook(role = 'ped', where = '', rnd = Math.random) {
         for (const k of Object.keys(w)) total += w[k];
         let t = rnd() * total, job = 'street';
         for (const k of Object.keys(w)) { t -= w[k]; if (t <= 0) { job = k; break; } }
+        // (round 28) in the rain more people are in jackets and coats (the commuters); swimwear stays at home
+        if (PEOPLE_WEATHER.rain > 0.25 && (job === 'beach' || rnd() < PEOPLE_WEATHER.rain * 0.45)) job = 'commuter';
         pool = ROSTER.filter((e) => e.job === job && !e.playable);
         // (a driver is never in a hard hat or a helmet)
         if (role === 'driver') pool = pool.filter((e) => e.hat !== 'hardhat' && e.hat !== 'helmet' && e.hat !== 'chef');
@@ -293,8 +334,12 @@ const RECENT = [];
 // Uniforms, printed outfits and the four playable characters are never changed.
 const CASUAL_TOP = [0x9a2424, 0x24488c, 0x2a6a44, 0xd8b030, 0xd86a20, 0xc8708a, 0x5a3a7a, 0x1e6a70, 0xe8e8e4, 0x15161a, 0x6c7076, 0x4a8ac0, 0xb8d8e0, 0xe0c8a0, 0x7a2a4a, 0x3a5a2a, 0xf0a0a0, 0x2a2a4a];
 const CASUAL_BOTTOM = [0x15161a, 0x2e3034, 0x8a7a58, 0xd8ceb8, 0x4a5236, 0x1a2644, 0x6c7076, 0xa08460, 0x3a2a24];
-const DYE_JOBS = { street: 2, tourist: 2, student: 2, jogger: 2, pensioner: 1, shop: 1, office: 1, biker: 1, farmer: 1 };
+const DYE_JOBS = { street: 2, tourist: 2, student: 2, jogger: 2, pensioner: 1, shop: 1, office: 1, biker: 1, farmer: 1, teen: 2, gym: 1, parent: 2, commuter: 1, elder: 1, delivery: 1 };
 const FASHION_HAIR = [0xd8cfb0, 0xc0507a, 0x2a8a90, 0xc8b080, 0x6a3aa0];
+const EXTRA_KINDS = ['glasses', 'shades', 'backpack', 'shoulder'];
+const BAG_C = [[0x2a3a4a, 0x1a242e], [0x5a2a2a, 0x3a1a1a], [0x3a4a2a, 0x2a341e], [0x26262a, 0x18181a], [0x7a6a4a, 0x4a3e2a], [0x1a3a6a, 0x101a2a], [0x8a2a4a, 0x4a1a2a]];
+// (round 28) which ordinary people get rows for glasses and bags of the moment: everyone not in a uniform or a printed set
+for (const e of ROSTER) if (!e.playable && !R10_OWN.has(e.outfit) && !['police', 'medic', 'chef', 'pilot', 'builder', 'security', 'nurse'].includes(e.job) && !MINI) e.propExtra = EXTRA_KINDS.slice();
 export function varyLook(look, e, rnd = Math.random) {
     if (!e || e.playable || MINI) return look;
     const J = JOBS.find((j) => j.job === e.job), k = DYE_JOBS[e.job] || 0;
@@ -306,6 +351,18 @@ export function varyLook(look, e, rnd = Math.random) {
         if (typeof b === 'number') dye.pants = b;
     }
     if (e.body && e.body.age < 0.35 && e.hairStyle !== 'bald' && rnd() < 0.05) dye.hair = FASHION_HAIR[Math.floor(rnd() * FASHION_HAIR.length) % FASHION_HAIR.length];
+    // (round 28) glasses and bags of the moment: the shape has rows for them all (propExtra), so this costs nothing to draw
+    // and the same person is met with or without them. A uniform keeps what it came with
+    if (e.propExtra && rnd() < 0.7) {
+        const keep = (e.props || []).filter((p) => !EXTRA_KINDS.includes(p.kind)), add = [];
+        const old = e.body.age > 0.55, sunny = ['beach', 'tourist', 'gym', 'jogger', 'teen', 'parent'].includes(e.job);
+        const g = rnd();
+        if (g < (old ? 0.45 : 0.16)) add.push({ kind: 'glasses', c: [0x101010, [0x141414, 0x3a2412, 0x5a5a60, 0x6a3a2a][Math.floor(rnd() * 4) % 4], 0x0a0a0c] });
+        else if (g < (old ? 0.5 : sunny ? 0.45 : 0.26)) add.push({ kind: 'shades', c: [0x101010, [0x141414, 0x2a2a30, 0x6a5a3a][Math.floor(rnd() * 3) % 3], 0x0a0a0c] });
+        const b = rnd(), bagP = e.job === 'teen' || e.job === 'student' ? 0.8 : e.job === 'commuter' || e.job === 'office' ? 0.45 : 0.25;
+        if (b < bagP && !e.hat) add.push({ kind: e.job === 'teen' || e.job === 'student' || e.job === 'delivery' || rnd() < 0.35 ? 'backpack' : 'shoulder', c: BAG_C[Math.floor(rnd() * BAG_C.length) % BAG_C.length] });
+        dye.props = keep.concat(add);
+    }
     if (Object.keys(dye).length) look.dye = dye;
     const r = rnd();
     if (e.gait && r < 0.45) {

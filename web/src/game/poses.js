@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { P, UPPER, FACE, BODY } from './figure.js';
+import { MOCAP_ON, mocapFamily, mocapGait, mocapStep } from './mocapgait.js';
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI, TAU = Math.PI * 2;
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -93,11 +94,22 @@ function gait(o, t, f, a) {
     o[P.LSP] = al * (al > 0 ? 1 : 0.75) - r * 0.12 + stoop * 0.4; o[P.RSP] = ar * (ar > 0 ? 1 : 0.75) - r * 0.12 + stoop * 0.4;
     o[P.LE] = el + Math.max(0, al) * mix(0.9, 0.45, r); o[P.RE] = el + Math.max(0, ar) * mix(0.9, 0.45, r);
     o[P.LSR] = 0.07 + r * 0.07; o[P.RSR] = 0.07 + r * 0.07; o[P.LST] = -0.2 - r * 0.25; o[P.RST] = -0.2 - r * 0.25;
+    // (round 26) walking and running forwards are the captured cycles (mocapgait.js), blended in as the way of travel
+    // comes round to ahead; sideways and backwards steps, the shuffle of a turn on the spot and a limp stay drawn by rule
+    const mw = MOCAP_ON && f.mocap !== false ? mocapWeight(a) : 0;
+    if (mw > 0) mocapGait(o, f, a, f.gaitFam || (f.gaitFam = mocapFamily(f.seed || 0)), legOf(f), mw);
     o[P.LGRIP] = r * 0.55; o[P.RGRIP] = r * 0.55;
     o[P.MOUTH] = r * 0.3; o[P.BROW] = a.fear ? 0.9 : 0;
     if (a.fear) { o[P.MOUTH] = 0.8; o[P.LSR] += 0.25; o[P.RSR] += 0.25; }
     if (a.drunk) { const d = a.drunk; o[P.X] += sin(t * 1.1 + f.seed) * 0.06 * d; o[P.SR] += sin(t * 0.9 + f.seed * 2) * 0.16 * d; o[P.HR] += sin(t * 0.7) * 0.14 * d; o[P.SP] += 0.1 * d; o[P.HP] += 0.12 * d; }
 }
+
+// (round 26) how much of a gait is the captured one: all of it walking or running ahead, none on the spot, sideways or
+// backwards, less with a limp
+const PLANT = [0.02, 0.045, 0.12];      // (round 28) a captured foot is down below these heights over its lowest (m): to put down, to lift; and lifts when it would
+// be held more than the third (m) from where the capture has it (a held foot bends the knees)
+function mocapWeight(a) { return a.spot ? 0 : c01((cos(a.dir || 0) - 0.55) / 0.35) * (1 - 0.7 * c01(a.limp || 0)); }
+const legOf = (f) => (f.dims && f.dims.leg ? f.dims.leg[1].thigh + f.dims.leg[1].shin : 0) || 0.86 * (f.look.height || 1);
 
 // in the air: a.vy the vertical speed (rising, the legs trail and the arms reach; falling, the feet look for the ground)
 function air(o, t, f, a) {
@@ -434,11 +446,19 @@ export class Animator {
         const run = c01((speed - 2.6) / 3.2);
         // a step: longer the faster one goes; running adds the flight between steps
         const leg = (fig.dims.leg[1].thigh + fig.dims.leg[1].shin) || 0.86 * L.height;
-        const step = (spot ? 0.25 : mix(0.3 + 0.3 * Math.min(speed, 1.9), 0.85 + 0.18 * speed, run)) * (leg / 0.8) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1);
+        let step = (spot ? 0.25 : mix(0.3 + 0.3 * Math.min(speed, 1.9), 0.85 + 0.18 * speed, run)) * (leg / 0.8) * (g.stride ?? 1) * (opts && opts.limp ? 0.75 : 1);
+        // (round 26) a captured walk or run takes the steps of its capture at that speed (so the feet are not dragged)
+        if (MOCAP_ON && !spot && fig.mocap !== false) {
+            const dirW = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
+            const mw = mocapWeight({ dir: dirW, limp: opts ? opts.limp : 0 });
+            // (round 28) the capture's own step, not scaled by the person's stride or cadence: the feet then travel exactly as
+            // far as the body does in a stance (a scaled step was what slid the feet); the person's style is in the pose
+            if (mw > 0) { step = mix(step, mocapStep(fig.gaitFam || (fig.gaitFam = mocapFamily(fig.seed || 0)), speed, leg) * (opts && opts.limp ? 0.75 : 1), mw); this.capW = mw; } else this.capW = 0;
+        }
         // the ground really covered since the last frame drives the stride, so feet and travel agree
         const covered = spot ? Math.abs(this.yawRate) * 0.22 * dt : (this.moved && this.vel > 0.3 * speed && this.vel < 2 * speed + 0.5 ? this.vel : speed) * dt;
         const before = this.phase;
-        this.phase += covered / step * PI * (g.cadence ?? 1);
+        this.phase += covered / step * PI * mix(g.cadence ?? 1, 1, this.capW || 0);
         const onGround = step * mix(1, 0.6, run);
         const amp = Math.asin(Math.min(0.95, onGround / (2 * leg)));
         const dir = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
@@ -641,7 +661,10 @@ export class Animator {
         if (ownL) fig.ik.footL = null;
         if (ownR) fig.ik.footR = null;
         fig.solve();      // where the clip alone puts the feet
-        const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1, S0 = gaitOn ? mix(0.62, 0.4, c01(this.arg.run || 0)) : 1;
+        const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1;
+        // (round 28) a captured walk's or run's feet are down while the capture has them down (below)
+        const capW = gaitOn && this.name === 'gait' && MOCAP_ON && fig.gaitFam && fig.mocap !== false ? mocapWeight(this.arg) : 0;
+        const S0 = !gaitOn ? 1 : mix(0.62, 0.4, c01(this.arg.run || 0));
         let low = 0, hl = 0, hr = 0;
         for (let k = 0; k < 2; k++) {      // (no arrays or strings made: this runs for every figure every frame)
             const S = k ? 'R' : 'L', own = k ? ownR : ownL, sg = k ? -1 : 1;
@@ -650,6 +673,16 @@ export class Animator {
             // is this foot carrying weight?
             let stance = true, u = 0;
             if (gaitOn) { const cl = this.arg.phase - PI / 2 + (sg > 0 ? 0 : PI); u = cl / TAU - Math.floor(cl / TAU); stance = u < S0 - 0.06 && !this.arg.spot ? true : this.arg.spot ? u < 0.5 : false; }
+            // (round 28) a captured walk or run: the foot is down while the capture has it down (its ankle within a few cm of
+            // the sole's height; it comes up again a little higher, so a foot rolling onto its toes does not flicker)
+            if (capW > 0.5 && !this.arg.spot) {
+                const lift0 = ft.p.y - by - ankle - this.drop;      // (the pelvis lowered for a slope is not the foot rising)
+                // (measured against the lowest this foot has been lately: a run's foot lands with the ankle higher than a walk's)
+                F.lo = F.lo === undefined ? lift0 : Math.min(F.lo + dt * 0.06, lift0);
+                const PL = globalThis.__NH_PLANT || PLANT;
+                if (PL !== 'phase') stance = F.lock ? lift0 < F.lo + PL[1] && (ft.p.x - F.x) ** 2 + (ft.p.z - F.z) ** 2 < PL[2] * PL[2] : lift0 < F.lo + PL[0];
+                if (F.lock) this.holdMax = Math.max(this.holdMax || 0, Math.hypot(ft.p.x - F.x, ft.p.z - F.z));      // (for the tests)
+            }
             let x = ft.p.x, z = ft.p.z;
             if (stance && !F.lock) { F.lock = true; F.x = x; F.z = z; F.yaw = fig.yaw; F.w = 0; }
             if (!stance && F.lock) F.lock = false;

@@ -1,79 +1,79 @@
 {
- "html": "SBS-SandboxSimulator-lite.html",
+ "html": "SBS-SandboxSimulator.html",
  "secs": 60,
  "quality": "low",
  "phases": {
   "first drive": {
-   "frames": 1295,
+   "frames": 949,
    "programs": 0,
-   "over50": 6,
-   "over100": 2,
+   "over50": 14,
+   "over100": 3,
    "worst": [
+    142,
     136,
     102,
-    83,
-    80,
-    74
+    90,
+    88
    ],
-   "median": 7,
+   "median": 10,
    "heavy": [
-    "30 ms: Activities 20, hud 5, draw 5, People 1, car bodies: skin 0",
-    "29 ms: soft body 21, draw 8, audio 5, hud 1, People 1",
-    "28 ms: draw 11, soft body 6, crash 5, vehicle visuals 4, weather 3",
-    "28 ms: draw 21, soft body 9, buildings 3, animals 3, People 2",
-    "28 ms: buildings 21, draw 7, People 1, audio 1, vehicle visuals 1",
-    "22 ms: draw 11, WeatherGame 8, audio 7, People 2, vehicle visuals 1"
+    "81 ms: vehicle visuals 36, WeatherGame 27, draw 10, People 4, buildings 3",
+    "61 ms: car bodies: skin 26, draw 17, People 13, soft body 12, Range 3",
+    "52 ms: soft body 30, draw 18, audio 8, landmarks and rain 5, vehicle visuals 3",
+    "49 ms: audio 18, People 16, draw 6, hud 4, voices 3",
+    "38 ms: buildings 29, draw 11, People 2, vehicle visuals 1, audio 1",
+    "33 ms: draw 17, car bodies: skin 15, soft body 10, People 6, audio 1"
    ],
-   "over12": "draw x26 (worst 59), soft body x1 (worst 21), vehicle visuals x1 (worst 14), buildings x2 (worst 49), Activities x1 (worst 20)",
+   "over12": "draw x51 (worst 32), People x6 (worst 19), car bodies: skin x4 (worst 26), audio x2 (worst 23), soft body x6 (worst 33), vehicle visuals x1 (worst 36), buildings x2 (worst 66), weather x1 (worst 16), Activities x1 (worst 18), WeatherGame x1 (worst 27), vehicle physics x1 (worst 12), instances x1 (worst 20), Parked x1 (worst 13)",
    "speed": 0,
    "lows": {
-    "n": 1295,
-    "avg": 8.98,
-    "low1": 63.95,
-    "low01": 136,
-    "fps": 111.3,
-    "fps1": 15.6,
-    "fps01": 7.4
+    "n": 949,
+    "avg": 12.65,
+    "low1": 97.57,
+    "low01": 141.5,
+    "fps": 79,
+    "fps1": 10.2,
+    "fps01": 7.1
    }
   },
   "warm drive": {
-   "frames": 1316,
+   "frames": 1111,
    "programs": 0,
    "over50": 0,
    "over100": 0,
    "worst": [
-    16,
-    15,
-    14,
-    13,
-    13
+    36,
+    34,
+    34,
+    25,
+    19
    ],
-   "median": 7,
+   "median": 8,
    "heavy": [
-    "11 ms: People 9, draw 4, hud 1",
-    "9 ms: draw 4, buildings 3, People 2, vehicle visuals 2, CarFx 0",
-    "8 ms: car bodies: skin 5, draw 4, People 1, CarFx 0",
-    "8 ms: draw 4, Missions 4, People 1, car bodies: skin 1",
-    "8 ms: draw 5, hud 4, People 1, car bodies: skin 1, audio 0",
-    "8 ms: draw 5, car bodies: skin 3, audio 2, People 1, animals 0"
+    "31 ms: People 25, draw 5, audio 3, hud 1, Activities 0",
+    "21 ms: draw 13, city other 8, People 7, audio 1, car bodies: skin 1",
+    "13 ms: People 6, draw 5, audio 4, hud 1, car bodies: skin 1",
+    "12 ms: audio 5, draw 4, People 4, car bodies: skin 0",
+    "11 ms: draw 13, car bodies: skin 4, People 2, hud 1, audio 1",
+    "10 ms: draw 5, People 3, streaming 2, WeatherGame 1, car bodies: skin 1"
    ],
-   "over12": "",
+   "over12": "draw x3 (worst 13), People x1 (worst 25), audio x1 (worst 21)",
    "speed": 0,
    "lows": {
-    "n": 1316,
-    "avg": 7.37,
-    "low1": 13.12,
-    "low01": 15.6,
-    "fps": 135.7,
-    "fps1": 76.2,
-    "fps01": 64.1
+    "n": 1111,
+    "avg": 8.61,
+    "low1": 22.62,
+    "low01": 36.4,
+    "fps": 116.1,
+    "fps1": 44.2,
+    "fps01": 27.5
    }
   }
  },
  "hd": {
   "hd": null,
   "pack": null,
-  "gpuMB": 249,
-  "textures": 70
+  "gpuMB": 469,
+  "textures": 161
  }
 }

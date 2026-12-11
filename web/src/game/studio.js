@@ -10,7 +10,7 @@ import { FigurePool, P } from './figure.js';
 import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS, CLIPS, UPPER_CLIPS, CLIP_INFO, ONE_SHOT, noteInterest } from './poses.js';
-import { ROSTER } from './humanroster.js';
+import { ROSTER, pickLook } from './humanroster.js';
 import { Ragdoll, RagdollPool } from './ragdoll.js';
 import { RagBrain } from './ragbehave.js';
 import * as ragMod from './ragdolls.js';
@@ -107,6 +107,8 @@ export function runStudio(renderer, canvas) {
             st.view(0, d * (yaw > 1.2 ? 0.5 : 0.36), zc + d * 0.93, 0, 0.6, zc - 0.5, 30);
         },
         // people: the roster's ids; quality of the people ('low' .. 'ultra'); wind on hair (m/s)
+        // (round 28) a look as the street picks it (role, place, a random function), for the tests' crowds
+        pick(role = 'ped', where = '', rnd = Math.random) { return pickLook(role, where, rnd); },
         roster() { return ROSTER.map((e) => ({ id: e.id, job: e.job, hair: e.hairStyle, beard: e.beard, female: e.female })); },
         setQuality(q) { st.quality = q; if (st.pool) st.pool.setQuality(q); st.need = 4; },
         wind(x, z, gust = 1) { if (st.pool && st.pool.hair) { st.pool.hair.wind.set(x, 0, z); st.pool.hair.gust = gust; } },
