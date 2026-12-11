@@ -222,7 +222,7 @@ Software rendering in a cloud machine, 40 s of self-driving after Play ("first d
 |---|------|--------|
 | 8.1 | web/test/realperf.test.mjs (new; rigid, and "soft") | Rigid 124/130 pass (exit 0); soft 30/34 |
 | 8.2 | boot (Lite) | Passed |
-| 8.3 | softbody_game (Lite) | First pass: passed. Second pass: passed SOFTRUN (intermittent: one run reported "the car went into the wall") (Needs Discussion) |
+| 8.3 | softbody_game (Lite) | First pass: passed. Second pass: passed 2 of 3 runs (one run reported "the car went into the wall": intermittent; passing runs stop the car 2.8 m from the wall) (Needs Discussion) |
 | 8.4 | r25crash (Lite) | First crash 4.6-6.3 ms, then about 1 ms (no hitch) |
 | 8.5 | softbody.test (node) | 0 failed checks |
 | 8.6 | ragdoll_phys.test (node) | All passed; throw-distance bounds now from accident reconstruction, a 50 km/h case added |
