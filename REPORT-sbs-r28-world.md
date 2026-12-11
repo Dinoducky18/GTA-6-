@@ -101,8 +101,12 @@ All in `web/test/shots/r28world/`. Names are `<edition>_<view>_<day|night>_<befo
 | # | Test | Result |
 |---|------|--------|
 | 8.1 | `cities.test.mjs` (node, all five cities' map content with the new street furniture) | passed |
-| 8.2 | boot, gl_limits (lite, Mini, Light); firstdrive (lite); stores (lite); streetlook (city, lite) | see 8.4 (filled in when the run ends) |
-| 8.3 | `r28world.mjs` before/after, all three editions | ran, no page errors |
+| 8.2 | boot (lite, Mini, Light) | passed (title screen in 25 to 27 s) |
+| 8.3 | gl_limits (lite, Mini, Light) | Reports FAILED on all three for one reason only: "the normal maps were not read: the game did not start at the quality asked for". **Main's own Light build fails the same way** (the photographic pack is not here), so this is not new. The Windows limits themselves hold: 157 shaders, at most 8 textures in one (Windows allows 16), 166 uniform vectors at most (1,024), and with 3 extra varying rows each, 0 of 157 failed to link. |
+| 8.4 | firstdrive, 40 s (lite) | First drive: median 9 ms, 11 frames over 50 ms, worst 195 ms, 0 new shader programs. Warm drive: median 8 ms, none over 50 ms, worst 33 ms. (The committed `firstdrive.json` was left as it was.) |
+| 8.5 | stores (lite) | all checks passed; no shader compiled by the stores; no page errors |
+| 8.6 | streetlook, city at 5 m and 30 m, day and night (lite) | ran: 72 to 89 draws, 179k to 208k triangles, 420 props drawn; shader programs 138 at the start and 138 at the end |
+| 8.7 | `r28world.mjs` before/after, all three editions | ran, no page errors |
 
 ## 9.0 Open questions
 
