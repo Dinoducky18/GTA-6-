@@ -868,7 +868,7 @@ try {
         g.rig.yaw = it.rot + Math.PI;
         return { shops: g.gunshop.markers.length, blip, legend: g.activities.legend().includes('Harbor Arms') };
     });
-    await waitFrames(2);
+    await waitFrames(30);       // (round 28: the store's room is furnished and its prompt offered over a few frames)
     // (the prompts of places and crimes are one line of their own, #crimehint: crime/crimes.js prompt())
     const hint = await page.evaluate(() => document.getElementById('hint').textContent + ' ' + document.getElementById('crimehint').textContent);
     await press('KeyE', 2);
