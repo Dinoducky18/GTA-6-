@@ -26,6 +26,7 @@
 // growing share of the pixels, by a fixed dither, takes the baked square; beyond IMPOSTOR.far
 // all of them. The lighting after that is the full one (the glass still reflects the sky).
 
+import { SHOPWIN_GLSL } from './shopwin.js';     // (round 28: what a shop window shows)
 import { LIT_K } from './nightlit.js';
 import * as THREE from 'three';
 import { FAC, FAC_INFO, FAC_LAYERS, SHOP_H } from './styles.js';
@@ -39,6 +40,8 @@ export const L_ROOF_FELT = FAC_LAYERS * 2, L_ROOF_METAL = FAC_LAYERS * 2 + 1, L_
 export const TILE_LAYERS = L_SHOP + N_SHOPS;
 const ROOF_TILE = 14;           // metres a roof square covers (two of the roof plant's 7 m cells)
 const SHOP_W = 9;               // metres a shop front square covers (the facade's own shop bay)
+// (round 28) how much of a shop's room the plain facade works out (world/shopwin.js q): 1 everything
+export const SHOPQ = { plain: 1 };
 const BAKE_SEEDS = [0.137, 0.611];   // seeds that pick a style's first and second finish (fract(seed * 5.31) below / above 0.5)
 const ROOF_SEED = 0.137;
 
@@ -120,7 +123,8 @@ export const TILE_GLSL = /* glsl */`
         wc = mix(wc, vec3(1.0, 0.82, 0.55), isShop);
         float b = (0.3 + 0.6 * fract(h * 7.31)) * (isShop > 0.5 ? 0.6 : 0.8);
         return wc * step(h, share) * night * smoothstep(0.3, 0.6, glass) * b * 1.1;
-    }`;
+    }
+    ${SHOPWIN_GLSL}`;
 
 // ------------------------------------------------------------------ the bake
 // makeSource(): a NEW material of the full facade made for baking (its shader writes the colour
@@ -248,6 +252,7 @@ export function plainFacadeMaterial(styleTable, night, pal) {
             .replace('#include <common>', `#include <common>
                 attribute vec4 aBox; attribute float aTint;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId; varying vec3 vPW;
+                flat varying vec3 vSwT; flat varying vec3 vSwN;
                 ${BAKE_VERT_DECL}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 {
@@ -259,13 +264,19 @@ export function plainFacadeMaterial(styleTable, night, pal) {
                     else { vFac = vec3((-lp.x * normal.z + 0.5) * sc.x, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.x, sc.y - bury); vFaceId = normal.z > 0.0 ? 2.0 : 0.0; }
                     vBox = aBox; vTint = aTint;
                     vPW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+                    // (round 28) the wall's own axes in the world, for the shop windows' rooms (world/shopwin.js)
+                    mat3 swM = mat3(modelMatrix * instanceMatrix);
+                    vSwT = normalize(swM * (normal.y > 0.5 ? vec3(1.0, 0.0, 0.0) : abs(normal.x) > 0.5 ? vec3(0.0, 0.0, normal.x) : vec3(-normal.z, 0.0, 0.0)));
+                    vSwN = normalize(swM * normal);
                 }
                 ${BAKE_VERT}`);
         sh.fragmentShader = sh.fragmentShader
             .replace('#include <common>', `#include <common>
                 uniform float uNight; uniform float uLit; uniform vec3 uLitK; uniform vec2 uFade;
+                #define NH_SHOPQ ${SHOPQ.plain.toFixed(1)}
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId; varying vec3 vPW;
-                float nhGlass = 0.0; float nhAO = 1.0; vec3 nhEmis = vec3(0.0); vec3 nhSkyC = vec3(0.0);
+                flat varying vec3 vSwT; flat varying vec3 vSwN;
+                float nhGlass = 0.0; float nhGlassD = 0.0; float nhAO = 1.0; vec3 nhEmis = vec3(0.0); vec3 nhSkyC = vec3(0.0);
                 ${BAKE_GLSL}
                 ${TILE_GLSL}`)
             .replace('#include <map_fragment>', `
@@ -278,15 +289,25 @@ export function plainFacadeMaterial(styleTable, night, pal) {
                     vec3 tint = vec3(vTint, vTint * 0.985 + 0.015, vTint * 0.97 + 0.03);
                     vec3 col = t.rgb * mix(tint, vec3(1.0), glass) * (vFac.z > 0.5 ? roofK : 1.0);
                     diffuseColor.rgb *= col;
-                    nhGlass = glass * 0.85;
+                    nhGlass = glass * (isShop > 0.5 ? 0.35 : 0.85); nhGlassD = isShop > 0.5 ? glass : nhGlass;
                     vec4 bk = vFac.z > 0.5 ? vec4(1.0, 0.0, 0.0, 0.0) : nhBake(vFac.x, vFac.y, max(vFace.x, 0.5), max(vFace.y, 0.5), diffuseColor.rgb, int(vBox.x + 0.5), abs(vFaceId - (floor(vBox.z / 4.0) - 1.0)) < 0.5, vBox.y);
                     nhAO = bk.x;
-                    nhEmis = bk.yzw * (1.0 - glass * 0.8) + nhPane(cell, isShop, t.a, uLit, uNight);
+                    nhEmis = bk.yzw * (1.0 - glass * 0.8);
+                    if (isShop > 0.5) {
+                        // (round 28) a real shop behind the glass (world/shopwin.js), instead of one flat colour
+                        if (glass > 0.02) {
+                            float W = max(vFace.x, 0.5), nS = max(1.0, floor(W / ${SHOP_W}.0 + 0.5)), u = vFac.x / W * nS, bw = W / nS;
+                            vec3 V = normalize(vPW - cameraPosition);
+                            vec3 vv = vec3(dot(V, vSwT), V.y, -dot(V, vSwN));
+                            float hb = nhTh(vec3(floor(u), -7.0, floor(vBox.y * 9973.0) + vFaceId * 17.0));
+                            nhEmis += nhShopWin(vec2((fract(u) - 0.5) * bw, vFac.y), vv, bw, hb, uNight, NH_SHOPQ) * glass * mix(0.15, 0.42, uNight);
+                        }
+                    } else nhEmis += nhPane(cell, isShop, t.a, uLit, uNight);
                 }`)
             .replace('#include <lights_fragment_begin>', `
                 // (the glass mirrors little light diffusely: what it shows is the sky, added below)
                 vec3 nhAlb = material.diffuseColor;
-                material.diffuseColor *= 1.0 - nhGlass;
+                material.diffuseColor *= 1.0 - nhGlassD;
                 ${ONE_LIGHT}`)
             .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= nhAO;')
             .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += nhEmis;');

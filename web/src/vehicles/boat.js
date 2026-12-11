@@ -236,13 +236,38 @@ export class Boat {
         const hR = waveHeight(this.pos.x - nfz * this.hw, this.pos.z + nfx * this.hw, t, amp * 0.85);
         const wl = world.waterLevelAt(this.pos.x, this.pos.z);
         const targetY = wl + h0 + plane * 0.15 - (T.sink ?? (T.kind === 'boat' ? 0.15 : 0.05));
-        this.pos.y += (targetY - this.pos.y) * Math.min(1, dt * 6);
+        // (round 28) the hull rides the water as a body on a spring of water: its heave, pitch and roll have
+        // natural periods set by its size and mass (the water-plane's area against the mass with the water it drags
+        // along; the roll by its beam), lightly damped. A small skiff bobs quickly, a 50-footer slowly, and each
+        // lags and overshoots a passing wave instead of being glued to it.
+        if (this.wH === undefined) {
+            const A = 0.7 * T.L * T.W, mEff = 1.3 * T.mass;
+            this.wH = clamp(Math.sqrt(1000 * 9.81 * A / mEff), 1.5, 9);
+            this.wP = this.wH * 1.1;
+            const GM = 0.08 * T.W * T.W;                           // metacentric height of a planing hull, roughly
+            this.wR = clamp(2 * Math.PI / (0.8 * T.W / Math.sqrt(GM)), 1.2, 4);
+            this.vy = 0; this.qP = 0; this.qR = 0;
+        }
+        {
+            const zH = 0.25 + plane * 0.2, zA = 0.15 + plane * 0.15;      // (a planing hull is damped harder)
+            const dtc = Math.min(dt, 0.05);
+            this.vy += (this.wH * this.wH * (targetY - this.pos.y) - 2 * zH * this.wH * this.vy) * dtc;
+            this.vy = clamp(this.vy, -6, 6);
+            this.pos.y += this.vy * dtc;
+            if (Math.abs(targetY - this.pos.y) > 2) { this.pos.y = targetY; this.vy = 0; }      // (put in the water from far off: no fall)
+            this._zA = zA;
+        }
         const wantPitch = -Math.atan2(hF - hB, this.hl * 2) - plane * 0.07 - (c.throttle > 0.5 && Math.abs(vf) < 8 ? 0.06 : 0);
         // (and heels a little in the gusts)
         const heel = W ? Math.sin(t * 1.3 + this.hw) * Math.min(0.06, W.windSpeed * 0.003) : 0;
         const wantRoll = Math.atan2(hL - hR, this.hw * 2) + this.yawRate * Math.abs(vf) * 0.012 + heel;
-        this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 4);
-        this.roll += (wantRoll - this.roll) * Math.min(1, dt * 4);
+        {
+            const dtc = Math.min(dt, 0.05), zA = this._zA;
+            this.qP += (this.wP * this.wP * (wantPitch - this.pitch) - 2 * zA * this.wP * this.qP) * dtc;
+            this.qR += (this.wR * this.wR * (wantRoll - this.roll) - 2 * zA * this.wR * this.qR) * dtc;
+            this.qP = clamp(this.qP, -3, 3); this.qR = clamp(this.qR, -3, 3);
+            this.pitch += this.qP * dtc; this.roll += this.qR * dtc;
+        }
         this.angVel.set(0, this.yawRate, 0);
         this.updateQuat();
         this.rpm = 1000 + Math.abs(vf) / T.top * 6000 + c.throttle * 1500;

@@ -1,0 +1,184 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "window": "960 x 540",
+ "secs": 25,
+ "warm": 10,
+ "throttle": 1,
+ "loadSeconds": 20.1,
+ "playSeconds": 22.7,
+ "settings": {
+  "q": "medium",
+  "res": 0.85,
+  "dd": 380,
+  "guard": {
+   "look": "modern",
+   "scale": 1,
+   "dyn": true,
+   "floor": 0,
+   "taken": [],
+   "exhausted": false,
+   "low1ms": 0,
+   "low1fps": 0,
+   "held": true,
+   "told": false,
+   "autoClassic": false
+  },
+  "scale": 0.85
+ },
+ "frames": 105,
+ "interval": {
+  "median": 238.4,
+  "avg": 239.26,
+  "low1": 300.7,
+  "worst": 300.7,
+  "fps": 4.2,
+  "fps1": 3.3
+ },
+ "script": {
+  "median": 10.7,
+  "avg": 11.75,
+  "worst": 35.1
+ },
+ "calls": 125.4,
+ "triangles": 340638,
+ "passes": {
+  "shadows": {
+   "calls": 33.7,
+   "tris": 107123,
+   "share": 1
+  },
+  "scene": {
+   "calls": 81.8,
+   "tris": 233505,
+   "share": 1
+  },
+  "half": {
+   "calls": 1,
+   "tris": 1,
+   "share": 1
+  },
+  "bloom": {
+   "calls": 5,
+   "tris": 5,
+   "share": 1
+  },
+  "exposure": {
+   "calls": 2,
+   "tris": 2,
+   "share": 1
+  },
+  "composite": {
+   "calls": 1,
+   "tris": 1,
+   "share": 1
+  },
+  "fxaa": {
+   "calls": 1,
+   "tris": 1,
+   "share": 1
+  }
+ },
+ "parts": {
+  "draw": {
+   "avg": 5.99,
+   "worst": 12.7
+  },
+  "audio": {
+   "avg": 0.92,
+   "worst": 4.3
+  },
+  "soft body": {
+   "avg": 0.59,
+   "worst": 17.9
+  },
+  "hud": {
+   "avg": 0.46,
+   "worst": 4.6
+  },
+  "People": {
+   "avg": 0.43,
+   "worst": 1.4
+  },
+  "building kit": {
+   "avg": 0.4,
+   "worst": 10.1
+  },
+  "instances": {
+   "avg": 0.32,
+   "worst": 3.5
+  },
+  "streaming": {
+   "avg": 0.3,
+   "worst": 3.8
+  },
+  "Parked": {
+   "avg": 0.28,
+   "worst": 2.1
+  },
+  "weather": {
+   "avg": 0.23,
+   "worst": 1.7
+  },
+  "vehicle physics": {
+   "avg": 0.17,
+   "worst": 2.5
+  },
+  "input": {
+   "avg": 0.15,
+   "worst": 0.5
+  },
+  "Traffic": {
+   "avg": 0.11,
+   "worst": 0.3
+  },
+  "landmarks and rain": {
+   "avg": 0.09,
+   "worst": 0.9
+  },
+  "traffic visuals": {
+   "avg": 0.09,
+   "worst": 0.5
+  },
+  "Activities": {
+   "avg": 0.08,
+   "worst": 0.2
+  },
+  "WeatherGame": {
+   "avg": 0.08,
+   "worst": 0.8
+  },
+  "city other": {
+   "avg": 0.07,
+   "worst": 0.5
+  },
+  "vehicle visuals": {
+   "avg": 0.07,
+   "worst": 0.2
+  },
+  "sky": {
+   "avg": 0.06,
+   "worst": 0.6
+  },
+  "Crimes": {
+   "avg": 0.06,
+   "worst": 0.8
+  },
+  "signals": {
+   "avg": 0.05,
+   "worst": 0.9
+  },
+  "camera": {
+   "avg": 0.05,
+   "worst": 0.2
+  },
+  "Places": {
+   "avg": 0.05,
+   "worst": 4.5
+  }
+ },
+ "counts": {
+  "programs": 128,
+  "textures": 59,
+  "geometries": 603
+ }
+}

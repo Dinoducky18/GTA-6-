@@ -1,0 +1,16 @@
+[drive] out: city and highway lows, script: avg 5.42 ms (184.3/s), 1 % low 30.97 ms (32.3/s), 0.1 % low 53.5 ms (18.7/s) over 2408 frames; script + drawing (drawn frames): avg 21.63 ms (46.2/s), 1 % low 55.47 ms (18/s), 0.1 % low 61.6 ms (16.2/s) over 401 frames
+[drive] out: city and highway: 8957 m planned, 2408 frames (40.1 s), script median 4.2 p95 12.6 p99 23.6 worst 54.6 ms; over 8 ms 333, over 16.7 ms 58, over 33 ms 7, over 50 ms 2; 0 new shader programs
+  draw (every 6th frame): median 15 p99 36 worst 51 ms; streaming longest step 3.7 ms (state 5, step 16/6/9), over budget 1; heap 1475 MB, 1342 geometries, 302 textures; ended at -670,224 at 32 m/s, traffic cars cleared 7, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 5 over 8 ms, 2 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 371 times, 288.9 ms in all, worst 26.6 ms
+    sbs-soft body worker: state: 2407 times, 96.4 ms in all, worst 6.2 ms
+  average parts: draw 2.78, People 1.19, soft body 0.59, audio 0.49, hud 0.32, animals 0.32, traffic visuals 0.23, Traffic 0.19, vehicle visuals 0.18, instances 0.15
+  parts over 12 ms: draw x331 (worst 51), People x2 (worst 15), soft body x16 (worst 36), audio x4 (worst 20), hud x2 (worst 43), traffic visuals x4 (worst 38), Traffic x1 (worst 24), Parked x1 (worst 19), car bodies: skin x1 (worst 15), terrain x1 (worst 18), Roster x1 (worst 30), stores x1 (worst 18)
+  54.6 ms at 10 m/s: Traffic 23.7, traffic visuals 20.8, soft body 5.6, audio 1, People 1 | traffic: drawing (bodies) 21 ms
+  52.4 ms at 9 m/s: hud 42.7, audio 2.6, terrain 2.4, People 1.2, animals 0.6
+  43.1 ms at 31 m/s: traffic visuals 38.4, People 1.4, audio 0.6 | traffic: drawing (bodies) 38 ms
+  40 ms at 12 m/s: soft body 35.8, People 1.1, hud 0.5
+  36.1 ms at 18 m/s: soft body 24.4, audio 4.8, People 2.9, hud 0.7, traffic visuals 0.5
+  35 ms at 32 m/s: Roster 30.3, People 2.2
+  33.8 ms at 19 m/s: traffic visuals 23.2, soft body 3.7, People 1.4, hud 0.9, audio 0.9 | traffic: drawing (bodies) 23 ms
+  32.5 ms at 1 m/s: soft body 17, vehicle visuals 7, hud 4.9, People 1.2, audio 0.4

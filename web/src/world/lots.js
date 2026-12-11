@@ -41,7 +41,9 @@ const SIGN_HOTEL0 = SIGN_SHOPN, SIGN_FIRM0 = SIGN_HOTEL0 + HOTELS.length;
 export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROVE: 5, BALDCYPRESS: 6, SABAL: 7, LIVEOAK: 8 };
 // trees that stand in the water (the swamp's): they grow where the ground is under it
 export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
-export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16, UPOLE: 17, WIRE: 18, HSIGN: 19 };   // (round 20: utility poles, their wire spans, highway signs: world/roadside.js)
+export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16, UPOLE: 17, WIRE: 18, HSIGN: 19,
+    // (round 28, world) the shop fronts' own street furniture (lots.js shopDress, props.js)
+    ASIGN: 20, PLANTER: 21, NEWSBOX: 22, BIKERACK: 23, CAFESET: 24, PRODUCE: 25, ICECHEST: 26, BARBERPOLE: 27 };   // (round 20: utility poles, their wire spans, highway signs: world/roadside.js)
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
@@ -262,9 +264,47 @@ export function populate(plan, seed, opts = {}) {
             kitFace(b, f, mid, g + 2.55, 0, { p: av < 0.4 ? KP.awning : av < 0.75 ? KP.awningStriped : KP.awningBox, sx: wd, tint: tint.map((v) => v / 0.8), hide: [lastPlain()], on: false });
         }
     };
+    // (round 28, world) Street furniture in front of the shops, by the kind of shop the facade shows in that bay
+    // (world/shopwin.js: the same hash, so the window and the pavement agree): an A-frame board outside a diner or a
+    // cafe, cafe tables, a produce stand or an ice chest outside a convenience store, planters outside clothes shops and
+    // pharmacies, a barber's pole by the barber's door; newspaper boxes and bike racks here and there. At the end of the
+    // bay away from its door, within 1.6 m of the wall so the pavement stays clear. Mini: about half as many.
+    const fr1 = (v) => v - Math.floor(v);
+    const shopDress = (b, g, f) => {
+        const along = f === 0 || f === 2, Wf = along ? b.w : b.d, nS = Math.max(1, Math.floor(Wf / 9 + 0.5)), bw = Wf / nS, key = seedKey(b.seed) + f * 17;
+        if (b.h - b.bury < 4 || bw < 5) return;
+        const rot = f === 0 ? Math.PI : f === 2 ? 0 : f === 1 ? Math.PI / 2 : -Math.PI / 2;
+        const p = {};
+        const put = (type, a, out, r = rot, extra) => { facePoint(b, f, a, out, p); if (Math.abs(H(p.x, p.z) - g) < 0.6) prop(type, p.x, p.z, r, extra); };
+        for (let i = 0; i < nS; i++) {
+            const h = hh1(i, -7, key);
+            if (MINI && fr1(h * 61.3) < 0.5) continue;
+            const T = Math.floor(fr1(h * 7.31) * 7);
+            const doorLeft = fr1(h * 3.3) < 0.5;
+            const a0 = i * bw, end = doorLeft ? a0 + bw - 1.3 : a0 + 1.3, inner = doorLeft ? -1 : 1;
+            const r2 = fr1(h * 19.7);
+            if (T === 3 || T === 6) {
+                put(PROP.ASIGN, doorLeft ? a0 + 2.6 : a0 + bw - 2.6, 1.5, rot + (r2 - 0.5) * 0.5);
+                if (T === 6 || r2 > 0.5) put(PROP.CAFESET, end + inner * 0.2, 1.35, rot + r2 * 1.2);
+            } else if (T === 0) {
+                put(r2 < 0.5 ? PROP.PRODUCE : PROP.ICECHEST, end, 0.75);
+                if (r2 > 0.7) put(PROP.NEWSBOX, end + inner * 1.6, 0.6);
+            } else if (T === 1 || T === 4) {
+                put(PROP.PLANTER, end, 0.55);
+                if (r2 > 0.55) put(PROP.ASIGN, end + inner * 1.5, 1.4, rot + (r2 - 0.5));
+            } else if (T === 5) {
+                put(PROP.BARBERPOLE, doorLeft ? a0 + 0.28 + 0.4 + fr1(h * 3.3) * (bw - 2.66) + 1.45 : a0 + 0.28 + 0.4 + fr1(h * 3.3) * (bw - 2.66) - 0.35, 0.12, rot, { dy: 0 });
+                if (r2 > 0.5) put(PROP.ASIGN, end, 1.4, rot + 0.3);
+            } else if (T === 2) {
+                if (r2 > 0.4) put(PROP.ASIGN, end, 1.4, rot - 0.25);
+            }
+            if (fr1(h * 77.1) < 0.14) put(PROP.BIKERACK, a0 + bw * 0.5, 1.2, rot);
+            else if (fr1(h * 77.1) > 0.9) put(PROP.NEWSBOX, a0 + bw * 0.5, 0.6);
+        }
+    };
     // Signs over shopfronts on every side of a box that faces a road.
     const shopSigns = (b, g, faces) => {
-        if (b.flags & 1) for (const f of faces) awnings(b, g, f);
+        if (b.flags & 1) for (const f of faces) { awnings(b, g, f); shopDress(b, g, f); }
         for (const f of faces) {
             const len = f === 0 || f === 2 ? b.w : b.d;
             const n = Math.max(1, Math.round(len / 10));

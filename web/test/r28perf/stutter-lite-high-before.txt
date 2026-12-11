@@ -1,0 +1,59 @@
+[drive] out: city and highway lows, script: avg 5.29 ms (189/s), 1 % low 28.38 ms (35.2/s), 0.1 % low 42.85 ms (23.3/s) over 2403 frames; script + drawing (drawn frames): avg 21.81 ms (45.9/s), 1 % low 47.3 ms (21.1/s), 0.1 % low 49.6 ms (20.2/s) over 400 frames
+[drive] out: city and highway: 8957 m planned, 2403 frames (40 s), script median 4.1 p95 12.1 p99 22 worst 44.6 ms; over 8 ms 318, over 16.7 ms 52, over 33 ms 3, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 16 p99 36 worst 45 ms; streaming longest step 5.6 ms (state 2, step 20/0/0), over budget 3; heap 1385 MB, 1351 geometries, 309 textures; ended at -667,224 at 32 m/s, traffic cars cleared 10, repairs 0
+  outside the frame (answers of background threads, idle callbacks, timers): 3 over 8 ms, 1 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 397 times, 258.1 ms in all, worst 20.7 ms
+    sbs-soft body worker: state: 2403 times, 84.6 ms in all, worst 6 ms
+  average parts: draw 2.86, People 1.15, soft body 0.60, audio 0.53, hud 0.33, animals 0.29, traffic visuals 0.18, Traffic 0.17, buildings 0.16, vehicle visuals 0.16
+  parts over 12 ms: draw x351 (worst 45), People x3 (worst 38), soft body x14 (worst 37), audio x5 (worst 17), hud x5 (worst 18), traffic visuals x1 (worst 12), buildings x1 (worst 15), Activities x1 (worst 13), WeatherGame x1 (worst 12), landmarks and rain x2 (worst 14)
+  44.6 ms at 4 m/s: soft body 37.2, traffic visuals 3.7, People 1.1, Traffic 0.6, hud 0.5
+  41.1 ms at 19 m/s: People 38.3, audio 0.7
+  38.4 ms at 8 m/s: soft body 28, People 5.9, hud 1, audio 0.9
+  33.1 ms at 17 m/s: soft body 30.1, People 1.2
+  32.7 ms at 10 m/s: hud 14.1, Activities 13.2, People 1.8, audio 0.9, vehicle physics 0.5
+  32.5 ms at 6 m/s: soft body 28.5, People 1.1, hud 0.5, audio 0.4
+  32.2 ms at 35 m/s: WeatherGame 12.3, hud 9.9, reflection probe 5.1, building kit 1.2, audio 1.2
+  31.6 ms at 13 m/s: soft body 27.8, audio 1.1, People 1.1
+[drive] on: countryside lows, script: avg 4.02 ms (249/s), 1 % low 15.62 ms (64/s), 0.1 % low 24.75 ms (40.4/s) over 2478 frames; script + drawing (drawn frames): avg 29.6 ms (33.8/s), 1 % low 283.9 ms (3.5/s), 0.1 % low 305 ms (3.3/s) over 413 frames
+[drive] on: countryside: 8965 m planned, 2478 frames (40 s), script median 3.6 p95 6.9 p99 11.7 worst 25.1 ms; over 8 ms 71, over 16.7 ms 7, over 33 ms 0, over 50 ms 0; 0 new shader programs
+  draw (every 6th frame): median 14 p99 269 worst 298 ms; streaming longest step 3.7 ms (state 2, step 20/0/0), over budget 0; heap 1392 MB, 1475 geometries, 382 textures; ended at -774,-171 at 1 m/s, backed out 2x, put back 1x, traffic cars cleared 13, repairs 1
+  outside the frame (answers of background threads, idle callbacks, timers): 2 over 8 ms, 1 over 16.7 ms, 0 over 33 ms
+    worker 2: ok,id,lod,ms,data: 45 times, 45.3 ms in all, worst 20.3 ms
+    sbs-soft body worker: state: 2478 times, 95.5 ms in all, worst 16.5 ms
+  average parts: draw 4.27, People 0.82, audio 0.38, animals 0.26, hud 0.22, car bodies: skin 0.19, vehicle visuals 0.16, soft body 0.14, traffic visuals 0.14, Traffic 0.14
+  parts over 12 ms: draw x323 (worst 297), audio x3 (worst 21), vehicle physics x1 (worst 18)
+  25.1 ms at 17 m/s: vehicle physics 18.3, car bodies: dents 4.7, People 0.5
+  24.4 ms at 19 m/s: audio 21.3, draw 20.8, People 0.9
+  24 ms at 22 m/s: audio 19.2, sky 1.3, People 0.7, traffic visuals 0.5, hud 0.4
+  20.4 ms at 15 m/s: audio 13.5, streaming 2.8, People 0.7, hud 0.6
+  17.8 ms at 19 m/s: draw 30.5, instances 3.4, car bodies: skin 3.1, People 2.5, Activities 2.3
+  17 ms at 1 m/s: input 11.8, People 1.5, crash 1, audio 0.5
+  16.9 ms at 21 m/s: People 8, audio 3.8, soft body 1.4, Traffic 0.6, hud 0.4
+  16.5 ms at 15 m/s: audio 4.7, People 3.1, Activities 2, car bodies: skin 1.4, animals 1.4
+[drive] back: warm lows, script: avg 3.66 ms (273/s), 1 % low 11.88 ms (84.2/s), 0.1 % low 41.8 ms (23.9/s) over 2402 frames; script + drawing (drawn frames): avg 14.7 ms (68/s), 1 % low 24.85 ms (40.2/s), 0.1 % low 26.7 ms (37.5/s) over 401 frames
+[drive] back: warm: 1440 m planned, 2402 frames (40 s), script median 3.4 p95 5.4 p99 7.8 worst 70.9 ms; over 8 ms 22, over 16.7 ms 1, over 33 ms 1, over 50 ms 1; 0 new shader programs
+  draw (every 6th frame): median 11 p99 19 worst 23 ms; streaming longest step 2.6 ms (state 5, step 20/6/9), over budget 0; heap 1379 MB, 1482 geometries, 399 textures; ended at -767,-103 at 0 m/s, backed out 20x, put back 10x, traffic cars cleared 13, repairs 1
+  outside the frame (answers of background threads, idle callbacks, timers): 0 over 8 ms, 0 over 16.7 ms, 0 over 33 ms
+  average parts: draw 1.90, People 0.94, audio 0.32, animals 0.25, car bodies: skin 0.23, traffic visuals 0.21, vehicle visuals 0.14, vehicle physics 0.13, hud 0.12, Traffic 0.12
+  parts over 12 ms: draw x121 (worst 23), vehicle physics x1 (worst 61)
+  70.9 ms at 1 m/s: vehicle physics 60.5, audio 6.5, People 1.2
+  12.7 ms at 0 m/s: vehicle physics 8.9, People 1.1, audio 0.4
+  11.1 ms at 0 m/s: vehicle physics 7.1, People 1.3
+  10.8 ms at 0 m/s: animals 3.1, car bodies: skin 2.5, People 1.6, audio 0.9
+  10.6 ms at 0 m/s: audio 2.3, People 1.6, Traffic 1.3, hud 0.8, animals 0.8
+  10.4 ms at 1 m/s: vehicle physics 6.2, People 1.1, car bodies: dents 0.5
+  10.3 ms at 0 m/s: draw 9.6, car bodies: skin 3.1, People 2.3, animals 0.6, vehicle visuals 0.5
+  10 ms at 0 m/s: People 2.7, traffic visuals 2.2, hunting 1.9, Peds 0.6
+[drive] drawn frames over 150 ms: 20
+  298 ms (on: countryside) at 0 m/s -687,223: scene 13; +3 tex +4 geo; 367 calls 1292k tris
+  269 ms (on: countryside) at 0 m/s -687,223: scene 13; +0 tex +2 geo; 304 calls 986k tris
+  253 ms (on: countryside) at 0 m/s -687,223: scene 13; +3 tex +7 geo; 277 calls 931k tris
+  275 ms (on: countryside) at 0 m/s -687,223: scene 13; +0 tex +0 geo; 298 calls 1043k tris
+  259 ms (on: countryside) at 0 m/s -687,223: scene 12; +0 tex +22 geo; 382 calls 1383k tris
+  244 ms (on: countryside) at 0 m/s -687,223: scene 12; +0 tex +0 geo; 289 calls 984k tris
+  196 ms (on: countryside) at 0 m/s -687,223: scene 12; +0 tex +0 geo; 244 calls 809k tris
+  270 ms (on: countryside) at 0 m/s -687,223: scene 12; +0 tex +0 geo; 279 calls 934k tris
+  275 ms (on: countryside) at 0 m/s -687,223: scene 11; +0 tex +0 geo; 336 calls 1268k tris
+  245 ms (on: countryside) at 0 m/s -687,223: scene 11; +0 tex +0 geo; 279 calls 927k tris
+  176 ms (on: countryside) at 0 m/s -687,223: scene 11; +0 tex +0 geo; 239 calls 773k tris
+  232 ms (on: countryside) at 0 m/s -687,223: scene 11; +0 tex +4 geo; 281 calls 900k tris

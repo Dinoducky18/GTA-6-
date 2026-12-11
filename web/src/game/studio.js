@@ -3,6 +3,7 @@
 // file:///.../SBS-SandboxSimulator.html#studio. The automated test takes its line-up pictures
 // here; window.__NH_STUDIO is its handle.
 
+import { setPartOpen } from '../vehicles/carparts.js';
 import * as THREE from 'three';
 import { Car } from '../vehicles/car.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
@@ -10,7 +11,7 @@ import { FigurePool, P } from './figure.js';
 import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS, CLIPS, UPPER_CLIPS, CLIP_INFO, ONE_SHOT, noteInterest } from './poses.js';
-import { ROSTER } from './humanroster.js';
+import { ROSTER, pickLook } from './humanroster.js';
 import { Ragdoll, RagdollPool } from './ragdoll.js';
 import { RagBrain } from './ragbehave.js';
 import * as ragMod from './ragdolls.js';
@@ -107,6 +108,8 @@ export function runStudio(renderer, canvas) {
             st.view(0, d * (yaw > 1.2 ? 0.5 : 0.36), zc + d * 0.93, 0, 0.6, zc - 0.5, 30);
         },
         // people: the roster's ids; quality of the people ('low' .. 'ultra'); wind on hair (m/s)
+        // (round 28) a look as the street picks it (role, place, a random function), for the tests' crowds
+        pick(role = 'ped', where = '', rnd = Math.random) { return pickLook(role, where, rnd); },
         roster() { return ROSTER.map((e) => ({ id: e.id, job: e.job, hair: e.hairStyle, beard: e.beard, female: e.female })); },
         setQuality(q) { st.quality = q; if (st.pool) st.pool.setQuality(q); st.need = 4; },
         wind(x, z, gust = 1) { if (st.pool && st.pool.hair) { st.pool.hair.wind.set(x, 0, z); st.pool.hair.gust = gust; } },
@@ -294,6 +297,8 @@ export function runStudio(renderer, canvas) {
         bikes() { return BIKE_NAMES; },
         addBike(name, x, z, yaw) { const b = new Bike(world, name); b.place(x, 0, z, yaw); b.syncVisual(1, 0); scene.add(b.group); st.cars.push(b); st.need = 4; return b; },
         name: modelName,
+        // (round 28) open a hinged part (bonnet, boot, a door) on every car on the stage, and let it swing there
+        open(name, amount = 1) { for (const c of st.cars) setPartOpen(c, name, amount); for (let i = 0; i < 90; i++) st.step(1 / 30); st.need = 4; },
         view(px, py, pz, tx, ty, tz, fov = 32) {
             camera.fov = fov; camera.updateProjectionMatrix();
             camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz);

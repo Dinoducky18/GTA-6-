@@ -27,6 +27,9 @@ function rimShare(rim, r, w) {
     return w > 0.29 ? 0.75 : w > 0.25 ? 0.72 : 0.69;
 }
 
+// one vertex of the tyre: a point of the section (radius, axial) and its normal turned to the angle whose cos and sin are c, sn
+function tv(bk, pt, nn, c, sn, along, col, mat, tr) { bk.v(pt[1], pt[0] * c, pt[0] * sn, nn[1], nn[0] * c, nn[0] * sn, col, mat, tr ? along : 0, tr ? pt[1] : 0); }
+
 // The tyre: a section swept round the axle. The tread carries uv (along and across, in
 // metres) for the shader's block pattern; the sidewall carries lettering.
 function tyre(bk, r, w, ri, seg, burst, letters) {
@@ -49,9 +52,11 @@ function tyre(bk, r, w, ri, seg, burst, letters) {
         const a0 = (s / seg) * TAU, a1 = ((s + 1) / seg) * TAU, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
         for (let i = 0; i < n - 1; i++) {
             const p = prof[i], q = prof[i + 1], tr = p[2] && q[2], mat = tr ? TREAD : RUBBER;
-            const P = (pt, nn, c, sn, ang) => [pt[1], pt[0] * c, pt[0] * sn, nn[1], nn[0] * c, nn[0] * sn, ang * r, pt[1]];
-            const A = P(p, nrm[i], c0, s0, a0), B = P(q, nrm[i + 1], c0, s0, a0), C = P(p, nrm[i], c1, s1, a1), D = P(q, nrm[i + 1], c1, s1, a1);
-            for (const v of [A, C, B, B, C, D]) bk.v(v[0], v[1], v[2], v[3], v[4], v[5], col, mat, tr ? v[6] : 0, tr ? v[7] : 0);
+            // (round 28: written straight out, the same six vertices A C B B C D; the four eight-number arrays and the list a
+            // quad were most of the garbage of a new wheel shape, about a megabyte a wheel)
+            const np = nrm[i], nq = nrm[i + 1];
+            tv(bk, p, np, c0, s0, a0 * r, col, mat, tr); tv(bk, p, np, c1, s1, a1 * r, col, mat, tr); tv(bk, q, nq, c0, s0, a0 * r, col, mat, tr);
+            tv(bk, q, nq, c0, s0, a0 * r, col, mat, tr); tv(bk, p, np, c1, s1, a1 * r, col, mat, tr); tv(bk, q, nq, c1, s1, a1 * r, col, mat, tr);
         }
     }
     // lettering round the outer sidewall, twice round

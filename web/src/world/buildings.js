@@ -4,6 +4,7 @@
 // windows light up at night.
 
 import { LIT_K } from './nightlit.js';
+import { SHOPWIN_GLSL } from './shopwin.js';     // (round 28: what a shop window shows)
 import * as THREE from 'three';
 import { FAC_INFO, FAC_LAYERS, SHOP_H, FAC } from './styles.js';
 import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms, addBakeAttributes } from './bakelight.js';     // (round 12: baked building light)
@@ -47,6 +48,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                 attribute vec4 aBox;
                 attribute float aTint;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
+                varying vec3 vSwP; flat varying vec3 vSwT; flat varying vec3 vSwN;
                 ${BAKE_VERT_DECL}`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 {
@@ -57,6 +59,11 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     else if (abs(normal.x) > 0.5) { vFac = vec3((lp.z * normal.x + 0.5) * sc.z, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.z, sc.y - bury); vFaceId = normal.x > 0.0 ? 1.0 : 3.0; }
                     else { vFac = vec3((-lp.x * normal.z + 0.5) * sc.x, lp.y * sc.y - bury, 0.0); vFace = vec2(sc.x, sc.y - bury); vFaceId = normal.z > 0.0 ? 2.0 : 0.0; }
                     vBox = aBox; vTint = aTint;
+                    // (round 28) the wall's own axes and the point in the world, for the shop windows' rooms (world/shopwin.js)
+                    mat3 swM = mat3(modelMatrix * instanceMatrix);
+                    vSwT = normalize(swM * (normal.y > 0.5 ? vec3(1.0, 0.0, 0.0) : abs(normal.x) > 0.5 ? vec3(0.0, 0.0, normal.x) : vec3(-normal.z, 0.0, 0.0)));
+                    vSwN = normalize(swM * normal);
+                    vSwP = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
                 }
                 ${BAKE_VERT}`);
         sh.fragmentShader = sh.fragmentShader
@@ -65,6 +72,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                 uniform vec4 uInfo[${FAC_LAYERS}];
                 uniform float uNight; uniform float uLit; uniform vec3 uLitK;
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
+                varying vec3 vSwP; flat varying vec3 vSwT; flat varying vec3 vSwN;
                 float glassM; vec2 winId; vec2 winFrac; float isShop; vec4 bk;
                 ${BAKE_GLSL}
                 // integer hash: the same answer for every pixel of a window
@@ -74,7 +82,8 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     h = (h ^ (h >> 16u)) * 2246822519u;
                     h ^= h >> 13u;
                     return float(h & 0xffffffu) / 16777216.0;
-                }`)
+                }
+                ${SHOPWIN_GLSL}`)
             .replace('#include <map_fragment>', `
                 {
                     int st = int(vBox.x + 0.5);
@@ -115,17 +124,34 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     vec4 fac = textureGrad(uFacade, tc, ddx, ddy);
                     glassM = fac.a;
                     vec3 tint = vec3(vTint, vTint * 0.985 + 0.015, vTint * 0.97 + 0.03);
+                    // (round 28, world) painted walls in the colours of a Florida street: cream, terracotta, sage, sky,
+                    // salmon, mint, ochre, lilac (two buildings in three; full strength on render and houses, softer on
+                    // offices and concrete; brick, glass, sheds and the shop fronts keep their own)
+                    if (vFac.z < 0.5 && isShop < 0.5 && (st == 2 || st == 6 || st == 7 || st == 10 || st == 11 || st == 18) && fract(vBox.y * 71.37) > 0.33) {
+                        int pi = int(fract(vBox.y * 13.37) * 7.99);
+                        vec3 pc = pi == 0 ? vec3(1.04, 0.97, 0.84) : pi == 1 ? vec3(1.06, 0.8, 0.64) : pi == 2 ? vec3(0.86, 0.97, 0.82) : pi == 3 ? vec3(0.82, 0.92, 1.05)
+                            : pi == 4 ? vec3(1.07, 0.84, 0.78) : pi == 5 ? vec3(0.8, 1.0, 0.9) : pi == 6 ? vec3(1.07, 0.92, 0.66) : vec3(0.94, 0.87, 1.03);
+                        tint *= mix(vec3(1.0), pc, (st == 6 || st == 7 || st == 10) ? 1.0 : 0.6);
+                    }
                     vec3 col = fac.rgb * mix(tint, vec3(1.0), glassM);
                     if (vFac.z < 0.5) col *= mix(0.62, 1.0, smoothstep(-0.2, 2.2, vFac.y));
                     diffuseColor.rgb *= col;
+                    if (isShop > 0.5) diffuseColor.rgb *= 1.0 - 0.9 * smoothstep(0.2, 0.7, glassM);      // (round 28: the shop's room shows through: world/shopwin.js)
                     // (round 12) baked light (world/bakelight.js): occlusion for the ambient light, bounce and night glow given off
                     bk = vFac.z > 0.5 ? vec4(1.0, 0.0, 0.0, 0.0) : nhBake(vFac.x, vFac.y, max(vFace.x, 0.5), max(vFace.y, 0.5), diffuseColor.rgb, st, abs(vFaceId - (floor(flags / 4.0) - 1.0)) < 0.5, vBox.y);
                 }`)
             .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= bk.x; reflectedLight.indirectSpecular *= mix(1.0, bk.x, 0.6);')
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.08, glassM);')
-            .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.0, 0.75, glassM);')
+            .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.0, isShop > 0.5 ? 0.4 : 0.75, glassM);')
             .replace('#include <emissivemap_fragment>', `
-                if (glassM > 0.4 && winId.x >= 0.0) {
+                if (isShop > 0.5 && glassM > 0.2) {
+                    // (round 28) a real shop behind the glass (world/shopwin.js), instead of one flat colour
+                    float W = max(vFace.x, 0.5), nS = max(1.0, floor(W / 9.0 + 0.5)), bw = W / nS;
+                    vec3 V = normalize(vSwP - cameraPosition);
+                    vec3 vv = vec3(dot(V, vSwT), V.y, -dot(V, vSwN));
+                    float hb = hh1(vec3(winId.x, -7.0, floor(vBox.y * 9973.0) + vFaceId * 17.0));
+                    totalEmissiveRadiance += nhShopWin(vec2((winFrac.x - 0.5) * bw, vFac.y), vv, bw, hb, uNight, 1.0) * smoothstep(0.2, 0.7, glassM) * mix(0.15, 0.42, uNight);
+                } else if (glassM > 0.4 && winId.x >= 0.0) {
                     float h = hh1(vec3(winId, floor(vBox.y * 9973.0) + vFaceId * 17.0));
                     float flags = vBox.z;
                     float industrial = step(1.5, mod(flags, 4.0));

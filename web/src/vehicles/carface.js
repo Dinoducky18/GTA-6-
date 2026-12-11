@@ -50,7 +50,13 @@ export function addFaces(ctx) {
         // above or below the face (a lamp on the wing top, a chin): keep to the nearest height the face has
         const yc = Math.min(Math.max(y, (front ? S.bot(0.3) : S.bot(L - 0.3)) + 0.004), (front ? S.top(wrap) : S.top(L - wrap)) - 0.004);
         let d = ctx.depth(front, lat, yc), l2 = lat;
-        if (d === null || d > wrap) { d = wrap; const la = ctx.latAt(front ? wrap : L - wrap, yc); l2 = la > 0 ? Math.min(lat, la) : lat; }
+        if (P.body && (d === null || d > 0.3)) {
+            // (round 28) past the side of a car with its own body: the point slides in to the side at a moderate depth, not half a
+            // metre back (which folded the outer end of a lamp into long shards)
+            const la = ctx.latAt(front ? 0.3 : L - 0.3, yc);
+            l2 = la > 0 ? Math.min(lat, la - 0.004) : lat;
+            d = ctx.depth(front, l2, yc) ?? 0.3;
+        } else if (d === null || d > wrap) { d = wrap; const la = ctx.latAt(front ? wrap : L - wrap, yc); l2 = la > 0 ? Math.min(lat, la) : lat; }
         y = yc;
         return [Math.sign(a || 1) * l2, y, front ? xMid - d : xMid - L + d];
     };
@@ -61,7 +67,9 @@ export function addFaces(ctx) {
         const T = TYPES[type], hw = front ? hwF : hwR;
         const col = hexCol(extra.col ?? o.col ?? T[0]);
         const mat = extra.mat || T[1];
-        const off = 0.004 + layer * 0.003 + (extra.lift || 0);
+        // (round 28) on a car with its own (denser, more curved) body the pieces stand a little further off and are finer, so the
+        // skin does not show through between their points
+        const off = (P.body ? 0.007 : 0.004) + layer * 0.003 + (extra.lift || 0);
         const want = front ? 1 : -1;
         const centred = s === 0;
         let rd = o.round || 0;
@@ -71,7 +79,7 @@ export function addFaces(ctx) {
         }
         const wM = (centred ? a1 * 2 : a1 - a0) * hw, hM = y1 - y0;
         const lamp = T[3];
-        const cell = full ? (lamp ? 0.032 : 0.045) : 0.2;
+        const cell = full ? (lamp ? (P.body ? 0.02 : 0.032) : (P.body ? 0.03 : 0.045)) : 0.2;
         const nu = Math.max(rd > 0.3 ? (full ? 8 : 4) : 1, Math.ceil(wM / cell)), nv = Math.max(rd > 0.3 ? (full ? 6 : 3) : full ? 2 : 1, Math.ceil(hM / (full ? 0.05 : 0.3)));
         const uvRect = extra.uv;      // [u0, v0, u1, v1] for decals
         const bw = full ? extra.border || 0 : 0, nb = bw ? 1 : 0;
@@ -144,7 +152,11 @@ export function addFaces(ctx) {
     ctx.facePatch = patch;
     ctx.faceLayer = (v) => { layer = v; };      // (round 20: cardetail.js lays its pieces over the face's own)
 
-    const spanOf = { true: [S.sill + (P.chin ?? 0.02), P.noseH], false: [S.sill + (P.diff ?? 0.07), S.knee] };
+    // (round 28) a car with its own body has a tight radius where the face turns into the bonnet (or the boot): its face is
+    // laid below that turn, or the top of a lamp folded over it and the skin showed through
+    const lipK = P.body ? 0.035 : 0;
+    const spanOf = { true: [S.sill + (P.chin ?? 0.02), P.noseH - lipK], false: [S.sill + (P.diff ?? 0.07), S.knee - lipK] };
+    ctx.faceSpan = spanOf;      // (cardetail.js lays its pieces on the same span)
     for (const [front, list] of [[true, P.F || []], [false, P.R || []]]) {
         layer = 0;
         const [lo, hi] = spanOf[front], hw = front ? hwF : hwR;

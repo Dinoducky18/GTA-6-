@@ -132,7 +132,9 @@ function resolve(a, b, c, game) {
     if (vn >= 0) return;
     // each car's own speed along the normal, before the impulse (who hit whom)
     const vaN = a.vel.x * c.nx + a.vel.z * c.nz, vbN = b.vel.x * c.nx + b.vel.z * c.nz;
-    const e = 0.2;
+    // (round 28) how much the cars spring apart: crash tests find a fifth to a third at parking speeds (the
+    // bumpers' foam and springs give it back) and a twentieth at 50 km/h and up (the metal stays bent)
+    const e = Math.max(0.05, 0.32 * Math.exp(-Math.max(0, -vn) / 6));
     const rna = raz * c.nx - rax * c.nz, rnb = rbz * c.nx - rbx * c.nz;
     const j = -(1 + e) * vn / (1 / ma + 1 / mb + rna * rna * ia + rnb * rnb * ib);
     if (!both) {
@@ -154,7 +156,17 @@ function resolve(a, b, c, game) {
         const y = (a.pos.y + b.pos.y) / 2;
         // (what a crash does to a vehicle goes with the mass of what hit it: a motorbike does not fold a car as a
         // car would; two of the same mass, or anything against something heavier, take the closing speed as before)
-        const ka = Math.min(1, 2 * mb / tot), kb = Math.min(1, 2 * ma / tot);
+        // (round 28) How hard each car is hit, as the speed into a rigid wall that would crush it as much (its
+        // "equivalent barrier speed"; a wall crash passes its own speed, Car.collideStatic, so the two agree). The
+        // kinetic energy the crash takes out of the pair, 1/2 x reduced mass x closing speed^2 x (1 - e^2), goes into
+        // the two crush zones like two springs pressed together: the softer takes more (stiffness grows with a car's
+        // mass and falls with its crushK, vehicles/realperf.js). Two equal cars meeting at 50 km/h each are each hit
+        // as a car driven into a wall at 50; a car hit by a truck takes nearly all of it, the truck little.
+        const mu = ma * mb / tot, E = 0.5 * mu * impact * impact * (1 - e * e);
+        const kA = ma / ((a.spec && a.spec.crushK) || 1), kB = mb / ((b.spec && b.spec.crushK) || 1);
+        const ka = Math.sqrt(2 * E * (kB / (kA + kB)) / ma) / impact, kb = Math.sqrt(2 * E * (kA / (kA + kB)) / mb) / impact;
+        // (each car's real change of speed, for what goes by it: the airbags, vehicles/car.js crash)
+        a._dv = (1 + e) * impact * mb / tot; b._dv = (1 + e) * impact * ma / tot;
         if (a.crash && (a.collisionCooldown || 0) <= 0) { a.collisionCooldown = 0.15; a.crash(c.px, y, c.pz, c.nx, c.nz, impact * ka); }
         if (b.crash && (b.collisionCooldown || 0) <= 0) { b.collisionCooldown = 0.15; b.crash(c.px, y, c.pz, -c.nx, -c.nz, impact * kb); }
         if (game.onCarHit) game.onCarHit(a, b, impact, vaN, vbN);
@@ -191,6 +203,7 @@ export function warmCrashCode(world, kinds) {
 // per model). Both are kept per model once made, so they are made here ahead of need: every few frames while the player
 // drives, one model of the parked cars within reach that is not ready yet (its body grown first, in the worker).
 const READY = new Set();
+const _steps = [];          // (round 28) what is left of readying the models, a step a function
 const _cand = [], _dist = [];
 let _ax = 0, _az = 0;
 const _pickFn = (c) => {
@@ -211,13 +224,19 @@ export function readyParked(game) {
     P.near(_ax, _az, 45 + ((v && v.speed) || 0) * 2, _pickFn);
     let did = 0;
     const t0 = performance.now();
-    while (_cand.length && performance.now() - t0 < 3) {
+    // (round 28: a model is readied in steps, one wheel, one suspension or one panel's welds at a time, within the
+    // 3 ms; the whole of a model in one go was up to 73 ms (a Huracan) on the test machine, a frame of its own)
+    while (_steps.length && performance.now() - t0 < 3) runStep(game);
+    while (!_steps.length && _cand.length && performance.now() - t0 < 3) {
         let k = 0;
         for (let i = 1; i < _cand.length; i++) if (_dist[i] < _dist[k]) k = i;
         const kind = _cand[k];
         _cand.splice(k, 1); _dist.splice(k, 1);
         if (!isBuilt(kind, 0)) { prewake(kind); continue; }        // (its body first, grown in the worker)
+        const tk = performance.now();
         readyKind(kind); did++;
+        if (performance.now() - tk > 6 && game.perf) game.perf.note(`ready ${kind} model ${(performance.now() - tk).toFixed(0)} ms`);
+        while (_steps.length && performance.now() - t0 < 3) runStep(game);
     }
     for (let i = 0; i < _cand.length; i++) if (!isBuilt(_cand[i], 0)) prewake(_cand[i]);
     _cand.length = 0; _dist.length = 0;
@@ -243,11 +262,21 @@ function readyStandby(game, v, P) {
     const pc = P.nearest({ x: v.pos.x + v.vel.x, z: v.pos.z + v.vel.z }, 6 + sp * 0.25);
     const s = game.standby;
     if (s && s.pc === pc && !pc.taken) return;
+    // (round 28: a standby Car is 13 to 49 ms to make, and in the city one was made, dropped and made again for parked car
+    // after parked car beside the road: ten or more long frames a minute. Now only for a parked car in the car's path
+    // (within 2.6 m of the line it is driving along, ahead of it within 1.4 s), and at most one every 2.5 s)
+    const now = game.realTime || 0;
+    if (!pc || pc.taken || !READY.has(pc.kind) || !isBuilt(pc.kind, 0) || now - (game.standbyAt || -1e9) < 2.5) return;
+    const vx = v.vel.x / sp, vz = v.vel.z / sp, dx = pc.x - v.pos.x, dz = pc.z - v.pos.z;
+    const along = dx * vx + dz * vz, side = Math.abs(dx * vz - dz * vx);
+    if (along < 0 || along > sp * 1.4 + 4 || side > 2.6) return;
     if (s) dropStandby(game);
-    if (!pc || pc.taken || !READY.has(pc.kind) || !isBuilt(pc.kind, 0)) return;
     const t0 = performance.now();
+    game.standbyAt = now;
     try { game.standby = { pc, car: new Car(game.world, pc.kind, STANDBY_PAINT(pc)) }; } catch (e) { game.standby = null; }
     game.standbyMs = performance.now() - t0;      // (the tests read it)
+    game.standbyMade = (game.standbyMade || 0) + 1;
+    if (game.standbyMs > 6 && game.perf) game.perf.note(`standby ${pc.kind} ${game.standbyMs.toFixed(0)} ms`);
 }
 export function takeStandby(game, pc) {
     const s = game.standby;
@@ -255,19 +284,29 @@ export function takeStandby(game, pc) {
     game.standby = null;
     return s.car;
 }
+function runStep(game) {
+    const f = _steps.shift(), t = performance.now();
+    try { f(); } catch (e) { /* made in the crash's frame instead */ }
+    const ms = performance.now() - t;
+    if (ms > 6 && game.perf) game.perf.note(`ready ${f.what || 'step'} ${ms.toFixed(0)} ms`);
+}
+const named = (what, f) => { f.what = what; return f; };
 function readyKind(kind) {
     READY.add(kind);
+    let m, prof, rim, color, drive;
     try {
-        const m = carGeometry(kind), prof = PROFILES[kind] || null;
+        m = carGeometry(kind); prof = PROFILES[kind] || null;
         // the wheels as Car.setRims makes them for a car with no rim of its own (Parked.takeOver gives none)
-        const rim = (prof && prof.rim) || 'five', color = (prof && prof.rimColor) ?? 0xc8ccd0, drive = SPECS[kind] && SPECS[kind].drive;
-        for (const w of m.wheels || []) {
-            buildWheel(w.r, w.w, rim, color);
-            if (m.lod === 0) buildSuspension(w.r, w.w, { front: w.front, driven: drive === 'A' || (drive === 'F' ? w.front : !w.front), beam: !w.front && !!(prof && (prof.style === 'truck' || prof.style === 'bus' || prof.style === 'pickup' || prof.duals)), reach: Math.min(0.5, Math.abs(w.x) - 0.2) });
-        }
-        for (const w of m.extraWheels || []) buildWheel(w.r, w.w, rim, color);
-        // the panels' and the shell's welds (kept with the model, shared by every car of it)
-        for (const name in m.parts || {}) { const g = m.parts[name].geometry; if (g && g.attributes.position) skinWeld(g, g.attributes.position.array); }
-        if (m.bodyVerts && (!m.bodyWeld || m.bodyWeld.length !== m.bodyVerts) && m.geometry) { const wd = weldOf(m.geometry.attributes.position.array, m.bodyVerts); m.bodyWeld = wd.weld; m.bodyWeldCount = wd.count; }
-    } catch (e) { /* made in the crash's frame instead, as before */ }
+        rim = (prof && prof.rim) || 'five'; color = (prof && prof.rimColor) ?? 0xc8ccd0; drive = SPECS[kind] && SPECS[kind].drive;
+    } catch (e) { return; }        // (made in the crash's frame instead, as before)
+    // (round 28: queued as steps, run within readyParked's time a frame; each is kept per model or per wheel size, so a step
+    // left for a later frame costs nothing if the crash comes first: the crash makes what is missing, as before)
+    for (const w of m.wheels || []) {
+        _steps.push(named(`${kind} wheel`, () => buildWheel(w.r, w.w, rim, color)));
+        if (m.lod === 0) _steps.push(named(`${kind} suspension`, () => buildSuspension(w.r, w.w, { front: w.front, driven: drive === 'A' || (drive === 'F' ? w.front : !w.front), beam: !w.front && !!(prof && (prof.style === 'truck' || prof.style === 'bus' || prof.style === 'pickup' || prof.duals)), reach: Math.min(0.5, Math.abs(w.x) - 0.2) })));
+    }
+    for (const w of m.extraWheels || []) _steps.push(named(`${kind} wheel`, () => buildWheel(w.r, w.w, rim, color)));
+    // the panels' and the shell's welds (kept with the model, shared by every car of it)
+    for (const name in m.parts || {}) _steps.push(named(`${kind} ${name} welds`, () => { const g = m.parts[name].geometry; if (g && g.attributes.position) skinWeld(g, g.attributes.position.array); }));
+    _steps.push(named(`${kind} shell welds`, () => { if (m.bodyVerts && (!m.bodyWeld || m.bodyWeld.length !== m.bodyVerts) && m.geometry) { const wd = weldOf(m.geometry.attributes.position.array, m.bodyVerts); m.bodyWeld = wd.weld; m.bodyWeldCount = wd.count; } }));
 }

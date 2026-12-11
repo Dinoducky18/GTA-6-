@@ -15,7 +15,7 @@ import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import * as THREE from 'three';
 import { FigurePool, P } from './figure.js';
 import { Animator, ANIM_EVENTS, ONE_SHOT, IDLE_VARIANTS, DANCES, COWERS, FIGHT_STRIKES, TALKS, noteInterest, interestNear } from './poses.js';
-import { pickLook, rosterLook } from './humanroster.js';
+import { pickLook, rosterLook, PEOPLE_WEATHER } from './humanroster.js';
 import { Ragdolls, carBox, placeForGetUp, installGetUp } from './ragdolls.js';
 import { D, DISTRICTS } from '../world/plan.js';
 import { CarSeq, bodyMatrix } from './carseq.js';
@@ -279,6 +279,7 @@ export class People {
         this.rags.begin();
         this.ragBoxes(game);
         const sky = game.world.sky, w = game.world.weather;
+        PEOPLE_WEATHER.rain = w.rain || 0;
         // heat: the afternoon sun on a clear day
         const sun = Math.max(0, Math.sin((game.hour - 6) / 12 * Math.PI));
         this.heat = sun * sun * (1 - (w.rain || 0)) * (1 - (w.overcast || 0) * 0.6) * (1 - (sky.dusk || 0));
