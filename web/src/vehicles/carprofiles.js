@@ -36,6 +36,7 @@ import { registerCar } from './vehiclemeta.js';
 import { MINI } from '../core/edition.js';
 import { applyDesign } from './cardesign.js';
 import { applyBody } from './carbodydef.js';
+import { physFor } from './realperf.js';
 
 const STYLES = {
     saloon: { cls: 'saloon', doors: 4, boot: 'lid', tumble: 24, shoulder: 0.045, crown: 0.035, lean: 0.14, tailLean: 0.09, crease: true, k: { noseH: 0.5, cowl: 0.16, cowlH: 0.675, ws: 28, roofEnd: 0.9, roofDrop: 0.045, rw: 23, deckH: 0.745, tailH: 0.73, cPillar: 0.34 }, face: 'modern', tail: 'wide', rim: 'split' },
@@ -458,6 +459,8 @@ export function applyProfiles(SPECS) {
             ...p.phys,
         };
         if (!base[id]) { delete s.police; delete s.taxi; delete s.stripes; delete s.spoiler; delete s.scoop; delete s.intakes; if (p.phys.cgH === undefined) s.cgH = b.cgH; }
+        // (round 28) the real car's drag, grip, brakes, gearing, layout and driving aids (realperf.js)
+        Object.assign(s, physFor(id, p, s));
         if (p.police) s.police = true;
         s.softType = p.softType;
         s.year = p.year; s.manufacturer = p.manufacturer; s.tier = p.tier; s.securityLevel = p.securityLevel;

@@ -128,8 +128,19 @@ export function softbodyVehicleLib(core) {
         const o = {
             L: S.L, W: S.W, H: S.H, axleT: S.axles.slice(), track: S.track, mass: S.mass, bottom: Math.max(0.2, S.bottom - 0.02), wr: S.wr, tw: S.tw, roofK: S.roofK,
             top: S.top.map((q) => [q[0], q[1]]), power: S.power, torque: S.torque, redline: S.redline, idle: S.idle, gears: S.gears.slice(), final: S.final, drive: S.drive,
-            grip: S.grip, brake: S.brake, drag: S.drag, downforce: S.downforce || 0.3,
+            grip: S.grip, brake: S.brake, drag: S.drag, downforce: S.downforce ?? 0.3,
         };
+        // (round 28) the real car's layout and aids (vehicles/realperf.js): the share of weight on the front
+        // wheels, where the engine sits, the limited-slip differential (its bias ratio as the share of torque
+        // it can move across), the top speed limit, traction control
+        // (the share on the front is held at 0.48 or more here: with more weight at the back this solver's cars
+        // weave and spin from about 200 km/h on a straight road, a sway of the cage on its tyres that the rigid
+        // model does not have; REPORT-sbs-r28-physics.md, open questions)
+        if (S.front) o.front = Math.max(0.48, S.front);
+        if (S.layout === 'MR' || S.layout === 'MA') o.engine = 'mid'; else if (S.layout === 'RR') o.engine = 'rear';
+        if (S.lsd > 1) o.lsd = +((S.lsd - 1) / (S.lsd + 1)).toFixed(3);
+        if (S.vmax) o.vmax = S.vmax;
+        if (S.tc === false) o.tc = false;
         if (kind === 'super') Object.assign(o, { engine: 'mid', front: 0.43, lsd: 0.4, rideHz: 2.1, bonnet: null });
         return vehicleParams(type, Object.assign(o, over || {}));
     }
@@ -758,7 +769,7 @@ export function softbodyVehicleLib(core) {
             this.wRa = new Int32Array(nw); this.wRb = new Int32Array(nw);
             this.wSx = new Float64Array(nw); this.wCw = new Float64Array(nw);
             this.wR = new Float64Array(nw); this.wKt = new Float64Array(nw); this.wCt = new Float64Array(nw); this.wI = new Float64Array(nw);
-            this.wLoad0 = new Float64Array(nw); this.wMu = new Float64Array(nw);
+            this.wLoad0 = new Float64Array(nw); this.wMu = new Float64Array(nw); this.wAp = new Float64Array(nw);
             this.wOmega = new Float64Array(nw); this.wAngle = new Float64Array(nw);
             this.wZx = new Float64Array(nw); this.wZy = new Float64Array(nw);
             this.wDefl = new Float64Array(nw);
@@ -772,6 +783,12 @@ export function softbodyVehicleLib(core) {
                 this.wRa[i] = (m.single ? m.eng[0] : w.LP1) * 3; this.wRb[i] = (m.single ? m.eng[1] : w.LP2) * 3;
                 this.wSx[i] = w.sx; this.wCw[i] = w.cw; this.wR[i] = w.radius; this.wKt[i] = w.kt; this.wCt[i] = w.ct; this.wI[i] = w.inertia;
                 this.wLoad0[i] = w.load; this.wMu[i] = 1.05 * p.grip; this.wAbs[i] = 1; this.wFront[i] = w.front ? 1 : 0;
+                // (round 28) a car with its weight at the back wears wider tyres there (a 911: 305 mm against 245):
+                // stiffer in a turn and a little grippier, so it does not wag its tail at speed. The front of every
+                // car is set a touch softer than the back, as makers set road cars up to understeer.
+                const stag = Math.max(1, Math.min(1.45, 1 + (0.5 - (p.front || 0.55)) * 2.2));
+                this.wAp[i] = ALPHA_PEAK * (w.front ? 1.06 : 1 / stag);
+                if (!w.front) this.wMu[i] *= 1 + (stag - 1) * 0.25;
             }
             // Damping of the tyre's deflection at a crawl (where it is a plain spring). It works
             // on the hub nodes, and for a locked wheel through the carrier's joints with the
@@ -1263,7 +1280,7 @@ export function softbodyVehicleLib(core) {
                             let zx = this.wZx[w], zy = this.wZy[w];
                             zx += h * (-vsx - vr * zx / RELAX_X);
                             zy += h * (-vs - vr * zy / RELAX_Y);
-                            let sxn = zx / (RELAX_X * SLIP_PEAK), syn = zy / (RELAX_Y * ALPHA_PEAK);
+                            let sxn = zx / (RELAX_X * SLIP_PEAK), syn = zy / (RELAX_Y * this.wAp[w]);
                             let sig = Math.sqrt(sxn * sxn + syn * syn);
                             if (sig > 4) { const q = 4 / sig; zx *= q; zy *= q; sxn *= q; syn *= q; sig = 4; }
                             this.wZx[w] = zx; this.wZy[w] = zy;

@@ -25,8 +25,16 @@ const _q = new THREE.Quaternion(), _m3 = new THREE.Matrix3(), _n = new THREE.Vec
 const _up = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
 const contact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0 };
 const _comps = new Float64Array(4), _roll = new Float64Array(2);
+// (round 28) per-wheel scratch for the tyre pass: friction available, side force, drive and brake demand
+const _mu = new Float64Array(4), _fy = new Float64Array(4), _gx = new Float64Array(4), _dr = new Float64Array(4);
 
-function tyreCurve(slip, B = 12) { return Math.sin(1.3 * Math.atan(B * slip)); }
+// The side force of a tyre against its slip angle (a Pacejka "magic formula" with C = 1.35): it rises
+// steeply, peaks at the slip angle `peak` (radians; about 0.1 for a sports tyre, 0.15 for a truck's)
+// and falls to 85 percent of the peak in a full slide.
+function tyreCurve(slip, peak = 0.12) { return Math.sin(1.35 * Math.atan(2.32 / peak * slip)); }
+// The tyre's friction falls a little as the load on it rises (load sensitivity): a car that leans
+// onto its outside wheels has less grip in all than the same weight spread evenly.
+function loadMu(load, load0) { return clamp(1 - 0.1 * (load / Math.max(1, load0) - 1), 0.78, 1.12); }
 
 // the body of a model at a level of detail (kept by the generator: carbody.js)
 export function carGeometry(kind, lod = 0) { return buildCarGeometry(kind, lod); }
@@ -143,6 +151,22 @@ export class Car {
         this.k = corner * (2 * Math.PI * f) ** 2;
         this.c = 2 * 0.42 * Math.sqrt(this.k * corner);
         this.restComp = (m * G / 4) / this.k;
+        // (round 28) the weight is not shared evenly between the axles (realperf.js: a front-engined car carries
+        // 55 to 64 percent on its front wheels, a 911 38). The centre of mass sits cgZ ahead of the point midway
+        // between the axles; each axle's springs are as stiff as its load needs to sit at the same height.
+        const fr = clamp(S.front ?? 0.5, 0.3, 0.7);
+        const wb = Math.abs(((this.model && this.model.wheels && this.model.wheels[0]) ? this.model.wheels[0].z - this.model.wheels[2].z : S.L * 0.6));
+        this.cgZ = wb * (fr - 0.5);
+        // (indexed by the pair of wheels: wheels 0 and 1 are one axle, 2 and 3 the other; fa is the front pair's index)
+        const fa = this.model && this.model.wheels && this.model.wheels[0] && !this.model.wheels[0].front ? 1 : 0;
+        this.fa = fa;
+        const sh = fa === 0 ? [fr, 1 - fr] : [1 - fr, fr];
+        this.kA = [this.k * sh[0] * 2, this.k * sh[1] * 2];
+        this.cA = [this.c * Math.sqrt(sh[0] * 2), this.c * Math.sqrt(sh[1] * 2)];
+        this.load0 = [m * G * sh[0] / 2, m * G * sh[1] / 2];
+        // anti-roll bars: a front-heavy car runs the stiffer bar at the front (it understeers), a rear-engined one at the back
+        const arbF = 0.6 * (1 + 0.8 * (fr - 0.5)), arbR = 0.6 * (0.8 - 0.8 * (fr - 0.5));
+        this.arb = fa === 0 ? [arbF, arbR] : [arbR, arbF];
         this.travel = 0.22;
         this.rl = this.spec.cgH - this.spec.wr + this.restComp;
     }
@@ -255,7 +279,8 @@ export class Car {
         const driveTotal = this.driveForce;
         const brakeIn = this.gear < 0 ? ctl.throttle : ctl.brake;
         const brakeTotal = brakeIn * m * G * 1.05 * S.brake;
-        const nDriven = S.drive === 'A' ? 4 : 2;
+        // (round 28) the centre of mass, cgZ ahead of the origin: forces turn the car about it
+        const cgx = this.pos.x + fw.x * this.cgZ, cgy = this.pos.y + fw.y * this.cgZ, cgz = this.pos.z + fw.z * this.cgZ;
         let grounded = 0;
         let skid = 0;
         const comps = _comps; comps.fill(0);      // (scratch: no arrays made in a physics step)
@@ -274,20 +299,28 @@ export class Car {
             w.comp = comp; comps[i] = comp;
         }
         // anti-roll bars
-        const roll = _roll; roll[0] = this.k * 0.6 * (comps[0] - comps[1]); roll[1] = this.k * 0.6 * (comps[2] - comps[3]);
+        const roll = _roll; roll[0] = this.kA[0] * this.arb[0] * (comps[0] - comps[1]); roll[1] = this.kA[1] * this.arb[1] * (comps[2] - comps[3]);
+        // (round 28) first the loads on the four tyres, and what each can grip with: the differential shares the
+        // engine's torque between the two wheels of an axle by what they can take (vehicles/car.js axleDrive)
+        for (let i = 0; i < 4; i++) {
+            const w = this.wheels[i];
+            if (!w.grounded) { _mu[i] = 0; continue; }
+            const axle = i < 2 ? 0 : 1, sgn = i % 2 === 0 ? 1 : -1;
+            const vComp = (w.comp - w.prevComp) / dt;
+            let Fs = this.kA[axle] * w.comp + this.cA[axle] * vComp;
+            Fs += roll[axle] * sgn * 0.5;
+            if (w.comp > this.restComp + this.travel) Fs += (w.comp - this.restComp - this.travel) * this.kA[axle] * 8;
+            if (Fs < 0) Fs = 0;
+            w.load = Fs;
+        }
+        this.axleDrive(driveTotal, ctl);
         for (let i = 0; i < 4; i++) {
             const w = this.wheels[i];
             if (!w.grounded) continue;
             const P = _v3.set(w.x, 0, w.z).applyQuaternion(this.quat).add(this.pos);
-            const vComp = (w.comp - w.prevComp) / dt;
-            let Fs = this.k * w.comp + this.c * vComp;
-            const axle = i < 2 ? 0 : 1, sgn = i % 2 === 0 ? 1 : -1;
-            Fs += roll[axle] * sgn * 0.5;
-            if (w.comp > this.restComp + this.travel) Fs += (w.comp - this.restComp - this.travel) * this.k * 8;
-            if (Fs < 0) Fs = 0;
-            w.load = Fs;
+            const Fs = w.load;
             // spring along body up at the strut
-            const rx = P.x - this.pos.x, ry = P.y - this.pos.y, rz = P.z - this.pos.z;
+            const rx = P.x - cgx, ry = P.y - cgy, rz = P.z - cgz;
             const fx = up.x * Fs, fy = up.y * Fs, fz = up.z * Fs;
             F.x += fx; F.y += fy; F.z += fz;
             T.x += ry * fz - rz * fy; T.y += rz * fx - rx * fz; T.z += rx * fy - ry * fx;
@@ -302,7 +335,7 @@ export class Car {
             // side = n x f (points left)
             const sx = n.y * tfz - n.z * tfy, sy = n.z * tfx - n.x * tfz, sz = n.x * tfy - n.y * tfx;
             const cx = P.x - up.x * (this.rl + S.wr - w.comp), cy = P.y - up.y * (this.rl + S.wr - w.comp), cz = P.z - up.z * (this.rl + S.wr - w.comp);
-            const qx = cx - this.pos.x, qy = cy - this.pos.y, qz = cz - this.pos.z;
+            const qx = cx - cgx, qy = cy - cgy, qz = cz - cgz;
             // contact velocity
             const vx = this.vel.x + this.angVel.y * qz - this.angVel.z * qy;
             const vy = this.vel.y + this.angVel.z * qx - this.angVel.x * qz;
@@ -310,51 +343,61 @@ export class Car {
             const vLong = vx * tfx + vy * tfy + vz * tfz;
             const vLat = vx * sx + vy * sy + vz * sz;
             const surf = this.surfaceGrip(cx, cz);
-            const mu = 1.05 * S.grip * surf * (w.flat ? 0.5 : 1);
+            const mu = 1.05 * S.grip * surf * (w.flat ? 0.5 : 1) * loadMu(Fs, this.load0[i < 2 ? 0 : 1]);
+            const muF = mu * Fs;                  // the most this tyre can push with, in any direction
             const rear = !w.front;
             const hand = rear && ctl.handbrake > 0.5;
-            // lateral
+            const driven = _dr[i] !== 0 || S.drive === 'A' || (S.drive === 'F' ? w.front : rear);
+            // brakes: front-biased to match the weight that comes onto the front wheels as the car slows
+            const bshare = w.front ? clamp((S.front ?? 0.55) + 0.12, 0.55, 0.78) : 1 - clamp((S.front ?? 0.55) + 0.12, 0.55, 0.78);
+            let fb = brakeTotal > 0 ? brakeTotal * bshare / 2 : 0;
+            // a wheel is locked (sliding) when the handbrake holds it, or the brakes ask more than the tyre has and
+            // there is no ABS to let them off; a locked tyre slides at 80 percent of its grip and does not steer
+            const vPl = Math.hypot(vLong, vLat);
+            const locked = vPl > 1.5 && (hand || (!S.abs && fb > muF * 1.02));
             const slipA = Math.atan2(vLat, Math.max(Math.abs(vLong), 0.5));
-            let muLat = mu * (hand ? 0.42 : 1.0);
-            let Fy = -muLat * Fs * tyreCurve(slipA);
-            const lowSpeed = 1 - Math.min(1, Math.abs(vLong) / 4);
-            if (lowSpeed > 0) {
-                const Fstop = -vLat * (m / 4) / dt * 0.5;
-                Fy = Fy * (1 - lowSpeed) + clamp(Fstop, -muLat * Fs, muLat * Fs) * lowSpeed;
-            }
-            // longitudinal
-            let Fx = 0;
-            const driven = S.drive === 'A' || (S.drive === 'F' ? w.front : rear);
-            if (driven) Fx += driveTotal / nDriven * (S.drive === 'A' ? (w.front ? 0.8 : 1.2) : 1);
-            const bshare = w.front ? 0.65 : 0.35;
-            if (brakeTotal > 0) {
-                const fb = brakeTotal * bshare / 2;
-                Fx -= Math.sign(vLong) * Math.min(fb, Math.abs(vLong) * (m / 4) / dt);
-            }
-            if (hand) {
-                const fb = mu * Fs * 0.85;
-                Fx -= Math.sign(vLong) * Math.min(fb, Math.abs(vLong) * (m / 4) / dt);
-            }
-            Fx -= vLong * (w.flat ? 150 : 9);   // rolling resistance (a flat tyre drags)
-            // friction circle
-            const maxF = mu * Fs * (hand ? 0.9 : 1.0);
-            const tot = Math.hypot(Fx, Fy);
-            let slide = 0;
-            if (tot > maxF) {
-                const k = maxF / tot;
-                slide = 1 - k;
-                Fx *= k; Fy *= k;
+            let Fx = 0, Fy, slide = 0;
+            if (locked) {
+                const k = 0.8 * muF / vPl;
+                Fx = -vLong * k; Fy = -vLat * k; slide = 1;
+            } else {
+                // lateral: the slip-angle curve
+                Fy = -muF * tyreCurve(slipA, (S.slipPeak || 0.12) * (w.flat ? 1.8 : 1));
+                const lowSpeed = 1 - Math.min(1, Math.abs(vLong) / 4);
+                if (lowSpeed > 0) {
+                    const Fstop = -vLat * (m / 4) / dt * 0.5;
+                    Fy = Fy * (1 - lowSpeed) + clamp(Fstop, -muF, muF) * lowSpeed;
+                }
+                // longitudinal: drive (from the differential), brakes (ABS holds them just under the limit), rolling resistance
+                Fx = _gx[i];
+                if (fb > 0) {
+                    const room = Math.sqrt(Math.max(0, muF * muF - Fy * Fy * 0.5));
+                    if (S.abs && fb > room) { fb = room * 0.97; slide = 0.15; }
+                    Fx -= Math.sign(vLong) * Math.min(fb, Math.abs(vLong) * (m / 4) / dt);
+                }
+                Fx -= (S.crr || 0.012) * (w.flat ? 8 : 1) * Fs * clamp(vLong / 0.5, -1, 1);
+                // the friction circle: no tyre pushes harder than its grip, whatever it is asked
+                // (driving, a tyre pulls about a tenth harder than it slides sideways: the friction "circle" is an ellipse)
+                const ex = Fx * vLong > 0 || Math.abs(vLong) < 1 ? 1.1 : 1;
+                const tot = Math.hypot(Fx / ex, Fy);
+                if (tot > muF) {
+                    const k = muF / tot;
+                    slide = Math.max(slide, 1 - k);
+                    // a tyre past its limit slides: it keeps 85 to 90 percent (wheelspin without traction control)
+                    const kk = _dr[i] > 1 && !S.tc ? k * 0.88 : k;
+                    Fx *= kk; Fy *= kk;
+                }
             }
             const latSlide = Math.abs(slipA) > 0.2 && Math.abs(vLong) > 4 ? Math.min(1, (Math.abs(slipA) - 0.2) * 3) : 0;
-            w.skid = Math.max(latSlide, driven && Math.abs(driveTotal) > maxF * 1.2 && Math.abs(vLong) < 25 ? Math.min(1, slide * 2) : 0, hand && Math.abs(vLong) > 3 ? 0.8 : 0);
+            w.skid = Math.max(latSlide, _dr[i] > 1 && Math.abs(vLong) < 25 ? Math.min(1, slide * 2 + 0.3) : 0, locked ? 0.9 : 0);
             skid = Math.max(skid, w.skid);
-            w.slipLat = slipA; w.slipLong = slide;
+            w.slipLat = slipA; w.slipLong = slide; w.fy = Fy; w.surf = surf;
             const fxw = tfx * Fx + sx * Fy, fyw = tfy * Fx + sy * Fy, fzw = tfz * Fx + sz * Fy;
             F.x += fxw; F.y += fyw; F.z += fzw;
             T.x += qy * fzw - qz * fyw; T.y += qz * fxw - qx * fzw; T.z += qx * fyw - qy * fxw;
             // wheel spin for the picture
-            const spinBoost = driven && w.skid > 0.3 && !hand ? 8 * w.skid : 0;
-            w.omega = hand ? w.omega * 0.6 : vLong / S.wr + spinBoost * Math.sign(this.gear || 1);
+            const spinBoost = driven && w.skid > 0.3 && !locked ? 8 * w.skid : 0;
+            w.omega = locked ? w.omega * 0.6 : vLong / S.wr + spinBoost * Math.sign(this.gear || 1);
             w.steer = st;
         }
         this.groundedCount = grounded;
@@ -362,30 +405,38 @@ export class Car {
         // aerodynamics
         const cd = S.drag || 0.8;
         F.x -= cd * speed * this.vel.x; F.y -= cd * speed * this.vel.y; F.z -= cd * speed * this.vel.z;
-        const down = (S.downforce || 0.3) * speed * speed;
+        const down = (S.downforce ?? 0.3) * speed * speed;
         if (grounded) { F.x -= up.x * down; F.y -= up.y * down; F.z -= up.z * down; }
         // arcade help: drift control and air stability
         if (grounded >= 2) {
-            if (ctl.handbrake > 0.5 || this.skidAmount > 0.4) T.addScaledVector(up, -ctl.steer * m * 2.2 * Math.min(1, Math.abs(vF) / 10));
+            // (round 28: half what it was; a car with stability control gets a little more of it)
+            if (ctl.handbrake > 0.5 || this.skidAmount > 0.4) T.addScaledVector(up, -ctl.steer * m * (S.esc ? 1.3 : 1.0) * Math.min(1, Math.abs(vF) / 10));
             // gentle yaw damping
             T.addScaledVector(up, -this.angVel.dot(up) * m * 0.35);
         } else {
             // in the air: level out slowly so jumps land on the wheels
             const tilt = _v3.set(0, 1, 0).cross(up);
-            T.addScaledVector(tilt, -m * 9);
-            T.addScaledVector(this.angVel, -m * 0.8);
+            // (round 28: a third of what it was: a car that leaves the ground rolling keeps rolling, and lands as it will)
+            T.addScaledVector(tilt, -m * 3);
+            T.addScaledVector(this.angVel, -m * 0.4);
             this.airTime += dt;
         }
         if (grounded >= 3) this.airTime = 0;
         // water
         const wl = world.waterLevelAt(this.pos.x, this.pos.z);
-        if (this.pos.y < wl + 0.3) {
+        // (round 28) a car in water floats for a while on the air in its cabin, nose down (the engine is the heavy
+        // end), and sinks as the water comes in: about a minute sealed, much sooner with broken glass or damage.
+        const sub = clamp((wl - (this.pos.y - this.cg)) / S.H, 0, 1);
+        if (sub > 0) {
             this.inWater += dt;
-            const depth = clamp(wl + 0.3 - this.pos.y, 0, 2);
-            F.y += m * G * depth * 0.55;
-            F.addScaledVector(this.vel, -m * 1.6);
-            T.addScaledVector(this.angVel, -m * 2);
-        } else this.inWater = 0;
+            this.flood = Math.min(1, (this.flood || 0) + dt / (60 / (1 + 2.5 * Math.min(1, this.damage))) * (0.3 + sub));
+            const vol = S.L * S.W * S.H * 0.72;            // the body's outside volume, less what is not closed in
+            const solid = m / 2600;                         // the steel, glass, engine: what does not take water
+            const air = Math.max(0, vol - solid) * (1 - this.flood * 0.92);
+            F.y += 1000 * G * (solid + air) * sub;
+            F.addScaledVector(this.vel, -m * 1.6 * sub);
+            T.addScaledVector(this.angVel, -m * 2 * sub);
+        } else { this.inWater = 0; this.flood = Math.max(0, (this.flood || 0) - dt / 20); }
         // integrate
         this.vel.addScaledVector(F, dt / m);
         // world inverse inertia: R diag(1/I) R^T
@@ -400,6 +451,8 @@ export class Car {
         }
         if (this.angVel.lengthSq() > 400) this.angVel.setLength(20);
         this.pos.addScaledVector(this.vel, dt);
+        // (the origin turns about the centre of mass: v_origin = v_cg + w x (origin - cg))
+        if (this.cgZ) { _v3.copy(this.angVel).cross(fw).multiplyScalar(-this.cgZ * dt); this.pos.add(_v3); }
         const wlen = this.angVel.length();
         if (wlen > 1e-6) {
             _q.setFromAxisAngle(_v3.copy(this.angVel).divideScalar(wlen), wlen * dt);
@@ -408,6 +461,45 @@ export class Car {
         this.bodyGround(dt);
         this.collideStatic(dt);
         this.speedKmh = speed * 3.6;
+    }
+
+    // (round 28) The differential: the engine's push (newtons at the tyres, driveTotal) shared between the axles
+    // (all-wheel drive 40:60 front to rear) and between the two wheels of each axle. An open differential gives
+    // both wheels the same torque, so the axle can use no more than twice what the wheel with less grip can take
+    // (one wheel on ice, or lifted in a hard corner, and the car goes nowhere). A limited-slip one lets the
+    // gripping wheel take up to S.lsd times as much. Traction control cuts the engine to what the tyres can
+    // use; without it the wheel with less grip spins (it pushes with 88 percent of its grip, and smokes).
+    // Fills _gx (drive force per wheel) and _dr (0 not driven, 1 driven, 2 spinning).
+    axleDrive(D, ctl) {
+        const S = this.spec, W = this.wheels;
+        _gx.fill(0); _dr.fill(0);
+        if (D === 0) return;
+        const sf = S.drive === 'A' ? [0.4, 0.6] : S.drive === 'F' ? [1, 0] : [0, 1];
+        const split = this.fa === 0 ? sf : [sf[1], sf[0]];
+        const tbr = S.lsd || 1, base = 1.05 * S.grip;
+        for (let a = 0; a < 2; a++) {
+            if (!split[a]) continue;
+            const i = a * 2, j = i + 1, Da = D * split[a], half = Math.abs(Da) / 2, sg = Math.sign(Da);
+            const avail = (k) => {
+                const w = W[k];
+                if (!w.grounded) return 0;
+                const muF = 1.1 * base * (w.surf ?? 1) * (w.flat ? 0.5 : 1) * loadMu(w.load, this.load0[a]) * w.load;
+                return Math.sqrt(Math.max(0, muF * muF - (w.fy || 0) * (w.fy || 0) * 0.6));
+            };
+            const gi = avail(i), gj = avail(j);
+            _dr[i] = _dr[j] = 1;
+            const lo = Math.min(gi, gj), loK = gi <= gj ? i : j, hiK = loK === i ? j : i, hiG = Math.max(gi, gj);
+            if (half <= lo) { _gx[i] = _gx[j] = sg * half; continue; }
+            if (S.tc && !(ctl && ctl.handbrake > 0.5)) {
+                // traction control: no more than the pair can take without the weaker wheel spinning
+                _gx[loK] = sg * lo; _gx[hiK] = sg * Math.min(half * 2 - lo, lo * tbr, hiG);
+            } else {
+                const lf = lo * 0.88;
+                _gx[loK] = sg * lo * 1.2; _dr[loK] = 2;          // (asks more than it has: the friction circle cuts it, the wheel spins)
+                const hf = Math.min(half * 2 - lf, lf * tbr);
+                _gx[hiK] = sg * hf; if (hf > hiG) _dr[hiK] = 2;
+            }
+        }
     }
 
     surfaceGrip(x, z) {
@@ -437,11 +529,14 @@ export class Car {
         let rpm = wheelRpm * ratio * S.final;
         const throttle = this.gear < 0 ? ctl.brake : ctl.throttle;
         if (this.skidAmount > 0.3 && throttle > 0.5) rpm = Math.max(rpm, S.redline * (0.55 + 0.35 * this.skidAmount));
-        rpm = Math.max(S.idle + throttle * 1200 * (wheelRpm < 50 ? 1 : 0), rpm);
+        // (round 28) pulling away the clutch slips (or the torque converter does) and holds the engine near the
+        // middle of its range until the wheels catch up; electric motors need none of it
+        const launch = S.curve === 'e' ? 0 : this.gear <= 1 ? Math.min(S.redline * (S.curve === 'd' ? 0.42 : 0.5), 4200) * throttle : 0;
+        rpm = Math.max(S.idle + throttle * 1200 * (wheelRpm < 50 ? 1 : 0), launch, rpm);
         // shifting
         this.shiftTimer = Math.max(0, this.shiftTimer - dt);
         if (this.gear > 0 && this.shiftTimer === 0) {
-            if (rpm > S.redline * 0.93 && this.gear < gears.length) { this.gear++; this.shiftTimer = 0.22; }
+            if (rpm > S.redline * 0.93 && this.gear < gears.length) { this.gear++; this.shiftTimer = S.shift || 0.22; }
             else if (this.gear > 1) {
                 const lower = wheelRpm * gears[this.gear - 2] * S.final;
                 if (lower < S.redline * 0.72 && rpm < S.redline * (throttle > 0.7 ? 0.55 : 0.38)) { this.gear--; this.shiftTimer = 0.18; }
@@ -450,12 +545,21 @@ export class Car {
         this.rpm += (Math.min(rpm, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 12);
         // torque curve: peak at 55 to 75 percent of the red line
         const x = this.rpm / S.redline;
-        const curve = x < 0.55 ? 0.62 + 0.38 * (x / 0.55) : x < 0.78 ? 1 : 1 - (x - 0.78) * 1.1;
+        // (round 28) the torque curve by kind of engine: a turbo's is flat from low revs once it has spooled, a
+        // diesel's peaks early and falls away, an electric motor's is flat (the power limit below shapes it), an
+        // engine without a turbo builds to a peak high up
+        const c = S.curve;
+        const curve = c === 'e' ? 1
+            : c === 't' ? (x < 0.18 ? 0.6 : x < 0.32 ? 0.6 + 0.4 * (x - 0.18) / 0.14 : x < 0.75 ? 1 : 1 - (x - 0.75) * 0.9)
+            : c === 'd' ? (x < 0.3 ? 0.7 + 0.3 * x / 0.3 : x < 0.6 ? 1 : 1 - (x - 0.6) * 0.9)
+            : x < 0.6 ? 0.72 + 0.28 * (x / 0.6) : x < 0.8 ? 1 : 1 - (x - 0.8) * 0.8;
         const torque = S.torque * curve * throttle * (this.rpm > S.redline ? 0 : 1);
-        let force = torque * ratio * S.final * 0.88 / S.wr;
+        let force = torque * ratio * S.final * (S.eta || 0.88) / S.wr;
         // power limit
-        const pwr = S.power * throttle;
+        const pwr = S.power * throttle * (S.eta || 0.88);
         if (Math.abs(vF) > 1) force = Math.min(force, pwr / Math.abs(vF));
+        // a governor (or the rev limit in top gear) holds the car at its published top speed
+        if (S.vmax && vF > S.vmax - 1) force *= clamp(S.vmax - vF, 0, 1);
         if (this.shiftTimer > 0.05) force *= 0.15;
         // engine braking off throttle
         if (throttle < 0.05 && this.gear > 0) force -= Math.sign(vF) * Math.min(Math.abs(vF) * 40, this.mass * 0.6);
