@@ -866,7 +866,11 @@ export class Traffic {
             if (d2 > behind2 && (a.x - cam.x) * cfx + (a.z - cam.z) * cfz < -0.35 * Math.sqrt(d2)) { a.lod = 3; continue; }
             if (night && pn < this.cap) {
                 _q.setFromAxisAngle(_y, a.yaw);
-                _p.set(a.x + Math.sin(a.yaw) * (4.6 + a.len / 2), a.y + 0.2, a.z + Math.cos(a.yaw) * (4.6 + a.len / 2));
+                // (round 28: on the ground under the pool, 4 cm up, not 20 cm over the road at the car: on a slope or a
+                // crown the glow hung as a lit sheet up to 28 cm over the road (floating.mjs); read again every 0.5 m)
+                const px = a.x + Math.sin(a.yaw) * (4.6 + a.len / 2), pz = a.z + Math.cos(a.yaw) * (4.6 + a.len / 2);
+                if (!(Math.abs(px - a.pgx) + Math.abs(pz - a.pgz) < 0.5)) { a.pgy = this.world.groundAt(px, pz, a.y + 2); a.pgx = px; a.pgz = pz; }
+                _p.set(px, a.pgy + 0.04, pz);
                 _m.compose(_p, _q, _s.set(5.5, 1, 9));
                 _m.toArray(parr, pn * 16);
                 pn++;
