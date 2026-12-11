@@ -1455,8 +1455,8 @@ export class Game {
         }
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
-        if ((this.stats.frames % 20) === 7) this.prewakeNear();
-        if ((this.stats.frames % 4) === 3) readyParked(this);      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
+        if ((this.stats.frames % 20) === 7) { this.prewakeNear(); pt = P.lap('prewake', pt); }
+        if ((this.stats.frames % 4) === 3) { readyParked(this); pt = P.lap('ready parked', pt); }      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate
