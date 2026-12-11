@@ -222,7 +222,7 @@ Software rendering in a cloud machine, 40 s of self-driving after Play ("first d
 |---|------|--------|
 | 8.1 | web/test/realperf.test.mjs (new; rigid, and "soft") | Rigid 124/130 pass (exit 0); soft 30/34 |
 | 8.2 | boot (Lite) | Passed |
-| 8.3 | softbody_game (Lite) | First pass: passed. Second pass: passed 2 of 3 runs (one run reported "the car went into the wall": intermittent; passing runs stop the car 2.8 m from the wall) (Needs Discussion) |
+| 8.3 | softbody_game (Lite) | First pass: passed. Second pass: passed 1 of 3 runs on this branch (one "went into the wall", one "the soft car does not drive"); main also failed 1 of 2 runs the same way (its car ended 34.5 m through the building). The test is flaky on main too: a soft-body car occasionally tunnels through a building at 58 km/h. Passing runs stop the car 2.8-3.1 m from the wall. (Needs Discussion: for the fixes session) (Needs Discussion) |
 | 8.4 | r25crash (Lite) | First crash 4.6-6.3 ms, then about 1 ms (no hitch) |
 | 8.5 | softbody.test (node) | 0 failed checks |
 | 8.6 | ragdoll_phys.test (node) | All passed; throw-distance bounds now from accident reconstruction, a 50 km/h case added |
@@ -246,5 +246,6 @@ Software rendering in a cloud machine, 40 s of self-driving after Play ("first d
 | 10.1 | Check the remaining 77 cars' figures the same way? (Needs Discussion) |
 | 10.2 | The soft-body >250 km/h weave is with the fixes session. Once it is cured, the 48 % front-weight floor in the soft model can go. (Needs Discussion) |
 | 10.4 | Car-to-car crashes now fold bodies less than before at the same closing speed (they are consistent with wall crashes). Check that crashes still look as strong as wanted in play. (Needs Discussion) |
+| 10.6a | The soft-body car sometimes tunnels through a building at 58 km/h (softbody_game fails 1 in 2 or 3 runs, on main too); with the weave, for the fixes session. (Needs Discussion) |
 | 10.5 | Shorten the low-speed pedestrian throw (the bonnet ride) further? (Needs Discussion) |
 | 10.6 | The 50 crumple-test failures on main predate this round. (Needs Discussion) |
