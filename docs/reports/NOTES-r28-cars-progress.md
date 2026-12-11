@@ -22,4 +22,4 @@ Branch: this session may push only to `sbs-r27-carbodies`, so round 28 is commit
 - Needles exist only where the cluster is 'dials2' (carbody.test accepts that).
 
 ## To do
-- Before/after sheets for the 25 (with interior and engine), perf before/after, tests, merge origin/main, report.
+- Done: sheets (web/test/shots/r28cars/compare), perf, tests, merge of origin/main, report docs/reports/REPORT-sbs-r28-cars.md. 19 new models added (see report 5.2).
