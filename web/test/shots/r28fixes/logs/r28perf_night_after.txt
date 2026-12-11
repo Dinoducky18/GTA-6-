@@ -1,0 +1,1 @@
+[r28perf] 40 s at 22 h: 2404 frames, script median 3.50 ms, 95th 11.40, 99th 25.30, worst 65.5, 15 over 33 ms (car at 32 km/h at the end)

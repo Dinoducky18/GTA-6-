@@ -1,0 +1,54 @@
+cars_ground: quality low, soft bodies on, the player's car is a muscle
+
+== straight: driven straight on the runway at 50, 100 and 150 km/h, steering keys released (and one tap let go): roll of the body, of the drawn car and of the camera
+  model   km/h  held km/h  steer key  soft  body roll avg     max  drawn roll avg    max  camera roll avg    max  wheel angle deg  drift m in 10 s
+  ------  ----  ---------  ---------  ----  -------------  ------  --------------  -----  ---------------  -----  ---------------  ---------------
+  saloon    50       49.1   released   yes           0.08    0.86            0.19   1.70             0.00   0.00             0.00            -0.01
+  saloon    50       49.5     tapped   yes           0.10    1.22            0.30   2.12             0.00   0.00             0.00            34.77
+  saloon   100       98.2   released   yes          -0.02    1.94           -0.40  -2.99             0.00   0.00             0.00             4.51
+  saloon   100       98.2     tapped   yes           0.07    4.26           -0.06  -3.80             0.00   0.00             0.00            39.70
+  saloon   150      144.7   released   yes           0.10    5.80           -0.01   6.49             0.01   0.51             0.00            16.73
+  saloon   150      143.4     tapped   yes           1.27   10.14            1.36   9.42            -0.00  -0.04             0.00           -31.88
+  hatch     50       49.4   released   yes          -0.04   -0.80           -0.16   1.76             0.00  -0.00             0.00            -0.74
+  hatch     50       49.4     tapped   yes           0.03   -1.01            0.08   2.11             0.00   0.00             0.00            29.60
+  hatch    100       98.7   released   yes           0.18    3.05           -0.07   3.39             0.00   0.00             0.00             7.20
+  hatch    100       98.9     tapped   yes          -0.08   -2.53            0.20  -3.39             0.00   0.00             0.00            34.41
+  hatch    150      148.1   released   yes           0.08   -2.66           -0.05  -3.97            -0.00  -0.00             0.00             8.63
+  hatch    150      147.8     tapped   yes          -0.18   14.42           -0.07  13.04             0.00   0.00             0.00            28.63
+  suv       50       49.3   released   yes           0.04   -0.99           -0.00   1.97             0.00   0.00             0.00            -0.29
+  suv       50       49.2     tapped   yes           0.08    1.76            0.51   2.11             0.00   0.00             0.00            24.89
+  suv      100       98.4   released   yes           0.10    4.63           -0.10  -2.98            -0.00  -0.00             0.00             0.74
+  suv      100       98.1     tapped   yes          -0.06    1.74            0.09  -1.71             0.00   0.00             0.00            56.14
+  suv      150      146.9   released   yes           0.09    3.72            0.16  -4.34            -0.00  -0.00             0.00             4.42
+  suv      150      142.8     tapped   yes           0.20    9.36            0.48  11.86             0.00   0.12             0.00            23.62
+  muscle    50       49.5   released   yes          -0.05   -0.53           -0.08  -1.55             0.00  -0.00             0.00            -0.58
+  muscle    50       48.9     tapped   yes           0.54    1.30            0.64   3.30             0.00   0.00             0.00           -88.19
+  muscle   100       68.4   released   yes           0.18  -35.08            1.74   8.25             0.00   0.15             0.00          -179.19
+  muscle   100       98.9     tapped   yes           0.53    7.10            0.00  -7.30             0.00   0.00             0.00             4.91
+  muscle   150        0.0   released   yes          -0.13   -0.13            1.51   1.52             0.00   0.00             0.00            -0.00
+  muscle   150        0.9     tapped   yes           0.12    0.26            1.47   1.70             0.00   0.00             0.00            -1.32
+  van       50       49.0   released   yes           0.07    1.50           -0.02   2.04             0.00   0.00             0.00            -0.23
+  van       50       49.2     tapped   yes           0.08    3.55            0.58   3.66             0.00  -0.00             0.00            26.24
+  van      100       97.6   released   yes           0.25    5.22            0.34   3.95            -0.00   0.00             0.00             2.37
+  van      100       97.4     tapped   yes          -0.23   -6.35           -0.37  -6.24             0.00  -0.00             0.00            15.17
+  van      150      116.4   released   yes          -0.13   -2.10           -0.09   1.44             0.00   0.00             0.00             7.07
+  van      150      118.8     tapped   yes          -0.13   -5.40            0.02  -5.86             0.00   0.00             0.00            26.75
+  pickup    50       49.3   released   yes           0.01    0.91           -0.02   1.68             0.00   0.00             0.00            -0.50
+  pickup    50       49.3     tapped   yes           0.02    1.19           -0.03  -2.52            -0.00  -0.00             0.00            21.28
+  pickup   100       98.1   released   yes           0.39    5.93            0.42   4.45             0.00   0.00             0.00            -1.03
+  pickup   100       98.2     tapped   yes           0.02    2.79           -0.02   3.77             0.00   0.00             0.00            14.44
+  pickup   150      142.8   released   yes          -0.07    5.15           -0.29   4.47             0.00   0.15             0.00           107.80
+  pickup   150       62.1     tapped   yes          -0.41   -6.41           -0.23  -7.47             0.00  -0.00             0.00           -19.31
+  PROBLEMS: straight: saloon 150 km/h after a tap: the body rolls 1.27 deg on average (want under 0.5); straight: saloon 150 km/h after a tap: the drawn car rolls 1.36 deg on average (want under 0.5); straight: suv 50 km/h after a tap: the drawn car rolls 0.51 deg on average (want under 0.5); straight: muscle 50 km/h after a tap: the body rolls 0.54 deg on average (want under 0.5); straight: muscle 50 km/h after a tap: the drawn car rolls 0.64 deg on average (want under 0.5); straight: muscle 100 km/h keys released: the drawn car rolls 1.74 deg on average (want under 0.5); straight: muscle 100 km/h after a tap: the body rolls 0.53 deg on average (want under 0.5); straight: muscle 150 km/h keys released: the drawn car rolls 1.51 deg on average (want under 0.5); straight: muscle 150 km/h after a tap: the drawn car rolls 1.47 deg on average (want under 0.5); straight: van 50 km/h after a tap: the drawn car rolls 0.58 deg on average (want under 0.5)
+
+PROBLEMS:
+  - straight: saloon 150 km/h after a tap: the body rolls 1.27 deg on average (want under 0.5)
+  - straight: saloon 150 km/h after a tap: the drawn car rolls 1.36 deg on average (want under 0.5)
+  - straight: suv 50 km/h after a tap: the drawn car rolls 0.51 deg on average (want under 0.5)
+  - straight: muscle 50 km/h after a tap: the body rolls 0.54 deg on average (want under 0.5)
+  - straight: muscle 50 km/h after a tap: the drawn car rolls 0.64 deg on average (want under 0.5)
+  - straight: muscle 100 km/h keys released: the drawn car rolls 1.74 deg on average (want under 0.5)
+  - straight: muscle 100 km/h after a tap: the body rolls 0.53 deg on average (want under 0.5)
+  - straight: muscle 150 km/h keys released: the drawn car rolls 1.51 deg on average (want under 0.5)
+  - straight: muscle 150 km/h after a tap: the drawn car rolls 1.47 deg on average (want under 0.5)
+  - straight: van 50 km/h after a tap: the drawn car rolls 0.58 deg on average (want under 0.5)

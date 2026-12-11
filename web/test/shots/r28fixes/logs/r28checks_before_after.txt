@@ -1,0 +1,17 @@
+r28checks.mjs on the round-27 build (main bb90772, test build):
+[r28checks] headlight pools: {"pools":19,"worst":0.363}
+[r28checks] a burning car mended: {"lit":true,"fireAfterReset":true,"mode":"foot","fire":false,"health":100,"down":false,"nodes":0}
+[r28checks] setdown: skipped, the car is not a soft body here   (the driver had left the burning car)
+[r28checks] FAILED
+[r28checks]   - reset: the traffic car on the spot was left there
+[r28checks]   - pools: a headlight glow is 0.363 m off the ground
+[r28checks]   - mended: the mended car still burns or hurts its driver
+
+r28checks.mjs on this branch (after merging main), test build:
+[r28checks] reset onto an occupied lane: {"moved":true,"stillThere":false,"over":0,"tilt":0.4,"kmh":1}
+[r28checks] headlight pools: {"pools":17,"worst":0.04}
+[r28checks] a burning car mended: {"lit":true,"fireAfterReset":false,"mode":"drive","fire":false,"health":100,"down":false,"nodes":0}
+[r28checks] set down at 4335 rpm: {"moved":4.81,"kmh":0.5}
+[r28checks]   fastest after being set down: 1.4 km/h
+[r28checks] passed
+(Mini and Light: passed; the soft-body set-down part is skipped there, Mini and Light drive the simple car model)
