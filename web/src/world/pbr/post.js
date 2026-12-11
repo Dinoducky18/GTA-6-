@@ -33,6 +33,24 @@ const LOOK20 = { verylow: 0.5, low: 0.7, medium: 0.85, high: 1, ultra: 1, hd: 1 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Post {
+    // the frame's numbers, as new (round 28: shared with web/test/skyflash.test.mjs, which used to copy a part of it
+    // and broke when the frame grew)
+    static newFrame() {
+        return {
+            dt: 0.016, time: 0, night: 0, look: { day: 1, sunset: 0, night: 0, overcast: 0 }, speed: 0, wet: 0, rain: 0, planeY: 0,
+            bloom: 0.4, threshold: 4, knee: 2, exposure: 1, vignette: 0.16, aberration: 0, drops: 0, grain: 0, ao: 0.8,
+            // (round 19) the Sharpness slider (0..2 times the level's own), the sun's direction (world, towards it), contact
+            // shadows' strength, the light shafts, heat haze and the cutscenes' depth of field (render/pipeline.js, grade.js)
+            sharpK: 1, sunDir: new THREE.Vector3(0, 1, 0), contact: 0,
+            shaft: { k: 0, color: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), density: 0.004, falloff: 0.025, ground: 0, g: 0.62, reach: 90, shadows: true },
+            heat: { k: 0, horizon: 0.5 }, dof: { on: false, focus: 10, range: 3, blur: 0.012 },
+            // (round 20) aerial perspective and the golden-hour grade (render/grade.js)
+            aerial: { k: 0, density: 0.0012, glow: 1.2, desat: 0.25, start: 80, color: new THREE.Vector3() }, gold: new THREE.Vector3(),
+            // (round 20) volumetric fog in the light shafts' walk (render/shafts.js): height fog, lamps and headlights in the air
+            vol: { on: 0, height: 0, level: 1.5, falloff: 0.2, sunShare: 0.6, amb: new THREE.Vector3(), n: 0, lightK: 1, ext: 1, lights: Array.from({ length: 15 }, () => new THREE.Vector4()) },
+    };
+    }
+
     constructor(renderer, quality) {
         this.renderer = renderer;
         this.quality = quality;
@@ -47,19 +65,7 @@ export class Post {
         this.csm = null;
         this.planar = null;
         // what the frame looks like; the pipeline reads it (see Pipeline.render)
-        this.frame = {
-            dt: 0.016, time: 0, night: 0, look: { day: 1, sunset: 0, night: 0, overcast: 0 }, speed: 0, wet: 0, rain: 0, planeY: 0,
-            bloom: 0.4, threshold: 4, knee: 2, exposure: 1, vignette: 0.16, aberration: 0, drops: 0, grain: 0, ao: 0.8,
-            // (round 19) the Sharpness slider (0..2 times the level's own), the sun's direction (world, towards it), contact
-            // shadows' strength, the light shafts, heat haze and the cutscenes' depth of field (render/pipeline.js, grade.js)
-            sharpK: 1, sunDir: new THREE.Vector3(0, 1, 0), contact: 0,
-            shaft: { k: 0, color: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), density: 0.004, falloff: 0.025, ground: 0, g: 0.62, reach: 90, shadows: true },
-            heat: { k: 0, horizon: 0.5 }, dof: { on: false, focus: 10, range: 3, blur: 0.012 },
-            // (round 20) aerial perspective and the golden-hour grade (render/grade.js)
-            aerial: { k: 0, density: 0.0012, glow: 1.2, desat: 0.25, start: 80, color: new THREE.Vector3() }, gold: new THREE.Vector3(),
-            // (round 20) volumetric fog in the light shafts' walk (render/shafts.js): height fog, lamps and headlights in the air
-            vol: { on: 0, height: 0, level: 1.5, falloff: 0.2, sunShare: 0.6, amb: new THREE.Vector3(), n: 0, lightK: 1, ext: 1, lights: Array.from({ length: 15 }, () => new THREE.Vector4()) },
-        };
+        this.frame = Post.newFrame();
         this.aniso = new Anisotropy(renderer);
         this._v3 = new THREE.Vector3();
         this._anisoT = 0;

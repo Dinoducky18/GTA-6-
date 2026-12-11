@@ -86,7 +86,7 @@ function runScene(level, name) {
     // the frame's numbers as post.js fills them (the exposure lift at night, the look)
     const game = { world, settings: { effects: 'full', motionFx: false, lensDrops: false }, state: 'playing', mode: 'foot', vehicle: null, camera: { position: cam }, player: { pos: cam } };
     const post = Object.create(Post.prototype);
-    post.frame = { dt: 1 / FPS, time: 0, night: 0, look: { day: 1, sunset: 0, night: 0, overcast: 0 }, speed: 0, wet: 0, rain: 0, planeY: 0, bloom: 0.4, threshold: 4, knee: 2, exposure: 1, vignette: 0.16, aberration: 0, drops: 0, grain: 0, ao: 0.8 };
+    post.frame = Post.newFrame(); post.frame.dt = 1 / FPS; post.quality = quality; post._v3 = new THREE.Vector3();
     post.game = game; post.fx = { motionFx: false, drops: false }; post.pipeline = { on: { exposure: L.exposure } };
     let hour = sc.hour;
     weather.setting = sc.weather; weather.season = 'summer';
