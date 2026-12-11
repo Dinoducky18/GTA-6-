@@ -53,3 +53,11 @@ Branch `sbs-r28-fixes`, made from `main` at bb90772. Notes kept so the work can 
 | 4.4 | Full: ragdoll_real all game cases pass (1 studio knee item), gl_limits passes (13 textures max, 0 link failures) | Done |
 | 4.5 | crimes arson test: player placed from the car's real position | Rerun pending |
 | 4.6 | Remaining: r28perf before/after (main build in scratch worktree), r28tour lite/mini/full pictures, report | In progress |
+
+## 5.0 State at the end of the round
+
+| # | Item | Status |
+| --- | --- | --- |
+| 5.1 | Report | `docs/reports/REPORT-sbs-r28-fixes.md` written; pictures and logs in `web/test/shots/r28fixes/` |
+| 5.2 | `main` merged in at the end | Done (round 28 integration); after it `miami_land.test` and `lookpack.test` fail from other sessions' work (report 4.11) |
+| 5.3 | To resume | Open items are the report's section 4.0 and 10.5 |
