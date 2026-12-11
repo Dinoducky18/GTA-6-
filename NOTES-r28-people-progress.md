@@ -7,3 +7,5 @@
 | 1.3 | Glasses, sunglasses, backpacks and shoulder bags chosen per person when met (no new draw calls) | done, to be checked |
 | 1.4 | Rain: more people in jackets and coats, no swimwear | done |
 | 1.5 | Children: not added this round (see report, Needs Discussion) | decision |
+| 1.6 | Planted feet: tried (a) mocap stance share, (b) self-correcting step length (diverged both ways), (c) height-only planting (feet held up to 1 m: crouched walk); kept height planting with a 12 cm hold limit | done |
+| 1.7 | Pictures, timings, tests, report `docs/reports/REPORT-sbs-r28-people.md` | done |
