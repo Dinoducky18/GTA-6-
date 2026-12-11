@@ -762,7 +762,7 @@ export function softbodyVehicleLib(core) {
             this.wOmega = new Float64Array(nw); this.wAngle = new Float64Array(nw);
             this.wZx = new Float64Array(nw); this.wZy = new Float64Array(nw);
             this.wDefl = new Float64Array(nw);
-            this.wFz = new Float64Array(nw); this.wSlip = new Float64Array(nw); this.wAlpha = new Float64Array(nw); this.wSkid = new Float64Array(nw);
+            this.wFz = new Float64Array(nw); this.wSlip = new Float64Array(nw); this.wSpin = new Float64Array(nw); this.wAlpha = new Float64Array(nw); this.wSkid = new Float64Array(nw);
             this.wT = new Float64Array(nw); this.wBrake = new Float64Array(nw); this.wAbs = new Float64Array(nw);
             this.wBurst = new Uint8Array(nw); this.wGround = new Uint8Array(nw); this.wLocked = new Uint8Array(nw);
             this.wFront = new Uint8Array(nw);
@@ -1191,9 +1191,14 @@ export function softbodyVehicleLib(core) {
                     const sg = this.ratio < 0 ? -1 : 1;
                     const s0 = this.wSlip[a[0]] * sg, s1 = this.wSlip[a[1]] * sg, d = s0 - s1;
                     if ((s0 > 0.4 * SLIP_PEAK || s1 > 0.4 * SLIP_PEAK) && (d > 0.004 || d < -0.004)) {
-                        let k = d / (0.7 * SLIP_PEAK);
-                        if (k > 0.9) k = 0.9; else if (k < -0.9) k = -0.9;
-                        tl = 0.5 * t * k;
+                        // Round 28: the brake acts on the difference in how fast each wheel spins PAST rolling
+                        // (rad/s), as a damper, not as a share switched on the slip ratio: the share overshot on a
+                        // light, torquey axle (the empty van in first gear, the pickup): the two wheels took turns
+                        // to slip, 3 rad/s apart, and the car shook as it pulled away. The rolling difference of a
+                        // corner (the outer wheel runs faster) is left out, so the car still turns freely.
+                        tl = 120 * (this.wSpin[a[0]] - this.wSpin[a[1]]);
+                        const lim = 0.45 * Math.abs(t);
+                        if (tl > lim) tl = lim; else if (tl < -lim) tl = -lim;
                     }
                 }
                 wT[a[0]] = 0.5 * t - tl; wT[a[1]] = 0.5 * t + tl;
@@ -1288,6 +1293,7 @@ export function softbodyVehicleLib(core) {
                             const rr = (burst ? 0.12 : 0.012) * fz * (vl > 0.5 ? 1 : vl < -0.5 ? -1 : vl * 2);
                             // what the picture and the sound want to know
                             this.wSlip[w] = vr > 0.5 ? -vsx / vr : 0;
+                            this.wSpin[w] = -vsx / rad;                     // spin past rolling, rad/s (round 28: the open differential's control)
                             this.wAlpha[w] = vr > 0.5 ? Math.atan2(-vs, vr) : 0;
                             const sk = sig > 1 ? (sig - 1) * 0.6 : 0;
                             this.wSkid[w] = (vr > 2 ? (sk > 1 ? 1 : sk) : 0);
@@ -1309,7 +1315,7 @@ export function softbodyVehicleLib(core) {
                 if (!contact) {
                     this.wDefl[w] = 0;
                     this.wZx[w] *= 0.98; this.wZy[w] *= 0.98;
-                    this.wSlip[w] = 0; this.wAlpha[w] = 0; this.wSkid[w] = 0;
+                    this.wSlip[w] = 0; this.wSpin[w] = 0; this.wAlpha[w] = 0; this.wSkid[w] = 0;
                 }
                 this.wGround[w] = contact ? 1 : 0;
                 this.wFz[w] = fz;
