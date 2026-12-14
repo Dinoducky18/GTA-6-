@@ -556,20 +556,20 @@ export class Body {
     scaleBones(fig, k) {
         const H = this.game.people && this.game.people.pool && this.game.people.pool.humans, sh = fig.h && fig.h.shape;
         if (!H || !H.bone || !sh || !sh.rest) return;
-        const dm = k.dm, df = k.df;
+        const dm = k.dm * 1.6, df = k.df * 1.7;      // (the skinned bodies need more than the blocks to show the same change)
         if (Math.abs(dm) < 0.002 && Math.abs(df) < 0.002) { fig.bodyScale = null; return; }
         const nb = H.pack.bones.length + 2, S = fig.bodyScale && fig.bodyScale.length === nb * 9 ? fig.bodyScale : new Float32Array(nb * 9);
         for (let b = 0; b < nb; b++) { const o = b * 9; S[o] = 1; S[o + 1] = 0; S[o + 2] = 0; S[o + 3] = 0; S[o + 4] = 1; S[o + 5] = 0; S[o + 6] = 0; S[o + 7] = 0; S[o + 8] = 1; }
         const rest = sh.rest;
         // across x (side to side) and z (front to back) for the trunk
-        const trunk = (name, sx, sz) => { const b = H.bone[name]; if (b === undefined) return; const o = b * 9; S[o] = sx; S[o + 8] = sz; };
+        const trunk = (name, sx, sz) => { const b = H.bone[name]; if (b === undefined) return; const o = b * 9; S[o] = Math.max(0.8, sx); S[o + 8] = Math.max(0.8, sz); };
         // across a limb: scaled by s in every direction square to it (from this joint to the next)
         const limb = (name, next, s) => {
             const b = H.bone[name], n = H.bone[next];
             if (b === undefined || n === undefined) return;
             let x = rest[n * 7] - rest[b * 7], y = rest[n * 7 + 1] - rest[b * 7 + 1], z = rest[n * 7 + 2] - rest[b * 7 + 2];
             const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
-            const o = b * 9, d = [x, y, z];
+            const o = b * 9, d = [x, y, z]; s = Math.max(0.8, s);
             for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) S[o + r * 3 + c] = (r === c ? s : 0) + (1 - s) * d[r] * d[c];
         };
         trunk('pelvis', 1 + 0.05 * dm + 0.16 * df, 1 + 0.04 * dm + 0.22 * df);
