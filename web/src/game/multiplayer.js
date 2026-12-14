@@ -280,6 +280,12 @@ export class Multiplayer {
             box.appendChild(r);
         }
         box.appendChild(this.listEl());
+        if (!this.roomCode) {
+            const r = el('div', 'mpstep');
+            r.appendChild(el('p', '', 'A room code lets friends join by typing six letters (uses the public meeting services).'));
+            r.appendChild(btn('Make a room code', () => this.startRoom(), 'primary'));
+            box.appendChild(r);
+        }
         const st = el('div', 'mpstep');
         if (!this.invite) {
             st.appendChild(el('p', '', 'To add a player, make an invite for them. Each invite works once, for one player.'));
@@ -386,12 +392,19 @@ export class Multiplayer {
         });
     }
 
-    host() {
+    // opts.room false: no room code yet (an AI session: no network at all until the player asks for a room or an invite)
+    host(opts = {}) {
         if (this.session && this.session.active) return;
         const S = this.session = this.newSession();
         S.host();
         this.invite = null; this.roomCode = null;
         this.status('You are hosting. Invite a player to start.');
+        if (opts.room !== false) this.startRoom(); else this.render();
+    }
+    // The room code: through the owner's room server when the build has one, otherwise the public meeting services
+    startRoom() {
+        const S = this.session;
+        if (!S || !S.active || S.role !== 'host' || this.room || this.roomCode) return;
         // (Phase 2/3, only in a build with a room server: a room code, and relay passes for strict networks)
         const base = signalBase();
         if (base) {
@@ -481,7 +494,7 @@ export class Multiplayer {
             chooseCity(spec.city);
             return true;
         }
-        if (!S0 || !S0.active) this.host();
+        if (!S0 || !S0.active) this.host({ room: false });
         if (this.crew) this.crew.stop();
         const crew = this.crew = new AiCrew(this, spec, MINI ? MINI_MAX : 7);
         this.session.stepBots = (dt) => (this.crew === crew ? crew.step(dt) : null);

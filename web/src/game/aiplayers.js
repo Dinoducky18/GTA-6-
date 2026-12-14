@@ -232,7 +232,12 @@ export class AiCrew {
         if (b.pers === 'helper' && near && near.foot && !riders.length && nd < 90) {
             // a ride on offer: drive up and wait beside them
             target = near;
-            if (nd < 9) { want = 0; b.brake = true; if (b.chatT > 20 && b.waveT <= 0) { b.waveT = 30; this.say(b, 4); } }
+            if (nd < 9) {
+                want = 0; b.brake = true;
+                // (a toot as it pulls up, once per stop: "need a ride?")
+                if (!b.tooted) { b.tooted = true; b.horn = 0.5; this.event(b, 'horn', 1); }
+                if (b.chatT > 20 && b.waveT <= 0) { b.waveT = 30; this.say(b, 4); }
+            } else if (nd > 20) b.tooted = false;
         } else if ((b.pers === 'cruiser' && near && nd < 160 && nd > 25) || (b.raceT > 0 && near)) target = near;
         if (b.raceT > 0) want = SPEED.racer * 1.1;
         // a pretend job (roleplayer), or a look round on foot (explorer): park and get out

@@ -113,7 +113,7 @@ try {
     await ev(() => window.__NH.mp.rideKey());
     const evs = await ev(() => window.__aiev);
     check(evs.msg + evs.emote > 0, 'AI players send quick messages and emotes', JSON.stringify(evs));
-    check(evs.horn > 0 || evs.msg > 1, 'and use the horn', `horn ${evs.horn}`);
+    check(evs.horn > 0, 'and use the horn', `horn ${evs.horn}`);
     await ev(() => { window.__NH.pause(); document.querySelector('#pausemenu [data-act="mp"]').click(); });
     await page.waitForTimeout(400);
     await shot('12-ai-list.png');
