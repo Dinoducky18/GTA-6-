@@ -462,9 +462,13 @@ try {
     await press('KeyC');
     // back into your own car: walk to the door, open it, sit, shut it
     await page.evaluate(() => { const g = window.__NH, c = g.ownCar, p = c.group.position, y = c.yaw; g.player.place(p.x + Math.cos(y) * 2.2, g.world.groundAt(p.x, p.z), p.z - Math.sin(y) * 2.2, y); });
+    // (integration round 30: the animation's own log says whether F started it. On a slow software-drawn page it was seen
+    // over already when this was read: mode 'drive' and the log 'enter', 'enter:done'. An instant entry, without the
+    // animation, never writes 'enter' to the log, so this still catches it.)
+    const log0 = await page.evaluate(() => window.__NH.people.seq.log.length);
     await press('KeyF');
-    const started = await page.evaluate(() => ({ active: window.__NH.people.seq.active, mode: window.__NH.mode }));
-    check(started.active && started.mode === 'foot', `F beside your car did not start the getting-in animation (${JSON.stringify(started)})`);
+    const started = await page.evaluate((n) => { const s = window.__NH.people.seq; return { active: s.active, mode: window.__NH.mode, log: s.log.slice(s.log.length < n ? 0 : n) }; }, log0);
+    check((started.active && started.mode === 'foot') || started.log.includes('enter'), `F beside your car did not start the getting-in animation (${JSON.stringify(started)})`);
     await seqDone('getting in');
     const in1 = await page.evaluate(() => { const g = window.__NH, s = g.people.seq; return { mode: g.mode, own: g.vehicle === g.ownCar, log: s.log.slice(-2), door: g.ownCar.parts.doorFL.target, wanted: g.police.wanted }; });
     log(`getting in: ${JSON.stringify(in1)}`);
