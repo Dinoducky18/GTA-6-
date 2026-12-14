@@ -98,7 +98,7 @@ Written for the owner: tables first, plain words, decimal numbering. Open items 
 | 5.6 | `r30ai.mjs` on Mini | **passed**: the Mini cap of 3 AI players applied (the code asks for 6), 3 of 3 moved and drove, a helper gave a 38.5 m ride, 3 quick messages, a wave and 2 horns arrived, same code same line-up, **no network at all** (an AI session now opens no room until the player asks for one) |
 | 5.7 | `r30room.mjs`: room code through `server/signal.mjs` | passed |
 | 5.8 | `server/signal.test.mjs` | passed |
-| 5.9 | `boot` (Mini, Light), `firstdrive` (Mini, 30 s), `r25crash` (Mini), `reload` (Mini) | RESULT_REG |
+| 5.9 | `boot` (Mini, Light), `firstdrive` (Mini, 30 s), `r25crash` (Mini), `reload` (Mini) | **passed**: boot on Mini (29 s to the title) and Light (30 s); firstdrive on Mini (warm drive: no frame over 50 ms, no new shader); r25crash on Mini; reload on Mini (passed after the fix in 2.6: before it, Continue threw) |
 | 5.10 | No network use when multiplayer is not used | passed in every two-browser test: no request, no WebRTC object, no WebSocket |
 
 ## 6.0 Pictures (`web/test/shots/r30multiplayer/`)
@@ -115,10 +115,10 @@ Written for the owner: tables first, plain words, decimal numbering. Open items 
 | `08-quick-panel.png` | The F4 panel |
 | `09-quick-message.png` | "Nice driving!" over the friend's head |
 | `10-joiner-riding.png` | The joiner riding in the host's car |
-| `11-ai-players.png`, `12-ai-list.png`, `13-riding-with-ai.png` | AI players in the street, the list with the AI mark, a ride with an AI helper |
+| `11-ai-players.png`, `12-ai-list.png`, `13-riding-with-ai.png` | The street just after an AI code loads (the AI players arrive from 60-220 m away, so none is in this first view), the player list with the AI marks, a ride with an AI helper |
 | `14-joined-by-room-code.png` | Joined through the optional room server |
 | `15-room-code.png`, `16-joined-by-room-code.png` | A room code on the host's screen; joined by it (fake tracker) |
-| `16-room-code-live.png`, `17-joined-live.png` | The same through the real public trackers |
+| `16-room-code-live.png`, `17-joined-live.png` | The same through the real public trackers (from the live run before the last build) |
 
 ## 7.0 What is synchronised
 
