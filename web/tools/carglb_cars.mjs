@@ -95,4 +95,110 @@ export const CARS = {
             { m: /^material_(3_2_0|3_8_0|4_0)$/, as: K.HEAD, col: LENS_W },
         ],
     },
+    // ---- round 29, batch half 2 (sketchfab_pipeline.mjs --half 2: the cars the automatic pass could not do)
+    crv: {
+        title: '2022 Honda CR-V', author: 'tonielpro520', uid: 'cf55df17d2154cbbb157c2e1b062ac23',
+        url: 'https://sketchfab.com/3d-models/2022-honda-cr-v-cf55df17d2154cbbb157c2e1b062ac23', licence: 'CC BY 4.0',
+        // (the automatic pass took a wheel's colour for the paint)
+        nose: '+x', rules: [
+            { m: /^tyre1$/, as: 'tyre' },
+            { m: /^(rims_4|steel3|steel4|Color_A07)$/, as: 'wheel' },
+            { m: /^body_color2$/, as: 'paint' },
+            { m: /^(glass_lamp_1|glass_lamp2)$/, as: 'drop' },
+            { m: /^light1$/, where: front(1.4), as: K.HEAD, col: LENS_W },
+            { m: /^light1$/, where: rear(-1.6), as: K.REV, col: LENS_W },
+            { m: /^(light_red_1|glass_lamp_rear1|chrome_red_1)$/, as: K.TAIL, col: LENS_R },
+            { m: /^glass_window5$/, as: 'glass' },
+        ],
+    },
+    rangerover: {
+        title: 'Land Rover Range Rover Sport - 2023', author: 'unntech', uid: '640826210d2a4be9ae6e638fec1e84fa',
+        url: 'https://sketchfab.com/3d-models/land-rover-range-rover-sport-2023-640826210d2a4be9ae6e638fec1e84fa', licence: 'CC BY 4.0',
+        // (the automatic pass missed the paint and the lamps)
+        nose: '+z', rules: [
+            { m: /_Tires$/, as: 'tyre' },
+            { m: /_(Callipers|Rotors|Rotors2|RotorsScrew|object_29)$/, as: 'wheel' },
+            { m: /_Firenze_Red$/, as: 'paint' },
+            { m: /_TailightsGlass$/, as: 'drop' },
+            { m: /_DRLs$/, as: K.HEAD, col: LENS_W },
+            { m: /_(RedMain|DarkRed|Reflectors)$/, as: K.TAIL, col: LENS_R },
+            { m: /_Windows$/, as: 'glass' },
+        ],
+    },
+    modely: {
+        title: 'Tesla Model Y 2021', author: '763468712', uid: 'c0a86cac582d4b33aba0fb1b1912d970',
+        url: 'https://sketchfab.com/3d-models/tesla-model-y-2021-c0a86cac582d4b33aba0fb1b1912d970', licence: 'CC BY 4.0',
+        // (a red car: the automatic pass took the red rear panels for tail lamps)
+        nose: '+z', rules: [
+            { m: /^tires$/, as: 'tyre' },
+            { m: /^(wheels|calipers|calipers2|brakedsk)$/, as: 'wheel' },
+            { m: /^body$/, as: 'paint' },
+            { m: /^glass_front_lights$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /^(chrome_rear_lights|chrome_rear_2)$/, as: K.TAIL, col: LENS_R },
+            { m: /^glass_lights$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /^glass_lights$/, as: 'drop' },
+            { m: /^glass_body$/, as: 'glass' },
+        ],
+    },
+    huayra: {
+        title: '2014-pagani-huayra', author: 'LoyalGuan3659', uid: 'defb262967be4dec86eb1155c7172ea4',
+        url: 'https://sketchfab.com/3d-models/2014-pagani-huayra-defb262967be4dec86eb1155c7172ea4', licence: 'CC BY 4.0',
+        // (the lamps are one textured material front and back: split by place)
+        nose: '+z', rules: [
+            { m: /Wheel1D|Calliper|Caliper_Color/, as: 'wheel' },
+            { m: /Paint_Material1$/, as: 'paint' },
+            { m: /^Light_glass$/, as: 'drop' },
+            { m: /LightA_Material1$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /LightA_Material1$/, where: rear(-1.7), as: K.TAIL, col: LENS_R },
+            { m: /^red_glass$/, as: K.TAIL, col: LENS_R },
+            { m: /Window_Material1$/, as: 'glass' },
+        ],
+    },
+    r8: {
+        title: '2020 Audi R8 V10 Coupe', author: 'tonielpro520', uid: '98b8747ea76f4fc2b75c421001aef20f',
+        url: 'https://sketchfab.com/3d-models/2020-audi-r8-v10-coupe-98b8747ea76f4fc2b75c421001aef20f', licence: 'CC BY 4.0',
+        // (the first candidate, a photo scan in two pictures, could not be split into parts: the second one is used)
+        nose: '+z', rules: [
+            { m: /^ext_tire$/, as: 'tyre' },
+            { m: /^(ext_disc|ext_cal|ext_calogo|ext_rimcap|ext_rim_label)$/, as: 'wheel' },
+            { m: /^body$/, as: 'paint' },
+            { m: /^(ext_glass_tl|ext_glass_orng)$/, as: 'drop' },
+            { m: /^ext_bump_led$/, where: front(1.2), as: K.HEAD, col: LENS_W },
+            { m: /^ext_bump_square_orng$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^ext_bump_square_orng$/, as: K.IND_R, col: LENS_A },
+            { m: /^(ext_bump_square_red|ext_red)$/, where: rear(-1.2), as: K.TAIL, col: LENS_R },
+        ],
+    },
+    gclass: {
+        title: '2013_mercedes-benz_g-class_g_550', author: 'tangwang920', uid: '78e54e9dbc7c46dc98ccb01c2c58ad97',
+        url: 'https://sketchfab.com/3d-models/2013-mercedes-benz-g-class-g-550-78e54e9dbc7c46dc98ccb01c2c58ad97', licence: 'CC BY 4.0',
+        // (the tail lamps' red is a see-through cover over a white lamp)
+        nose: '+z', rules: [
+            { m: /Meshtire$/, as: 'tyre' },
+            { m: /MeshDisk$|^standardSurface1$|Meshrim$/, as: 'wheel' },
+            { m: /^carpaint$/, as: 'paint' },
+            { m: /Meshbadges$/, as: 'drop' },
+            { m: /^(Light|Light_R)$/, where: front(1.6), as: K.HEAD, col: LENS_W },
+            { m: /^(Light|Light_R|red_glass)$/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /^glass$|MeshGlass_surr$/, as: 'glass' },
+        ],
+    },
+    pacifica: {
+        title: '2021 Chrysler Pacifica Limited AWD [FREE]', author: 'SanjithKid45', uid: '4dc5b59e55c94f44a5e4a4e45292125d',
+        url: 'https://sketchfab.com/3d-models/2021-chrysler-pacifica-limited-awd-free-4dc5b59e55c94f44a5e4a4e45292125d', licence: 'CC BY 4.0',
+        // (the automatic pass took the chrome for the paint)
+        nose: '+z', rules: [
+            { m: /_Tires$/, as: 'tyre' },
+            { m: /_(Rims1|Rims2|BrakeRotors1|BrakeRotors2|Calipers)$/, as: 'wheel' },
+            { m: /_Granite_Crystal_Metal/, as: 'paint' },
+            { m: /_(BrakeLightsGlass|HeadLightsGlass)$/, as: 'drop' },
+            { m: /_BrakeLightsBase$/, as: 'body' },
+            { m: /_DRLs$/, where: front(0.6), as: K.HEAD, col: LENS_W },
+            { m: /_(Reflectors|DarkRed1|Redmain)$|^material$/, as: K.TAIL, col: LENS_R },
+            { m: /_OrangeSide$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /_OrangeSide$/, as: K.IND_R, col: LENS_A },
+            { m: /_Windows$/, as: 'glass' },
+            { m: /_WindowsTrims$/, as: 'body' },
+        ],
+    },
 };
