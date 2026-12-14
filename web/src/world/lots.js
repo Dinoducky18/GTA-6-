@@ -1318,16 +1318,16 @@ export function populate(plan, seed, opts = {}) {
                 if (!free(sd, s, o, r)) return null;
                 const [x, z] = at(s, sd, o);
                 occ[sd].push([s, o, type]);
-                return prop(type, x, z, rot);
+                return prop(type, x, z, rot, { r30: true });
             };
             const along = Math.atan2(dx, dz), urban = S.furn >= 0.5, wide = cls.walk >= 3;
             for (const sd of [-1, 1]) {
                 const faceRoad = sd > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);
                 // a hydrant on a side that had none
-                if (!occ[sd].some((q) => q[2] === PROP.HYDRANT)) for (const f of [0.62, 0.4, 0.8]) if (put(PROP.HYDRANT, sd, startPad + usable * f, 0.45, 1.2, faceRoad)) break;
+                if (usable > 45 && !occ[sd].some((q) => q[2] === PROP.HYDRANT)) for (const f of [0.62, 0.4, 0.8]) if (put(PROP.HYDRANT, sd, startPad + usable * f, 0.45, 1.2, faceRoad)) break;
                 // grates under the street trees already planted, and trees in grated pits on narrower pavements of the city
                 for (const q of occ[sd].slice()) if (q[2] === -1 && q[1] > 0.5 && q[1] < 1.6 && q[0] > 0 && q[0] < e.len && !occ[sd].some((r) => r[2] === PROP.TREEPIT && Math.abs(r[0] - q[0]) < 0.5)) {
-                    const [x, z] = at(q[0], sd, q[1]); prop(PROP.TREEPIT, x, z, along); occ[sd].push([q[0], q[1], PROP.TREEPIT]);
+                    const [x, z] = at(q[0], sd, q[1]); prop(PROP.TREEPIT, x, z, along, { r30: true }); occ[sd].push([q[0], q[1], PROP.TREEPIT]);
                 }
                 if (S.tree && urban && cls.walk >= 2 && cls.walk < 3) {
                     for (let s = startPad + 7; s < e.len - endPad - 4; s += S.tree * 1.3) {
@@ -1335,24 +1335,24 @@ export function populate(plan, seed, opts = {}) {
                         const [x, z] = at(s, sd, 0.95), n0 = C.trees.length;
                         const palm = S.palm || (S.palmAve && cls === ROAD.AVENUE);
                         tree(x, z, palm ? TREE.PALM : TREE.BROAD, palm ? rng.float(0.8, 1.05) : rng.float(0.55, 0.75));
-                        if (C.trees.length > n0) { occ[sd].push([s, 0.95, -1]); prop(PROP.TREEPIT, x, z, along); }
+                        if (C.trees.length > n0) { occ[sd].push([s, 0.95, -1]); prop(PROP.TREEPIT, x, z, along, { r30: true }); }
                     }
                 }
                 // parking meters along the parking lane, one to two bays
-                if (cls.park > 0 && S.park > 0 && urban) for (let s = startPad + 12.2; s < e.len - endPad - 6; s += 12.8) if (rng.chance(0.85)) put(PROP.METER, sd, s, 0.4, 0.9, faceRoad);
+                if (cls.park > 0 && S.park > 0 && urban) for (let s = startPad + 12.2; s < e.len - endPad - 6; s += 19.2) if (rng.chance(0.6)) put(PROP.METER, sd, s, 0.4, 0.9, faceRoad);
                 // a row of bollards near one end of a block
-                if (S.furn >= 0.6 && rng.chance(0.3)) {
+                if (cls === ROAD.AVENUE && S.furn >= 0.6 && rng.chance(0.15)) {
                     const s0 = rng.chance(0.5) ? startPad + 3.2 : e.len - endPad - 5.6;
                     if ([0, 1.2, 2.4].every((k) => free(sd, s0 + k, 0.35, 0.8))) for (const k of [0, 1.2, 2.4]) put(PROP.BOLLARD, sd, s0 + k, 0.35, 0.5, 0);
                 }
                 // a bench, planters, a bike rack in the kerb-side strip of wide pavements, between the trees and lamps (the
                 // building side is the shop fronts' own: lots.js shopDress, which may be in the next chunk and not seen here)
-                if (wide && rng.chance(0.4)) put(PROP.BENCH, sd, startPad + rng.float(0.2, 0.8) * usable, 1.15, 1.8, faceRoad + Math.PI);
-                if (wide && urban) for (let k = 0; k < 2; k++) if (rng.chance(0.35)) put(PROP.PLANTER, sd, startPad + rng.float(0.1, 0.9) * usable, 1.1, 1.5, along);
-                if (cls.walk >= 2.5 && S.furn >= 0.6 && rng.chance(0.3)) put(PROP.BIKERACK, sd, startPad + rng.float(0.25, 0.75) * usable, 1.1, 1.7, along);
+                if (wide && rng.chance(0.25)) put(PROP.BENCH, sd, startPad + rng.float(0.2, 0.8) * usable, 1.15, 1.8, faceRoad + Math.PI);
+                if (wide && urban && rng.chance(0.35)) for (let k = 0; k < 1; k++) put(PROP.PLANTER, sd, startPad + rng.float(0.1, 0.9) * usable, 1.1, 1.5, along);
+                if (cls.walk >= 2.5 && S.furn >= 0.6 && rng.chance(0.2)) put(PROP.BIKERACK, sd, startPad + rng.float(0.25, 0.75) * usable, 1.1, 1.7, along);
                 // newspaper boxes near the start of the block, a post box near its end
-                if (S.furn >= 0.6 && rng.chance(0.25)) put(PROP.NEWSBOX, sd, startPad + 4.6, 0.75, 1.1, faceRoad);
-                if (!S.noMail && rng.chance(0.18)) put(PROP.MAILBOX, sd, e.len - endPad - 4.2, 0.7, 1.6, faceRoad);
+                if (S.furn >= 0.6 && rng.chance(0.18)) put(PROP.NEWSBOX, sd, startPad + 4.6, 0.75, 1.1, faceRoad);
+                if (!S.noMail && rng.chance(0.1)) put(PROP.MAILBOX, sd, e.len - endPad - 4.2, 0.7, 1.6, faceRoad);
             }
         } finally { rng.next = keep; }
     }

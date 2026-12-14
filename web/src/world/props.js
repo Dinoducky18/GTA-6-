@@ -291,8 +291,7 @@ function shopProp(type, p) {
             // (round 30) an iron grate round a street tree: a frame, bars across, the dark soil showing between (flat on the pavement)
             p.push(box(1.3, 0.015, 1.3, 0x2a241e, 0, 0.008, 0, ROUGH));
             for (const [x, z, w, d] of [[0, 0.6, 1.3, 0.1], [0, -0.6, 1.3, 0.1], [0.6, 0, 0.1, 1.1], [-0.6, 0, 0.1, 1.1]]) p.push(box(w, 0.03, d, 0x3c3f42, x, 0.016, z, MET));
-            for (let k = -2; k <= 2; k++) if (k !== 0) { p.push(box(0.05, 0.025, 1.1, 0x36393c, k * 0.2, 0.014, 0, MET)); }
-            p.push(box(1.1, 0.025, 0.05, 0x36393c, 0, 0.015, 0.32, MET)); p.push(box(1.1, 0.025, 0.05, 0x36393c, 0, 0.015, -0.32, MET));
+            p.push(box(0.05, 0.025, 1.1, 0x36393c, -0.3, 0.014, 0, MET)); p.push(box(0.05, 0.025, 1.1, 0x36393c, 0.3, 0.014, 0, MET));
             break;
         }
         case PROP.METER: {

@@ -430,7 +430,7 @@ export class City {
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
         mesh.castShadow = (type === PROP.UPOLE || type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TREEPIT || type === PROP.METER ? qq.propRadius * 0.6 : qq.propRadius), quality: q });      // (round 30: the small new kinds, nearer only)
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -676,6 +676,8 @@ export class City {
             for (const type of TREE_TYPES) { const data = ch.treeData[type]; if (data) for (const f of this.treeFields[type]) f.add(key, data); }
         } else if (step === 'props') {
             const refs = ch.colRefs;
+            // (round 30: the fuller streets' pieces (lots.js dress30, marked r30) from Medium up only, like the building kit's)
+            if (this.quality.name === 'low' || this.quality.name === 'verylow') { let w = 0; for (const p of C.props) if (!p.r30) C.props[w++] = p; C.props.length = w; }
             const groups = new Map();
             for (const p of C.props) {
                 const k = p.type * 2 + (p.small ? 1 : 0);
