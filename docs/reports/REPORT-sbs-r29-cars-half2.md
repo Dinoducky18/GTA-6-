@@ -90,11 +90,11 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | maverick | (first candidate) | | | not attempted | download refused (HTTP 401) |
 | sentra | (first candidate) | | | not attempted | download refused (HTTP 401) |
 
-## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars ed18cf0)
+## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars 3fea0aa: the fixed cut and the triangle caps)
 
 | # | Item | Detail |
 |---|---|---|
-| 3.0.1 | Panels cut at slimming time | all 22 installed cars (doors, bonnet, boot or tailgate, bumpers, some mirrors as `part_*` nodes). An earlier cut (afdfcbf) left holes in 8 cars' doors; with ed18cf0 none show holes |
+| 3.0.1 | Panels cut at slimming time | all 22 installed cars (doors, bonnet, boot or tailgate, bumpers, some mirrors as `part_*` nodes). An earlier cut (afdfcbf) left holes in 8 cars' doors; with ed18cf0/3fea0aa none show holes; largest full body 32,329 triangles (cap 34,000), Light 9,611 (cap 10,000) |
 | 3.0.2 | Pictures | `docs/reports/REPORT-sbs-r29-cars-half2-contact.jpg` (closed), `docs/reports/REPORT-sbs-r29-cars-half2-panels.jpg` (panels moved out: doors sideways, lids up, bumpers off, to show the cut edges) |
 | 3.0.3 | Re-slimmed from | the downloads already in the scratch folder; no API calls (the licence check was done on 2026-12-14 before the token stopped) |
 
