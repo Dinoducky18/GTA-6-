@@ -143,11 +143,16 @@ function rosetteGeo(n = 13) {
 function plantMaterial(tex, U) {
     const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.88, metalness: 0 });
     m.onBeforeCompile = (sh) => {
-        sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind;
+        sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind; sh.uniforms.uFar = U.uFar;
         sh.vertexShader = sh.vertexShader
-            .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind; attribute float aH;')
+            .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind; uniform float uFar; attribute float aH; varying float vShade;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
                 {
+                    // (darker at the foot, where the clump shades itself; and shrunk to nothing over the last fifth of the
+                    // ring, so that no plant appears or goes at once as the camera moves)
+                    vShade = 0.5 + 0.5 * aH;
+                    float dc = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, cameraPosition.xz);
+                    transformed *= 1.0 - smoothstep(uFar * 0.78, uFar * 0.98, dc);
                     vec3 ip = vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z);
                     float sz = length(instanceMatrix[1].xyz);
                     float fq = clamp(inversesqrt(max(sz, 0.15)), 0.8, 2.6);
@@ -157,6 +162,9 @@ function plantMaterial(tex, U) {
                     vec3 wl = normalize(vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) + vec3(1e-4, 0.0, 0.0));
                     transformed.xz += (wl.xz * (0.5 + 0.5 * uWind.y) + vec2(sin(ph * 1.3), cos(ph * 0.9)) * 0.35) * a;
                 }`);
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vShade;')
+            .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vShade;');
     };
     m.customProgramCacheKey = () => 'nh-nature-plant';
     return m;
@@ -167,7 +175,7 @@ export class Nature {
     constructor(city, plan, scene, content) {
         this.city = city; this.plan = plan; this.content = content;
         this.chunks = new Map();
-        this.U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(1, 0.2, 0) } };
+        this.U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(1, 0.2, 0) }, uFar: { value: 80 } };
         this.atlas = drawAtlas();
         this.plantMat = plantMaterial(this.atlas, this.U);
         const mk = (name, g, cap) => {
@@ -183,6 +191,10 @@ export class Nature {
         // (a tuft's cards; the flowering ones show the fourth cell: two geometries would be two draws, so the cell is
         // chosen per instance by its colour's sign: see the tuft shader patch below)
         this.mesh = { tuft: mk('nature tufts', cards(3, 1, 1), CAP.tuft), shrub: mk('nature shrubs', shrubGeo(), CAP.shrub), rosette: mk('nature rosettes', rosetteGeo(), CAP.rosette) };
+        // (the shrubs and rosettes have the longer ring: a material of their own, the same program, its own fade distance)
+        this.U2 = { uTime: this.U.uTime, uWind: this.U.uWind, uFar: { value: 120 } };
+        this.bigMat = plantMaterial(this.atlas, this.U2);
+        this.mesh.shrub.material = this.bigMat; this.mesh.rosette.material = this.bigMat;
         this.flowerGeo = cards(3, 1, 1, 0, 3);
         this.mesh.flower = mk('nature flowers', this.flowerGeo, 700);
         this.buildLitter(scene);
@@ -210,7 +222,7 @@ export class Nature {
         const grass = (k = 1) => {
             if (DESERT) return _c.setRGB(0.78 * k, 0.7 * k, 0.45 * k);
             if (DRY) return rng.chance(0.5) ? _c.setRGB(0.72 * k, 0.72 * k, 0.42 * k) : _c.setRGB(0.55 * k, 0.68 * k, 0.38 * k);
-            return _c.setRGB((0.36 + 0.14 * rng.next()) * k, (0.5 + 0.14 * rng.next()) * k, (0.26 + 0.08 * rng.next()) * k);
+            return _c.setRGB((0.36 + 0.12 * rng.next()) * k, (0.46 + 0.1 * rng.next()) * k, (0.27 + 0.07 * rng.next()) * k);
         };
         // (each plant: x, y, z, width, height, turn, r, g, b; packed into one Float32Array per kind when the chunk is done)
         const put = (kind, x, y, z, s, sy, col) => { rec[kind].push(x, y, z, s, sy, rng.float(0, Math.PI * 2), col.r, col.g, col.b); };
@@ -509,6 +521,7 @@ export class Nature {
         this.U.uTime.value = time;
         const ws = Math.max(0, weather.windSpeed || 3);
         this.U.uWind.value.set(weather.windX ?? 1, Math.min(2, ws / 14), weather.windZ ?? 0);
+        this.U.uFar.value = Math.max(1, R[0]); this.U2.uFar.value = Math.max(1, R[1]);
         this.updateLitter(cam, Math.min(0.1, dt), time, weather, R[0] > 0);
         if (this.fountain) {
             const d = Math.hypot(this.fountainAt.x - cam.x, this.fountainAt.z - cam.z);

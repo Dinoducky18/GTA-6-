@@ -558,8 +558,10 @@ const WEAR_GLSL = /* glsl */`
                     float inP = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y);
                     vec2 em = min(f - lo, hi - f) * vec2(RW.x * 0.5, 6.0);
                     float e = min(em.x, em.y);
-                    vec3 pc = h < 0.11 ? vec3(0.16, 0.16, 0.17) : vec3(0.37, 0.365, 0.35);
-                    rt.rgb = mix(rt.rgb, pc * (0.85 + 0.3 * fi) * (paint > 0.5 ? 1.6 : 1.0), inP * 0.85);
+                    // (a patch covers the paint: the asphalt's own tone, darker when fresh, a little greyer when old)
+                    vec3 base = mix(rt.rgb, vec3(0.24, 0.24, 0.25) * (0.9 + 0.2 * co), paint);
+                    vec3 pc = h < 0.11 ? base * 0.62 : mix(base, vec3(dot(base, vec3(0.3333))), 0.6) * 1.18;
+                    rt.rgb = mix(rt.rgb, pc * (0.9 + 0.2 * fi), inP * 0.85);
                     rt.rgb *= 1.0 - inP * (1.0 - smoothstep(0.03, 0.09, e)) * 0.55 * nearF;
                     patchW = inP;
                 }
