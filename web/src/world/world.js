@@ -18,6 +18,7 @@ import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { waterName } from './keys/keysplan.js';
 import { KeysBridges } from './keys/bridges.js';
 import { MINI, inMini } from '../core/edition.js';
+import { StreetBrands } from './brands/street.js';
 
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 
@@ -70,6 +71,9 @@ export class World {
         { const t = this.content.landmarks.tower || this.content.cityStart || { x: 0, z: 600 }; const c = this.city; c.stream.update(t.x, t.z, fullRadius(this.quality), silRadius(this.quality), 1e9); for (const f of c.fields) f.update(t.x, t.z, true); }
         this.content.forgetGrounds();
         this.stream = this.city.stream;
+        // (round 30, details) the brands in the street: front pages, posters, billboards, litter, price boards (world/brands/street.js)
+        // (not in Mini: every kind of thing in the street is a draw call, and Mini keeps to its frame budget; Mini has the labels in stores and cars)
+        try { this.brands = MINI ? null : new StreetBrands(this.city, this.plan, this.scene); } catch (e) { console.warn('street brands:', e && e.message); this.brands = null; }
         mark('city');
         await yieldFrame();
         this.sky = new Sky(this.scene, this.quality);
@@ -292,6 +296,7 @@ export class World {
         this.city.perf = P;
         this.city.update(dt, camPos, this.sky, this.weather);     // (laps of its own: streaming, instances, terrain...)
         if (P) pt = P.now();
+        if (this.brands) this.brands.update(camPos, dt);
         this.landmarks.update(dt, this.time, hour, this.sky.dusk);
         if (this.keysBridges) this.keysBridges.update(this.sky.night, camPos, Math.max(2500, quality.drawDistance * 4));
         // (round 22, a city) down in a tunnel under the river: no water there for whatever asks (waterLevelAt), and the water's surface is not drawn

@@ -1,0 +1,112 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "edition": "mini",
+ "tag": "after",
+ "perf": {
+  "street_day": {
+   "median": 50.1,
+   "worst": 66.8,
+   "p90": 66.7,
+   "calls": 119,
+   "tris": 370299,
+   "textures": 55,
+   "geometries": 648,
+   "programs": 119
+  },
+  "front_day": {
+   "median": 49.9,
+   "worst": 50.1,
+   "p90": 50,
+   "calls": 115,
+   "tris": 279156,
+   "textures": 55,
+   "geometries": 650,
+   "programs": 119
+  },
+  "inside_day": {
+   "median": 16.7,
+   "worst": 50,
+   "p90": 33.3,
+   "calls": 75,
+   "tris": 178330,
+   "textures": 55,
+   "geometries": 650,
+   "programs": 119
+  },
+  "food_day": {
+   "median": 50,
+   "worst": 66.7,
+   "p90": 50.1,
+   "calls": 79,
+   "tris": 223290,
+   "textures": 55,
+   "geometries": 649,
+   "programs": 119
+  },
+  "wide_day": {
+   "median": 50,
+   "worst": 50.1,
+   "p90": 50.1,
+   "calls": 124,
+   "tris": 298314,
+   "textures": 55,
+   "geometries": 653,
+   "programs": 119
+  },
+  "car_day": {
+   "median": 33.4,
+   "worst": 50.1,
+   "p90": 50,
+   "calls": 97,
+   "tris": 290580,
+   "textures": 55,
+   "geometries": 653,
+   "programs": 119
+  },
+  "street_night": {
+   "median": 50,
+   "worst": 66.7,
+   "p90": 50.1,
+   "calls": 83,
+   "tris": 255580,
+   "textures": 55,
+   "geometries": 654,
+   "programs": 119
+  },
+  "front_night": {
+   "median": 33.3,
+   "worst": 50.1,
+   "p90": 50,
+   "calls": 77,
+   "tris": 183764,
+   "textures": 55,
+   "geometries": 654,
+   "programs": 119
+  },
+  "food_night": {
+   "median": 33.3,
+   "worst": 50.1,
+   "p90": 50,
+   "calls": 66,
+   "tris": 183094,
+   "textures": 55,
+   "geometries": 653,
+   "programs": 119
+  },
+  "all": {
+   "median": 49.9,
+   "worst": 66.8,
+   "p90": 50.1,
+   "frames": 360
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 66,
+  "tris": 183094,
+  "textures": 55,
+  "geometries": 653,
+  "programs": 119
+ },
+ "heap": 347
+}

@@ -1,0 +1,32 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "edition": "mini",
+ "tag": "before",
+ "perf": {
+  "car_day": {
+   "median": 49.9,
+   "worst": 50.1,
+   "p90": 50.1,
+   "calls": 97,
+   "tris": 289386,
+   "textures": 54,
+   "geometries": 637,
+   "programs": 118
+  },
+  "all": {
+   "median": 49.9,
+   "worst": 50.1,
+   "p90": 50.1,
+   "frames": 40
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 97,
+  "tris": 289386,
+  "textures": 54,
+  "geometries": 637,
+  "programs": 118
+ },
+ "heap": 326
+}

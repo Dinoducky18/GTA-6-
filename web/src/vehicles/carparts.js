@@ -8,6 +8,12 @@
 
 import * as THREE from 'three';
 import { clutterGeometry, CLUTTER_VARIANTS } from './carclutter.js';
+import { hintedMaterial, merge } from '../core/geom.js';
+import { brandTexture, LIVERIES } from '../world/brands/atlas.js';
+import { panel } from '../world/brands/kit.js';
+// (round 30, details) the things left in cars carry real labels: one material with the brand texture, shared by every car
+let BRAND_CAR = null;
+export const brandCarMaterial = () => BRAND_CAR || (BRAND_CAR = hintedMaterial({ map: brandTexture() }));
 import { buildWheel, buildCaliper } from './wheels.js';
 import { applyGlb } from './carglb.js';
 import { applySoftCage, bindSoftCage, setSmoothSkin } from './cage.js';
@@ -129,7 +135,16 @@ export function attachParts(car) {
     // (round 28) a few things left in the car: one of the model's variations, shared by every car that has it
     if (!car.glb && car.opts.clutter !== false) {
         const geo = clutterGeometry(model, Math.floor(Math.random() * CLUTTER_VARIANTS));
-        if (geo) { const m = new THREE.Mesh(geo.clone(), car.material); m.name = 'clutter'; car.body.add(m); car.cockpit.clutter = m; }      // (its own copy: a crash bends it with the cabin)
+        if (geo) { const m = new THREE.Mesh(geo.clone(), brandCarMaterial()); m.name = 'clutter'; car.body.add(m); car.cockpit.clutter = m; }      // (its own copy: a crash bends it with the cabin)
+    }
+    // (round 30, details) a box truck's sides and back in a brand's livery (Coca-Cola, Pepsi, Frito-Lay, FedEx, UPS, Amazon,
+    // Publix): three thin panels on the cargo box, one draw call, near the player only (the far copies stay plain)
+    const PB = model.profile && model.profile.box;
+    if (!car.glb && PB && !PB.plain && !PB.tank && !PB.stripe && model.xMid !== undefined && car.opts.livery !== false) {
+        const id = car.opts.brand || LIVERIES[Math.floor(Math.random() * LIVERIES.length)];
+        const len = PB.x1 - PB.x0, h = PB.y1 - PB.y0, zc = model.xMid - (PB.x0 + PB.x1) / 2, y0 = PB.y0 + h * 0.06;
+        const geo = merge([panel(id, len * 0.94, h * 0.86, PB.w / 2 + 0.008, y0, zc, Math.PI / 2, 0.006)[0], panel(id, len * 0.94, h * 0.86, -PB.w / 2 - 0.008, y0, zc, -Math.PI / 2, 0.006)[0], panel(id, PB.w * 0.8, h * 0.5, 0, PB.y0 + h * 0.4, zc - len / 2 - 0.008, Math.PI, 0.006)[0]]);
+        const m = new THREE.Mesh(geo, brandCarMaterial()); m.name = 'livery'; car.body.add(m); car.livery = { id, mesh: m };
     }
     car.paneMesh = paneMesh;
     car.paneState = {};

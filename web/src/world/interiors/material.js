@@ -8,11 +8,15 @@
 import * as THREE from 'three';
 import { PBR } from '../pbr/pbr.js';
 import { SURF_GLSL, surfUniforms } from '../pbr/inject.js';
+import { brandTexture } from '../brands/atlas.js';
 
 export const AMB = { value: 1 };        // daylight inside, 0.08 (night) to 1 (noon); set every frame
 
-export function interiorMaterial(instanced) {
+// (round 30, details) branded: the furniture that carries labels (stocked shelves, fridges, machines): the brand
+// texture multiplies the colour (plain parts look at its white cell)
+export function interiorMaterial(instanced, branded = false) {
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    if (branded) mat.map = brandTexture();
     mat.userData.uLamp = { value: 0 };
     // with the photographed surfaces in the build, floors and walls take their grain from them
     // (a layer of the shared texture arrays, named per quad in aMat.z; no new textures are loaded)
@@ -72,7 +76,7 @@ export function interiorMaterial(instanced) {
                     diffuseColor.rgb *= mix(vShade * light * warm, vec3(1.25), glow);
                 }`);
     };
-    mat.customProgramCacheKey = () => (instanced ? 'nh-interior-i' : tex ? 'nh-interior-t' : 'nh-interior');
+    mat.customProgramCacheKey = () => (instanced ? (branded ? 'nh-interior-ib' : 'nh-interior-i') : tex ? 'nh-interior-t' : 'nh-interior');
     return mat;
 }
 

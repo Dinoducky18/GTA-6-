@@ -1,0 +1,52 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "edition": "full",
+ "tag": "after",
+ "perf": {
+  "food_day": {
+   "median": 233.3,
+   "worst": 266.8,
+   "p90": 250,
+   "calls": 144,
+   "tris": 571538,
+   "textures": 119,
+   "geometries": 1179,
+   "programs": 163
+  },
+  "wide_day": {
+   "median": 266.6,
+   "worst": 299.9,
+   "p90": 283.4,
+   "calls": 426,
+   "tris": 1132982,
+   "textures": 159,
+   "geometries": 1228,
+   "programs": 163
+  },
+  "food_night": {
+   "median": 216.7,
+   "worst": 250,
+   "p90": 249.9,
+   "calls": 151,
+   "tris": 589286,
+   "textures": 175,
+   "geometries": 1211,
+   "programs": 163
+  },
+  "all": {
+   "median": 233.4,
+   "worst": 299.9,
+   "p90": 266.8,
+   "frames": 120
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 168,
+  "tris": 690641,
+  "textures": 175,
+  "geometries": 1211,
+  "programs": 163
+ },
+ "heap": 1373
+}

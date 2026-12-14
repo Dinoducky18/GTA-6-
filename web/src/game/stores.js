@@ -149,6 +149,7 @@ export class Stores {
         s.blip.x = s.x; s.blip.z = s.z;
         this.nearT = 0;
         if (g.parked) g.parked.clearAround(s.x, s.z, 3);
+        if (g.world && g.world.brands) g.world.brands.storeDoor(s, C.kind);      // (round 30: the stickers on its door's glass)
     }
 
     // ------------------------------------------------------------------ every frame
