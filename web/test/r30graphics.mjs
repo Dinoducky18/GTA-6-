@@ -2,7 +2,8 @@
 //
 //   NH_HTML=<built file> timeout 3000 node web/test/r30graphics.mjs --tag before|after [--quality low,medium,high,ultra]
 //        [--cities miami,newyork,lasvegas] [--lights day,sunset,night,rain] [--views street,car] [--w 960 --h 540]
-//        [--noshots] [--fx '{...}'] [--set '{"aa":"smaa"}']
+//        [--noshots] [--fx '{...}'] [--set '{"aa":"smaa"}'] [--empty]
+//   --empty: no traffic and no people (the same views without cars parked in front of the camera, for the picture sheets)
 //
 // For each city and quality level it starts the game with that level held, and for each view and light
 //   - takes a picture: web/test/shots/r30graphics/<tag>/<city>_<level>_<view>_<light>.jpg
@@ -57,7 +58,7 @@ try {
                 for (const k of ['neonharbor.save.v1', 'sbs.save.v1']) localStorage.removeItem(k);
                 localStorage.setItem('sbs.settings.v1', JSON.stringify(s));
             } catch (e) { /* the game copes */ }
-        }, { quality: level, ...PRESET[level], fx, ...extra, autoRes: false, dynRes: 'off', weather: 'clear', traffic: 1, people: 1, softBody: false, fpsCap: 0, frameFloor: 'off',
+        }, { quality: level, ...PRESET[level], fx, ...extra, autoRes: false, dynRes: 'off', weather: 'clear', traffic: flag('empty') ? 0 : 1, people: flag('empty') ? 0 : 1, softBody: false, fpsCap: 0, frameFloor: 'off',
             manual: { quality: true, resScale: true, shadows: true, drawDistance: true, traffic: true, people: true, effects: true, autoRes: true } });
         const url = pathToFileURL(html).href + (city !== 'miami' ? `?city=${city}` : '');
         await page.goto(url, { timeout: 900000 });

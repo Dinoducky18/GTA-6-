@@ -41,6 +41,25 @@ Branch `sbs-r30-graphics`, made from `main` at 2769eee (round 28b). No pull requ
 | 3.7 | Plain-language cost notes | Each graphics option shows what it does and an estimated cost (`web/src/ui/gfxinfo.js`) | Settings, Picture | Light, Full |
 | 3.8 | Measuring tool | `web/test/r30graphics.mjs`: pictures plus draw calls, frame time and graphics memory for any build, city, preset, view and light | Tests | — |
 
+### 3.10 Second pass (asked for a bigger visible step; same rules: Mini off, nothing compiled in play)
+
+| # | Request | What was done | Where it shows | Status |
+| --- | --- | --- | --- | --- |
+| 3.10.1 | Night: lamp pools | Lamp pools on the ground 1.7 times as bright; the four nearest street lamps' real lights 42 → 60 | Every preset | Done |
+| 3.10.2 | Night: shop-window light | A warm pool on the pavement in front of every shop sign, at every preset (an extra entry in the existing ground-glow decals: no new draw call). At High and Ultra also the shop-window spill light, now about three times as strong (2.4 → 7) and wider (9 → 12 m) | Every preset; stronger at High and Ultra | Done |
+| 3.10.3 | Night: glow | Bloom threshold at night 1.8 → 1.3 and its strength 0.54 → 0.67: neon, lit windows and lamps glow more | Medium and up (where bloom runs) | Done |
+| 3.10.4 | Night: dark sky, readable silhouettes | Darker night fill from the first pass (3.1) | Every preset | Done (first pass) |
+| 3.10.5 | Rain: streaks | Rain streaks about 40 % thinner (0.018 → 0.011) and fainter (0.34 → 0.24) | Every preset | Done |
+| 3.10.6 | Rain: wet roads, puddles, darker wet materials, splashes | Already in the game: wet surfaces darken to 56 %, turn glossier, show puddles, splash rings on the ground, and reflect (mirror at High and Ultra, screen reflections from Medium, the sky probe below). Not changed | — | Already there |
+| 3.10.7 | Day: ambient occlusion | Ambient occlusion 25 % stronger where it is drawn at full quality (High and Ultra). Lower presets keep the facades' baked darkening | High, Ultra | Done |
+| 3.10.8 | Day: per-city colour | A tint per city over the filmic grade: Miami warm, New York cool and steely, Las Vegas sodium orange; Atlanta, Houston and Los Angeles mildly warm. Half strength at night | Every preset | Done |
+| 3.10.9 | Day: sky and aerial perspective | Already in the game (sky model, aerial perspective, haze, shafts). Not changed | — | Already there |
+| 3.10.10 | Shadows | Sun shadows reach further and soften more: Medium 80 → 100 m, High 140 → 200 m with softness 1.0 → 1.3, Ultra 240 → 320 m with 1.4 → 1.7. Contact shadows under cars and props were already on at High and Ultra | Medium, High, Ultra | Done |
+| 3.10.11 | Materials | The photographed surfaces' relief (normal maps: cracks, joints, worn kerbs) 30 % deeper | Light and Full, Medium and up (where normal maps are loaded) | Done, **not seen in these pictures** (no photographic textures in this checkout) **(Needs Discussion)** |
+| 3.10.12 | Storefront glass reflections | Already in the game: screen reflections and the local probe on windows. Not changed | High, Ultra | Already there |
+| 3.10.13 | Memory | Light edition: one tier smaller textures by default (Medium 256 px, High 512, Ultra 1024); budgets by edition applied (7.0) | Light, Full | Done |
+| 3.10.14 | SMAA | Not done. The area lookup table (160 x 560 pixels of pre-computed blend weights) and the search table must match the reference implementation exactly, or the edges come out wrong. Writing the generator in code is a project of its own and could not be checked without a graphics chip. Temporal, MSAA and FXAA are offered | — | Skipped **(Needs Discussion)** |
+
 ### 3.9 What already existed (checked, kept as it was)
 
 | # | Feature in the brief | Already in the game |
