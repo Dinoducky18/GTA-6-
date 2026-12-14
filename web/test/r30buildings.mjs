@@ -72,30 +72,38 @@ async function open(w, h) {
         const P = g.playerPos();
         const boxes = w.content.boxes;
         // the face of a building towards its nearest road (axis-aligned buildings only: the views are simple to aim)
+        // (a building turned on the map, b.rot: kit/rules.js put() turns local (x, z) to (x c + z s, -x s + z c))
+        const rotL = (b, x, z) => { const c = Math.cos(b.rot || 0), q = Math.sin(b.rot || 0); return [x * c - z * q, x * q + z * c]; };
+        const rotW = (b, x, z) => { const c = Math.cos(b.rot || 0), q = Math.sin(b.rot || 0); return [x * c + z * q, -x * q + z * c]; };
         const towards = (b) => {
             const r = plan.nearestRoad(b.x, b.z, 300);
             let ux = 0, uz = 1; if (r) { ux = r.x - b.x; uz = r.z - b.z; const q = Math.hypot(ux, uz) || 1; ux /= q; uz /= q; }
+            [ux, uz] = rotL(b, ux, uz);
             if (Math.abs(ux) > Math.abs(uz)) { ux = Math.sign(ux); uz = 0; } else { uz = Math.sign(uz); ux = 0; }
             return [ux, uz];
         };
+        // a point given in the building's own frame (metres from its middle), in the world
+        const at = (b, lx, lz) => { const [wx, wz] = rotW(b, lx, lz); return [b.x + wx, b.z + wz]; };
         const WIN = new Set([2, 4, 5, 6, 7, 10, 11, 18, 27]);
-        const near = (ok) => { let best = null; for (const b of boxes) { if (b.rot || !ok(b)) continue; const d = Math.hypot(b.x - P.x, b.z - P.z); if (d > 30 && d < 700 && (!best || d < best.d)) best = { b, d }; } return best && best.b; };
+        // (square to the grid first, as the first runs had it; a turned building only where there is none: New York's grid)
+        const near = (ok) => { for (const turned of [false, true]) { let best = null; for (const b of boxes) { if (!!b.rot !== turned || !ok(b)) continue; const d = Math.hypot(b.x - P.x, b.z - P.z); if (d > 30 && d < 700 && (!best || d < best.d)) best = { b, d }; } if (best) return best.b; } return null; };
         const fb = near((b) => WIN.has(b.style) && b.h - b.bury >= 12 && b.h - b.bury < 45 && b.w > 10 && b.d > 10);
         if (fb) {
             const b = fb, [ux, uz] = towards(b), half = ux ? b.w / 2 : b.d / 2, along = ux ? b.d : b.w;
-            const fx = b.x + ux * half, fz = b.z + uz * half, y0 = b.y0 + b.bury;
-            const cx = fx + ux * 14 + uz * 2, cz = fz + uz * 14 - ux * 2;
+            const y0 = b.y0 + b.bury, [fx, fz] = at(b, ux * half, uz * half);
+            const [cx, cz] = at(b, ux * (half + 14) + uz * 2, uz * (half + 14) - ux * 2);
             look('facade', cx, gy(cx, cz) + 1.7, cz, fx, y0 + 6.5, fz);
-            const ox = fx + ux * 3 - uz * (along / 2 + 1), oz = fz + uz * 3 + ux * (along / 2 + 1);
-            look('oblique', ox, gy(ox, oz) + 1.7, oz, fx + uz * along * 0.4, y0 + 6, fz - ux * along * 0.4);
+            const [ox, oz] = at(b, ux * (half + 3) - uz * (along / 2 + 1), uz * (half + 3) + ux * (along / 2 + 1));
+            const [tx, tz] = at(b, ux * half + uz * along * 0.4, uz * half - ux * along * 0.4);
+            look('oblique', ox, gy(ox, oz) + 1.7, oz, tx, y0 + 6, tz);
         }
         const sb = near((b) => (b.style === 4 || b.style === 5 || b.style === 6 || b.style === 27 || b.style === 18) && b.h - b.bury >= 9 && b.w > 9 && b.d > 9 && b !== fb);
         if (sb) {
             const b = sb, [ux, uz] = towards(b);
             // a side wall: the face turned a quarter from the front
             const sx = -uz, sz = ux, half = sx ? b.w / 2 : b.d / 2;
-            const fx = b.x + sx * half, fz = b.z + sz * half, y0 = b.y0 + b.bury;
-            const cx = fx + sx * 12 + ux * 3, cz = fz + sz * 12 + uz * 3;
+            const y0 = b.y0 + b.bury, [fx, fz] = at(b, sx * half, sz * half);
+            const [cx, cz] = at(b, sx * (half + 12) + ux * 3, sz * (half + 12) + uz * 3);
             look('side', cx, gy(cx, cz) + 1.7, cz, fx, y0 + 7, fz);
         }
         const rb = fb || sb;
