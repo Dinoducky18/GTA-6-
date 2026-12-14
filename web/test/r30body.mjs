@@ -182,7 +182,7 @@ check('muscle', 'gym sets build muscle and the figure grows; weeks of nothing lo
     const a = await state(), fa = await figInfo();
     await ev(() => { const B = window.__NH.body; for (let d = 0; d < 20; d++) { B.workout('weights', 1); B.workout('weights', 1); B.eat('Steak', { heal: 60 }); B.advance(24); } B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
     const b = await state(), fb = await figInfo();
-    await ev(() => { const B = window.__NH.body, m = B.get().muscle; B.get().muscle = 1; B.get().fat = 0.3; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); window.__mKeep = m; });
+    await ev(() => { const B = window.__NH.body, m = B.get().muscle; B.get().muscle = 1; B.get().fat = 0.3; B.get().dirt = 0; B.get().sweat = 0; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); window.__mKeep = m; });
     await shoot('shape_muscular', true);
     await ev(() => { const B = window.__NH.body; B.get().muscle = window.__mKeep; B.get().fat = 0.42; B.touch(true); });
     await ev(() => { const B = window.__NH.body; B.advance(24 * 30); B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
@@ -215,13 +215,13 @@ check('fat', 'eating more than is burnt makes fat, junk more than healthy; eatin
     if (!(r.junk > r.f0 + 0.05)) return 'overeating did not make fat';
     if (!(r.lean < r.l0 - 0.02)) return 'eating nothing did not lose fat';
     // the shape: heavy, then average
-    await ev(() => { const B = window.__NH.body; B.get().fat = 0.85; B.get().muscle = 0.4; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
+    await ev(() => { const B = window.__NH.body; B.get().fat = 0.85; B.get().muscle = 0.4; B.get().dirt = 0; B.get().sweat = 0; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
     const heavy = await figInfo();
     await shoot('shape_heavy', true);
-    await ev(() => { const B = window.__NH.body; B.get().fat = 0.08; B.get().muscle = 0.15; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
+    await ev(() => { const B = window.__NH.body; B.get().fat = 0.08; B.get().muscle = 0.15; B.get().dirt = 0; B.get().sweat = 0; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
     const thin = await figInfo();
     await shoot('shape_thin', true);
-    await ev(() => { const B = window.__NH.body; B.load(null); B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
+    await ev(() => { const B = window.__NH.body; B.load(null); B.get().dirt = 0; B.touch(true); B.t = 1; for (let i = 0; i < 3; i++) window.__NH.frame(); });
     const avg = await figInfo();
     await shoot('shape_average', true);
     numbers.shape = { thin: thin.belly, avg: avg.belly, heavy: heavy.belly };
