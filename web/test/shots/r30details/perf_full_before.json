@@ -1,0 +1,142 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "edition": "full",
+ "tag": "before",
+ "perf": {
+  "street_day": {
+   "median": 233.4,
+   "worst": 300.1,
+   "p90": 250.1,
+   "calls": 287,
+   "tris": 757896,
+   "textures": 121,
+   "geometries": 1142,
+   "programs": 160
+  },
+  "front_day": {
+   "median": 200,
+   "worst": 216.7,
+   "p90": 216.7,
+   "calls": 296,
+   "tris": 653130,
+   "textures": 153,
+   "geometries": 1156,
+   "programs": 160
+  },
+  "inside_day": {
+   "median": 150,
+   "worst": 216.7,
+   "p90": 183.4,
+   "calls": 249,
+   "tris": 718820,
+   "textures": 165,
+   "geometries": 1176,
+   "programs": 160
+  },
+  "shelf_day": {
+   "median": 183.4,
+   "worst": 216.6,
+   "p90": 200,
+   "calls": 293,
+   "tris": 719860,
+   "textures": 171,
+   "geometries": 1186,
+   "programs": 160
+  },
+  "fridge_day": {
+   "median": 183.3,
+   "worst": 200.1,
+   "p90": 200,
+   "calls": 241,
+   "tris": 619992,
+   "textures": 186,
+   "geometries": 1201,
+   "programs": 160
+  },
+  "counter_day": {
+   "median": 183.3,
+   "worst": 250,
+   "p90": 216.7,
+   "calls": 204,
+   "tris": 559134,
+   "textures": 191,
+   "geometries": 1212,
+   "programs": 160
+  },
+  "food_day": {
+   "median": 216.7,
+   "worst": 250.1,
+   "p90": 233.4,
+   "calls": 149,
+   "tris": 634987,
+   "textures": 211,
+   "geometries": 1223,
+   "programs": 160
+  },
+  "wide_day": {
+   "median": 250,
+   "worst": 383.2,
+   "p90": 266.7,
+   "calls": 362,
+   "tris": 929552,
+   "textures": 219,
+   "geometries": 1240,
+   "programs": 160
+  },
+  "car_day": {
+   "median": 183.3,
+   "worst": 233.3,
+   "p90": 200,
+   "calls": 188,
+   "tris": 598337,
+   "textures": 227,
+   "geometries": 1240,
+   "programs": 160
+  },
+  "street_night": {
+   "median": 266.6,
+   "worst": 383.4,
+   "p90": 300,
+   "calls": 409,
+   "tris": 1160033,
+   "textures": 232,
+   "geometries": 1250,
+   "programs": 160
+  },
+  "front_night": {
+   "median": 216.7,
+   "worst": 250.1,
+   "p90": 233.4,
+   "calls": 295,
+   "tris": 706310,
+   "textures": 232,
+   "geometries": 1257,
+   "programs": 160
+  },
+  "food_night": {
+   "median": 233.3,
+   "worst": 250.1,
+   "p90": 250,
+   "calls": 154,
+   "tris": 647461,
+   "textures": 234,
+   "geometries": 1246,
+   "programs": 160
+  },
+  "all": {
+   "median": 200,
+   "worst": 383.4,
+   "p90": 250,
+   "frames": 480
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 133,
+  "tris": 539416,
+  "textures": 234,
+  "geometries": 1246,
+  "programs": 160
+ },
+ "heap": 1545
+}
