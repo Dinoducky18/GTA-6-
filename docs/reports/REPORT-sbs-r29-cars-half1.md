@@ -98,3 +98,12 @@ Branch `sbs-r29-cars-half1` (from f497f97). Picture: `docs/reports/REPORT-sbs-r2
 | 3.1 | Three downloaded files (Civic sedan 2022, Audi A4 2017, Rolls-Royce Phantom VIII) lie on their tails (exported with the long axis up). `carglb_slim.mjs` only turns a car about the vertical axis; a `up` setting would let these be used **(Needs Discussion)** |
 | 3.2 | `super` is the LB-Works widebody Aventador (big wing, wide arches), not the standard car; `hatch` is the Mk8 Golf GTI (the game says Golf 2020) **(Needs Discussion)** |
 | 3.3 | The light lenses of `pickup`, `m3` and `lexusls` look dark in daylight; the lamp codes are set and light at night |
+
+## 4.0 Panels (after merging afdfcbf)
+
+| # | Item | Result |
+|---|---|---|
+| 4.1 | Re-slimmed | 10 of the 11 cars, from the downloads already in the scratch folder (no new downloads): doors, bonnet, boot, bumpers (and mirrors on `hatch`) cut as separate parts. Picture: `docs/reports/REPORT-sbs-r29-cars-half1-panels.jpg` (each panel its own colour; front and rear panels share a colour) |
+| 4.2 | Look | The cuts follow the generated car's panel boxes, so their edges are ragged (saw-tooth) on every car; the doors, bonnet and boot are whole |
+| 4.3 | `pickup` kept without panels | Cut into panels, the F-150 came apart (holes in the doors and front wings; `minPiece: 0` did not help). It keeps its file from before the merge (one piece, no opening panels) **(Needs Discussion)** |
+| 4.4 | Test | `carglb.test.mjs`: passed (32 files) |
