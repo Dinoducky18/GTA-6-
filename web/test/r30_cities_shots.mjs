@@ -39,14 +39,14 @@ try {
             look(name, nr.x - dx * 30, gy + up, nr.z - dz * 30, nr.x + dx * 160, gy + up + 10, nr.z + dz * 160);
         };
         street('downtown_street', pts.down);
-        { const [x, z] = pts.down; look('downtown_air', x - 520, w.groundAt(x, z) + 380, z + 620, x, 60, z); }
+        { const [x, z] = pts.down; look('downtown_air', x - 300, w.groundAt(x, z) + 190, z + 360, x, 40, z); }
         street('residential', pts.res, 2.0);
-        if (pts.lm) { const [x, z] = pts.lm, gy = w.groundAt(x, z); look('landmark', x - 210, gy + 70, z + 230, x, gy + 40, z); V[V.length - 1].label = lmName; }
-        { const [x, z] = pts.down; look('night', x - 600, w.groundAt(x, z) + 300, z + 700, x, 80, z, 22.2); }
+        if (pts.lm) { const [x, z] = pts.lm, gy = w.groundAt(x, z); look('landmark', x - 140, gy + 45, z + 150, x, gy + 30, z); V[V.length - 1].label = lmName; }
+        street('night', pts.down, 2.4); V[V.length - 1].hour = 22.2;
         return V;
     }, { pts, lmName: lmDef ? lmDef.name : '' });
     for (const v of views) {
-        await page.evaluate((v) => { const g = window.__NH; g.hour = v.hour; g.debugCam = { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch }; if (g.world.focus) g.world.focus(v.px, v.pz); const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, v);
+        await page.evaluate((v) => { const g = window.__NH; g.hour = v.hour; if (g.world.weather) { g.world.weather.setting = 'clear'; g.world.weather.set('clear', true); g.world.weather.wet = 0; } g.debugCam = { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch }; if (g.world.focus) g.world.focus(v.px, v.pz); const hud = document.getElementById('hud'); if (hud) hud.style.visibility = 'hidden'; }, v);
         await page.waitForTimeout(v.name.endsWith('air') ? 20000 : 14000);
         await page.screenshot({ path: path.join(out, `${CITY}_${v.name}.jpg`), type: 'jpeg', quality: 82 });
         console.log(`[r30shots] ${CITY}_${v.name}${v.label ? ` (${v.label})` : ''}`);
