@@ -2,6 +2,9 @@ import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 // (round 21) the weather table of the city being played (null in Miami: the calendar it always had)
 const CITY_WX = CITYMAP ? (CITY_DEF.weather || {}) : null;
 // (the air's dampness: from the climate, or the table's own `rain` 0 (a desert) .. 1 (wet))
+// (round 30) a foggy coast's own share of fog banks, `weather.fogs` in the city's module (San Francisco, Seattle): more
+// of them, from evening to late morning and in a breeze too; a city without the field: as before
+const CITY_FOGS = CITY_WX && CITY_WX.fogs > 0 ? CITY_WX.fogs : 0;
 const CITY_HUM = CITY_WX ? (CITY_WX.rain !== undefined ? 0.16 + 0.44 * Math.max(0, Math.min(1, CITY_WX.rain)) : ({ desert: 0.2, dry: 0.32, temperate: 0.5, humid: 0.56, tropical: 0.45 }[CITY_WX.climate] ?? 0.5)) : 0.45;
 // The weather as a simulated state, not a random pick. No drawing in here (and no
 // three.js), so it runs in node for the tests and can be copied to look ahead.
@@ -323,7 +326,8 @@ export class WeatherSim {
             shower: (0.05 + 0.5 * s.unsettled) * damp * k,
             storm: cold ? 0.01 : (0.012 + 0.2 * s.unsettled * s.unsettled + 0.08 * afternoon * sstep(20, 30, s.tmean + s.Ta)) * damp * k,
             front: 0.012 + 0.05 * s.unsettled + (s.dP < 0 ? 0.03 : 0),
-            fog: (hour > 21.5 || hour < 7.5) && s.speed < 5 ? 0.22 * sstep(0.55, 0.8, s.H) * k : 0,
+            fog: CITY_FOGS ? ((hour > 18.5 || hour < 11) && s.speed < 9 ? 0.22 * CITY_FOGS * sstep(0.4, 0.75, s.H) * k : 0)
+                : (hour > 21.5 || hour < 7.5) && s.speed < 5 ? 0.22 * sstep(0.55, 0.8, s.H) * k : 0,
             dust: s.speed > 9 && s.H < 0.42 ? 0.18 * sstep(9, 15, s.speed) * k : 0,
         };
         let count = 0;

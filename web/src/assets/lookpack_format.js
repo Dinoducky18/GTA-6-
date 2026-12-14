@@ -41,7 +41,7 @@ const SIZES = new Set([0, 64, 128, 256, 512, 1024, 2048]);
 export const PATH_RE = /^(a\/[A-Za-z0-9_-]{1,80}\.(webp|glb)|ao\/[A-Za-z0-9_-]{1,80}\.ao)$/;
 export const CONTENT_PATH_RE = /^(city\/[a-z]{1,20}\.bin\.gz|people\/[A-Za-z0-9_-]{1,80}\.(webp|glb|json|bin|bin\.gz))$/;      // (round 26: people/people.bin.gz, the meshes gzipped, in the one pack)
 // the cities a Content pack may carry (core/city.js CITY_IDS without Miami, which Light carries and Mini never draws)
-export const CONTENT_CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
+export const CONTENT_CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle'];
 export const KINDS = { look: 'Look pack', content: 'Content pack', pack: 'SBS pack' };
 
 export function lookError(msg) { const e = new Error(msg); e.lookpack = true; return e; }

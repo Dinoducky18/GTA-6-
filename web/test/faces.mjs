@@ -35,7 +35,7 @@ const FIX = path.join(here, 'fixtures', 'faces_miami_r21.json');
 const ALL = ['words', 'twenty', 'street', 'blink', 'lips', 'shots', 'sets'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => !parts.length || parts.includes(p);
-const CITIES = ['', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
+const CITIES = ['', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle'];
 // (round 23: Houston's four make the count 20 described and 24 in all; the counts follow the list)
 const NDESC = (CITIES.length - 1) * 4, NALL = CITIES.length * 4;
 const SLOTS = ['mara', 'dez', 'lena', 'tomas'];
