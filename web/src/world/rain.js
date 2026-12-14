@@ -12,6 +12,9 @@
 // update(dt, time, camPos, weather, light), strike(camPos).
 
 import * as THREE from 'three';
+import { MINI } from '../core/edition.js';
+// (round 30, sbs-r30-graphics) Light and Full: thinner, fainter streaks (thick white streaks hid the wet street); Mini as it was
+const RAIN_W = MINI ? '0.018' : '0.011', RAIN_A = MINI ? '0.34' : '0.24';
 
 const QUAD = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0];
 
@@ -50,7 +53,7 @@ export class Rain {
                     float len = (1.1 + aSeed.w * 0.7) * (0.75 + 0.02 * length(vel));
                     float d = length(cameraPosition - p);
                     vec3 toCam = (cameraPosition - p) / max(d, 1e-3);
-                    vec3 side = normalize(cross(dir, toCam)) * 0.018 * (1.0 + d * 0.04);
+                    vec3 side = normalize(cross(dir, toCam)) * ${RAIN_W} * (1.0 + d * 0.04);
                     vec3 wp = p + side * position.x * 2.0 - dir * position.y * len;
                     // bright at the head, gone at the tail; drops right at the lens fade out
                     vA = ((1.0 - position.y) * 0.9 + 0.1) * smoothstep(0.6, 2.5, d) * (0.7 + 0.6 * aSeed.z);
@@ -59,7 +62,7 @@ export class Rain {
             fragmentShader: /* glsl */`
                 uniform vec3 uColor; uniform float uAmount;
                 varying float vA;
-                void main() { gl_FragColor = vec4(uColor, 0.34 * vA * uAmount); }      // (round 25: fainter, as rain shows in a photograph at a normal shutter: 0.5 before)`,
+                void main() { gl_FragColor = vec4(uColor, ${RAIN_A} * vA * uAmount); }      // (round 25: fainter, as rain shows in a photograph at a normal shutter: 0.5 before)`,
             transparent: true,
             depthWrite: false,
             fog: false,

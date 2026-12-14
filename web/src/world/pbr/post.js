@@ -371,11 +371,13 @@ export class Post {
         // walls and the sky do not haze over; at night a little less spread but the lamps, neon and tail lights still bloom
         // (round 20) golden hour: a little lower threshold and more spread, the sun-bleached glow of the reference
         const gold = POTATO ? 0 : (sky.golden || 0) * (1 - w.overcast * 0.8);
-        f.threshold = 4.6 - 2.8 * night - 0.6 * gold;
+        // (round 30, Light and Full: at night a lower threshold and more glow, so neon, lit windows and lamps bloom; ambient
+        // occlusion a little stronger where it is drawn at full quality, High and up)
+        f.threshold = 4.6 - (MINI ? 2.8 : 3.3) * night - 0.6 * gold;
         f.knee = f.threshold * 0.42;
-        f.bloom = 0.27 + 0.27 * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold;
+        f.bloom = 0.27 + (MINI ? 0.27 : 0.4) * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold;
         this.look20(f, sky, w, e, gold);
-        f.ao = 0.8;
+        f.ao = !MINI && this.fx.ssao >= 8 ? 1.0 : 0.8;
         // ---- (round 19) the look's numbers
         {
             const fx = this.fx;

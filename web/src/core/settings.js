@@ -102,12 +102,12 @@ export const PASSES = {
         aniso: 0, specAA: 0, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 0, heat: false },
     low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false,
         aniso: 4, specAA: 0.6, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 2, heat: false },
-    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false,
+    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 100, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false,
         aniso: 8, specAA: 1, ssr: 10, ssrWet: true, probes: false, shafts: 8, softShadow: 0, sunContact: 0, xLights: 4, heat: true },
-    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
-        aniso: 16, specAA: 1, ssr: 16, probes: true, shafts: 12, softShadow: 1, sunContact: 8, xLights: 8, heat: true },
-    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
-        aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.4, sunContact: 10, xLights: 12, heat: true },
+    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 200, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 16, probes: true, shafts: 12, softShadow: 1.3, sunContact: 8, xLights: 8, heat: true },
+    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 320, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.7, sunContact: 10, xLights: 12, heat: true },
     // HD: three cascades at 4096 px each reaching 380 m and redrawn more often, a sharper wet-road mirror drawn
     // every frame at half the picture's size, a 512 px reflection probe, more occlusion samples, more lamps
     hd: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 3600000, cullPx: 1, fxaa: true, ssao: 16, bloom: 6, exposure: true, cascades: 3, shadowFar: 380, shadowSize: [4096, 4096, 4096], shadowEvery: [1, 1, 2], reflections: 'planar', reflScale: 0.5, reflEvery: 1, envSize: 512, motionFx: true, drops: true, refraction: true, lampLights: 6, moonShadows: true,
@@ -145,12 +145,17 @@ export const AA_MODES = ['auto', 'taa', 'msaa', 'fxaa', 'off'];
 export const TEX_TIER_OF = { low: 0, medium: 1, high: 2, ultra: 3 };
 const TEX_SIZE_OF_TIER = [256, 512, 512, 1024];
 const LEVEL_TEX_TIER = { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3, hd: 3 };
+// (round 30, second pass) the Light edition, for 8 GB machines, takes one tier smaller at each level by default (Medium the
+// 256 px set, High 512, Ultra 1024): measured on the shipped Light file at High, 737 MB of graphics memory with tier 2 and
+// 628 MB with tier 1; at Medium 520 MB and 438 MB. Settings, Texture quality still chooses any tier by hand.
+const LIGHT_TEX_TIER = { verylow: 0, low: 0, medium: 0, high: 1, ultra: 2 };
+const LIGHT_ED = typeof window !== 'undefined' && window.__NH_EDITION === 'light';
 // (assets/textures.js textureTier() is this: a tier set by the tests or the device first, then the choice, then the level's)
 export function texTierOf(settings) {
     const t = settings && settings.textureTier;
     if (Number.isInteger(t) && t >= 0 && t <= 3) return t;
     if (!MINI_ED && settings && TEX_TIER_OF[settings.textures] !== undefined) return TEX_TIER_OF[settings.textures];
-    return LEVEL_TEX_TIER[settings && settings.quality] ?? 2;
+    return (LIGHT_ED ? LIGHT_TEX_TIER : LEVEL_TEX_TIER)[settings && settings.quality] ?? 2;
 }
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });

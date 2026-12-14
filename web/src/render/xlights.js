@@ -22,7 +22,7 @@ import { MINI } from '../core/edition.js';
 // msigns look 0) stand for a lit shop window below them, which throws a warm, wide pool onto the pavement in front.
 // They take slots of the same fixed list (nothing is compiled), counted as a little further away than they are so the
 // neon and the headlights keep first call.
-const SHOP_MIN = 8, SHOP_R = 45, SHOP_K = 2.4;
+const SHOP_MIN = 8, SHOP_R = 45, SHOP_K = 7;      // (second pass: 2.4 was hardly seen)
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 
@@ -111,7 +111,7 @@ export class ExtraLights {
                         const d2 = (s.x - cam.x) ** 2 + (s.z - cam.z) ** 2;
                         if (d2 > R2s) continue;
                         const ox = Math.sin(s.rot), oz = Math.cos(s.rot), o = n * 13;
-                        C[o] = s.x + ox * 0.6; C[o + 1] = s.y - 1.6; C[o + 2] = s.z + oz * 0.6; C[o + 3] = 9;
+                        C[o] = s.x + ox * 0.8; C[o + 1] = s.y - 1.4; C[o + 2] = s.z + oz * 0.8; C[o + 3] = 12;
                         C[o + 4] = 1.0 * I; C[o + 5] = 0.8 * I; C[o + 6] = 0.58 * I; C[o + 7] = Math.cos(1.3);
                         _d.set(ox, -0.75, oz).normalize();
                         C[o + 8] = _d.x; C[o + 9] = _d.y; C[o + 10] = _d.z; C[o + 11] = Math.cos(0.55); C[o + 12] = 1;

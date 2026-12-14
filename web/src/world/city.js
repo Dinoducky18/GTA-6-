@@ -13,7 +13,11 @@ import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings, facadeMaterial } from './buildings.js';
 import { bakeFacadeTiles, plainFacadeMaterial, TILES, IMPOSTOR } from './facadeplain.js';     // (round 16)
-import { POTATO } from '../core/edition.js';
+import { POTATO, MINI } from '../core/edition.js';
+// (round 30, sbs-r30-graphics) Light and Full at night: the street lamps' pools on the ground 1.7 times as bright, and a warm
+// pool of shop-window light on the pavement in front of every shop sign (the same additive decals, no new draw call).
+// The Mini edition keeps its own.
+const POOL_K = MINI ? 1 : 1.7, SHOP_POOL = !MINI, SHOP_COL = [1.0, 0.72, 0.42];
 import { MINI_MODERN } from '../core/mini26.js';
 import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';     // (round 12)
 import { frontFace } from './interiors/layout.js';
@@ -576,6 +580,28 @@ export class City {
         this.glowGeo.instanceCount = n;
         this.glowGeo.attributes.aOff.needsUpdate = true;
         this.glowGeo.attributes.aCol.needsUpdate = true;
+        // (round 30) the shop windows' light on the pavement: under each shop sign (lots.js signs; the Miami quarter's names
+        // over the doors, msigns look 0), 1.8 m out from the wall
+        if (SHOP_POOL) {
+            const R2s = 160 * 160;
+            for (const ch of this.sil.values()) {
+                if ((ch.cx - cam.x) ** 2 + (ch.cz - cam.z) ** 2 > (160 + ch.rad) ** 2) continue;
+                for (let pass = 0; pass < 2; pass++) {
+                    const Ss = pass ? ch.msigns : ch.signs;
+                    if (!Ss) continue;
+                    for (let i = 0; i < Ss.length && m < this.poolCap; i++) {
+                        const sg = Ss[i];
+                        if (pass && sg.look !== 0) continue;
+                        if ((sg.x - cam.x) ** 2 + (sg.z - cam.z) ** 2 > R2s) continue;
+                        const ox = Math.sin(sg.rot), oz = Math.cos(sg.rot);
+                        poff[m * 4] = sg.x + ox * 1.9; poff[m * 4 + 1] = sg.y - (pass ? 3.95 : 3.85) + 0.23; poff[m * 4 + 2] = sg.z + oz * 1.9;
+                        poff[m * 4 + 3] = Math.max(3.2, Math.min(5.5, (sg.w || 4) * 0.75));
+                        pcol[m * 3] = SHOP_COL[0]; pcol[m * 3 + 1] = SHOP_COL[1]; pcol[m * 3 + 2] = SHOP_COL[2];
+                        m++;
+                    }
+                }
+            }
+        }
         this.poolGeo.instanceCount = m;
         this.poolGeo.attributes.aOff.needsUpdate = true;
         this.poolGeo.attributes.aCol.needsUpdate = true;
@@ -866,7 +892,7 @@ export class City {
         if (this.leafMats) for (const m of this.leafMats) m.userData.uTime.value = this.time * (0.6 + weather.wind);
         this.glowMat.uniforms.uNight.value = night;
         this.glowMat.uniforms.uTime.value = this.time;
-        this.poolMat.uniforms.uNight.value = night;
+        this.poolMat.uniforms.uNight.value = night * POOL_K;
         this.glowMesh.visible = night > 0.02;
         this.poolMesh.visible = night > 0.02;
         this.neonMat.uniforms.uNight.value = night;

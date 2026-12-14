@@ -16,6 +16,8 @@
 
 import * as THREE from 'three';
 import { Target } from './fsq.js';
+import { MINI } from '../core/edition.js';
+import { CITY } from '../core/city.js';
 
 export const ACES_GLSL = /* glsl */`
 // ACES filmic (the RRT and ODT fit by Stephen Hill), the curve the game always used
@@ -385,6 +387,28 @@ const LOOKS = {
     night: { lift: [0.000, 0.002, 0.008], gamma: [0.99, 1.0, 1.02], gain: [0.97, 0.99, 1.04], sat: 1.0, con: 0.12, sh: [-0.005, 0.001, 0.010], hi: [0.010, 0.004, -0.002], roll: 0.30 },
     neutral: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1, con: 0, sh: [0, 0, 0], hi: [0, 0, 0], roll: 0 },
 };
+
+// (round 30, sbs-r30-graphics) each city's own tint over the looks above, in Light and Full: Miami warm and a little golden,
+// New York cool and steely, Las Vegas the orange of sodium light and desert dust, Atlanta and Houston warm and hazy, Los
+// Angeles bright and slightly golden. gain multiplies, sh / hi add to the split toning; at night half of it (the lamps'
+// own colour carries the night). Numbers only: nothing is compiled. The Mini edition keeps the looks as they are.
+const CITY_TINT = {
+    miami: { gain: [1.03, 1.0, 0.95], sh: [0.004, 0.0, -0.004], hi: [0.010, 0.004, -0.008] },
+    newyork: { gain: [0.96, 0.99, 1.05], sh: [-0.004, 0.0, 0.010], hi: [-0.004, 0.002, 0.010] },
+    lasvegas: { gain: [1.06, 0.99, 0.90], sh: [0.008, 0.002, -0.006], hi: [0.016, 0.006, -0.014] },
+    atlanta: { gain: [1.02, 1.0, 0.96], sh: [0.002, 0.002, -0.002], hi: [0.006, 0.004, -0.004] },
+    houston: { gain: [1.03, 1.0, 0.95], sh: [0.004, 0.002, -0.004], hi: [0.008, 0.004, -0.006] },
+    losangeles: { gain: [1.02, 1.0, 0.96], sh: [0.0, 0.002, 0.004], hi: [0.010, 0.006, -0.006] },
+};
+{
+    const T = !MINI && CITY_TINT[CITY];
+    if (T) for (const [name, k] of [['day', 1], ['sunset', 1], ['night', 0.5]]) {
+        const L = LOOKS[name];
+        L.gain = L.gain.map((v, i) => v * (1 + (T.gain[i] - 1) * k));
+        L.sh = L.sh.map((v, i) => v + T.sh[i] * k);
+        L.hi = L.hi.map((v, i) => v + T.hi[i] * k);
+    }
+}
 
 export class Grade {
     constructor(fs, white) {
