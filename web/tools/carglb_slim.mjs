@@ -1,7 +1,7 @@
 // Makes a game-ready car body (web/assets/cars/<id>.glb) from a downloaded car model
 // (a .glb from Sketchfab or elsewhere). Round 29.
 //
-//   node web/tools/carglb_slim.mjs <id> <source.glb> [--light] [--inspect] [--out file.glb] [--work dir]
+//   node --import ./web/test/lib/three-node.mjs web/tools/carglb_slim.mjs <id> <source.glb> [--light] [--inspect] [--out file.glb] [--work dir] [--no-cut]
 //
 // <id> is the car's id in the catalogue (src/vehicles/carprofiles.js); its settings (which way
 // the nose points, which materials are paint, lamps, glass, wheels or rubbish) are in
@@ -61,8 +61,8 @@ if (!PR) { console.error(`${id} is not in the catalogue`); process.exit(2); }
 const DIM = [PR.L, PR.W, PR.H, PR.wb, PR.fo, PR.track], L = DIM[0];
 // --light: the Light edition's copy (web/assets/cars/light/<id>.glb): a third of the triangles
 const LIGHT = flag('light');
-// (the full budget leaves room for the lids' undersides, added after: about 2,000 triangles, Light 700)
-const BUDGET = LIGHT ? { full: 8300, wheels: 420, glass: 360, mid: 2400 } : { full: C.full || 28000, wheels: C.wheelTris || 1400, glass: C.glassTris || 900, mid: C.mid || 4800 };
+// (the full budget leaves room for the lids' undersides and the cut's split triangles, added after: about 5,000, Light 2,000)
+const BUDGET = LIGHT ? { full: 6900, wheels: 420, glass: 360, mid: 2400 } : { full: C.full || 25000, wheels: C.wheelTris || 1400, glass: C.glassTris || 900, mid: C.mid || 4800 };
 
 // ------------------------------------------------------------------ reading the .glb
 function readGlb(file) {
@@ -328,7 +328,9 @@ function wheelByShape(parts, i) {
 async function panelBoxes(wheels) {
     if (BIKE) return [];
     let model;
-    try { const { buildBody } = await import('../src/vehicles/carbody.js'); model = buildBody(id, 0); } catch (e) { console.warn(`no panels (run with --import ./web/test/lib/three-node.mjs): ${e.message}`); return []; }
+    if (flag('no-cut')) return [];
+    // (no quiet skip: a car without its panels cut is a different file; --no-cut asks for that on purpose)
+    try { const { buildBody } = await import('../src/vehicles/carbody.js'); model = buildBody(id, 0); } catch (e) { throw new Error(`the panels cannot be cut: the generated body did not load (run with --import ./web/test/lib/three-node.mjs, or give --no-cut): ${e.message}`); }
     const zMid = (wheels[0].c[2] + wheels[1].c[2] + wheels[2].c[2] + wheels[3].c[2]) / 4, dy = (wheels[0].c[1] + wheels[1].c[1] + wheels[2].c[1] + wheels[3].c[1]) / 4 - PR.wr;
     const order = (n) => (n.startsWith('door') ? 0 : n === 'bonnet' || n === 'boot' || n === 'tailgate' ? 1 : n.startsWith('bumper') ? 2 : 3);
     const out = [];
@@ -358,8 +360,8 @@ function cutPanels(list, panels) {
     for (const P of list) {
         const by = new Map();
         for (let t = 0; t < P.pos.length / 9; t++) {
-            let panel = nodePanel.get(P.node ? P.node[t] : '') || '';
-            if (!panel) {
+            const panel = nodePanel.get(P.node ? P.node[t] : '') || '';
+            if (false) {
                 const o = t * 9, c = [0, 1, 2].map((k) => (P.pos[o + k] + P.pos[o + 3 + k] + P.pos[o + 6 + k]) / 3);
                 // (a lid: the model's may stand higher and reach further than the generated one; only what faces up
                 // goes with it, so the wings' sides and the grille stay on the body)
@@ -380,6 +382,76 @@ function cutPanels(list, panels) {
         for (const [panel, Q] of by) out.push({ ...P, panel, pos: Float32Array.from(Q.pos), col: Float32Array.from(Q.col), mat: Float32Array.from(Q.mat), node: null });
     }
     return out;
+}
+
+// A finished mesh's triangles clipped at the panels' boxes: what lies inside a box goes to that panel's mesh (added to
+// what the panel has already), the rest stays. Lids take only what faces up, in a box a little higher and longer.
+function clipInto(by, panels) {
+    const M = by.get('');
+    if (!M || !panels.length) return;
+    const boxes = panels.map((p) => {
+        const lid = p.name === 'bonnet' || p.name === 'boot' || p.name === 'tailgate';
+        return { name: p.name, lid, b: lid ? [p.b[0] - 0.05, p.b[1] - 0.03, p.b[2] - 0.06, p.b[3] + 0.05, p.b[4] + 0.15, p.b[5] + 0.08] : [p.b[0], p.b[1] - 0.04, p.b[2], p.b[3], p.b[4] + 0.04, p.b[5]] };
+    });
+    const V = (i) => [M.pos[i * 3], M.pos[i * 3 + 1], M.pos[i * 3 + 2], M.nor[i * 3], M.nor[i * 3 + 1], M.nor[i * 3 + 2], M.col[i * 3], M.col[i * 3 + 1], M.col[i * 3 + 2], M.mat[i * 4], M.mat[i * 4 + 1], M.mat[i * 4 + 2], M.mat[i * 4 + 3]];
+    const lerp = (a, b, t) => { const o = a.map((x, k) => x + (b[k] - x) * t); const l = Math.hypot(o[3], o[4], o[5]) || 1; o[3] /= l; o[4] /= l; o[5] /= l; o[12] = t < 0.5 ? a[12] : b[12]; return o; };
+    // a convex polygon cut by the plane x[k] = v: [the part on the inside (k below v when below), the other part]
+    const split = (poly, k, v, below) => {
+        const inn = [], out = [];
+        for (let i = 0; i < poly.length; i++) {
+            const a = poly[i], b = poly[(i + 1) % poly.length];
+            const ia = below ? a[k] <= v : a[k] >= v, ib = below ? b[k] <= v : b[k] >= v;
+            (ia ? inn : out).push(a);
+            if (ia !== ib) { const p = lerp(a, b, (v - a[k]) / (b[k] - a[k])); inn.push(p); out.push(p); }
+        }
+        return [inn.length >= 3 ? inn : null, out.length >= 3 ? out : null];
+    };
+    const soups = new Map([['', []]]);
+    const emit = (tag, poly) => { const L = soups.get(tag) || soups.set(tag, []).get(tag); for (let i = 1; i + 1 < poly.length; i++) L.push(poly[0], poly[i], poly[i + 1]); };
+    for (let t = 0; t < M.idx.length; t += 3) {
+        const tri = [V(M.idx[t]), V(M.idx[t + 1]), V(M.idx[t + 2])];
+        const ux = tri[1][0] - tri[0][0], uy = tri[1][1] - tri[0][1], uz = tri[1][2] - tri[0][2], vx = tri[2][0] - tri[0][0], vy = tri[2][1] - tri[0][1], vz = tri[2][2] - tri[0][2];
+        const fy = (uz * vx - ux * vz) / (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) || 1);
+        let left = [tri], done = false;
+        for (const B of boxes) {
+            if (B.lid && fy <= 0.35) continue;
+            const inside = (p) => p[0] >= B.b[0] && p[0] <= B.b[3] && p[1] >= B.b[1] && p[1] <= B.b[4] && p[2] >= B.b[2] && p[2] <= B.b[5];
+            const next = [];
+            for (const poly of left) {
+                if (!poly.some(inside)) { next.push(poly); continue; }
+                let cur = poly;
+                for (const [k, v, below] of [[0, B.b[0], false], [0, B.b[3], true], [1, B.b[1], false], [1, B.b[4], true], [2, B.b[2], false], [2, B.b[5], true]]) {
+                    if (!cur) break;
+                    const [inn, out] = split(cur, k, v, below);
+                    if (out) next.push(out);
+                    cur = inn;
+                }
+                if (cur) emit(B.name, cur);
+            }
+            left = next;
+            if (!left.length) { done = true; break; }
+        }
+        if (!done) for (const poly of left) emit('', poly);
+    }
+    // back to indexed meshes (the cut's points shared where they are the same)
+    const mesh = (soup) => {
+        const map = new Map(), pos = [], nor = [], col = [], mat = [], idx = [];
+        for (const v of soup) {
+            const key = v.map((x, k) => Math.round(x * (k < 3 ? 1e5 : 1e3))).join(',');
+            let i = map.get(key);
+            if (i === undefined) { i = pos.length / 3; map.set(key, i); pos.push(v[0], v[1], v[2]); nor.push(v[3], v[4], v[5]); col.push(v[6], v[7], v[8]); mat.push(v[9], v[10], v[11], v[12]); }
+            idx.push(i);
+        }
+        return { pos: Float32Array.from(pos), nor: Float32Array.from(nor), col: Float32Array.from(col), mat: Float32Array.from(mat), idx: Uint32Array.from(idx) };
+    };
+    const join = (a, b) => {
+        if (!a) return b;
+        const nv = a.pos.length / 3, idx = new Uint32Array(a.idx.length + b.idx.length);
+        idx.set(a.idx); for (let i = 0; i < b.idx.length; i++) idx[a.idx.length + i] = b.idx[i] + nv;
+        const cat = (x, y) => { const o = new Float32Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; };
+        return { pos: cat(a.pos, b.pos), nor: cat(a.nor, b.nor), col: cat(a.col, b.col), mat: cat(a.mat, b.mat), idx };
+    };
+    for (const [tag, soup] of soups) { if (!soup.length) { if (!tag) by.delete(''); continue; } by.set(tag, tag ? join(by.get(tag), mesh(soup)) : mesh(soup)); }
 }
 
 // ------------------------------------------------------------------ hidden surfaces (voxels)
@@ -799,6 +871,10 @@ const byTag = (list, T, crease) => {
     return new Map([...out].map(([tag, L]) => [tag, finish(L, crease)]));
 };
 const bodyBy = byTag(weldedBody, bodyT), glassBy = byTag(glassW, glassT, 30);
+// the rest cut after it is simplified (cut first, each piece simplified on its own pulled its open edges in: holes in the
+// door skins), its triangles clipped at the panels' boxes (straight cut edges, no saw teeth; the two sides share the
+// cut's points, so the shut car has no gap)
+clipInto(bodyBy, panels); clipInto(glassBy, panels);
 // the lids' undersides (removed as hidden while shut, seen when open): each triangle again, turned over, dark
 for (const tag of ['bonnet', 'boot', 'tailgate']) {
     const M = bodyBy.get(tag);
