@@ -107,6 +107,7 @@ import { installReport } from './report.js';
 import { installSavePort } from './saveport.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
+import { SPECS } from '../vehicles/carmodels.js';      // (round 30: a saved car's kind was checked against SPECS without this import, so loading such a save threw)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
