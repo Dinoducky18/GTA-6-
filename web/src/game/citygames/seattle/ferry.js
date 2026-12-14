@@ -79,6 +79,7 @@ export function ferryRace(CG, game) {
                 v.rental = false;
                 g.scene.add(v.group); g.vehicles.push(v); v.syncVisual(1, 0);
                 g.enterVehicle(v, true);
+                run.lent = v;
             }
             if (v.vel) v.vel.set(0, 0, 0);
             run.s = { i: 0, t: -3, count: 4, note: '' };
@@ -113,7 +114,17 @@ export function ferryRace(CG, game) {
             CG.gate(p, G[s.i + 1] || null, G[s.i > 0 ? s.i - 1 : G.length - 1]);
             return undefined;
         },
-        end() { CG.gate(null); },
+        // (the lent boat is handed back at the dock when the race is over, won or lost: the player stands by the marker)
+        end(run) {
+            CG.gate(null);
+            const g = game, v = run && run.lent;
+            if (!v) return;
+            run.lent = null;
+            if (g.vehicle === v && g.mode === 'drive') g.exitVehicle();
+            if (g.vehicles.includes(v)) g.removeVehicle(v);
+            const m = this.p;
+            if (m && g.mode === 'foot') CG.tp(m);
+        },
         // (the tests: the boat is moved to the next gate, on the water)
         auto(run) {
             const s = run.s, v = boat(); if (!v || s.t < 0) return;
