@@ -32,7 +32,7 @@ Branch `sbs-r30-graphics`, made from `main` at 2769eee (round 28b). No pull requ
 
 | # | Area | Change | Where it shows | Editions |
 | --- | --- | --- | --- | --- |
-| 3.1 | Night light | The sky's and the moon's light at night roughly halved (fill light 0.30 → 0.15 of the day's scale; moon 0.38 → 0.26) | Asphalt and pavement between lamps darker; lamp pools, lit windows and headlights stand out | Light, Full |
+| 3.1 | Night light | The sky's and the moon's light at night roughly halved (sky fill about 0.25 → 0.12, moonlight 0.38 → 0.26, on a scale where daylight is about 4) | Asphalt and pavement between lamps darker; lamp pools, lit windows and headlights stand out | Light, Full |
 | 3.2 | Headlight glow | The traffic's glow on the road ahead 0.55 → 0.30 | At Low and Medium it was a solid white wedge on the road at night | Light, Full |
 | 3.3 | Shop windows at night | A warm, wide light under each shop sign, thrown out across the pavement. It uses the existing night-light slots: no new shader, nothing compiled | High and Ultra (where 8 or more slots exist); neon and headlights keep first call | Light, Full |
 | 3.4 | Tiling | Anti-repeat sampling of the ground from Medium up (was High), of the road asphalt from High up (was Ultra) | Fewer repeating patterns on long straight streets and lawns (photographic textures only) | Light, Full |
@@ -152,18 +152,19 @@ The budgets (Low 256, Medium 448, High 704 MB) were set in round 8, when the gam
 | 8.1 | Other sessions' files touched (lightly) | `ui/ui.js` (UI session: 2 new rows and a note line under graphics rows; new text lives in the new `ui/gfxinfo.js`). `ai/traffic.js` (one number). `world/sky.js` (night fill numbers). `world/pbr/surfq.js` (two numbers). `assets/textures.js` (tier rule moved to `core/settings.js`) |
 | 8.2 | Shaders | None added or changed; nothing new is compiled in play. `gl_limits` (Windows limits) is unaffected: see 9.0 |
 | 8.3 | Mini | Each change is switched off for Mini: night fill, glow, shop lights, tiling rows, the two new settings and their notes. Mini's forced settings carry the new keys at "By quality". A script loads the settings rules from before and after under Mini and compares every preset with every new choice: **identical** |
-| 8.4 | Merge with `main` | `main` had no new commits when checked; checked again before the push |
+| 8.4 | Merge with `main` | `main` had no new commits at the final check (still at 2769eee): nothing to merge |
 
 ## 9.0 Tests
 
 | # | Test | Build | Result |
 | --- | --- | --- | --- |
-| 9.1 | boot | Test build, Light, Mini | RESULT_BOOT |
-| 9.2 | firstdrive | Light | RESULT_FIRSTDRIVE |
-| 9.3 | r25crash | Light | RESULT_R25 |
-| 9.4 | gl_limits (High, and Ultra brief) | Light | RESULT_GL |
-| 9.5 | render.mjs (Low, Medium, High, Ultra; no pictures) | Test build | RESULT_RENDER |
+| 9.1 | boot | Test build, Light, Mini | **Passed** on all three (title screen in 17–20 s) |
+| 9.2 | firstdrive | Light | **Passed** (both drives completed, no error) |
+| 9.3 | r25crash | Light | **Passed** (three crashes; the first 2.6 ms) |
+| 9.4 | gl_limits (High, and Ultra brief) | Light | **Failed, the same as before**: "the normal maps were not read". This checkout has no photographic textures, so a Light build has no normal maps to read. The unchanged build fails identically. Every shader that was counted stayed within the Windows limits, and this round adds no shader. Must be run where the assets are **(Needs Discussion)** |
+| 9.5 | render.mjs (Low, Medium, High, Ultra; no pictures) | Test build | Memory within budget at every preset; no shader built in play; passes switch off and on without allocating; no console errors. **Two checks fail now and then, before and after alike** (9.7) |
 | 9.6 | r30graphics (before and after) | Test build, Light | Both ran without page errors |
+| 9.7 | Why render.mjs's two checks fail | | "Resolution scale changed: drawn smaller" and "memory back at its baseline after a tour" failed at different presets on different runs of both the unchanged and the changed build. One example: the changed build passed both at Medium on a second run. The cause is the frame floor: on this software renderer it cuts the resolution in steps while the test measures. A probe of both builds at High showed the same floor step (16), the same 70 % resolution and the same frame times. The test should switch the frame floor off **(Needs Discussion)** |
 
 ## 10.0 Open questions
 
