@@ -7,105 +7,139 @@
  "views": {},
  "perf": {
   "facade_day": {
-   "median": 166.7,
+   "median": 166.6,
    "p90": 183.3,
-   "worst": 200,
-   "calls": 191,
-   "tris": 505980
+   "worst": 183.4,
+   "calls": 181,
+   "tris": 473120
   },
   "oblique_day": {
-   "median": 150,
-   "p90": 166.7,
-   "worst": 183.3,
-   "calls": 169,
-   "tris": 437594
+   "median": 166.6,
+   "p90": 183.3,
+   "worst": 183.4,
+   "calls": 177,
+   "tris": 466106
   },
   "side_day": {
    "median": 150,
    "p90": 166.7,
-   "worst": 166.7,
-   "calls": 135,
-   "tris": 391152
+   "worst": 183.3,
+   "calls": 132,
+   "tris": 380070
   },
   "roof_day": {
-   "median": 183.4,
-   "p90": 200,
-   "worst": 200.1,
-   "calls": 214,
-   "tris": 662642
+   "median": 200,
+   "p90": 216.7,
+   "worst": 233.3,
+   "calls": 227,
+   "tris": 697596
   },
   "street_day": {
-   "median": 183.4,
-   "p90": 200,
-   "worst": 216.7,
-   "calls": 238,
-   "tris": 621686
+   "median": 200,
+   "p90": 216.7,
+   "worst": 216.8,
+   "calls": 243,
+   "tris": 659122
   },
   "facade_night": {
    "median": 133.3,
-   "p90": 133.4,
-   "worst": 166.6,
-   "calls": 167,
-   "tris": 428631
+   "p90": 150,
+   "worst": 150.1,
+   "calls": 171,
+   "tris": 434603
   },
   "oblique_night": {
-   "median": 133.3,
-   "p90": 133.4,
-   "worst": 149.9,
-   "calls": 155,
-   "tris": 423709
+   "median": 133.4,
+   "p90": 166.6,
+   "worst": 183.3,
+   "calls": 157,
+   "tris": 430567
   },
   "side_night": {
-   "median": 116.7,
+   "median": 133.2,
    "p90": 133.4,
    "worst": 133.4,
-   "calls": 121,
-   "tris": 364591
+   "calls": 118,
+   "tris": 362255
   },
   "roof_night": {
-   "median": 150.1,
-   "p90": 166.7,
-   "worst": 166.7,
-   "calls": 181,
-   "tris": 577639
-  },
-  "street_night": {
    "median": 166.6,
    "p90": 166.7,
+   "worst": 166.7,
+   "calls": 185,
+   "tris": 585509
+  },
+  "street_night": {
+   "median": 166.7,
+   "p90": 183.4,
    "worst": 183.4,
-   "calls": 205,
-   "tris": 527211
+   "calls": 211,
+   "tris": 538067
   },
   "all": {
-   "median": 150,
-   "p90": 183.4,
-   "worst": 216.7,
+   "median": 166.6,
+   "p90": 200,
+   "worst": 233.3,
    "frames": 400,
-   "calls": 178,
-   "tris": 494084
+   "calls": 180,
+   "tris": 502702
   }
  },
  "info": {
   "quality": "medium",
   "fpsCap": 0,
   "programs": 158,
-  "textures": 154,
-  "geometries": 1033,
-  "gpuMB": 419.4,
+  "textures": 148,
+  "geometries": 1038,
+  "gpuMB": 416.6,
   "kit": {
    "on": true,
-   "units": 89,
+   "units": 108,
    "l0": 11,
-   "pieces": 11048,
-   "tris": 61324,
-   "used": 61324,
-   "cap": 96600,
+   "pieces": 11053,
+   "tris": 61328,
+   "used": 61328,
+   "cap": 79350,
    "queue": 0,
    "ms": 0,
    "maxMs": 0.46,
-   "planMax": 2.2,
-   "placeMax": 1.2
+   "planMax": 1.8,
+   "placeMax": 1.1
   }
+ },
+ "street": {
+  "chunks": 25,
+  "trees": 3451,
+  "parked": 1082,
+  "props": {
+   "0": 1057,
+   "1": 798,
+   "2": 426,
+   "3": 384,
+   "4": 63,
+   "5": 208,
+   "6": 70,
+   "7": 2,
+   "8": 87,
+   "10": 44,
+   "12": 1,
+   "13": 37,
+   "15": 2,
+   "16": 70,
+   "17": 4,
+   "18": 3,
+   "20": 1250,
+   "21": 801,
+   "22": 391,
+   "23": 370,
+   "24": 435,
+   "25": 187,
+   "26": 147,
+   "27": 315,
+   "28": 966,
+   "29": 428
+  },
+  "total": 8546
  },
  "errors": []
 }
