@@ -1,0 +1,598 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "window": "1366 x 768",
+ "fixed": 30,
+ "live": false,
+ "loadSeconds": 19.4,
+ "programsAtTitle": 118,
+ "playSeconds": 25.6,
+ "ownBench": true,
+ "shotDrawn": {
+  "drawn": [
+   1280,
+   719
+  ],
+  "canvas": [
+   1280,
+   719
+  ]
+ },
+ "cpu": {
+  "n": 2131,
+  "median": 5.4,
+  "p95": 8.9,
+  "p99": 13.2,
+  "max": 39.5,
+  "mean": 5.83
+ },
+ "hitches": {
+  "over2_5xMedian": 6,
+  "over37": 1,
+  "over50": 0,
+  "ratioMaxToMedian": 7.3
+ },
+ "garbage": {
+  "kbPerFrame": 317.4,
+  "collections": 471,
+  "collectedMB": 503.2
+ },
+ "draw": {
+  "callsMean": 106,
+  "callsMax": 167,
+  "trisMeanK": 253,
+  "programsAtStart": 118,
+  "programsAtEnd": 118,
+  "newPrograms": [],
+  "newTextures": 1,
+  "newGeometries": 124
+ },
+ "stream": {
+  "longestStep": 6.5,
+  "longestKind": "state 3, step 25/1/0",
+  "max": 4.4,
+  "over": 0,
+  "kinds": [
+   [
+    "silhouette: boxes",
+    45,
+    41.8,
+    6.5
+   ],
+   [
+    "cells",
+    306,
+    27.3,
+    4.3
+   ],
+   [
+    "ground first: roads",
+    173,
+    31.3,
+    3.4
+   ],
+   [
+    "release: full detail",
+    20,
+    11.4,
+    1.6
+   ],
+   [
+    "full: on",
+    35,
+    19.7,
+    1.4
+   ],
+   [
+    "ground first: cells",
+    101,
+    14.7,
+    1.1
+   ],
+   [
+    "full: props",
+    35,
+    5.9,
+    0.9
+   ],
+   [
+    "full: small",
+    35,
+    4.4,
+    0.8
+   ],
+   [
+    "silhouette: tall",
+    45,
+    2.6,
+    0.7
+   ],
+   [
+    "release: off screen",
+    20,
+    1.7,
+    0.4
+   ],
+   [
+    "plant",
+    46,
+    2.8,
+    0.3
+   ],
+   [
+    "silhouette: treesFar",
+    45,
+    0.7,
+    0.2
+   ]
+  ]
+ },
+ "bench": {
+  "pass": false,
+  "frames": 2131,
+  "fps": 3.009440687180319,
+  "low1": 1.9149227298479559,
+  "low01": 1.3636983158733644,
+  "worst": 816.7000122070312,
+  "p99": 483.29998779296875,
+  "late": 2131,
+  "late50": 2131,
+  "cpuAvg": 5.833270767159106,
+  "cpu99": 13.199999809265137,
+  "per": {
+   "drive": {
+    "n": 1140,
+    "avgMs": 359.35692973889803,
+    "fps": 2.7827486191140967,
+    "low1": 1.9074703515441058,
+    "low01": 1.2244398004814805,
+    "worst": 816.7000122070312,
+    "p99": 483.29998779296875,
+    "late": 1140,
+    "late50": 1140,
+    "cpu": 6.3466666702638594
+   },
+   "crash": {
+    "n": 211,
+    "avgMs": 369.4165870702662,
+    "fps": 2.7069710321637275,
+    "low1": 1.5791551519936833,
+    "low01": 1.5386982034684196,
+    "worst": 649.9000244140625,
+    "p99": 516.7000122070312,
+    "late": 211,
+    "late50": 211,
+    "cpu": 6.283412328828567
+   },
+   "walk": {
+    "n": 780,
+    "avgMs": 282.68102686955376,
+    "fps": 3.537556131991345,
+    "low1": 2.399951983382559,
+    "low01": 2.3078699011591044,
+    "worst": 433.29998779296875,
+    "p99": 400.1000061035156,
+    "late": 780,
+    "late50": 780,
+    "cpu": 4.961153845297985
+   }
+  },
+  "canvas": [
+   1280,
+   719
+  ],
+  "window": [
+   1366,
+   768
+  ],
+  "drawnEnd": [
+   1280,
+   719
+  ],
+  "drawnMin": [
+   1280,
+   719
+  ],
+  "minScale": 1,
+  "scaleEnd": 1,
+  "floorMax": 0,
+  "floorEnd": 0,
+  "look": "modern",
+  "crashes": 1,
+  "hz": 59.880239520958085,
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "log": [
+   "crash at the kerb side",
+   "crash: impact 15.8 m/s",
+   "other pavement"
+  ],
+  "edition": "mini",
+  "text": "SBS Mini benchmark - FAIL vs 30 fps average and 27 fps 1% low\nAverage 3.0 fps | 1% low 1.9 fps | 0.1% low 1.4 fps | worst frame 816.7 ms\nFrames 2131, late (over 37 ms) 2131, over 50 ms 2131; CPU per frame 5.8 ms avg, 13.2 ms 99th\nInternal resolution 1280 x 719 at the end, lowest 1280 x 719 (canvas 1280 x 719, window 1366 x 768, screen 60 Hz)\nFrame guard: lowest scale 100 %, quality steps taken 0 (at the end 0); look modern; crash yes\nBy part:\n  drive    2.8 fps avg, 1% low   1.9, worst  816.7 ms, late 1140\n  crash    2.7 fps avg, 1% low   1.6, worst  649.9 ms, late 211\n  walk     3.5 fps avg, 1% low   2.4, worst  433.3 ms, late 780\nGraphics: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\nBrowser: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36"
+ },
+ "heapMB": 355,
+ "slow": [
+  {
+   "phase": "drive",
+   "t": 3,
+   "cpu": 26.9,
+   "parts": [
+    [
+     "draw",
+     21.2
+    ],
+    [
+     "Parked",
+     3
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 3.3,
+   "cpu": 15.1,
+   "parts": [
+    [
+     "draw",
+     12.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 3.5,
+   "cpu": 14,
+   "parts": [
+    [
+     "draw",
+     6.5
+    ],
+    [
+     "ready parked",
+     4.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 5,
+   "cpu": 15.4,
+   "parts": [
+    [
+     "draw",
+     6.2
+    ],
+    [
+     "Parked",
+     4.1
+    ],
+    [
+     "ready parked",
+     3.1
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 6.8,
+   "cpu": 14.5,
+   "parts": [
+    [
+     "draw",
+     10.3
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 7.5,
+   "cpu": 14.8,
+   "parts": [
+    [
+     "draw",
+     9.2
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 8.2,
+   "cpu": 39.5,
+   "parts": [
+    [
+     "weather",
+     30.4
+    ],
+    [
+     "draw",
+     5.8
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 8.6,
+   "cpu": 13.6,
+   "parts": [
+    [
+     "draw",
+     9.6
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 10.8,
+   "cpu": 13.2,
+   "parts": [
+    [
+     "draw",
+     9.4
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 11.5,
+   "cpu": 15,
+   "parts": [
+    [
+     "ready parked",
+     9.2
+    ],
+    [
+     "draw",
+     3.3
+    ]
+   ],
+   "note": "ready police wheel 9 ms"
+  },
+  {
+   "phase": "drive",
+   "t": 11.8,
+   "cpu": 20,
+   "parts": [
+    [
+     "draw",
+     9.8
+    ],
+    [
+     "jobs",
+     7.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 12.5,
+   "cpu": 20.2,
+   "parts": [
+    [
+     "vehicle visuals",
+     10.9
+    ],
+    [
+     "draw",
+     4.8
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 12.9,
+   "cpu": 17,
+   "parts": [
+    [
+     "ready parked",
+     5.8
+    ],
+    [
+     "draw",
+     4.5
+    ],
+    [
+     "stores",
+     3.9
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 15.6,
+   "cpu": 12.6,
+   "parts": [
+    [
+     "draw",
+     4.9
+    ],
+    [
+     "vehicle visuals",
+     4.9
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 15.8,
+   "cpu": 12.5,
+   "parts": [
+    [
+     "draw",
+     7.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 16.1,
+   "cpu": 17.1,
+   "parts": [
+    [
+     "draw",
+     13.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 19.3,
+   "cpu": 15.5,
+   "parts": [
+    [
+     "draw",
+     8.5
+    ],
+    [
+     "Parked",
+     3.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 27.4,
+   "cpu": 14.7,
+   "parts": [
+    [
+     "city other",
+     9.9
+    ],
+    [
+     "draw",
+     3.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 28.1,
+   "cpu": 24.3,
+   "parts": [
+    [
+     "draw",
+     14.5
+    ],
+    [
+     "People",
+     6.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "crash",
+   "t": 1.1,
+   "cpu": 25.3,
+   "parts": [
+    [
+     "vehicle physics",
+     13.2
+    ],
+    [
+     "draw",
+     6
+    ],
+    [
+     "car bodies: dents",
+     3
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "crash",
+   "t": 1.2,
+   "cpu": 21.8,
+   "parts": [
+    [
+     "car bodies: dents",
+     5.1
+    ],
+    [
+     "draw",
+     5
+    ],
+    [
+     "crash",
+     4.3
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "crash",
+   "t": 1.3,
+   "cpu": 18.6,
+   "parts": [
+    [
+     "draw",
+     10.4
+    ],
+    [
+     "vehicle physics",
+     3.3
+    ],
+    [
+     "car bodies: dents",
+     2.2
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "walk",
+   "t": 11.4,
+   "cpu": 13.8,
+   "parts": [
+    [
+     "draw",
+     11.9
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "walk",
+   "t": 16.8,
+   "cpu": 14.9,
+   "parts": [
+    [
+     "draw",
+     13.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "walk",
+   "t": 23,
+   "cpu": 12.6,
+   "parts": [
+    [
+     "draw",
+     7.2
+    ],
+    [
+     "vehicle visuals",
+     3.6
+    ]
+   ],
+   "note": ""
+  }
+ ]
+}

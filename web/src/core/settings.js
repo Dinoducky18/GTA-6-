@@ -143,7 +143,7 @@ if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assi
 // motion blur, screen-space reflections, light shafts, ambient occlusion (the facades carry baked occlusion), heat haze
 // and the sea's refraction.
 if (MINI_MODERN_ON) Object.assign(PASSES.medium, {
-    mblur: false, taa: 0, renderScale: 1, pixels: 640000, cullPx: 10, fxaa: false, ssao: 0, bloom: 3, exposure: true, cascades: 1, shadowFar: 45,
+    mblur: false, taa: 0, renderScale: 1, pixels: 921600, cullPx: 10, fxaa: false, ssao: 0, bloom: 3, exposure: true, cascades: 1, shadowFar: 45,
     shadowSize: [512, 512, 512], shadowEvery: [2, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 64, motionFx: false, drops: false,
     refraction: false, lampLights: 4, envFrozen: true, moonShadows: false, beams: 4, trimCars: true, aniso: 2, specAA: 1, ssr: 0, ssrWet: false,
     probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 4, heat: false, simpleSky: false, farLite: true,
@@ -375,7 +375,9 @@ export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, 
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
 // (round 26) the Modern look's held settings: Medium with Mini's trims (QUALITY / PASSES above), the frame guard on
 // (dynamic resolution and the gentle frame floor: core/miniguard.js), the day's clock and the weather back
-export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.85, shadows: true, drawDistance: 380, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
+// (round 29: the whole 720p canvas (main.js resize: 1280 x 720 at most, pixels 921,600 above; was 0.85 of the window with
+// at most 640,000 pixels); dynamic resolution takes it down to 60 % when frames are late: core/dynres.js MIN_SCALE.mini26)
+export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 1, shadows: true, drawDistance: 380, autoRes: true, dynRes: 'auto', frameFloor: 'gentle', fpsCap: 30,
     traffic: 0.4, people: 0.4, effects: 'reduced',
     ssao: 'off', bloom: 'on', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'auto', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.55,

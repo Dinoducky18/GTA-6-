@@ -27,6 +27,7 @@ import { Post } from './world/pbr/post.js';
 import { installCsm } from './render/csm.js';
 import { installGpuMem } from './render/gpumem.js';
 import { installGlLimits } from './render/gllimits.js';
+const MINI_720 = window.__NH_EDITION === 'mini';      // (round 29: the Mini edition draws at 720p at most)
 
 async function main() {
     await storageReady();      // before the first read of settings or a save (see settings.js)
@@ -113,7 +114,11 @@ async function main() {
     const resize = () => {
         const w = window.innerWidth, h = window.innerHeight;
         // (round 25: Settings, Output '1440' holds the canvas at 1440p class whatever the display scaling: core/settings.js outputDpr)
-        const dpr = outputDpr(settings, w, h, window.devicePixelRatio || 1, quality.dprCap);
+        let dpr = outputDpr(settings, w, h, window.devicePixelRatio || 1, quality.dprCap);
+        // (round 29, the Mini edition) the canvas is never more than 1280 x 720 (the window's shape kept inside that box) and
+        // the browser scales it to the window: the game draws at 720p on a Chromebook whatever its screen or display
+        // scaling; a smaller window is drawn at its own size (in its physical pixels, up to 720p)
+        if (MINI_720) dpr = Math.min(window.devicePixelRatio || 1, 1280.999 / Math.max(1, w), 720.999 / Math.max(1, h));      // (the canvas's size is the whole pixels under w and h times this: never over 1280 x 720, and 1366 x 768 gives 1280 x 720, not 1280 x 719)
         const post = game && game.post, dyn = post && post.dynamicResolution;
         // the canvas keeps the screen's size; the resolution scale (the setting, automatic
         // resolution, the quality level's own share) only sets how much of the pipeline's

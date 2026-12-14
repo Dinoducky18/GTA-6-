@@ -100,6 +100,8 @@ import { installStory } from './story/index.js'; // WAVE C STORY: chapters after
 import { miniOff, MINI } from '../core/edition.js';
 import { MINI26_DAYNIGHT } from '../core/mini26.js';
 import { installMiniGuard } from '../core/miniguard.js';
+import { installMiniBench } from './minibench.js';
+import { RecvShadowSweep } from '../render/recvshadow.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
 import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
@@ -408,7 +410,8 @@ export class Game {
         installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
-        if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
+        if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);
+        if (MINI) this.installBench();      // (round 29: the built-in benchmark, F9 or the pause menu: game/minibench.js)      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
             // (round 15: two settings of the Mini edition's own: no sound at all, and a HUD without the minimap and the extras)
@@ -1136,6 +1139,7 @@ export class Game {
     run() {
         const gl = this.renderer.getContext();
         this.pacing = new Pacing();
+        if (MINI) this.pacing.atLeast = true;      // (round 29: 30 a second or more, on an even pace: render/pacing.js)
         this.bg = new Background(this);      // round 20: no frames while hidden, few while unfocused and paused (core/background.js)
         this.errorLog = [];      // what went wrong in a frame (the last twenty), for whoever reports it
         const errTimes = [];
@@ -1252,6 +1256,10 @@ export class Game {
         if (this.pendingResize) { this.pendingResize = false; if (this.resize() !== false) P.note('picture resized'); }
         let dt = this.clock.getDelta();
         this.rawDt = dt;
+        // (round 29, the Mini edition) the world's step is a whole number of the screen's refreshes: a frame on screen for
+        // two refreshes moves the world 2/60 s, never 1.9 or 2.1 (the clock's jitter), so motion is even and the cars'
+        // fixed 1/60 s physics takes the same two steps every frame instead of one now and three next
+        if (MINI && stamp !== undefined && this.pacing && this.pacing.measured && dt < 0.2) { const p = this.pacing.period / 1000; dt = Math.max(1, Math.round(dt / p)) * p; }
         if (dt > 0.2) dt = 0.2;
         if (this.timeScale) dt *= this.timeScale;      // slow motion, for the tests' frame sequences
         // SLOW-MOTION MOMENTS (game/slowmo.js): the world's time slows for a big moment (1 when none)
@@ -1348,7 +1356,8 @@ export class Game {
         const still = this.state === 'paused' && !(this.pauseDraw > 0) && !(this.tuner && this.tuner.bench);
         if (this.pauseDraw > 0) this.pauseDraw--;
         if (this.clothLogos) this.clothLogos.update(this.camera);      // ROUND 12 LOGOS: placed on the posed figures (clothlogos.js)
-        if (POTATO) potatoTick(this.scene, this.stats.frames);      // (round 15: simple lit materials on weak laptops, render/potato.js)
+        if (POTATO) potatoTick(this.scene, this.stats.frames);
+        if (MINI && !POTATO) (this._recv || (this._recv = new RecvShadowSweep(this.scene))).frame();      // (round 29: one shadow flag per material, render/recvshadow.js)      // (round 15: simple lit materials on weak laptops, render/potato.js)
         if (this.noDraw) { /* tests: the game's own code at full speed, nothing drawn */ }
         else if (still) { /* the picture on screen is still right */ }
         else if (this.post) this.post.render(this.scene, this.camera, this.world.sky.night);
@@ -1392,15 +1401,26 @@ export class Game {
         F.buf[F.i] = ms; F.i = (F.i + 1) % F.buf.length; F.n = Math.min(F.buf.length, F.n + 1); F.t += ms;
         if (F.t < 500 && !el.classList.contains('hidden')) return;
         F.t = 0;
+        let fps, low;
+        if (MINI) {
+            // (round 29: no garbage - a typed copy sorted in place, the same two numbers)
+            const T = F.tmp || (F.tmp = new Float32Array(240)), a = T.subarray(0, F.n);
+            a.set(F.buf.subarray(0, F.n)); a.sort();
+            let sum = 0; for (let i = 0; i < F.n; i++) sum += a[i];
+            fps = 1000 / (sum / F.n); low = 1000 / a[F.n - 1 - Math.min(F.n - 1, Math.floor(F.n * 0.01))];
+        } else {
         const a = Array.from(F.buf.subarray(0, F.n)).sort((x, y) => y - x);
         let sum = 0; for (const v of a) sum += v;
-        const fps = 1000 / (sum / a.length), low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
+        fps = 1000 / (sum / a.length); low = 1000 / a[Math.min(a.length - 1, Math.floor(a.length * 0.01))];
+        }
         // (the second line, while driving a car: "body: 180 nodes, 1,260 beams, 14 bent, 3 broken", crashfx.js)
         // (the second line: the floor's 1 % low of the last ten seconds and how much has been given up for it)
         const fl = this.tuner && this.tuner.floor;
         const gs = gt && gt.ok && gt.n >= 8 ? gt.stats() : null;
         if (gs) this.recordGpu(gs);
-        el.innerHTML = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? floorLine(fl, gs) : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
+        const html = `<b>${Math.round(fps)}</b> FPS &middot; 1% low ${Math.round(low)}` + (fl ? floorLine(fl, gs) : (gs ? `<br><i>gpu ${gs.mean.toFixed(1)} ms</i>` : '')) + (this.crashFx ? this.crashFx.meterLine() : '');
+        // (round 29, Mini: the page's layout is touched only when the counter's text changed)
+        if (!MINI || html !== this._fpsHtml) { this._fpsHtml = html; el.innerHTML = html; }
         el.className = fps < 25 ? 'bad' : fps < 45 ? 'ok' : '';
     }
 
@@ -1688,15 +1708,48 @@ export class Game {
         if (this.tuner && this.tuner.floor) this.tuner.floor.boost = this.boost;
     }
 
+    // (round 29, Mini) the built-in benchmark: F9 in play, or "Benchmark (75 s)" in the pause menu
+    installBench() {
+        const B = installMiniBench(this);
+        this.ui.on('bench', () => { this.resume(); B.start(); });
+        const menu = document.getElementById('pausemenu'), perf = menu && menu.querySelector('button[data-act="perf"]');
+        if (menu && !menu.querySelector('button[data-act="bench"]')) {
+            const b = document.createElement('button');
+            b.setAttribute('data-act', 'bench'); b.textContent = 'Benchmark (75 s, F9)';
+            menu.insertBefore(b, perf || null);
+        }
+        return B;
+    }
+
+    // (round 29, Mini) the last 300 frames' times (about ten seconds at 30 a second) for F1's 1 % low: no allocation
+    lowMeter(ms) {
+        const L = this._low || (this._low = { ring: new Float32Array(300), tmp: new Float32Array(300), at: 0, n: 0, low: 0, late: 0 });
+        if (!(ms > 0) || ms > 2000) return;
+        L.ring[L.at] = ms; L.at = (L.at + 1) % 300; if (L.n < 300) L.n++;
+    }
+    lowMeterText() {
+        const L = this._low;
+        if (!L || L.n < 30) return '';
+        const a = L.tmp.subarray(0, L.n); a.set(L.ring.subarray(0, L.n)); a.sort();
+        const k = Math.max(1, Math.round(L.n * 0.01)); let sum = 0; for (let i = L.n - k; i < L.n; i++) sum += a[i];
+        let late = 0; for (let i = 0; i < L.n; i++) if (a[i] > 37) late++;
+        const p = this.post && this.post.pipeline, c = this.renderer.domElement;
+        const drawn = p && p.w > 0 ? `${p.w}x${p.h}` : `${c.width}x${c.height}`;
+        return `  1% low ${(1000 / (sum / k)).toFixed(0)} fps  late ${late}/${L.n}  drawn ${drawn} of ${c.width}x${c.height}`;
+    }
+
     measure(dt, cpuMs) {
         const s = this.stats;
         s.frames++;
         const raw = Math.min(2, this.rawDt || dt);
         s.avgMs = s.avgMs * 0.9 + raw * 1000 * 0.1;
         s.cpu = s.cpu * 0.95 + cpuMs * 0.05;
+        // (round 29, the Mini edition) F1 also shows the 1 % low of the last ten seconds of play and the size the scene is drawn at
+        if (MINI && this.state === 'playing') this.lowMeter(raw * 1000);
         if (this.fpsShown && s.frames % 10 === 0) {
             const info = this.renderer.info;
-            this.ui.setFps(`${(1000 / s.avgMs).toFixed(0)} fps  ${s.avgMs.toFixed(1)} ms  cpu ${s.cpu.toFixed(1)} ms  hud ${(s.hud || 0).toFixed(2)} ms\n${info.render.calls} draws  ${(info.render.triangles / 1000).toFixed(0)}k tris  res ${(this.resScale * 100).toFixed(0)}%  ${this.quality.name}${this.needsRestart() ? ' (restart for all of it)' : ''}`);
+            const lo = MINI ? this.lowMeterText() : '';
+            this.ui.setFps(`${(1000 / s.avgMs).toFixed(0)} fps  ${s.avgMs.toFixed(1)} ms  cpu ${s.cpu.toFixed(1)} ms  hud ${(s.hud || 0).toFixed(2)} ms${lo}\n${info.render.calls} draws  ${(info.render.triangles / 1000).toFixed(0)}k tris  res ${(this.resScale * 100).toFixed(0)}%  ${this.quality.name}${this.needsRestart() ? ' (restart for all of it)' : ''}`);
         }
         // automatic resolution: lower it when the frame rate is low, and raise it again
         // only with care. A change of resolution is itself a long frame, so the rule

@@ -12,8 +12,9 @@ const check = (ok, what) => { if (!ok) { failed++; console.error(`FAIL ${what}`)
 const log = (s) => console.log(`[pacing] ${s}`);
 
 // ---- the pace: frames drawn on a screen of `hz` with a target, for `secs` seconds
-function run(hz, cap, secs = 4, jitter = 0.3) {
+function run(hz, cap, secs = 4, jitter = 0.3, atLeast = false) {
     const P = new Pacing(), period = 1000 / hz, drawn = [];
+    P.atLeast = atLeast;
     let seed = 7;
     const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
     // (the screen is measured for a second and a half first, as behind the loading screen)
@@ -129,6 +130,11 @@ function world(fpsCap, costOf) {
     check(D.play(60) === 'high@60', 'a quality chosen by hand is left alone');
     const E = world(45, () => 12);
     check(E.play(60) === 'high@45' && !E.settings.device.stepped, '45 on a 60 Hz screen: its uneven frames are not counted as late');
+}
+// (round 29) the Mini edition: 30 is a floor too - the most refreshes per frame that still give 30 or more, always even
+for (const [hz, fps, kinds] of [[60, 30, [2]], [59.94, 29.97, [2]], [75, 37.5, [2]], [90, 30, [3]], [120, 30, [4]], [144, 36, [4]], [165, 33, [5]], [50, 50, [1]], [240, 30, [8]]]) {
+    const r = run(hz, 30, 4, 0.3, true);
+    check(Math.abs(r.fps - fps) < 1.2 && r.kinds.join() === kinds.join(), `Mini 30 on ${hz} Hz: ${r.fps.toFixed(1)} a second in gaps of ${r.kinds.join('/')} refreshes, expected ${fps} in ${kinds.join('/')}`);
 }
 console.log(failed ? `[pacing] ${failed} check(s) failed` : '[pacing] all checks pass');
 process.exit(failed ? 1 : 0);

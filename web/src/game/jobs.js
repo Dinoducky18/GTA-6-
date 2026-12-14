@@ -223,6 +223,10 @@ export class Jobs {
     }
     updateSlots() {
         const g = this.game, P = g.range && g.range.active ? g.range.back : g.playerPos();
+        // (round 29, the Mini edition: one job vehicle made a second at most; three bays coming into reach together made one
+        // frame of 10 ms here, 30 to 40 on a Chromebook. The others stay parked until the next second.)
+        let made = 0;
+        const oneOnly = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
         for (const sl of this.slots) {
             const dx = P.x - sl.x, dz = P.z - sl.z;
             if ((Math.abs(dx) > 600 || Math.abs(dz) > 600) && !sl.vehicle && !sl.parked) continue;
@@ -253,7 +257,7 @@ export class Jobs {
             if (away < CLOSE + 80) prebuild.want(sl.kind, 0, away < CLOSE + 20 ? WANT_NOW : WANT_SOON);
             // (if the worker has not delivered it after ten seconds beside the bay, it is grown here: one long frame, rarely)
             sl.tried = away < CLOSE ? (sl.tried || 0) + 1 : 0;
-            if (away < CLOSE && (isBuilt(sl.kind, 0) || sl.tried > 10)) { if (this.spawn(sl)) continue; }
+            if (away < CLOSE && (isBuilt(sl.kind, 0) || sl.tried > 10) && !(oneOnly && made)) { if (this.spawn(sl)) { made++; continue; } }
             if (!sl.parked && away < NEAR) this.park(sl);
         }
     }
