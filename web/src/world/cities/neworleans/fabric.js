@@ -61,7 +61,7 @@ function balconyPiece(out, posts) {
     g.box(-B, R - 0.05, O - 0.06, B, R, O, IRON, M_IRON, false);
     g.box(-B, 0, O - 0.05, B, 0.06, O - 0.01, IRON, M_IRON, false);
     g.box(-B, R - 0.28, O - 0.045, B, R - 0.16, O - 0.015, IRON_G, M_IRON, false);
-    for (let k = 0; k < 10; k++) { const x = -B + 0.15 + k * (BALC.bay - 0.3) / 9; g.box(x - 0.015, 0.06, O - 0.045, x + 0.015, R - 0.05, O - 0.015, IRON, M_IRON, false); }
+    for (let k = 0; k < 8; k++) { const x = -B + 0.15 + k * (BALC.bay - 0.3) / 7; g.box(x - 0.015, 0.06, O - 0.045, x + 0.015, R - 0.05, O - 0.015, IRON, M_IRON, false); }
     for (const x of [-B, B - 0.04]) g.box(x, 0, 0.02, x + 0.04, R, O, IRON, M_IRON, false);
     // (a gallery: a roof board over it, the next floor's gallery, is the piece above; its posts are their own piece)
     return g.done();
@@ -149,7 +149,7 @@ const TOMB_COL = [0xeae6dc, 0xdcd8ce, 0xcec8bc, 0xf0ece2, 0xbcb6a8, 0xe2dccc];
 // already stands there. A tomb is two or three of the plain boxes and a pitched top (the shared instanced batches).
 export function tombChunk({ G, M, ch, hsh }) {
     const plan = G.plan, size = ch.size;
-    const PX = 4.3, PZ = 8.0;      // a tomb's pitch along its row, and from row to row (a walk of about 4.5 m between)
+    const PX = 3.6, PZ = 7.2;      // a tomb's pitch along its row, and from row to row (a walk of about 4 m between)
     const trees = ch.trees || [];
     const nearTree = (x, z) => { for (const t of trees) if (Math.abs(t.x - x) < 2.6 && Math.abs(t.z - z) < 2.6) return true; return false; };
     const clear = (x, z) => {

@@ -73,21 +73,22 @@ export default function seattle(S) {
         blocks: { w: [9, 14], d: [14, 22], setback: 3, gap: 1.8, tags: (r) => ({ building: r < 0.85 ? 'apartments' : 'commercial', 'building:levels': r < 0.5 ? '3' : r < 0.8 ? '4' : '2' }) },
     });
     const dt = { ...R.towers, rot }, dm = { ...R.midtown, rot }, dold = { ...R.old, rot };
-    S.build(byDistrict(S, R, { rule: (d, rule, x, z) => (S.inPoly(x, z, downtown) ? (d.kind === 'towers' ? dt : d.kind === 'midtown' ? dm : d.kind === 'old' ? dold : rule) : rule) }));
+    // (nothing is built on the piers themselves: they are the wheel's, the terminal's and the market's own)
+    S.build(byDistrict(S, R, { skip: (d, x, z) => z > 4600 && z < 5420 && x < lerpX(z) - 12, rule: (d, rule, x, z) => (S.inPoly(x, z, downtown) ? (d.kind === 'towers' ? dt : d.kind === 'midtown' ? dm : d.kind === 'old' ? dold : rule) : rule) }));
 
     // ---- named places (original names)
     const pick = (l, i) => l[i % l.length];
-    for (const [x, z, name] of [[3950, 4950, 'First Hill Medical Center'], [4100, 5250, 'Harborview Trauma Hospital'], [1700, 2700, 'Queen Anne Clinic Hospital'], [4900, 2400, 'Capitol Hill General']]) S.poi(x, z, { amenity: 'hospital', name, building: 'hospital' });
+    for (const [x, z, name] of [[3950, 4950, 'First Hill Medical Center'], [4100, 5250, 'Bayside Trauma Hospital'], [1700, 2700, 'Queen Anne Clinic Hospital'], [4900, 2400, 'Capitol Hill General']]) S.poi(x, z, { amenity: 'hospital', name, building: 'hospital' });
     for (const [x, z, name] of [[3300, 5200, 'West Precinct'], [4700, 4100, 'East Precinct'], [2900, 7100, 'South Precinct'], [1500, 1000, 'North Precinct'], [2300, 3700, 'Belltown Station']]) S.poi(x, z, { amenity: 'police', name });
     spread(S, 10, ['towers', 'midtown', 'old', 'blocks'], 41, (i) => ({ amenity: 'cafe', name: pick(['Drizzle Roasters', 'Rain City Coffee', 'Pike Espresso', 'Sound Brew', 'Evergreen Beans', 'Ferry Dock Coffee', 'Grey Sky Cafe', 'Needle Cafe', 'Ballard Grind', 'Fremont Pour'], i) }));
     spread(S, 10, ['old', 'midtown', 'blocks'], 42, (i) => ({ amenity: 'restaurant', cuisine: ['seafood', 'asian', 'seafood', 'american'][i % 4], name: pick(['Salmon Smokehouse', 'Chowder Pier', 'Teriyaki Corner', 'Pho on Jackson', 'Dungeness Shack', 'Market Fish Bar', 'Geoduck Grill', 'Totem Diner', 'Lake Union Oysters', 'Ballard Fish House'], i) }));
-    spread(S, 8, ['old', 'blocks', 'midtown'], 43, (i) => ({ amenity: i % 2 ? 'bar' : 'music_venue', name: pick(['The Crocodile Room', 'Neumos Hall', 'Rainy Day Tavern', 'Grunge Garage', 'Capitol Hill Taproom', 'Fremont Brewing Hall', 'The Showbox Stage', 'Ballard Smokehouse Bar'], i) }));
+    spread(S, 8, ['old', 'blocks', 'midtown'], 43, (i) => ({ amenity: i % 2 ? 'bar' : 'music_venue', name: pick(['The Alligator Room', 'Nine Lives Hall', 'Rainy Day Tavern', 'Feedback Garage', 'Capitol Hill Taproom', 'Fremont Brewing Hall', 'The Lantern Stage', 'Ballard Smokehouse Bar'], i) }));
     spread(S, 8, ['towers', 'midtown', 'old', 'blocks', 'villas', 'industry'], 44, (i) => ({ amenity: 'fuel', name: pick(['Cascade Fuel', 'Rainier Gas', 'Sound Petrol', 'Evergreen Fuel', 'Puget Gas'], i) }));
     spread(S, 5, ['towers', 'midtown'], 45, (i) => ({ amenity: 'bank', name: pick(['Puget Sound Bank', 'Cascade Savings', 'Evergreen Trust', 'Klondike Bank', 'Rainier Mercantile'], i) }));
-    spread(S, 12, ['towers', 'midtown', 'old', 'blocks', 'villas'], 46, (i) => ({ shop: pick(['supermarket', 'convenience', 'outdoor', 'convenience', 'hardware', 'pharmacy', 'books', 'music', 'bakery', 'convenience', 'clothes', 'second_hand'], i), name: pick(['Puget Grocers', 'Corner Market', 'Basecamp Outfitters', 'Pike Fish Market', 'Fremont Hardware', 'Rainy Day Pharmacy', 'Elliott Bay Books', 'Sub Pop Records Shop', 'Ballard Bakery', 'Night Owl Mart', 'Flannel and Fleece', 'Capitol Hill Vintage'], i) }));
+    spread(S, 12, ['towers', 'midtown', 'old', 'blocks', 'villas'], 46, (i) => ({ shop: pick(['supermarket', 'convenience', 'outdoor', 'convenience', 'hardware', 'pharmacy', 'books', 'music', 'bakery', 'convenience', 'clothes', 'second_hand'], i), name: pick(['Puget Grocers', 'Corner Market', 'Basecamp Outfitters', 'Bluff Fish Market', 'Fremont Hardware', 'Rainy Day Pharmacy', 'Wet Pages Books', 'Drip Records', 'Ballard Bakery', 'Night Owl Mart', 'Flannel and Fleece', 'Capitol Hill Vintage'], i) }));
     spread(S, 4, ['industry', 'foundry', 'port'], 47, (i) => ({ shop: 'car_repair', name: pick(['SoDo Auto', 'Interbay Motors', 'Georgetown Garage', 'Harbor Island Repair'], i) }));
-    for (const [x, z, n, a] of [[3200, 4600, 'Paramount Stage', 'theatre'], [2200, 3100, 'Center Opera House', 'theatre'], [3100, 4850, 'Olympic Grand Hotel', 'hotel'], [2700, 4400, 'Waterfront Inn', 'hotel'], [3300, 4300, 'Cinerama Screen', 'cinema']]) S.poi(x, z, a === 'hotel' ? { tourism: 'hotel', name: n } : { amenity: a, name: n });
-    S.poi(2820, 5270, { amenity: 'ferry_terminal', name: 'Colman Ferry Dock', free: true });
+    for (const [x, z, n, a] of [[3200, 4600, 'Hillside Stage', 'theatre'], [2200, 3100, 'Center Opera House', 'theatre'], [3100, 4850, 'Rainier Grand Hotel', 'hotel'], [2700, 4400, 'Waterfront Inn', 'hotel'], [3300, 4300, 'Big Screen Seven', 'cinema']]) S.poi(x, z, a === 'hotel' ? { tourism: 'hotel', name: n } : { amenity: a, name: n });
+    S.poi(2820, 5270, { amenity: 'ferry_terminal', name: 'Bay Ferry Dock', free: true });
     // evergreens: firs and cedars in the yards, the parks and on the slopes
     for (let k = 0; k < 3200; k++) {
         const x = S.rnd(71, k) * W, z = S.rnd(72, k) * H, d = S.district(x, z);

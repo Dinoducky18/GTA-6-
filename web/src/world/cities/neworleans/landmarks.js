@@ -59,7 +59,7 @@ function horseman(T, lx, lz, y, face = 0) {
 // a simple streetcar standing still (the barn's): a green body with its band of windows, the roof, the trolley pole
 function streetcar(T, lx, lz, y, alongX, color = GREEN_CAR) {
     const L = 14.2, W = 2.5, turn = alongX ? 0 : Math.PI / 2;
-    T.pbox(lx, y + 0.35, lz, alongX ? L - 1 : 1.0, 0.55, alongX ? 1.0 : L - 1, 0x1a1a1a);
+    T.pbox(lx, y, lz, alongX ? L - 1 : 1.0, 0.9, alongX ? 1.0 : L - 1, 0x1a1a1a);
     T.pbox(lx, y + 0.9, lz, alongX ? L : W, 1.3, alongX ? W : L, color, { collide: true });
     T.pbox(lx, y + 2.2, lz, alongX ? L - 0.2 : W - 0.06, 1.0, alongX ? W - 0.06 : L - 0.2, 0x26343a);
     T.pbox(lx, y + 3.2, lz, alongX ? L : W, 0.25, alongX ? W : L, color);
@@ -345,12 +345,15 @@ export const landmarks = {
     },
 
     // The Crescent Span: the map's own bridge road carries the deck; its steel cantilever trusses are drawn by the city's
-    // running pieces (./runtime.js), which read the bridge's line from the plan. Here: the line, kept for them, and the
-    // portal posts where the trusses meet the land
+    // running pieces (./runtime.js), which read the bridge's line from the plan. Here: the line, kept for them
     span(ctx) {
         const G = ctx.G, line = chainOf(G.plan, ctx.def.road || 'Crescent Span');
         if (!line) throw new Error('no bridge road');
         NOLA_SITES.lines.span = line;
+        // (the landmark is kept at the bridge's north foot, on the business district's side: where a mission or a
+        // sight card stands, on land)
+        const a = line[0], b = line[line.length - 1], foot = a.z < b.z ? a : b;
+        return { x: foot.x, z: foot.z };
     },
 
     // A streetcar line along an avenue of the map (the hook names it): two rails down the middle of the roadway, the
@@ -360,11 +363,12 @@ export const landmarks = {
         const G = ctx.G, plan = G.plan, def = ctx.def;
         const line = chainOf(plan, def.road, def.reach ? { x: ctx.x, z: ctx.z } : null, def.reach || 0);
         if (!line) throw new Error('no avenue for the line');
-        NOLA_SITES.lines[def.line || def.id] = line;
+        const key = def.line || def.id, stops = [];
+        NOLA_SITES.lines[key] = line; NOLA_SITES.stops[key] = stops;
         const half = 9.2;
-        let acc = 0, stopAcc = 250, n = 0;
+        let acc = 0, stopAcc = 250, n = 0, run = 0;
         for (let i = 1; i < line.length; i++) {
-            const a = line[i - 1], b = line[i], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 1) continue;
+            const a = line[i - 1], b = line[i], L = Math.hypot(b.x - a.x, b.z - a.z); run += L; if (L < 1) continue;
             const ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, rot = Math.atan2(-uz, ux), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
             const g = b.e ? plan.edgeHeight(b.e, 0.5) : G.H(mx, mz);
             // the rails (flush with the road), 1.44 m apart
@@ -387,6 +391,7 @@ export const landmarks = {
                 const side = (Math.floor(stopAcc) & 1) ? 1 : -1, sx = mx - uz * side * (half + 1.7), sz = mz + ux * side * (half + 1.7);
                 if (G.isOcc(sx, sz) < 2) {
                     G.prop(G.PROP.BUSSTOP, sx, sz, Math.atan2(uz * side, -ux * side) + Math.PI / 2);
+                    stops.push(run - L / 2);
                     stopAcc = 0;
                 }
             }

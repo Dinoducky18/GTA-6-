@@ -85,7 +85,7 @@ export class CityGames {
         def.p = { x: p.x, z: p.z, yaw: p.yaw || 0 };
         const start = () => { this.start(def.id); };
         const info = { cat: 'citygame', icon: def.icon || 'flag', color: '#00abeb', name: def.name, kind: `activity: ${def.blurb || def.name}` };
-        const data = { name: def.name, color: def.color ?? 0x00abeb, kindInfo: info, cg: def, hintDrive: `E: ${def.name}` };
+        const data = { name: def.name, color: def.color ?? 0x00abeb, kindInfo: info, cg: def, hintDrive: `E: ${def.name}`, onWater: !!def.onWater };      // (round 30: an activity started from a boat has its ring on the water)
         if (def.kind === 'drive') data.onStart = start; else { data.use = start; data.hint = `E: ${def.name}`; data.foot = def.kind === 'foot'; }
         def.marker = A.addMarker('other', p.x, p.z, def.r || 3, data);
         return true;

@@ -75,7 +75,7 @@ export default {
     police: 'New Orleans Police Department',
     // live oaks hung with moss over the avenues, magnolias and crape myrtles in the yards, a palm here and there, bald
     // cypress by the water; deep green lawns, the ground soaked most of the year
-    biome: { trees: 'temperate', treeMap: { MANGROVE: 'BALDCYPRESS', BALDCYPRESS: 'BALDCYPRESS', CACTUS: 'LIVEOAK', CYPRESS: 'LIVEOAK', SABAL: 'SABAL', PINE: 'LIVEOAK' }, ground: 'river silt', beyond: 'the delta\'s marsh and the lake', canopy: 0.62,
+    biome: { trees: 'temperate', treeMap: { PALM: 'LIVEOAK', MANGROVE: 'BALDCYPRESS', BALDCYPRESS: 'BALDCYPRESS', CACTUS: 'LIVEOAK', CYPRESS: 'LIVEOAK', SABAL: 'SABAL', PINE: 'LIVEOAK' }, ground: 'river silt', beyond: 'the delta\'s marsh and the lake', canopy: 0.62,
         groundColors: { industry: [124, 120, 100], port: [118, 116, 106], foundry: [128, 118, 100], blocks: [104, 138, 78], old: [122, 120, 98], woods: [66, 110, 56], civic: [84, 148, 66], villas: [88, 146, 66], suburb: [98, 144, 72] },
         grounds: { dirt: [116, 100, 80], path: [178, 166, 140], gravel: [154, 148, 136] } },
     // hot and wet: thunder most summer afternoons, a cloudburst that fills the low streets (the city lies below the
@@ -257,7 +257,7 @@ export default {
             id: 'nola_laz', name: 'Lazare Charbonnet', short: 'Laz',
             story: 'Thirty years a piano mover up the narrow stairs of the old quarter and the sousaphone in a brass band on Sundays; carried a baby grand to a third-floor balcony on his own once, and the crowd still talks about it. The band\'s club was sold out from under them, and the movers went with it.',
             face: 'A huge man of fifty-two, very dark brown skin, a grey-flecked beard cut close, a shaved head that shines in the sun, a scar across the chin from a dropped piano lid; a deep, easy laugh and hands like shovels.',
-            person: { face: { shape: 'square', jaw: 0.75, chinWidth: 0.55, chin: 0.25, cheekbones: 0.3, cheeks: 0.45, noseWidth: 0.7, noseSize: 0.5, noseLength: -0.3, lips: 0.75, mouthWidth: 0.4, mouthCorners: 0.2, eyeSpacing: 0.25, brow: 0.5, browTilt: -0.1, eyeDepth: 0.35, eyeSize: -0.15, ears: 0.15, neck: 1.0, fat: 0.35, forehead: 0.15, eyebrows: 'heavy', ageLines: 0.5, scar: 'chin' },
+            person: { face: { shape: 'round', jaw: 0.3, chinWidth: 0.2, chin: -0.3, cheekbones: -0.2, cheeks: 0.8, noseWidth: 0.85, noseSize: 0.8, noseLength: 0.1, noseTip: 0.4, lips: 0.95, mouthWidth: 0.7, mouthCorners: 0.75, eyeSpacing: -0.2, brow: 0.05, browTilt: 0.3, eyeDepth: -0.2, eyeSize: 0.35, ears: 0.6, earsOut: 0.3, neck: 1.0, fat: 0.7, forehead: -0.35, eyebrows: 'soft', ageLines: 0.75, scar: 'chin' },
                 height: 1.1, tone: [0.44, 0.34, 0.3], hairStyle: 'bald', hairColor: 0x3a3836, browColor: 0x2a2826, beard: 'shortbeard', stubble: 0.6, voice: 0.88,
                 body: { age: 0.38, muscle: 0.9, weight: 0.78, race: [0.04, 0, 0.96] },
                 wear: { top: 'shirt_white', legs: 'trousers_black', shoes: 'boots_black' } },
@@ -271,7 +271,7 @@ export default {
             id: 'nola_vangie', name: 'Evangeline Landry', short: 'Vangie',
             story: 'Grew up on a houseboat in the bayou parishes, hunted alligators with her father from a flat boat and guided swamp tours for a decade; she can put a round through a bottle cap from a rocking boat. A developer bought the marsh to drain it, and her tour licence lapsed on a technicality nobody could explain.',
             face: 'A lean woman of thirty-nine, sun-browned fair skin with freckles, long dark-blonde hair in a thick braid, pale green-grey eyes, a thin white scar on one eyebrow from a fishing hook; says little and misses nothing.',
-            person: { face: { shape: 'long', jaw: 0.15, chin: 0.3, cheekbones: 0.6, cheeks: -0.4, noseLength: 0.25, noseBridge: 0.3, noseWidth: -0.3, noseTip: 0.05, eyeSpacing: 0.05, eyeShape: -0.3, eyeSize: -0.2, lips: -0.15, mouthWidth: 0.2, mouthCorners: -0.25, brow: 0.25, browTilt: 0.05, freckles: 0.5, eyes: 'grey', eyebrows: 'fine', ageLines: 0.4, scar: 'brow' },
+            person: { face: { shape: 'diamond', jaw: -0.35, chin: 0.65, chinWidth: -0.5, cheekbones: 0.95, cheeks: -0.7, noseLength: 0.55, noseBridge: 0.6, noseWidth: -0.55, noseTip: -0.4, eyeSpacing: -0.35, eyeShape: 0.7, eyeSize: 0.4, eyeLids: -0.3, lips: 0.3, mouthWidth: -0.4, mouthCorners: 0.1, brow: -0.25, browTilt: -0.3, forehead: -0.4, freckles: 0.85, eyes: 'grey', eyebrows: 'full', ageLines: 0.3, scar: 'brow' },
                 height: 1.0, tone: [0.94, 0.8, 0.66], hairStyle: 'ponytail', hairColor: 0x9a7a48, browColor: 0x6a5232, beard: 'none', stubble: 0, voice: 0.95,
                 body: { age: 0.23, muscle: 0.58, weight: 0.32, race: [0.95, 0, 0.05] },
                 wear: { top: 'field_olive', legs: 'cargo_olive', shoes: 'hikers_brown', hat: 'cap_olive' } },
@@ -285,7 +285,7 @@ export default {
             id: 'nola_chill', name: 'Achille Delacroix', short: 'Chill',
             story: 'The son of a Tremé locksmith and a seamstress, he sews beads and feathers onto parade suits all year and opens locks for anyone who asks politely; he has been inside half the old houses of the Garden District and none of their owners know it.',
             face: 'A slight man of thirty, light brown skin, a neat high-top fade and a pencil moustache, small round tortoiseshell glasses, a gold stud in one ear; soft-spoken, with long careful fingers.',
-            person: { face: { shape: 'oval', jaw: -0.3, chinWidth: -0.3, chin: 0.15, cheeks: -0.15, cheekbones: 0.4, noseWidth: 0.25, noseBridge: -0.2, noseLength: -0.05, lips: 0.3, mouthWidth: -0.1, eyeSize: 0.05, eyeLids: 0.3, eyeShape: 0.2, brow: -0.3, browTilt: 0.15, ears: 0.1, earsOut: 0.15, neck: -0.4, forehead: 0.25, eyebrows: 'soft', ageLines: 0 },
+            person: { face: { shape: 'long', jaw: -0.6, chinWidth: -0.55, chin: 0.5, cheeks: -0.5, cheekbones: 0.75, noseWidth: -0.15, noseBridge: 0.45, noseLength: 0.5, noseTip: 0.3, lips: 0.6, mouthWidth: 0.35, mouthCorners: 0.45, eyeSize: 0.5, eyeLids: -0.2, eyeShape: -0.4, eyeSpacing: 0.4, brow: -0.6, browTilt: 0.4, ears: 0.55, earsOut: 0.45, neck: -0.6, forehead: 0.65, eyebrows: 'fine', ageLines: 0 },
                 height: 0.97, tone: [0.74, 0.58, 0.46], hairStyle: 'fringe', hairColor: 0x0c0a08, browColor: 0x0c0a08, beard: 'moustache', stubble: 0.1, voice: 1.06,
                 body: { age: 0.12, muscle: 0.34, weight: 0.28, race: [0.3, 0, 0.7] },
                 wear: { top: 'velvet_burgundy', legs: 'chinos_stone', shoes: 'loafers_black', glasses: 'specs_tortoise' } },

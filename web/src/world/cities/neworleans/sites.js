@@ -7,7 +7,8 @@
 //                                      nearest `near`. null when the plan has no such street.
 //   along(line, s, out)                the point at distance s along a line (and the way it runs there): { x, z, y, dx, dz }
 
-export const NOLA_SITES = { lines: {} };
+// (the lines the static builders found, by the hook's `line`, and the distances along each where its stops stand)
+export const NOLA_SITES = { lines: {}, stops: {} };
 
 export function chainOf(plan, name, near = null, reach = 0) {
     const E = plan.edges, N = plan.nodes, adj = new Map();
