@@ -31,6 +31,10 @@ export const SURF_Q = {
     ultra: [[1, 1, 1, 0.55], [1, 1, 1, 1]],
     hd: [[1, 1, 1, 0.6], [1, 1, 1, 1]],
 };
+// (round 30, sbs-r30-graphics) less visible tiling in Light and Full: the natural ground's anti-repetition from Medium up and
+// the roads' asphalt from High up (they repeated in a grid along a long straight street). Numbers only: no shader is
+// built. The Mini edition keeps the rows above (its Modern look draws Medium with painted textures).
+if (ED !== 'mini') { SURF_Q.medium[0][0] = 1; SURF_Q.high[0][1] = 1; }
 
 export const SURFQ = {
     uniforms: {

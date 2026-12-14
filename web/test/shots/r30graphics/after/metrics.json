@@ -1,0 +1,829 @@
+{
+ "html": "SBS-SandboxSimulator-lite.html",
+ "miami_low": {
+  "views": {
+   "street_day": {
+    "calls": 231,
+    "triangles": 452750,
+    "ms": 300,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 236,
+    "triangles": 457756,
+    "ms": 183.3,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 153,
+    "triangles": 353380,
+    "ms": 150,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 159,
+    "triangles": 360000,
+    "ms": 183.2,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "car_day": {
+    "calls": 142,
+    "triangles": 346334,
+    "ms": 183.3,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "car_sunset": {
+    "calls": 146,
+    "triangles": 352348,
+    "ms": 150.1,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "car_night": {
+    "calls": 146,
+    "triangles": 356076,
+    "ms": 183.3,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "car_rain": {
+    "calls": 150,
+    "triangles": 359852,
+    "ms": 183.3,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 248.8,
+   "budgetMB": 256,
+   "categoriesMB": {
+    "vertex buffers": 124.1,
+    "textures": 113.2,
+    "render targets": 9.8,
+    "index buffers": 1.7
+   }
+  },
+  "size": "490x275 of 960x540",
+  "programs": 138,
+  "errors": []
+ },
+ "miami_medium": {
+  "views": {
+   "street_day": {
+    "calls": 296,
+    "triangles": 603194,
+    "ms": 533.3,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 280,
+    "triangles": 521501,
+    "ms": 366.7,
+    "passes": [
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 184,
+    "triangles": 431185,
+    "ms": 366.8,
+    "passes": [
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 229,
+    "triangles": 588767,
+    "ms": 400,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_day": {
+    "calls": 214,
+    "triangles": 599994,
+    "ms": 416.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_sunset": {
+    "calls": 188,
+    "triangles": 445953,
+    "ms": 399.9,
+    "passes": [
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_night": {
+    "calls": 190,
+    "triangles": 420299,
+    "ms": 333.2,
+    "passes": [
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_rain": {
+    "calls": 228,
+    "triangles": 547023,
+    "ms": 416.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 414,
+   "budgetMB": 448,
+   "categoriesMB": {
+    "textures": 205.9,
+    "vertex buffers": 147.6,
+    "render targets": 44.7,
+    "render buffers (depth, multisample)": 14,
+    "index buffers": 1.8
+   }
+  },
+  "size": "643x362 of 960x540",
+  "programs": 158,
+  "errors": []
+ },
+ "miami_high": {
+  "views": {
+   "street_day": {
+    "calls": 368,
+    "triangles": 850404,
+    "ms": 683.3,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 293,
+    "triangles": 915036,
+    "ms": 816.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 274,
+    "triangles": 804275,
+    "ms": 683.3,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 610,
+    "triangles": 1625680,
+    "ms": 766.7,
+    "passes": [
+     "shadows",
+     "reflection",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_day": {
+    "calls": 278,
+    "triangles": 930134,
+    "ms": 583.3,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_sunset": {
+    "calls": 324,
+    "triangles": 996849,
+    "ms": 700,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_night": {
+    "calls": 331,
+    "triangles": 1040186,
+    "ms": 649.9,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_rain": {
+    "calls": 580,
+    "triangles": 1779141,
+    "ms": 816.6,
+    "passes": [
+     "shadows",
+     "reflection",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 518.2,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "textures": 205.9,
+    "vertex buffers": 186.2,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 2.4
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 160,
+  "errors": []
+ },
+ "miami_ultra": {
+  "views": {
+   "street_day": {
+    "calls": 570,
+    "triangles": 1493919,
+    "ms": 899.9,
+    "passes": [
+     "shadows",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 334,
+    "triangles": 1038830,
+    "ms": 950,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 315,
+    "triangles": 811656,
+    "ms": 800,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 703,
+    "triangles": 1845542,
+    "ms": 1033.3,
+    "passes": [
+     "shadows",
+     "reflection",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_day": {
+    "calls": 292,
+    "triangles": 879527,
+    "ms": 749.9,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_sunset": {
+    "calls": 319,
+    "triangles": 1129138,
+    "ms": 966.7,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_night": {
+    "calls": 463,
+    "triangles": 1467584,
+    "ms": 866.7,
+    "passes": [
+     "shadows",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "car_rain": {
+    "calls": 534,
+    "triangles": 1482503,
+    "ms": 999.9,
+    "passes": [
+     "shadows",
+     "reflection",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 718.2,
+   "budgetMB": 1024,
+   "categoriesMB": {
+    "vertex buffers": 207.6,
+    "textures": 205.9,
+    "render targets": 171.1,
+    "render buffers (depth, multisample)": 131.1,
+    "index buffers": 2.5
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 160,
+  "errors": []
+ },
+ "newyork_high": {
+  "views": {
+   "street_day": {
+    "calls": 398,
+    "triangles": 857792,
+    "ms": 766.7,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 209,
+    "triangles": 816318,
+    "ms": 666.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 345,
+    "triangles": 1160197,
+    "ms": 600,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 464,
+    "triangles": 1696247,
+    "ms": 733.3,
+    "passes": [
+     "shadows",
+     "reflection",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 472.2,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "textures": 180,
+    "vertex buffers": 166.3,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 2.2
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 152,
+  "errors": []
+ },
+ "lasvegas_high": {
+  "views": {
+   "street_day": {
+    "calls": 273,
+    "triangles": 531524,
+    "ms": 466.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_sunset": {
+    "calls": 233,
+    "triangles": 689170,
+    "ms": 450.1,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 252,
+    "triangles": 1032773,
+    "ms": 466.7,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_rain": {
+    "calls": 448,
+    "triangles": 1496352,
+    "ms": 583.2,
+    "passes": [
+     "shadows",
+     "reflection",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 521.9,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "textures": 218.1,
+    "vertex buffers": 178.2,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 1.8
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 159,
+  "errors": []
+ }
+}

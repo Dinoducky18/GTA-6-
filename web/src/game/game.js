@@ -564,7 +564,10 @@ export class Game {
         // what would need shader programs the game was not started with (compiling them in
         // play froze an Intel HD 620 for seconds): waits for the restart, the rest applies now
         if (this.post && this.post.needsPrograms && this.post.needsPrograms(qualityOf(this.settings))) return true;
-        return q.textureSize !== B.textureSize || q.antialias !== B.antialias || q.treeNearCap !== B.treeNearCap
+        // (round 30: Settings, Texture quality is built in at the start too)
+        const qq = qualityOf(this.settings);
+        if (B.texTier !== undefined && qq.texTier !== B.texTier) return true;
+        return qq.textureSize !== B.textureSize || q.antialias !== B.antialias || q.treeNearCap !== B.treeNearCap
             || q.propCap !== B.propCap || q.waterDetail !== B.waterDetail || q.treeFarCap !== B.treeFarCap;
     }
 

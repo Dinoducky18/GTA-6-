@@ -64,7 +64,18 @@ function storageBytes(fmt, levels, w, h, d, shrinkDepth) {
 }
 
 // MB of graphics memory each quality level may use (textures, buffers, render targets).
-export const GPU_BUDGET_MB = { low: 256, medium: 448, high: 704, ultra: 1024, hd: 1792 };
+// (round 30) by edition: the photographic editions carry whole-island ground maps and photographed texture sets that the
+// budgets of round 8 (set when every texture was painted small) did not foresee. The test build ('lite') and Mini keep
+// the old figures. Light: its default textures are one tier smaller (core/settings.js LIGHT_TEX_TIER) and its Low holds
+// about 290 MB of ground maps and geometry whatever the textures, hence 320. Full: the figures proposed in
+// docs/reports/REPORT-sbs-r30-graphics.md, not yet measured with its assets here.
+const BUDGETS = {
+    base: { low: 256, medium: 448, high: 704, ultra: 1024, hd: 1792 },
+    light: { low: 320, medium: 448, high: 704, ultra: 1024 },
+    full: { low: 512, medium: 768, high: 1280, ultra: 1536, hd: 1792 },
+};
+const ED = (typeof window !== 'undefined' && window.__NH_EDITION) || 'full';
+export const GPU_BUDGET_MB = BUDGETS[ED === 'light' ? 'light' : ED === 'full' || ED === 'hd' ? 'full' : 'base'];
 
 export class GpuMem {
     constructor(renderer) {

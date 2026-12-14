@@ -31,6 +31,8 @@ import * as THREE from 'three';
 import { DISTRICTS } from '../world/plan.js';
 import { updateBake } from '../world/bakelight.js';
 
+import { MINI } from '../core/edition.js';
+const LAMP_I = MINI ? 42 : 60;
 export const COUNT = 4;              // street-lamp lights, at every level (see above)
 // (round 25: the LED lamps of American cities are mostly 3000 to 4000 K, a warm white in photographs, not the blue-white of
 // 6500 K they had here: about 4500 K now; sodium and the mixed districts' older lamps as before)
@@ -112,7 +114,7 @@ export class NightLights {
             L.distance = l.kind === 'flood' ? 60 : l.small ? 12 : 26;
             const c = l._col || SODIUM;
             L.color.setRGB(c[0], c[1], c[2]);
-            L.intensity = 42 * big * night * w;
+            L.intensity = LAMP_I * big * night * w;      // (round 30: 60 in Light and Full, the lamps light the street round them more)
             if (w > 0) lamps++;
         }
         this.stats.lamps = lamps;

@@ -12,6 +12,8 @@
 
 import { adoptPbr, pbrKey } from '../../render/pbr.glsl.js';
 import { SURFQ } from './surfq.js';
+import { MINI } from '../../core/edition.js';
+const NOR_K = MINI ? '1.0' : '1.3';
 
 export const SURF_GLSL = /* glsl */`
     uniform highp sampler2DArray uSCol; uniform highp sampler2DArray uSHero;
@@ -98,6 +100,7 @@ export const SURF_GLSL = /* glsl */`
                 xy = textureGrad(uSNor, at, dx, dy).SURF_CH * 2.0 - 1.0;
                 ar = textureGrad(uSAr, at, dx, dy).SURF_CH;
             #endif
+            xy *= ${NOR_K};      // (round 30: Light and Full, the photographed relief a little deeper: cracks, joints, worn kerbs)
             s.n = vec3(xy, sqrt(max(0.05, 1.0 - dot(xy, xy))));
             s.ao = ar.r; s.r = ar.g;
         #else

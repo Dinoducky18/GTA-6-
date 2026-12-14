@@ -919,7 +919,7 @@ export class Traffic {
         inst.end(game.realTime, game.world.sky.dusk);
         this.pools.count = pn;
         this.pools.instanceMatrix.needsUpdate = true;
-        this.poolMat.uniforms.uI.value = 0.55 * game.world.sky.dusk;
+        this.poolMat.uniforms.uI.value = (MINI ? 0.55 : 0.3) * game.world.sky.dusk;      // (round 30: Light and Full 0.3: the pools clipped to white under the night's exposure)
     }
 
     nearestCar(p, r) {

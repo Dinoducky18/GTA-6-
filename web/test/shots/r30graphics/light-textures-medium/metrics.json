@@ -1,0 +1,41 @@
+{
+ "html": "play-Light.html",
+ "miami_high": {
+  "views": {
+   "street_day": {
+    "calls": 412,
+    "triangles": 851838,
+    "ms": 1316.7,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 628.2,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "textures": 292.3,
+    "vertex buffers": 209.6,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 2.6
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 170,
+  "errors": []
+ }
+}

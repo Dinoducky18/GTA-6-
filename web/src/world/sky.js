@@ -6,6 +6,11 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/rng.js';
 import { Atmosphere, SKY_LUT_GLSL } from '../render/atmosphere.js';
 import { EnvProbe } from '../render/envprobe.js';
+import { MINI } from '../core/edition.js';
+// (round 30, sbs-r30-graphics) the night's fill light in Light and Full: the sky and the moon light the street about half as
+// much as before, so the street lamps' pools, the lit windows and the headlights carry the night (the asphalt between the
+// pools was nearly as bright as dusk). The Mini edition keeps its own (its renderer is tuned separately).
+const NIGHT_FILL = MINI ? { base: 0.1, sky: 0.1, moon: 0.08, moonI: 0.38 } : { base: 0.04, sky: 0.05, moon: 0.06, moonI: 0.26 };
 
 export const SKY_UNIFORMS = () => ({
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -348,7 +353,7 @@ export class Sky {
         // (round 20) a strong low sun at golden hour, both ends of the day (it faded with the height before)
         const sunI = sunUp * (0.6 + 2.9 * smoothstep(0, 30, e) + 1.1 * this.golden) * (1 - oc * 0.82);
         const moonUp = smoothstep(-0.05, 0.2, this.moonDir.y);
-        const moonI = (1 - sunUp) * 0.38 * full * (1 - oc * 0.75) * moonUp;
+        const moonI = (1 - sunUp) * NIGHT_FILL.moonI * full * (1 - oc * 0.75) * moonUp;
         const useSun = sunI >= moonI;
         this.useMoon = !useSun;
         this.lightDir = useSun ? this.sunDir : this.moonDir;
@@ -367,7 +372,7 @@ export class Sky {
         // (round 20) at golden hour the sunlit ground throws warm light back into the shadows
         if (this.golden > 0) { this.hemi.groundColor.lerp(this._c1.setRGB(0.5, 0.36, 0.22), 0.6 * this.golden * (1 - oc)); this.hemi.color.lerp(this._c1.setRGB(0.78, 0.8, 0.9), 0.3 * this.golden); }
         if (this.night > 0) this.hemi.groundColor.lerp(this._c1.setRGB(0.3, 0.22, 0.15), this.night * 0.7);
-        this.hemi.intensity = (0.12 + 0.5 * day) * (1 + oc * 0.6) * skyLum + 0.1 + this.night * (0.1 + 0.08 * full * moonUp) + (weather.flashLight ?? weather.flash) * 2.5;
+        this.hemi.intensity = (0.12 + 0.5 * day) * (1 + oc * 0.6) * skyLum + 0.1 - (0.1 - NIGHT_FILL.base) * this.night + this.night * (NIGHT_FILL.sky + NIGHT_FILL.moon * full * moonUp) + (weather.flashLight ?? weather.flash) * 2.5;
         // Shadow box follows the camera, snapped to its texels so edges do not crawl.
         const r = this.shadowRange;
         const ld = this.lightDir;

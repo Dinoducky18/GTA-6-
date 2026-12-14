@@ -104,12 +104,12 @@ export const PASSES = {
         aniso: 0, specAA: 0, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 0, heat: false },
     low: { taa: 0, renderScale: 0.85, pixels: 550000, cullPx: 10, fxaa: true, ssao: 0, bloom: 0, exposure: true, cascades: 0, shadowFar: 60, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 2, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: false, lampLights: 4, envFrozen: true, moonShadows: false,
         aniso: 4, specAA: 0.6, ssr: 0, probes: false, shafts: 0, softShadow: 0, sunContact: 0, xLights: 2, heat: false },
-    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 80, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false,
+    medium: { mblur: true, taa: 0.67, renderScale: 0.85, pixels: 1000000, cullPx: 5, fxaa: true, ssao: 0, bloom: 4, exposure: true, cascades: 2, shadowFar: 100, shadowSize: [1024, 1024, 1024], shadowEvery: [1, 3, 4], reflections: 'env', reflScale: 0.25, reflEvery: 2, envSize: 128, motionFx: true, drops: false, refraction: true, lampLights: 4, envFrozen: true, moonShadows: false,
         aniso: 8, specAA: 1, ssr: 10, ssrWet: true, probes: false, shafts: 8, softShadow: 0, sunContact: 0, xLights: 4, heat: true },
-    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 140, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
-        aniso: 16, specAA: 1, ssr: 16, probes: true, shafts: 12, softShadow: 1, sunContact: 8, xLights: 8, heat: true },
-    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 240, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
-        aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.4, sunContact: 10, xLights: 12, heat: true },
+    high: { mblur: true, taa: 0.77, renderScale: 0.9, pixels: 1800000, msaa: 2, cullPx: 2, fxaa: true, ssao: 8, ssaoDiv: 3, bloom: 5, exposure: true, cascades: 3, shadowFar: 200, shadowSize: [2048, 2048, 1024], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.25, reflEvery: 2, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 16, probes: true, shafts: 12, softShadow: 1.3, sunContact: 8, xLights: 8, heat: true },
+    ultra: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 2400000, cullPx: 1.5, fxaa: true, ssao: 12, bloom: 6, exposure: true, cascades: 3, shadowFar: 320, shadowSize: [4096, 2048, 2048], shadowEvery: [1, 2, 4], reflections: 'planar', reflScale: 0.34, reflEvery: 1, envSize: 256, motionFx: true, drops: true, refraction: true, lampLights: 4, moonShadows: true,
+        aniso: 16, specAA: 1, ssr: 24, probes: true, shafts: 16, softShadow: 1.7, sunContact: 10, xLights: 12, heat: true },
     // HD: three cascades at 4096 px each reaching 380 m and redrawn more often, a sharper wet-road mirror drawn
     // every frame at half the picture's size, a 512 px reflection probe, more occlusion samples, more lamps
     hd: { mblur: true, taa: 0.77, renderScale: 1.0, pixels: 3600000, cullPx: 1, fxaa: true, ssao: 16, bloom: 6, exposure: true, cascades: 3, shadowFar: 380, shadowSize: [4096, 4096, 4096], shadowEvery: [1, 1, 2], reflections: 'planar', reflScale: 0.5, reflEvery: 1, envSize: 512, motionFx: true, drops: true, refraction: true, lampLights: 6, moonShadows: true,
@@ -134,6 +134,30 @@ export function outputDpr(settings, w, h, dpr, dprCap) {
     const o = settings && OUTPUT_PX[settings.outputRes];
     if (!o) return Math.min(dpr, dprCap);
     return Math.max(0.5, Math.min(dpr, Math.sqrt(o / Math.max(1, w * h))));
+}
+// (round 30, sbs-r30-graphics) Settings, Picture: anti-aliasing and texture quality.
+//   taa   temporal anti-aliasing: every pixel drawn, edges rebuilt from several jittered frames (the steadiest on wires,
+//         railings and far edges; a little softer in fast motion)
+//   msaa  four samples per pixel on the scene's edges, then FXAA on what is left (shader edges, leaves): sharp and
+//         stable, but four times the scene target's memory
+//   fxaa  one cheap pass over the finished picture: smooth edges, some shimmer on thin lines in motion
+//   off   nothing: the sharpest and the most jagged
+export const AA_MODES = ['auto', 'taa', 'msaa', 'fxaa', 'off'];
+// texture quality: the tier of the photographic textures (assets/textures.js TEXTURE_TIERS) and the painted ones' size
+export const TEX_TIER_OF = { low: 0, medium: 1, high: 2, ultra: 3 };
+const TEX_SIZE_OF_TIER = [256, 512, 512, 1024];
+const LEVEL_TEX_TIER = { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3, hd: 3 };
+// (round 30, second pass) the Light edition, for 8 GB machines, takes one tier smaller at each level by default (Medium the
+// 256 px set, High 512, Ultra 1024): measured on the shipped Light file at High, 737 MB of graphics memory with tier 2 and
+// 628 MB with tier 1; at Medium 520 MB and 438 MB. Settings, Texture quality still chooses any tier by hand.
+const LIGHT_TEX_TIER = { verylow: 0, low: 0, medium: 0, high: 1, ultra: 2 };
+const LIGHT_ED = typeof window !== 'undefined' && window.__NH_EDITION === 'light';
+// (assets/textures.js textureTier() is this: a tier set by the tests or the device first, then the choice, then the level's)
+export function texTierOf(settings) {
+    const t = settings && settings.textureTier;
+    if (Number.isInteger(t) && t >= 0 && t <= 3) return t;
+    if (!MINI_ED && settings && TEX_TIER_OF[settings.textures] !== undefined) return TEX_TIER_OF[settings.textures];
+    return (LIGHT_ED ? LIGHT_TEX_TIER : LEVEL_TEX_TIER)[settings && settings.quality] ?? 2;
 }
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
@@ -251,6 +275,9 @@ export const DEFAULTS = {
     subBg: 'soft',         // subtitles' background: 'soft' (a light shade) | 'solid' (a dark box) | 'none'
     cbMarkers: false,      // colour-blind-safe colours for the map's markers and routes (Okabe-Ito), the objective's route dashed
     preset: '',            // a one-click preset that is on: '' | 'laptop1440' (its trims: LAPTOP_TRIM); a change of quality by hand clears it
+    // ---- round 30 (sbs-r30-graphics)
+    antiAliasing: 'auto',  // edge smoothing: 'auto' (the level's) | 'taa' (temporal, every pixel) | 'msaa' (4 samples + FXAA) | 'fxaa' | 'off' (AA_MODES)
+    textures: 'auto',      // texture quality: 'auto' (the level's) | 'low' | 'medium' | 'high' | 'ultra' (TEX_TIER_OF); applies after a restart
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:
@@ -377,6 +404,7 @@ export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, 
     ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     // (round 19: none of the new look; the Mini edition stays as it was)
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'off', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.5,
+    antiAliasing: 'auto', textures: 'auto',      // (round 30: the new choices stay at the level's own in Mini)
     disasters: 'off', hurricanes: 'off',
     // (round 15: one weather, no blood, no music or radio, no spoken voices (subtitles stay), lettering instead of logos)
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
@@ -388,6 +416,7 @@ export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 1, shadows: tru
     traffic: 0.4, people: 0.4, effects: 'reduced',
     ssao: 'off', bloom: 'on', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'auto', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.55,
+    antiAliasing: 'auto', textures: 'auto',
     disasters: 'off', hurricanes: 'off', weather: 'auto', blood: false, music: 0, voices: 0, logos: false };
 // (round 29) Retro: Classic's settings with the whole (small) canvas drawn, no dynamic resolution (the pixels stay square), a shorter view
 export const MINI_FORCED_RETRO = { resScale: 1, dynRes: 'off', drawDistance: 170 };
@@ -454,6 +483,19 @@ export function qualityOf(settings) {
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (round 25) the laptop preset's trims, while it is on and the level is the one it set
     if (settings.preset === 'laptop1440' && LAPTOP_TRIM[settings.quality]) { Object.assign(fx, LAPTOP_TRIM[settings.quality]); fx.laptop = true; }
+    // (round 30) the anti-aliasing choice (AA_MODES): one switch over the three techniques the pipeline has. Not in Mini.
+    if (!MINI_ED) {
+        const aa = settings.antiAliasing;
+        if (aa === 'taa') { if (!(fx.taa > 0)) fx.taa = UPSCALE_SHARE.native; fx.fxaa = true; fx.msaa = 0; if (fx.taa >= 1) fx.taaHQ = true; }
+        else if (aa === 'msaa') { fx.taa = 0; fx.potato = false; fx.fxaa = true; fx.msaa = 4; }
+        else if (aa === 'fxaa') { fx.taa = 0; fx.fxaa = true; fx.msaa = 0; }
+        else if (aa === 'off') { fx.taa = 0; fx.fxaa = false; fx.msaa = 0; }
+        fx.aaMode = AA_MODES.includes(aa) && aa !== 'auto' ? aa : (fx.taa > 0 ? 'taa' : fx.msaa > 0 ? 'msaa' : fx.fxaa ? 'fxaa' : 'off');
+        // (round 30) texture quality by hand: the painted textures' size in a build without photographs (lite)
+        const tt = TEX_TIER_OF[settings.textures];
+        if (tt !== undefined) q.textureSize = TEX_SIZE_OF_TIER[tt];
+    }
+    q.texTier = texTierOf(settings);
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
     if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;

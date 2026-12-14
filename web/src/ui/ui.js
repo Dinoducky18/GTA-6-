@@ -16,7 +16,8 @@ import { aiSettingsRows } from '../assets/aiupscale/ui.js';
 import { nvSettingsRows } from '../audio/neuralvoice/ui.js';
 import { hdPackSettingsRows } from '../assets/hdpack.js';
 import { lookSettingsRows } from '../assets/lookpack.js';
-import { DEFAULTS, QUALITY, saveSettings, crashDetailOf } from '../core/settings.js';
+import { DEFAULTS, QUALITY, saveSettings, crashDetailOf, qualityOf, AA_MODES } from '../core/settings.js';
+import { GFX_INFO, gfxNote } from './gfxinfo.js';
 import { WEATHERS } from '../world/sky.js';
 import { Maps, CATS, ICONS } from './maps.js';
 import { fmtDist } from '../game/nav.js';
@@ -236,12 +237,16 @@ export class UI {
         const tag = (el) => { el.dataset.sec = sec; return el; };
         const section = (name) => { sec = name; if (!tabs.includes(name)) tabs.push(name); };
         const row = (label, el, note) => {
+            // (round 30: Picture's graphics settings say what they do and what they cost: ui/gfxinfo.js; not in Mini)
+            const gk = el && el.dataset ? el.dataset.key : '';
+            if (gk && sec === 'Picture' && GFX_INFO[gk] && window.__NH_EDITION !== 'mini') note = `${note || GFX_INFO[gk].what} ${gfxNote(gk)}`;
             const l = document.createElement('label'); l.textContent = label;
             f.appendChild(tag(l)); f.appendChild(tag(el));
             if (note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = note; f.appendChild(tag(n)); }
         };
         const select = (key, options, labels) => {
             const el = document.createElement('select');
+            el.dataset.key = key;
             options.forEach((o, i) => { const op = document.createElement('option'); op.value = String(o); op.textContent = labels ? labels[i] : String(o); el.appendChild(op); });
             el.value = String(s[key]);
             if (key === 'quality') this.qualitySel = el;
@@ -261,6 +266,7 @@ export class UI {
         };
         const range = (key, min, max, step, fmt) => {
             const wrap = document.createElement('div');
+            wrap.dataset.key = key;
             const el = document.createElement('input');
             el.type = 'range'; el.min = min; el.max = max; el.step = step; el.value = s[key];
             const val = document.createElement('span'); val.className = 'val';
@@ -368,6 +374,9 @@ export class UI {
             // (round 25) the canvas's own size (core/settings.js outputDpr): 1440p class on a sharp laptop screen
             row('Output', select('outputRes', ['auto', '1080', '1440'], ['By quality (the level\'s own pixel density)', '1080p class (at most 1920 x 1200)', '1440p class (at most 2560 x 1600)']),
                 'How many pixels the finished picture has. On a 2880 x 1800 laptop screen 1440p class is sharp and costs far less than every pixel; the scene inside it is drawn at the upscaling share.');
+            // (round 30, sbs-r30-graphics) one anti-aliasing choice over the pipeline's three techniques, and texture quality
+            row('Anti-aliasing', select('antiAliasing', AA_MODES, ['By quality (' + ({ taa: 'temporal', msaa: 'MSAA', fxaa: 'FXAA', off: 'off' }[qualityOf({ ...s, antiAliasing: 'auto' }).fx.aaMode] || 'FXAA') + ')', 'Temporal (TAA)', 'MSAA 4x + FXAA', 'FXAA (cheapest)', 'Off']));
+            row('Texture quality', select('textures', ['auto', 'low', 'medium', 'high', 'ultra'], ['By quality', 'Low (256 px)', 'Medium (512 px)', 'High (1024 px on the most-seen surfaces)', 'Ultra (2048 px on the most-seen surfaces)']));
             row('Texture filtering', select('aniso', ['auto', 1, 4, 8, 16], ['By quality (Low 4x, Medium 8x, High and Ultra 16x)', 'Off (1x)', '4x', '8x', '16x']),
                 'Keeps roads and walls sharp when they are seen at a slant (anisotropic filtering), up to what the graphics chip offers.');
             // (round 20: AI texture enhancement, src/assets/aiupscale)

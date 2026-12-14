@@ -1,0 +1,105 @@
+{
+ "html": "play-Light.html",
+ "miami_low": {
+  "views": {
+   "street_day": {
+    "calls": 256,
+    "triangles": 482649,
+    "ms": 316.7,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 307.3,
+   "budgetMB": 256,
+   "categoriesMB": {
+    "textures": 157.8,
+    "vertex buffers": 137.7,
+    "render targets": 9.8,
+    "index buffers": 2
+   }
+  },
+  "size": "490x275 of 960x540",
+  "programs": 144,
+  "errors": []
+ },
+ "miami_medium": {
+  "views": {
+   "street_day": {
+    "calls": 345,
+    "triangles": 727412,
+    "ms": 733.3,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 437.7,
+   "budgetMB": 448,
+   "categoriesMB": {
+    "textures": 208.8,
+    "vertex buffers": 167.9,
+    "render targets": 44.7,
+    "render buffers (depth, multisample)": 14,
+    "index buffers": 2.3
+   }
+  },
+  "size": "643x362 of 960x540",
+  "programs": 168,
+  "errors": []
+ },
+ "miami_high": {
+  "views": {
+   "street_day": {
+    "calls": 421,
+    "triangles": 856543,
+    "ms": 1050,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 544.9,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "vertex buffers": 209.8,
+    "textures": 208.9,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 2.6
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 170,
+  "errors": []
+ }
+}
