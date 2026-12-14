@@ -16,14 +16,15 @@ import { NearField, makeInstanced, chunkData } from '../nearfield.js';
 import { PROP } from '../lots.js';
 import { ROAD_BY_ID } from '../plan.js';
 import { Rng } from '../../core/rng.js';
-import { MINI } from '../../core/edition.js';
+import { MINI, EDITION } from '../../core/edition.js';
 import { brandTexture, PRODUCTS as P } from './atlas.js';
 import * as K from './kit.js';
 
 const GLOW = [0, 0.5, 0, 0.55];
 // (each kind seen is one draw call: six billboards and four bus-stop posters in turn, not all the texture holds)
-const BILLBOARDS = ['bb_coke', 'bb_mcd', 'bb_doritos', 'bb_redbull', 'bb_cfa', 'bb_lottery'];
-const BUSADS = ['bs_sprite', 'bs_dunkin', 'bs_coke', 'bs_lays'];
+const LIGHT = EDITION === 'light';
+const BILLBOARDS = LIGHT ? ['bb_coke', 'bb_mcd', 'bb_doritos'] : ['bb_coke', 'bb_mcd', 'bb_doritos', 'bb_redbull', 'bb_cfa', 'bb_lottery'];
+const BUSADS = LIGHT ? ['bs_coke', 'bs_lays'] : ['bs_sprite', 'bs_dunkin', 'bs_coke', 'bs_lays'];
 const glowPanel = (id, w, h, x, y, z, ry = 0, d = 0.01) => { const g = K.panel(id, w, h, x, y, z, ry, d)[0]; const a = g.attributes.aMat.array; for (let i = 0; i < a.length; i += 4) a[i + 3] = GLOW[3]; return g; };
 
 // ------------------------------------------------------------------ the kinds: [geometry parts(), radius (m), mini?]
@@ -37,14 +38,11 @@ const KINDS = {
     // the billboard's face
     ...Object.fromEntries(BILLBOARDS.map((id) => [id, [() => [glowPanel(id, 9.2, 3.4, 0, 5.8, 0.215, 0, 0.02)], 600, true]])),
     // a bin full to the top: a cup, a bag, a can, a crisp packet sticking out; a can beside it
-    binfull: [() => [...K.sodaCup('mcd_cup', 0.08, 0.88, 0.02, 0.3), ...K.ffBag('bk_bag', -0.1, 0.84, -0.05, 0.9, 0.7), ...K.can('coke', 0.12, 0.9, -0.12, 1.2), K.lbox(0.18, 0.24, 0.03, 'doritos', -0.05, 0.86, 0.12, { rx: -0.5, ry: 0.4, bag: true }), ...K.canDown('pepsi', 0.4, 0, 0.25, 0.8)], 60, false],
-    binfull2: [() => [...K.cup('starbucks_cup', -0.08, 0.88, 0.06, 0.2), ...K.ffBag('mcd_bag', 0.06, 0.82, -0.04, -0.6, 0.75), ...K.flatBag('lays', 0.05, 0.93, 0.1, 0.5, 0.7), ...K.cupDown('dunkin_cup', -0.45, 0, 0.1, 2.1)], 60, false],
+    binfull: [() => [...K.sodaCup('mcd_cup', 0.08, 0.88, 0.02, 0.3), ...K.ffBag('bk_bag', -0.1, 0.84, -0.05, 0.9, 0.7), ...K.can('coke', 0.12, 0.9, -0.12, 1.2), K.lbox(0.18, 0.24, 0.03, 'doritos', -0.05, 0.86, 0.12, { rx: -0.5, ry: 0.4, bag: true }), ...K.cup('starbucks_cup', -0.14, 0.88, -0.1, 0.2), ...K.canDown('pepsi', 0.4, 0, 0.25, 0.8)], 60, false],
     // the café table's things: two coffees, a newspaper, a bag
     cafe: [() => [...K.cup('starbucks_cup', -0.14, 0.755, 0.08, 0.4), ...K.cup('dunkin_cup', 0.16, 0.755, -0.05, -0.3), ...K.sheet('wsj', 0.28, 0.36, 0.02, 0.757, 0.12, 0.5), ...K.ffBag('subway_bag', 0.1, 0.755, 0.18, 1.2, 0.6)], 60, false],
-    // litter on the pavement by the kerb (three mixes)
-    litter1: [() => [...K.canDown('coke', 0, 0, 0, 0.4), ...K.flatBag('doritos', 0.7, 0, 0.3, 2.0, 0.8), ...K.sheet('rx_receipt', 0.07, 0.14, -0.6, 0, -0.2, 1.0)], 45, false],
-    litter2: [() => [...K.cupDown('mcd_cup', 0, 0, 0, 1.2), ...K.ffBag('tb_bag', 0.8, 0, -0.1, 0.4, 0.7), ...K.canDown('monster', -0.5, 0, 0.3, 2.6)], 45, false],
-    litter3: [() => [...K.cupDown('starbucks_cup', 0, 0, 0, 2.4), ...K.flatBar('snickers', 0.5, 0, 0.2, 0.3), ...K.canDown('pepsi', -0.7, 0, -0.15, 1.1), ...K.sheet('usatoday', 0.3, 0.38, 1.1, 0, 0.1, 0.2)], 45, false],
+    // litter on the pavement by the kerb: a few bits a metre or two apart (turned every which way, so no two look alike)
+    litter: [() => [...K.canDown('coke', 0, 0, 0, 0.4), ...K.flatBag('doritos', 0.9, 0, 0.5, 2.0, 0.8), ...K.sheet('rx_receipt', 0.07, 0.14, -0.7, 0, -0.3, 1.0), ...K.cupDown('mcd_cup', -1.6, 0, 0.9, 1.2), ...K.flatBar('snickers', 1.7, 0, -0.6, 0.3)], 45, false],
     // a vending machine pair by a shop's wall (Coca-Cola and Pepsi), a snack machine
     vendpair: [() => [K.pbox(0.95, 1.85, 0.78, 0x23262b, -0.5, 0.925, 0), glowPanel('vend_coke', 0.93, 1.83, -0.5, 0.01, 0.392), K.pbox(0.95, 1.85, 0.78, 0x23262b, 0.5, 0.925, 0), glowPanel('vend_pepsi', 0.93, 1.83, 0.5, 0.01, 0.392)], 110, true],
     vendsnack: [() => [K.pbox(0.95, 1.85, 0.78, 0x23262b, 0, 0.925, 0), glowPanel('vend_snack', 0.93, 1.83, 0, 0.01, 0.392)], 110, true],
@@ -116,12 +114,12 @@ export class StreetBrands {
             else if (p.type === PROP.ICECHEST) put('icechest', p);
             else if (p.type === PROP.BUSSTOP) put(BUSADS[Math.floor(h * BUSADS.length)], p);
             else if (p.type === PROP.BILLBOARD) put(BILLBOARDS[Math.floor(h * BILLBOARDS.length)], p);
-            else if (p.type === PROP.BIN && h < 0.55) put(h < 0.3 ? 'binfull' : 'binfull2', p);
+            else if (p.type === PROP.BIN && h < 0.55) put('binfull', p);
             else if (p.type === PROP.CAFESET) put('cafe', p);
             // litter where people stop: by bins, benches and bus stops, a few steps away
             if ((p.type === PROP.BIN || p.type === PROP.BENCH || p.type === PROP.BUSSTOP) && hash(p.x, p.z, 3) < 0.45) {
                 const a = (p.rot || 0) + (hash(p.x, p.z, 5) - 0.5) * 2, d = 1.2 + hash(p.x, p.z, 6) * 1.5;
-                put(['litter1', 'litter2', 'litter3'][Math.floor(hash(p.x, p.z, 4) * 3)], { x: p.x + Math.sin(a) * d, y: p.y + 0.005, z: p.z + Math.cos(a) * d, rot: hash(p.x, p.z, 7) * 6.28 });
+                put('litter', { x: p.x + Math.sin(a) * d, y: p.y + 0.005, z: p.z + Math.cos(a) * d, rot: hash(p.x, p.z, 7) * 6.28 });
             }
             // vending machines by a shop's wall where its own street furniture stands (a newspaper box, an ice chest)
             if ((p.type === PROP.ICECHEST || p.type === PROP.NEWSBOX) && hash(p.x, p.z, 9) < 0.5) {
@@ -139,7 +137,7 @@ export class StreetBrands {
             for (let s = rng.float(10, 40); s < e.len - 10; s += rng.float(30, 90)) {
                 const side = rng.sign(), o = half + cls.walk * rng.float(0.08, 0.3), t = s / e.len;
                 const y = (this.plan.edgeHeight ? this.plan.edgeHeight(e, t) : 0) + 0.01;
-                put(rng.pick(['litter1', 'litter2', 'litter3']), { x: A.x + dx * s - dz * o * side, y, z: A.z + dz * s + dx * o * side, rot: rng.float(0, 6.28) });
+                put('litter', { x: A.x + dx * s - dz * o * side, y, z: A.z + dz * s + dx * o * side, rot: rng.float(0, 6.28) });
             }
         }
         // petrol stations (world/lots_county.js puts their brand, pole and pumps in brandSpots)
