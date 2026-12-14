@@ -47,12 +47,22 @@ const C = autoMeta ? { ...JSON.parse(fs.readFileSync(autoMeta, 'utf8')), auto: t
 if (!C) { console.error(`no settings for ${id} in carglb_cars.mjs (or --auto meta.json)`); process.exit(2); }
 
 // the catalogue's size of the car: [L, W, H, wb, fo, track], tyre [r, w]
-const PR = PROFILES[id];
+// (round 29) a motorbike: id bike_<its name in BIKE_LIST, lower case, _ for the rest> (src/vehicles/bikemodel.js); two
+// wheels, no panels, its size from its style (the game puts its wheels on the bike's own axles)
+const BIKE = id.startsWith('bike_');
+const PR = BIKE ? await (async () => {
+    const { BIKE_LIST, bikeSpec, bikeId } = await import('../src/vehicles/bikemodel.js');
+    const name = Object.keys(BIKE_LIST).find((n) => bikeId(n) === id);
+    if (!name) return null;
+    const S = bikeSpec(name);
+    return { bike: name, L: S.wb + S.rF + S.rR + 0.28, W: 0.8, H: S.headH + 0.12, wb: S.wb, fo: S.rF + 0.14, track: 0, wr: (S.rF + S.rR) / 2, police: false };
+})() : PROFILES[id];
 if (!PR) { console.error(`${id} is not in the catalogue`); process.exit(2); }
 const DIM = [PR.L, PR.W, PR.H, PR.wb, PR.fo, PR.track], L = DIM[0];
 // --light: the Light edition's copy (web/assets/cars/light/<id>.glb): a third of the triangles
 const LIGHT = flag('light');
-const BUDGET = LIGHT ? { full: 9000, wheels: 420, glass: 360, mid: 2400 } : { full: C.full || 30000, wheels: C.wheelTris || 1400, glass: C.glassTris || 900, mid: C.mid || 4800 };
+// (the full budget leaves room for the lids' undersides, added after: about 2,000 triangles, Light 700)
+const BUDGET = LIGHT ? { full: 8300, wheels: 420, glass: 360, mid: 2400 } : { full: C.full || 28000, wheels: C.wheelTris || 1400, glass: C.glassTris || 900, mid: C.mid || 4800 };
 
 // ------------------------------------------------------------------ reading the .glb
 function readGlb(file) {
@@ -231,7 +241,8 @@ function sort(groups) {
             if (r.as === 'body' && !r.m && (G.col[t * 12 + 3] + G.col[t * 12 + 7] + G.col[t * 12 + 11]) / 3 < 0.08) continue;
             const key = `${r.as}|${r.key ?? (C.rules ? C.rules.indexOf(r) : -1)}`;
             let P = out.get(key);
-            if (!P) out.set(key, P = { src: G.name, as: r.as, rule: r, pos: [], col: [], mat: [] });
+            if (!P) out.set(key, P = { src: G.name, as: r.as, rule: r, pos: [], col: [], mat: [], node: [] });
+            P.node.push(G.node[t]);
             for (let k = 0; k < 3; k++) {
                 P.pos.push(G.pos[o + k * 3], G.pos[o + k * 3 + 1], G.pos[o + k * 3 + 2]);
                 let c = r.col ? r.col : [G.col[t * 12 + k * 4], G.col[t * 12 + k * 4 + 1], G.col[t * 12 + k * 4 + 2]];
@@ -243,7 +254,7 @@ function sort(groups) {
         }
         for (const P of out.values()) {
             const list = P.as === 'glass' ? parts.glass : P.as === 'tyre' ? parts.tyre : P.as === 'wheel' ? parts.wheel : parts.body;
-            list.push({ src: P.src, as: P.as, rule: P.rule, pos: Float32Array.from(P.pos), col: Float32Array.from(P.col), mat: Float32Array.from(P.mat) });
+            list.push({ src: P.src, as: P.as, rule: P.rule, pos: Float32Array.from(P.pos), col: Float32Array.from(P.col), mat: Float32Array.from(P.mat), node: P.node });
         }
     }
     return parts;
@@ -252,8 +263,8 @@ function sort(groups) {
 // ------------------------------------------------------------------ the wheels: four corners
 function findWheels(parts) {
     // the tyres say where the wheels are: their triangles by corner
-    const corner = (x, z) => (z > 0 ? 2 : 0) + (x > 0 ? 1 : 0);      // rl, rr... as the game numbers them: 0 rear right (x < 0)
-    const box = [0, 1, 2, 3].map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+    const corner = BIKE ? (x, z) => (z > 0 ? 1 : 0) : (x, z) => (z > 0 ? 2 : 0) + (x > 0 ? 1 : 0);      // rl, rr... as the game numbers them: 0 rear right (x < 0); a bike: rear, front
+    const box = (BIKE ? [0, 1] : [0, 1, 2, 3]).map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
     // (no part called a tyre: the parts called wheels give the corners)
     for (const P of parts.tyre.length ? parts.tyre : parts.wheel) for (let i = 0; i < P.pos.length; i += 3) {
         const b = box[corner(P.pos[i], P.pos[i + 2])];
@@ -263,17 +274,17 @@ function findWheels(parts) {
     // (--auto: a corner whose named parts make no wheel of about the catalogue's size is found by shape: the dark
     // triangles low at that corner, round the catalogue's axle)
     const fits = (w) => w.r > PR.wr * 0.65 && w.r < PR.wr * 1.4 && w.w > 0.08 && w.w < 0.6;
-    if (C.auto && W.some((w) => !fits(w))) W = W.map((w, i) => (fits(w) ? w : wheelByShape(parts, i) || w));
+    if (C.auto && !BIKE && W.some((w) => !fits(w))) W = W.map((w, i) => (fits(w) ? w : wheelByShape(parts, i) || w));
     if (W.some((w) => !(w.r > 0.1 && w.r < 0.6))) throw new Error('the tyres were not found at all four corners: ' + JSON.stringify(W));
     // every triangle (of a part that may turn) inside a wheel's drum turns with it
     const inside = (w, x, y, z) => Math.abs(x - w.c[0]) < w.w / 2 + 0.03 && Math.hypot(y - w.c[1], z - w.c[2]) < w.r * 1.02;
     const wheels = W.map((w) => ({ ...w, pos: [], col: [], mat: [] }));
     const take = (P, all) => {
-        const keep = { pos: [], col: [], mat: [] };
+        const keep = { pos: [], col: [], mat: [], node: [] };
         for (let t = 0; t < P.pos.length / 9; t++) {
             const o = t * 9;
             let wi = -1;
-            for (let i = 0; i < 4 && wi < 0; i++) {
+            for (let i = 0; i < W.length && wi < 0; i++) {
                 const w = W[i];
                 if ((all || P.rule.keepWheel !== false) && [0, 3, 6].every((k) => inside(w, P.pos[o + k], P.pos[o + k + 1], P.pos[o + k + 2]))) wi = i;
             }
@@ -281,8 +292,9 @@ function findWheels(parts) {
             for (let k = 0; k < 9; k++) dst.pos.push(P.pos[o + k]);
             for (let k = 0; k < 9; k++) dst.col.push(P.col[t * 9 + k]);
             for (let k = 0; k < 12; k++) dst.mat.push(P.mat[t * 12 + k]);
+            if (wi < 0) keep.node.push(P.node ? P.node[t] : '');
         }
-        return { ...P, pos: Float32Array.from(keep.pos), col: Float32Array.from(keep.col), mat: Float32Array.from(keep.mat) };
+        return { ...P, pos: Float32Array.from(keep.pos), col: Float32Array.from(keep.col), mat: Float32Array.from(keep.mat), node: keep.node };
     };
     // tyres and the parts called wheel always go to a wheel; the body's parts only if wholly inside one
     for (const P of [...parts.tyre, ...parts.wheel]) take(P, true);
@@ -306,6 +318,68 @@ function wheelByShape(parts, i) {
     }
     if (n < 20) return null;
     return { c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r: ((b[4] - b[1]) + (b[5] - b[2])) / 4, w: b[3] - b[0] };
+}
+
+// ------------------------------------------------------------------ the panels (round 29)
+// The generated car's panels (carbody.js: doors, bonnet, boot, bumpers, mirrors), their boxes moved into this file's
+// frame (the generated body has the middle between its axles at z = 0, the wheels' centres at the tyre's radius).
+// A whole piece of the model (one of its nodes) that lies in a panel's box goes to that panel; of the rest, a
+// triangle whose middle lies in the box. The game hangs each on the generated panel's hinge (carglb.js hangPieces).
+async function panelBoxes(wheels) {
+    if (BIKE) return [];
+    let model;
+    try { const { buildBody } = await import('../src/vehicles/carbody.js'); model = buildBody(id, 0); } catch (e) { console.warn(`no panels (run with --import ./web/test/lib/three-node.mjs): ${e.message}`); return []; }
+    const zMid = (wheels[0].c[2] + wheels[1].c[2] + wheels[2].c[2] + wheels[3].c[2]) / 4, dy = (wheels[0].c[1] + wheels[1].c[1] + wheels[2].c[1] + wheels[3].c[1]) / 4 - PR.wr;
+    const order = (n) => (n.startsWith('door') ? 0 : n === 'bonnet' || n === 'boot' || n === 'tailgate' ? 1 : n.startsWith('bumper') ? 2 : 3);
+    const out = [];
+    for (const [name, d] of Object.entries(model.parts || {}).sort(([a], [b]) => order(a) - order(b))) {
+        const p = d.geometry.attributes.position.array, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+        for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], p[i + k]); b[k + 3] = Math.max(b[k + 3], p[i + k]); }
+        b[1] += dy; b[4] += dy; b[2] += zMid; b[5] += zMid;
+        if (name.startsWith('door')) { if (b[3] > 0) b[3] += 0.1; else b[0] -= 0.1; }
+        out.push({ name, b });
+    }
+    return out;
+}
+function cutPanels(list, panels) {
+    if (!panels.length) return list.map((P) => ({ ...P, panel: '' }));
+    // each node's box (over every list)
+    const nb = new Map();
+    for (const P of list) for (let t = 0; t < P.pos.length / 9; t++) {
+        const n = P.node ? P.node[t] : '';
+        let b = nb.get(n);
+        if (!b) nb.set(n, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+        for (const v of [0, 3, 6]) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], P.pos[t * 9 + v + k]); b[k + 3] = Math.max(b[k + 3], P.pos[t * 9 + v + k]); }
+    }
+    const within = (b, B, m) => b[0] >= B[0] - m && b[1] >= B[1] - m && b[2] >= B[2] - m && b[3] <= B[3] + m && b[4] <= B[4] + m && b[5] <= B[5] + m;
+    const nodePanel = new Map();
+    for (const [n, b] of nb) { if (!n) continue; const hit = panels.find((p) => within(b, p.b, p.name.startsWith('mirror') ? 0.08 : 0.12)); if (hit) nodePanel.set(n, hit.name); }
+    const out = [];
+    for (const P of list) {
+        const by = new Map();
+        for (let t = 0; t < P.pos.length / 9; t++) {
+            let panel = nodePanel.get(P.node ? P.node[t] : '') || '';
+            if (!panel) {
+                const o = t * 9, c = [0, 1, 2].map((k) => (P.pos[o + k] + P.pos[o + 3 + k] + P.pos[o + 6 + k]) / 3);
+                // (a lid: the model's may stand higher and reach further than the generated one; only what faces up
+                // goes with it, so the wings' sides and the grille stay on the body)
+                const ux = P.pos[o + 3] - P.pos[o], uy = P.pos[o + 4] - P.pos[o + 1], uz = P.pos[o + 5] - P.pos[o + 2], vx = P.pos[o + 6] - P.pos[o], vy = P.pos[o + 7] - P.pos[o + 1], vz = P.pos[o + 8] - P.pos[o + 2];
+                const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, ny1 = ny / (Math.hypot(nx, ny, nz) || 1);
+                const hit = panels.find((p) => {
+                    const lid = p.name === 'bonnet' || p.name === 'boot' || p.name === 'tailgate';
+                    if (lid) return ny1 > 0.35 && c[0] >= p.b[0] - 0.05 && c[0] <= p.b[3] + 0.05 && c[1] >= p.b[1] - 0.03 && c[1] <= p.b[4] + 0.15 && c[2] >= p.b[2] - 0.06 && c[2] <= p.b[5] + 0.08;
+                    return c[0] >= p.b[0] && c[0] <= p.b[3] && c[1] >= p.b[1] - 0.04 && c[1] <= p.b[4] + 0.04 && c[2] >= p.b[2] && c[2] <= p.b[5];
+                });
+                if (hit) panel = hit.name;
+            }
+            let Q = by.get(panel);
+            if (!Q) by.set(panel, Q = { pos: [], col: [], mat: [], node: [] });
+            for (let k = 0; k < 9; k++) { Q.pos.push(P.pos[t * 9 + k]); Q.col.push(P.col[t * 9 + k]); }
+            for (let k = 0; k < 12; k++) Q.mat.push(P.mat[t * 12 + k]);
+        }
+        for (const [panel, Q] of by) out.push({ ...P, panel, pos: Float32Array.from(Q.pos), col: Float32Array.from(Q.col), mat: Float32Array.from(Q.mat), node: null });
+    }
+    return out;
 }
 
 // ------------------------------------------------------------------ hidden surfaces (voxels)
@@ -368,8 +442,9 @@ function visibility(partsList, solidGlassList, cell = 0.035) {
 function keepTris(P, seen) {
     const n = seen.reduce((s, v) => s + v, 0), pos = new Float32Array(n * 9), col = new Float32Array(n * 9), mat = new Float32Array(n * 12);
     let o = 0;
-    for (let t = 0; t < seen.length; t++) if (seen[t]) { pos.set(P.pos.subarray(t * 9, t * 9 + 9), o * 9); col.set(P.col.subarray(t * 9, t * 9 + 9), o * 9); mat.set(P.mat.subarray(t * 12, t * 12 + 12), o * 12); o++; }
-    return { ...P, pos, col, mat };
+    const node = [];
+    for (let t = 0; t < seen.length; t++) if (seen[t]) { pos.set(P.pos.subarray(t * 9, t * 9 + 9), o * 9); col.set(P.col.subarray(t * 9, t * 9 + 9), o * 9); mat.set(P.mat.subarray(t * 12, t * 12 + 12), o * 12); if (P.node) node.push(P.node[t]); o++; }
+    return { ...P, pos, col, mat, node };
 }
 
 // ------------------------------------------------------------------ welding, simplifying, normals
@@ -707,16 +782,39 @@ if (flag('inspect')) {
 await MeshoptSimplifier.ready;
 const parts = sort(groups);
 const wheels = findWheels(parts);
+const panels = await panelBoxes(wheels);
 // --- the full copy: hidden pieces out (the windows let the air in), then shared by area
 const seenFull = visibility(parts.body, []);
 const bodyVis = parts.body.map((P, i) => keepTris(P, seenFull[i]));
-const weldedBody = bodyVis.map((P) => dropSmall(weld(P), LIGHT ? 0.05 : C.minPiece ?? 0.02)).filter((W) => W.idx.length);
-const glassW = parts.glass.map((P) => weld(P)).filter((W) => W.idx.length);
-const bodyBudget = BUDGET.full - BUDGET.glass - BUDGET.wheels * 4;
-const bodyT = share(weldedBody, bodyBudget);
-const body = finish(weldedBody.map((W, i) => simplify(W, bodyT[i])));
-const glassT = share(glassW, BUDGET.glass);
-const glass = finish(glassW.map((W, i) => simplify(W, glassT[i])), 30);
+// the panels (doors, bonnet, boot, bumpers, mirrors) cut out, each its own mesh (part_<name>, partglass_<name>)
+const bodyCut = cutPanels(bodyVis, panels), glassCut = cutPanels(parts.glass, panels);
+const weldedBody = bodyCut.map((P) => ({ tag: P.panel, W: dropSmall(weld(P), LIGHT ? 0.05 : C.minPiece ?? 0.02) })).filter((x) => x.W.idx.length);
+const glassW = glassCut.map((P) => ({ tag: P.panel, W: weld(P) })).filter((x) => x.W.idx.length);
+const bodyBudget = BUDGET.full - BUDGET.glass - BUDGET.wheels * wheels.length;
+const bodyT = share(weldedBody.map((x) => x.W), bodyBudget);
+const glassT = share(glassW.map((x) => x.W), BUDGET.glass);
+const byTag = (list, T, crease) => {
+    const out = new Map();
+    list.forEach((x, i) => { const s = simplify(x.W, T[i]); if (s.idx.length) (out.get(x.tag) || out.set(x.tag, []).get(x.tag)).push(s); });
+    return new Map([...out].map(([tag, L]) => [tag, finish(L, crease)]));
+};
+const bodyBy = byTag(weldedBody, bodyT), glassBy = byTag(glassW, glassT, 30);
+// the lids' undersides (removed as hidden while shut, seen when open): each triangle again, turned over, dark
+for (const tag of ['bonnet', 'boot', 'tailgate']) {
+    const M = bodyBy.get(tag);
+    if (!M) continue;
+    const nv = M.pos.length / 3, nt = M.idx.length / 3;
+    const pos = new Float32Array(nv * 6), nor = new Float32Array(nv * 6), col = new Float32Array(nv * 6), mat = new Float32Array(nv * 8), idx = new Uint32Array(nt * 6);
+    pos.set(M.pos); pos.set(M.pos, nv * 3); nor.set(M.nor); col.set(M.col); mat.set(M.mat); idx.set(M.idx);
+    for (let i = 0; i < nv; i++) {
+        for (let k = 0; k < 3; k++) { nor[(nv + i) * 3 + k] = -M.nor[i * 3 + k]; col[(nv + i) * 3 + k] = 0.035; }
+        mat[(nv + i) * 4] = 0; mat[(nv + i) * 4 + 1] = 0.85; mat[(nv + i) * 4 + 2] = 0; mat[(nv + i) * 4 + 3] = 0;
+    }
+    for (let t = 0; t < nt; t++) { idx[(nt + t) * 3] = M.idx[t * 3] + nv; idx[(nt + t) * 3 + 1] = M.idx[t * 3 + 2] + nv; idx[(nt + t) * 3 + 2] = M.idx[t * 3 + 1] + nv; }
+    bodyBy.set(tag, { pos, nor, col, mat, idx });
+}
+const empty = { pos: new Float32Array(0), nor: new Float32Array(0), col: new Float32Array(0), mat: new Float32Array(0), idx: new Uint32Array(0) };
+const body = bodyBy.get('') || empty, glass = glassBy.get('') || empty;
 const wheelMeshes = wheels.map((w) => {
     const W = dropSmall(weld(w.part), 0.015);
     return finish([simplify(W, BUDGET.wheels)], 40);
@@ -729,25 +827,30 @@ const midW = midParts.map((P) => dropSmall(weld(P), 0.12)).filter((W) => W.idx.l
 const midT = share(midW, BUDGET.mid, 0);
 const mid = finish(midW.map((W, i) => simplify(W, midT[i])).filter((W) => W.idx.length));
 // the game's order and sides (left is +x with the nose to +z): rear right, rear left, front right, front left
-const names = ['wheel_rr', 'wheel_rl', 'wheel_fr', 'wheel_fl'];
+const names = BIKE ? ['wheel_r', 'wheel_f'] : ['wheel_rr', 'wheel_rl', 'wheel_fr', 'wheel_fl'];
 const out = opt('out', path.join(here, '..', 'assets', 'cars', ...(LIGHT ? ['light'] : []), `${id}.glb`));
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const meta = { source: C.source, copyright: `${C.title} by ${C.author} (${C.url}), ${C.licence}`, title: C.title, author: C.author, url: C.url, licence: C.licence, changes: 'simplified, materials merged, colours baked into the vertices, wheels separated, levels of detail added (SBS carglb_slim)' };
+const meta = { ...(C.graft ? { graft: C.graft } : {}), source: C.source, copyright: `${C.title} by ${C.author} (${C.url}), ${C.licence}`, title: C.title, author: C.author, url: C.url, licence: C.licence, changes: 'simplified, materials merged, colours baked into the vertices, wheels separated, levels of detail added (SBS carglb_slim)' };
 writeGlb(out, [
     { name: 'body', mesh: body },
     { name: 'glass', mesh: glass, glass: true },
+    ...[...bodyBy].filter(([t]) => t).map(([t, mesh]) => ({ name: 'part_' + t, mesh })),
+    ...[...glassBy].filter(([t]) => t).map(([t, mesh]) => ({ name: 'partglass_' + t, mesh, glass: true })),
     ...wheelMeshes.map((m, i) => ({ name: names[i], mesh: m, origin: wheels[i].c })),
     { name: 'lod1', mesh: mid },
 ], meta);
-const wb = ((wheels[2].c[2] + wheels[3].c[2]) - (wheels[0].c[2] + wheels[1].c[2])) / 2;
+const avg = (list, k) => list.reduce((s, w) => s + w.c[k], 0) / list.length;
+const fronts = wheels.filter((w) => w.c[2] > 0), rears = wheels.filter((w) => w.c[2] <= 0);
+const wb = avg(fronts, 2) - avg(rears, 2);
 const kb = bounds([...parts.body, ...parts.glass, ...wheels.map((w) => w.part)]);
 const report = {
     id, out: path.relative(process.cwd(), out), bytes: fs.statSync(out).size,
     size: [kb[3] - kb[0], kb[4] - kb[1], kb[5] - kb[2]].map((v) => +v.toFixed(3)), catalogue: { L, W: DIM[1], H: DIM[2], wb: DIM[3], fo: DIM[4], track: DIM[5], r: PR.wr },
-    wheelbase: +wb.toFixed(3), frontOverhang: +(kb[5] - (wheels[2].c[2] + wheels[3].c[2]) / 2).toFixed(3),
-    track: +((wheels[1].c[0] - wheels[0].c[0] + wheels[3].c[0] - wheels[2].c[0]) / 2).toFixed(3), tyreR: +(wheels.reduce((s, w) => s + w.r, 0) / 4).toFixed(3),
-    tris: { body: triCount(body), glass: triCount(glass), wheels: wheelMeshes.map(triCount), full: triCount(body) + triCount(glass) + wheelMeshes.reduce((s, m) => s + triCount(m), 0), mid: triCount(mid) },
+    wheelbase: +wb.toFixed(3), frontOverhang: +(kb[5] - avg(fronts, 2)).toFixed(3),
+    track: BIKE ? 0 : +((wheels[1].c[0] - wheels[0].c[0] + wheels[3].c[0] - wheels[2].c[0]) / 2).toFixed(3), tyreR: +(wheels.reduce((s, w) => s + w.r, 0) / wheels.length).toFixed(3),
+    tris: { body: [...bodyBy.values()].reduce((s, m) => s + triCount(m), 0), glass: [...glassBy.values()].reduce((s, m) => s + triCount(m), 0), wheels: wheelMeshes.map(triCount), full: [...bodyBy.values(), ...glassBy.values()].reduce((s, m) => s + triCount(m), 0) + wheelMeshes.reduce((s, m) => s + triCount(m), 0), mid: triCount(mid) },
+    panels: [...bodyBy.keys()].filter(Boolean),
     source: { tris: groups.reduce((s, G) => s + G.pos.length / 9, 0) },
-    lamps: [...new Set(Array.from({ length: body.mat.length / 4 }, (_, i) => Math.round(body.mat[i * 4 + 3]) % 32))].sort((a, b) => a - b),
+    lamps: [...new Set([...bodyBy.values()].flatMap((b) => Array.from({ length: b.mat.length / 4 }, (_, i) => Math.round(b.mat[i * 4 + 3]) % 32)))].sort((a, b) => a - b),
 };
 console.log(JSON.stringify(report));

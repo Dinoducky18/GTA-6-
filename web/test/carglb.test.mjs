@@ -32,6 +32,8 @@ for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.jo
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.glb')).sort();
     for (const f of files) {
         const id = f.slice(0, -4), P = PROFILES[id], tag = `${path.relative(web, dir)}/${f}`;
+        // (a motorbike: bike_<id>, its own checks below)
+        if (id.startsWith('bike_')) { await bikeFile(dir, f, id, tag); continue; }
         if (!P) { bad(`${tag}: no such id in the catalogue`); continue; }
         // read as the game reads it: through the module's own loader, from the build's gzipped base64
         const src = { [id]: 'gz:' + zlib.gzipSync(fs.readFileSync(path.join(dir, f))).toString('base64') };
@@ -81,6 +83,20 @@ for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.jo
         else if (!creditOf(id) || creditOf(id).url !== c.url || creditOf(id).author !== c.author) bad(`${tag}: no matching web/assets/cars/credits/${id}.json`);
         console.log(`[carglb] ${tag}: full ${full} triangles (wheels ${wheels}), mid ${tris(mid.geometry)}, ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m, lamp codes ${[...codes].sort((a, b) => a - b).join(' ')}`);
     }
+}
+async function bikeFile(dir, f, id, tag) {
+    const { BIKE_LIST, bikeId } = await import(pathToFileURL(path.join(web, 'src', 'vehicles', 'bikemodel.js')).href);
+    const name = Object.keys(BIKE_LIST).find((n) => bikeId(n) === id);
+    if (!name) { bad(`${tag}: no such motorbike`); return; }
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const g = await new Promise((res, rej) => new GLTFLoader().parse(fs.readFileSync(path.join(dir, f)).buffer.slice(0), '', res, rej));
+    let n = 0, wheels = 0;
+    g.scene.traverse((o) => { if (!o.isMesh || /^lod\d/.test(o.name)) return; n += tris(o.geometry); if (/^wheel_(f|r)$/.test(o.name)) wheels++; });
+    if (wheels !== 2) bad(`${tag}: ${wheels} wheels`);
+    if (n > 34000) bad(`${tag}: ${n} triangles`);
+    if (!creditOf(id)) bad(`${tag}: no web/assets/cars/credits/${id}.json`);
+    checked++;
+    console.log(`[carglb] ${tag}: motorbike ${name}, ${n} triangles, ${wheels} wheels`);
 }
 console.log(`[carglb] ${checked} file(s) checked`);
 if (problems.length) { console.log(problems.map((p) => '  ' + p).join('\n')); console.log('[carglb] FAILED'); process.exit(1); }

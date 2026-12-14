@@ -38,6 +38,9 @@ export const BIKE_LIST = {
     'Honda CRF450R': ['dirt', 0xd01818, 0xf2f2f2, 45000, 190, 44, 0.95, { rimColor: 0x1a1a1a }],
 };
 
+// (round 29) a bike's id for a model file: bike_<name, lower case, anything else _> (web/assets/cars/bike_<id>.glb)
+export const bikeId = (name) => 'bike_' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
 const cache = new Map();
 export function bikeSpec(name) {
     const e = BIKE_LIST[name] || BIKE_LIST['Ducati Panigale V4'];

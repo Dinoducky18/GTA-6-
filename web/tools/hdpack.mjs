@@ -40,8 +40,9 @@ export const HDPACK_VOICE_FILES = ['nv.json', 'nv-model.onnx', 'nv-voices.bin', 
 // maps (round 26, optional): [{ name, from }]: map data files (web/src/world/expanse/), packed as map/<name>.json.
 // A pack with an `enc` or a map file is written as version 2; one without, as version 1 (exactly as before).
 // Writes outFile and returns { id, sets, files, bytes, size, voices, maps, version } (size: the pack file's length).
-export function writeHdPack(outFile, textures, fileOf, voicesDir = null, maps = []) {
-    const v2 = textures.some((t) => t.enc) || maps.length > 0;
+// cars (round 29, optional): [{ id, from }]: car bodies (web/assets/cars/<id>.glb), packed as cars/<id>.glb (version 2).
+export function writeHdPack(outFile, textures, fileOf, voicesDir = null, maps = [], cars = []) {
+    const v2 = textures.some((t) => t.enc) || maps.length > 0 || cars.length > 0;
     const sets = textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col | 0, nor: t.nor | 0, ar: t.ar | 0, ...(v2 ? { enc: t.enc || 'uastc' } : {}) })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const files = [];
     for (const t of sets) for (const k of ['col', 'nor', 'ar']) {
@@ -60,6 +61,10 @@ export function writeHdPack(outFile, textures, fileOf, voicesDir = null, maps = 
     for (const m of maps) {
         const buf = fs.readFileSync(m.from);
         files.push({ path: `map/${m.name}.json`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from: m.from });
+    }
+    for (const c of cars) {
+        const buf = fs.readFileSync(c.from);
+        files.push({ path: `cars/${c.id}.glb`, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), from: c.from });
     }
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const bytes = files.reduce((n, f) => n + f.bytes, 0);
