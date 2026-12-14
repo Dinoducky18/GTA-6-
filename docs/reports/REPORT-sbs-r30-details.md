@@ -102,7 +102,7 @@ Mini's frames on this machine are either 33 or 50 ms; the median of all frames t
 | Street, day / night | 250 / 266.6 | 250.1 / 283.3 | 0 % / +6 % |
 | Store front, day / night | 200 / 233.3 | 216.6 / 233.3 | +8 % / 0 % |
 | Inside the store | 150 | 166.6 | +11 % |
-| Shelf close-up | 183.4 | 200.1 | +9 % |
+| Shelf close-up | 183.4 | 200.1 (216.6 with the round packets, 9.10) | +9 % (+18 %) |
 | Fridges / till | 183.3 / 183.3 | 200 / 183.2 | +9 % / 0 % |
 | Furniture close-up | 183.3 | 183.4 | 0 % |
 | Car cabin | 183.3 | 183.3 | 0 % |
@@ -166,6 +166,7 @@ All in `web/test/shots/r30details/`. Names are `<edition>_<view>_<day|night>_<be
 | 9.2 | The photographic Full build (with its pack) and HD were not run here (the pack cannot be downloaded). The labels use their own texture and should look the same, but it needs a look on the owner's machine. **(Needs Discussion)** |
 | 9.3 | Full's shelf close-up is still +18 % here (two frame steps); the other store views are at +11 % or less. Going further would mean fewer kinds again or fewer products per shelf. On a real graphics card the difference should be small; a quick check on a real PC would settle whether more is needed. **(Needs Discussion)** |
 | 9.8 | The store products are now labelled boxes in every edition, also in Full (the rounded bottles and cans cost too much in the store views). Should Full get rounded products back for the front row only, once a real-PC check shows room? **(Needs Discussion)** |
+| 9.10 | Crisp packets are pillow-shaped again (pinched seams, 20 triangles) and Pringles round (a six-sided tube) on the shelves in Light and Full, as the owner asked; Mini keeps boxes. Measured after this: inside the store 166.6 (+11 %), fridges 200 (+9 %), till 183.3 (0 %) in both; the shelf close-up 216.6 ms in both (+18 %, two frame steps; Light was +9 % before this change, and that run saw 64 more draw calls in view). The asked 10 to 15 % is met for the store overall but not for this one close-up. **(Needs Discussion)** |
 | 9.9 | Furniture: 16 kinds were rebuilt; booths, cabinets, beds in hospitals, gym and bowling fittings and the street furniture with photographed models (benches, bins, hydrants, bus stops) were left as they were. Which should be next? **(Needs Discussion)** |
 | 9.4 | Mini shows labels in stores and cars only, not in the street. Should Mini get a few street items (for example billboards only) if the perf session finds headroom? **(Needs Discussion)** |
 | 9.5 | As in round 28, Mini's test cannot get inside a store from where it stands, so Mini's store pictures look through the building. The store code is the same as Light's (labelled boxes, folded kinds), which works. **(Needs Discussion)** |

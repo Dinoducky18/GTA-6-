@@ -1,0 +1,62 @@
+{
+ "html": "SBS-SandboxSimulator-Light.html",
+ "edition": "light",
+ "tag": "after",
+ "perf": {
+  "inside_day": {
+   "median": 166.6,
+   "worst": 200,
+   "p90": 166.8,
+   "calls": 231,
+   "tris": 608226,
+   "textures": 140,
+   "geometries": 1167,
+   "programs": 163
+  },
+  "shelf_day": {
+   "median": 216.6,
+   "worst": 283.4,
+   "p90": 250,
+   "calls": 379,
+   "tris": 967050,
+   "textures": 173,
+   "geometries": 1220,
+   "programs": 163
+  },
+  "fridge_day": {
+   "median": 200,
+   "worst": 250,
+   "p90": 216.7,
+   "calls": 306,
+   "tris": 854311,
+   "textures": 184,
+   "geometries": 1254,
+   "programs": 163
+  },
+  "counter_day": {
+   "median": 183.3,
+   "worst": 200.1,
+   "p90": 183.4,
+   "calls": 215,
+   "tris": 630554,
+   "textures": 196,
+   "geometries": 1247,
+   "programs": 163
+  },
+  "all": {
+   "median": 183.3,
+   "worst": 283.4,
+   "p90": 233.3,
+   "frames": 160
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 239,
+  "tris": 755544,
+  "textures": 196,
+  "geometries": 1247,
+  "programs": 163
+ },
+ "heap": 1373
+}
