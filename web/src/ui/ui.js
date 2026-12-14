@@ -28,6 +28,7 @@ const HEADINGS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const DEG = 0.2;                // rem of compass strip per degree
 const STRIP0 = -60;             // the heading at the left end of the strip
 
+const MINI_ED = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
 // (round 30) the speedometer's geometry, in units of a 220-wide dial
 const SP = { cx: 110, cy: 112, R: 90, rR: 52, segs: 24, a0: Math.PI * 0.75, a1: Math.PI * 2.25 };
 function rrect(c, x, y, w, h, r) { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -1004,6 +1005,9 @@ export class UI {
         // what can be seen changes)
         const key = Math.round(speed) + (rf < 0 ? 0 : Math.round(rf * SP.segs) + 1 + (rf > 0.92 ? 32 : 0)) * 4096 + Math.round(dmg * 40) * 2097152;
         if (key === this.speedoKey && v.gear === this.gearText && v.extra === this.extraText && maxS === this.faceMax) return;
+        // (round 30, Mini: at most about 22 redraws a second, a gear change at once: the dial reads the same and the
+        // edition that holds 30 frames a second on a Chromebook gets the time back)
+        if (MINI_ED && v.gear === this.gearText && maxS === this.faceMax) { const now = performance.now(); if (now - (this.speedoAt || 0) < 45) return; this.speedoAt = now; }
         this.speedoKey = key; this.gearText = v.gear; this.extraText = v.extra;
         const ctx = this.speedo, S = ctx.canvas.width, u = S / 220;
         if (!this.face || this.faceMax !== maxS || this.faceUnit !== unit || this.face.width !== S) this.drawFace(S, maxS, unit);
