@@ -19,12 +19,14 @@
 
 import { fetchBytes, isStreamedBuild } from './store.js';
 import { rememberExpanse, EXPANSE } from '../world/expanse/index.js';
+import { loadCarModels } from '../vehicles/carglb.js';
 
 const BASE = 'assets/hdpack/';
 const FORMAT = 'sbs-hd-pack', VERSION = 2, VERSIONS = [1, 2];      // (round 26: version 2 adds XUASTC sets and map data; version 1 packs still load)
 const PATH_RE = /^tex\/([A-Za-z0-9_-]{1,80})_(col|nor|ar)\.(ktx2|webp)$/;      // (.webp: round 26, version 2)
 const VOICE_RE = /^voices\/(nv\.json|nv-model\.onnx|nv-voices\.bin|nv-lexicon\.json|LICENSES\.md)$/;
 const MAP_RE = /^map\/([a-z0-9_-]{1,40})\.json$/;
+const CAR_RE = /^cars\/([a-z0-9_]{1,40})\.glb$/;      // (round 29: car bodies from CC BY models, version 2: vehicles/carglb.js)
 const SHA_RE = /^[0-9a-f]{64}$/;
 const MAX_FILE = 48 * 1048576, MAX_FILES = 600;
 
@@ -85,7 +87,8 @@ async function checkIndex(h) {
         const voice = !m && f && typeof f.path === 'string' && VOICE_RE.test(f.path);
         // (round 26: map data, version 2 only: world/expanse reads it)
         const map = !m && !voice && h.version >= 2 && f && typeof f.path === 'string' && MAP_RE.test(f.path);
-        if ((!m && !voice && !map) || (m && !ids.has(m[1])) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
+        const car = !m && !voice && !map && h.version >= 2 && f && typeof f.path === 'string' && CAR_RE.test(f.path);
+        if ((!m && !voice && !map && !car) || (m && !ids.has(m[1])) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
         total += f.bytes;
     }
     if (total !== ix.bytes || ix.sets !== ix.textures.length) return 'the totals do not match the files';
@@ -120,6 +123,8 @@ export async function hdPackInit() {
         for (const f of index.files) byPath.set(f.path, f);
         // (round 26) the world expanse's map data (world/expanse/): checked against its hash, kept for the next start
         await readExpanse(h.id);
+        // (round 29) the car bodies in the pack: each checked against its size and hash, then read as an embedded one
+        await readCars();
         Object.assign(HDPACK, { on: true, id: h.id, version: h.version, sets: index.sets, files: index.files.length, bytes: index.bytes, voices: byPath.has('voices/nv.json'), maps: index.files.filter((f) => MAP_RE.test(f.path)).length, xuastc: index.textures.filter((t) => t.enc === 'xuastc').length });      // (round 23: voices: the neural voices' data files are in it, audio/neuralvoice reads them from there first)
         return true;
     } catch (e) { HDPACK.problem = `could not be read: ${e.message || e}`; return false; }
@@ -135,6 +140,19 @@ async function readExpanse(packId) {
         if (!b || b.byteLength !== f.bytes || await sha256Hex(b) !== f.sha256) { console.warn('HD texture pack: its map data does not match its hash: not used'); rememberExpanse(packId, null); return; }
         rememberExpanse(packId, JSON.parse(new TextDecoder().decode(b)));
     } catch (e) { console.warn('HD texture pack: its map data cannot be read:', e.message || e); rememberExpanse(packId, null); }
+}
+async function readCars() {
+    const list = index.files.filter((f) => CAR_RE.test(f.path));
+    if (!list.length) return;
+    const src = {};
+    for (const f of list) {
+        try {
+            const b = await fetchBytes(`${BASE}${f.path}`);
+            if (b.byteLength !== f.bytes || (subtle() && await sha256Hex(b, false) !== f.sha256)) { console.warn(`HD texture pack: ${f.path} does not match its index: not used`); continue; }
+            src[CAR_RE.exec(f.path)[1]] = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+        } catch (e) { console.warn(`HD texture pack: ${f.path} cannot be read: ${e.message || e}`); }
+    }
+    HDPACK.cars = await loadCarModels(src);
 }
 // For assets/hdstream.js and the AI planner: the pack's texture sets as HD-pack entries.
 export function hdPackTextures() { return HDPACK.on && index ? index.textures.map((t) => ({ id: t.id, use: t.use, cls: t.cls, col: t.col, nor: t.nor, ar: t.ar, enc: t.enc || 'uastc', pk: true })) : []; }

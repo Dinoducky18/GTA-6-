@@ -409,12 +409,21 @@ async function hdPackFile(index, real) {
         fs.writeFileSync(f, JSON.stringify(EXPANSE));
         maps.push({ name: 'expanse', from: f });
     }
+    // (round 29) the car bodies from CC BY models that are not embedded in the page (web/assets/cars/embed.json):
+    // cars/<id>.glb, read by the game once the pack is accepted (assets/hdpack.js)
+    const cars = [];
+    if (!process.argv.includes('--no-car-models')) {
+        const cdir = path.join(WEB, 'assets', 'cars'), listFile = path.join(cdir, 'embed.json');
+        const embed = fs.existsSync(listFile) ? new Set(JSON.parse(fs.readFileSync(listFile, 'utf8'))) : new Set();
+        if (fs.existsSync(cdir)) for (const f of fs.readdirSync(cdir).sort()) if (/^[a-z0-9_]{1,40}\.glb$/.test(f) && !embed.has(f.slice(0, -4))) cars.push({ id: f.slice(0, -4), from: path.join(cdir, f) });
+    }
+    if (!sets.length && !vdir && !cars.length) { console.warn('warning: --hd-pack-file: nothing to pack: no pack written'); return; }
     const tmp = `${out}.check`;
-    const r = writeHdPack(tmp, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null, maps);
+    const r = writeHdPack(tmp, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null, maps, cars);
     for (const m of maps) fs.rmSync(m.from, { force: true });
     if (r.size > max) { fs.rmSync(tmp, { force: true }); console.warn(`warning: --hd-pack-file: the pack would be ${r.size} bytes, over the ${max} allowed (--hd-pack-max): no pack written`); process.exitCode = 1; return; }
     fs.renameSync(tmp, out);
-    console.log(`HD texture pack (version ${r.version}${webp ? ', WebP' : ', UASTC'}): ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}${r.maps ? `, ${r.maps} map file` : ''}, ${r.size} bytes (${(r.size / 1e6).toFixed(1)} MB${Number.isFinite(max) ? ` of ${max}` : ''}), id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+    console.log(`HD texture pack (version ${r.version}${webp ? ', WebP' : ', UASTC'}): ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}${r.maps ? `, ${r.maps} map file` : ''}${cars.length ? `, ${cars.length} car models` : ''}, ${r.size} bytes (${(r.size / 1e6).toFixed(1)} MB${Number.isFinite(max) ? ` of ${max}` : ''}), id ${r.id} -> ${path.relative(process.cwd(), out)}`);
 }
 async function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');

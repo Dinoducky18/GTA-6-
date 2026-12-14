@@ -7441,10 +7441,14 @@ one per wheel). The build gzips the files (`gz:` before the base64); the page un
 browser's `DecompressionStream` (a browser without it keeps the generated bodies). The Light edition
 takes `cars/light/`, the Mini edition none (`--no-car-models` leaves them out of any build).
 
-What does not carry over to a model from a file (the generated bodies keep all of it): opening doors,
-bonnet and boot; panels that come off; breaking windows and lamps; the soft-body crumple (a crash dents
-the model through the cage instead); the body shop's kits, wraps and liveries; the moving steering wheel
-and needles; the generated interior.
+Doors, bonnet, boot, bumpers and mirrors: the tool cuts the model's own panels out (`part_<name>`,
+`partglass_<name>`) by the generated panels' boxes, and the game hangs them on the generated panels' hinges
+(`carglb.js hangPieces`), so they open, pop, swing and come off as the generated ones do; panes crack and break
+and lamps go out through the nearest generated pane and lamp; the soft-body cage bends body, glass and panels;
+the body shop's wraps and kits apply (kits approximately). `graft: ['cabin', 'engine']` in `carglb_cars.mjs`
+keeps the generated cabin (with its moving wheel, needles and clutter) and engine bay inside a model that lacks
+them. Motorbikes: `bike_<name>.glb` (`bikemodel.js bikeId`), two wheels, same tool and pipeline. The HD pack
+carries `cars/<id>.glb` for every car not in `web/assets/cars/embed.json` (`--hd-pack-file`).
 
 ## Vehicles modelled in Blender (round 5)
 

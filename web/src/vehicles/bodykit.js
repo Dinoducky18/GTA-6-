@@ -483,7 +483,7 @@ export function dressKit(car, geos, bindLattice) {
     if (!car.body) return;
     for (const [panel, g0] of Object.entries(geos || {})) {
         const part = panel !== 'shell' && car.parts ? car.parts[panel] : null;
-        const parent = part ? part.mesh : car.body;
+        const parent = part ? part.glbBody || part.mesh : car.body;      // (round 29: on a model's own panel where the car has one)
         const g = g0.clone();
         const m = new THREE.Mesh(g, car.material);
         m.castShadow = true; m.receiveShadow = car.body.receiveShadow;

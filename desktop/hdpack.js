@@ -60,9 +60,13 @@ const VOICE_NEEDED = ['nv.json', 'nv-model.onnx', 'nv-voices.bin', 'LICENSES.md'
 const MAP_PATH_RE = /^map\/([a-z0-9_-]{1,40})\.json$/;
 const MAP_NAME_RE = /^[a-z0-9_-]{1,40}\.json$/;
 const MAX_MAP_FILE = 2 * 1048576, MAX_MAP_FILES = 16;
+// (round 29) car bodies made from CC BY models (web/tools/carglb_slim.mjs), version 2 only: cars/<catalogue id>.glb
+const CAR_PATH_RE = /^cars\/([a-z0-9_]{1,40})\.glb$/;
+const CAR_NAME_RE = /^[a-z0-9_]{1,40}\.glb$/;
+const MAX_CAR_FILES = 400;
 const ENCS = new Set(['uastc', 'xuastc', 'webp']);
 // where a checked path of the index lives under the pack's folder (tex/ or voices/), or null
-const subOf = (p) => (PATH_RE.test(p) ? 'tex' : VOICE_PATH_RE.test(p) ? 'voices' : MAP_PATH_RE.test(p) ? 'map' : null);
+const subOf = (p) => (PATH_RE.test(p) ? 'tex' : VOICE_PATH_RE.test(p) ? 'voices' : MAP_PATH_RE.test(p) ? 'map' : CAR_PATH_RE.test(p) ? 'cars' : null);
 const fileIn = (dir, p) => path.join(dir, subOf(p) || 'tex', path.posix.basename(p));
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const USE_RE = /^[A-Za-z0-9]{1,40}$/;
@@ -103,12 +107,13 @@ function checkHeader(h) {
     }
     if (ix.sets !== sets.size) throw fail('the number of sets does not match the list');
     const seen = new Set(), voices = new Set();
-    let total = 0, maps = 0;
+    let total = 0, maps = 0, cars = 0;
     for (const f of ix.files) {
         if (!f || typeof f.path !== 'string') throw fail('a file has no path');
-        const m = PATH_RE.exec(f.path), vm = m ? null : VOICE_PATH_RE.exec(f.path), mm = m || vm || !v2 ? null : MAP_PATH_RE.exec(f.path);
+        const m = PATH_RE.exec(f.path), vm = m ? null : VOICE_PATH_RE.exec(f.path), mm = m || vm || !v2 ? null : MAP_PATH_RE.exec(f.path), cm = m || vm || mm || !v2 ? null : CAR_PATH_RE.exec(f.path);
         // (PATH_RE, VOICE_PATH_RE and MAP_PATH_RE alone refuse "..", "/", "\", drive letters and other names; the message names the usual tricks)
-        if (!m && !vm && !mm) throw fail(`file path refused: ${JSON.stringify(f.path.slice(0, 120))} (only tex/<name>_col|nor|ar.ktx2, the voices' five files${v2 ? ' and map/<name>.json' : ''} are allowed)`);
+        if (!m && !vm && !mm && !cm) throw fail(`file path refused: ${JSON.stringify(f.path.slice(0, 120))} (only tex/<name>_col|nor|ar.ktx2, the voices' five files${v2 ? ', map/<name>.json and cars/<id>.glb' : ''} are allowed)`);
+        if (cm && (++cars > MAX_CAR_FILES)) throw fail(`the pack has more than ${MAX_CAR_FILES} car files`);
         if (mm && (++maps > MAX_MAP_FILES)) throw fail(`the pack has more than ${MAX_MAP_FILES} map files`);
         const key = f.path.toLowerCase();                 // (Windows: names differing only in case are one file)
         if (seen.has(key)) throw fail(`file ${f.path} is listed twice`);
@@ -117,6 +122,7 @@ function checkHeader(h) {
         if (!isInt(f.bytes, lo, hi)) throw fail(`file ${f.path}: size ${String(f.bytes).slice(0, 20)} is outside ${lo} bytes to ${hi / 1048576} MB`);
         if (typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) throw fail(`file ${f.path}: no SHA-256`);
         if (vm) voices.add(vm[1]);
+        else if (cm) { /* a car body: checked to be a glTF file when it is read (checkContent) */ }
         else if (mm) { /* map data: its content is checked when it is read (checkContent) */ }
         else {
             const s = sets.get(m[1]);
@@ -158,6 +164,7 @@ function checkContent(f, b) {
         if (f.path.endsWith('.webp')) { if (!isWebp(b)) throw fail(`file ${f.path} is not a WebP picture`); return null; }
         if (!isKtx2(b)) throw fail(`file ${f.path} is not a KTX2 texture`); return null;
     }
+    if (CAR_PATH_RE.test(f.path)) { if (b.length < 20 || b.toString('latin1', 0, 4) !== 'glTF') throw fail(`file ${f.path} is not a glTF model`); return null; }
     const name = path.posix.basename(f.path);
     if (b.includes(0) && /\.(json|md)$/.test(name)) throw fail(`file ${f.path} is not text`);
     if (MAP_PATH_RE.test(f.path)) {
@@ -228,7 +235,7 @@ async function installPack(file, dir, tick) {
             const l = checkContent(f, b); if (l) listed = l;
             // (the path passed PATH_RE or VOICE_PATH_RE; the destination is rebuilt from its checked name and checked once more)
             const sub = subOf(f.path), out = path.join(part, sub, path.posix.basename(f.path));
-            if (path.dirname(out) !== path.join(part, sub) || !(sub === 'tex' ? NAME_RE : sub === 'map' ? MAP_NAME_RE : VOICE_NAME_RE).test(path.basename(out))) throw fail(`file path refused: ${f.path}`);
+            if (path.dirname(out) !== path.join(part, sub) || !(sub === 'tex' ? NAME_RE : sub === 'map' ? MAP_NAME_RE : sub === 'cars' ? CAR_NAME_RE : VOICE_NAME_RE).test(path.basename(out))) throw fail(`file path refused: ${f.path}`);
             if (sub !== 'tex') fs.mkdirSync(path.join(part, sub), { recursive: true });
             fs.writeFileSync(out, b, { flag: 'wx' });
             if (tick) await tick();
@@ -294,11 +301,11 @@ function removePack(dir) {
 // app://hd/assets/hdpack/index.json and .../tex/<name>  ->  the installed file, or null (then the app's own
 // placeholder answers: desktop/main.js). Only these two shapes of name; a pack whose quick check fails is not served.
 function resolve(dir, rel) {
-    const m = /^\/assets\/hdpack\/(index\.json|tex\/([^/]+)|map\/([^/]+))$/.exec(rel);
-    if (!m || (m[2] && !NAME_RE.test(m[2])) || (m[3] && !MAP_NAME_RE.test(m[3]))) return null;
+    const m = /^\/assets\/hdpack\/(index\.json|tex\/([^/]+)|map\/([^/]+)|cars\/([^/]+))$/.exec(rel);
+    if (!m || (m[2] && !NAME_RE.test(m[2])) || (m[3] && !MAP_NAME_RE.test(m[3])) || (m[4] && !CAR_NAME_RE.test(m[4]))) return null;
     // (the quick check runs each time the index is asked for, once a start of the game, and holds for the files after it)
-    if (okFor !== dir || (!m[2] && !m[3])) { okFor = ''; const st = packStatus(dir); if (!st.installed || st.problem) return null; okFor = dir; }
-    const file = path.join(dir, m[2] ? path.join('tex', m[2]) : m[3] ? path.join('map', m[3]) : 'index.json');
+    if (okFor !== dir || (!m[2] && !m[3] && !m[4])) { okFor = ''; const st = packStatus(dir); if (!st.installed || st.problem) return null; okFor = dir; }
+    const file = path.join(dir, m[2] ? path.join('tex', m[2]) : m[3] ? path.join('map', m[3]) : m[4] ? path.join('cars', m[4]) : 'index.json');
     if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
     return file;
 }
@@ -344,4 +351,4 @@ function install(ipcMain, app, fromApp, dialog, getWindow, pick) {
     ipcMain.handle('sbs:hd-pack-remove', guard(async () => ({ ok: true, ...removePack(root()) })));
 }
 
-module.exports = { install, resolve, resolveVoice, checkHeader, packInfo, verifyPackFile, installPack, packStatus, verifyInstalled, removePack, MAGIC, FORMAT, VERSION, VERSIONS, EXT, PATH_RE, VOICE_PATH_RE, MAP_PATH_RE, MAX_FILE, MAX_TOTAL, MAX_FILES, MAX_HEADER, MAX_MAP_FILE };
+module.exports = { install, resolve, resolveVoice, checkHeader, packInfo, verifyPackFile, installPack, packStatus, verifyInstalled, removePack, MAGIC, FORMAT, VERSION, VERSIONS, EXT, PATH_RE, VOICE_PATH_RE, MAP_PATH_RE, CAR_PATH_RE, MAX_FILE, MAX_TOTAL, MAX_FILES, MAX_HEADER, MAX_MAP_FILE };
