@@ -188,5 +188,5 @@ try {
 } catch (e) { log(String(e.stack || e.message).split('\n').slice(0, 4).join(' ')); code = 1; }
 if (errors.length) { log(`page errors (${errors.length}): ${errors.slice(0, 6).join(' | ')}`); code = 1; }
 result.errors = errors.slice(0, 10);
-fs.writeFileSync(path.join(out, `${doShots || doPerf ? 'perf' : 'count'}_${stem}_${tag}.json`), JSON.stringify(result, null, 1));
+fs.writeFileSync(path.join(out, `${doShots || doPerf ? 'perf' : 'count'}_${stem}_${tag}${arg('json-suffix', '') ? '_' + arg('json-suffix', '') : ''}.json`), JSON.stringify(result, null, 1));
 process.exit(code);
