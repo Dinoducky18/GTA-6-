@@ -155,6 +155,6 @@ All in `web/test/shots/r30nature/`. Names: `<edition>_<city>_<view>_<day|night|r
 | 9.5 | The photographic (pack) road material keeps its own wear and did not get this round's patches, tracks and rain rings; it could not be seen here (the pack cannot be downloaded). Should the two be brought together? **(Needs Discussion)** |
 | 9.6 | The flag is an original design (a navy field, a yellow sun, two light-blue waves). Should cities fly a flag of their own, or should some corners fly a national flag? **(Needs Discussion)** |
 | 9.7 | Litter is moved by the wind only; passing cars do not yet blow it about. **(Needs Discussion)** |
+| 9.8 | The test's "wide" view in Miami lands inside a tower; its camera rule should look for open sky first. **(Needs Discussion)** |
 | 9.9 | The weather test failed once with 12 problems on the final build and passed on the next run of the same file. If it fails again, its problem lines should be kept and looked at. **(Needs Discussion)** |
 | 9.10 | Planters and more trees, which the owner's request also names, are placed with the plots in `lots.js` (the buildings session); street signs and cones here have no collision. Should those sessions take over planters and trees, and add colliders for the signs? **(Needs Discussion)** |
-| 9.8 | The test's "wide" view in Miami lands inside a tower; its camera rule should look for open sky first. **(Needs Discussion)** |
