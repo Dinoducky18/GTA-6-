@@ -123,6 +123,21 @@ async function softRun(id) {
     const z0 = car.framePos[2];
     for (let i = 0; i < 2400 && fwd() > 0.1; i++) w.tick();
     r.b60 = (car.framePos[2] - z0) / FT;
+    // (round 30) a car without ABS is braked as the rigid run brakes it: the hardest stop without locking a wheel,
+    // the best of a few tries, each from a steady 60 mph
+    if (SPECS[id].abs === false) {
+        for (const level of [0.92, 0.85, 0.78, 0.72, 0.66, 0.6, 0.55]) {
+            const fp = car.framePos;
+            car.controls.brake = 0; car.controls.throttle = 0;
+            car.setPose(fp[0], fp[1], fp[2], car.frameQuat[0], car.frameQuat[1], car.frameQuat[2], car.frameQuat[3], car.R[6] * MPH60, car.R[7] * MPH60, car.R[8] * MPH60, 0, 0, 0);
+            for (let i = 0; i < 30; i++) w.tick();
+            car.controls.brake = level;
+            const p0 = [fp[0], fp[2]], v1 = fwd();
+            for (let i = 0; i < 2400 && fwd() > 0.1; i++) w.tick();
+            // (the quarter second of settling costs a little speed: the distance is scaled to 60 mph by its square)
+            r.b60 = Math.min(r.b60, Math.hypot(fp[0] - p0[0], fp[2] - p0[1]) / FT * (MPH60 / v1) ** 2);
+        }
+    }
     return r;
 }
 

@@ -131,16 +131,25 @@ const flat = () => 0;
     check(r.p[1] > -1.2 && r.p[1] < 0.1, `water: floats near the surface at the end (hips ${r.p[1].toFixed(2)} m, surface -0.30)`);
     check(depth < 2.2, `water: sank no deeper than ${depth.toFixed(2)} m before coming up (slowly, held by drag)`);
 }
-// (round 28) bounds from accident reconstruction (Searle's formula, friction 0.66: 30 km/h 5.4-7.7 m, 50 km/h 15-21 m,
-// 70 km/h 29-42 m), widened at low speed where the body rides the braking car before it is thrown
-for (const [name, prof, kmh, lo, hi] of [['car 30 km/h', SALOON, 30, 4, 11], ['car 50 km/h', SALOON, 50, 11, 24], ['car 70 km/h', SALOON, 70, 23, 36], ['van 50 km/h', VAN, 50, 10, 28]]) {
+// (round 28) bounds from accident reconstruction (Searle's formula, friction 0.66: 30 km/h 5.4-7.7 m, 50 km/h 14.9-21.4 m,
+// 70 km/h 29.2-42 m).
+// (round 30) Those figures are for a car braking from the moment of impact at about 0.7 g (the condition of the staged
+// tests and case data behind them), so the first three cases brake so and are held to Searle's bounds exactly. The
+// round 28 cases drove on for half a second at full speed before braking at 0.82 g: the body rode the bonnet 4-7 m
+// further, which read as "too long at 30 and 50 km/h". They are kept as "late braking", with the upper bound raised by
+// the half second's travel.
+const searle = (kmh) => { const v = kmh / 3.6, s = v * v / (2 * 0.66 * 9.81); return [s, s * (1 + 0.66 * 0.66)]; };
+for (const [name, prof, kmh, brakeAt, decel, lo, hi] of [
+    ['car 30 km/h, braking at impact', SALOON, 30, 0, 6.9, ...searle(30)], ['car 50 km/h, braking at impact', SALOON, 50, 0, 6.9, ...searle(50)], ['car 70 km/h, braking at impact', SALOON, 70, 0, 6.9, ...searle(70)],
+    ['car 30 km/h, braking late', SALOON, 30, 0.5, 8, searle(30)[0], searle(30)[1] + 0.5 * 30 / 3.6], ['car 50 km/h, braking late', SALOON, 50, 0.5, 8, searle(50)[0], searle(50)[1] + 0.5 * 50 / 3.6],
+    ['car 70 km/h, braking late', SALOON, 70, 0.5, 8, searle(70)[0], searle(70)[1] + 0.5 * 70 / 3.6], ['van 50 km/h', VAN, 50, 0.5, 8, 10, 28]]) {
     const v = kmh / 3.6, c = carBox(prof, v, -2.3 - 0.3);
-    c.brakeAt = 0.5;
+    c.brakeAt = brakeAt; c.decel = decel;
     const r = body(0, 0, 0, 0, { hitBy: c, cause: kmh > 50 ? 'car' : 'down', alive: kmh < 50, tone: kmh < 50 ? 1 : 0.1 });
     let onCar = false;
     const s = run(r, 8, flat, { cars: [c], also: () => { if (r.onCar !== undefined && r.onCar > 0.05) onCar = true; } });
     bars(name, s, { restBy: 7.5 });
-    check(s.thrown > lo && s.thrown < hi, `${name}: thrown ${s.thrown.toFixed(1)} m (sensible: ${lo}-${hi} m)`);
+    check(s.thrown > lo && s.thrown < hi, `${name}: thrown ${s.thrown.toFixed(1)} m (sensible: ${lo.toFixed(1)}-${hi.toFixed(1)} m)`);
     if (prof === SALOON && kmh > 50) check(onCar, `${name}: goes over the bonnet (touches the car after the bumper)`);
 }
 {
