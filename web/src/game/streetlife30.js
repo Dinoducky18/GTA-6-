@@ -38,8 +38,9 @@ export const isChild = (p) => !!(p && (p.child || p.kid || (p.age !== undefined 
 export const R30_KINDS = ['vendor', 'foodtruck', 'roadworks', 'site', 'delivery', 'garbage', 'stop', 'medic', 'tow', 'cafe', 'market', 'club', 'beach', 'ride'];
 // the kinds that are a danger or a work zone: no children near them
 export const R30_DANGER = new Set(['roadworks', 'site', 'stop', 'medic', 'tow', 'garbage']);
-// the kinds the Mini edition has (cheap: a few props, people taken from its own small crowd)
-export const MINI_KINDS = new Set(['busstop', 'vendor', 'cafe', 'dog', 'jog']);
+// the kinds the Mini edition has: none with props (Mini makes no prop meshes at all: not one draw call more), only people
+// taken from its own small crowd: joggers, a dog walker, two having an argument, someone hailing a taxi
+export const MINI_KINDS = new Set(['jog', 'dog', 'argue', 'cab']);
 // park: needs a parking lane (a vehicle at the kerb); far: needs open ground beyond the pavement
 const RULES = {
     vendor: { h: [[6.5, 20.5]], rain: 0.3, walk: 3.4, len: 8, zones: { centre: 2.6, old: 2.2, beach: 2, ind: 0.8, res: 0.5 } },

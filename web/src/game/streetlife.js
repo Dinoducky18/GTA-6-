@@ -300,7 +300,7 @@ export class StreetLife {
     makeProps() {
         const g = this.game, I = g.interiors || (g.world && g.world.interiors), mat = I && I.matProp ? I.matProp : null;
         this.inst = {};
-        if (!mat) return;
+        if (!mat || MINI) return;      // (round 30: Mini's scenes have no props: no meshes, no draw calls)
         this.group = new THREE.Group(); this.group.name = 'streetlife: props';
         g.scene.add(this.group);
         for (const [k, f] of Object.entries(SHAPES)) { if (MINI && (HELD[k] || BITS_CAP[k])) continue; this.inst[k] = new SLInst(this.group, f(), mat, CAP[k], `streetlife: ${k}`); }
