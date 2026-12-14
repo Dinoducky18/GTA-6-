@@ -237,10 +237,9 @@ try {
     check(wxOk, 'joiner holds the host\'s weather', `host ${sa3.wx}, joiner holds ${sb3.held}`);
 
     // ---- 4: riding along: the joiner gets in the host's car, the host drives
-    await ev(A, () => { const g = window.__NH; g.tryEnter(); });
-    await gameWait(A, 2.5);
-    const inCar = await ev(A, () => window.__NH.mode);
-    if (inCar !== 'drive') await ev(A, () => { const g = window.__NH; if (g.ownCar) g.enterVehicle(g.ownCar, true); });
+    // (straight into the car: the animated getting-in takes seconds of slow software frames, and is not what is tested)
+    await ev(A, () => { const g = window.__NH; if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); if (g.mode !== 'drive' && g.ownCar) g.enterVehicle(g.ownCar, true); g.vehicle.controls.handbrake = 0; });
+    await gameWait(A, 1);
     const ca = await self(A);
     await ev(B, (c) => { const g = window.__NH; const x = c.x + 2.6, z = c.z + 0.5; g.player.place(x, g.world.groundAt(x, z, 50), z, 0); }, ca);
     await gameWait(B, 1.5);
