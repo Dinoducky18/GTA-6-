@@ -107,14 +107,14 @@ Owner's ask: *"I don't want to be able to buy stuff outside the store. I should 
 
 | # | Test | Edition | Result |
 | --- | --- | --- | --- |
-| 7.1 | `r30shopping.mjs`: outside refused, door, basket, shelf, fridge, till, leave, eat, shoplift, restaurant, cost | lite | RESULTS_LITE |
+| 7.1 | `r30shopping.mjs`: outside refused, door, basket, shelf, fridge, till, leave, eat, shoplift, restaurant, cost | lite | All 18 checks held; shopping costs 0.029 ms a frame away from shops (worst 0.10 ms) |
 | 7.2 | `r30shopping.mjs` | Mini | RESULTS_MINI |
 | 7.3 | `stores.mjs` (updated) | lite | All checks passed (18) |
-| 7.4 | `boot.mjs` | lite | RES_BOOT |
-| 7.5 | `firstdrive.mjs` | lite | RES_FIRSTDRIVE |
-| 7.6 | `r25crash.mjs` | lite | RES_R25 |
-| 7.7 | `reload.mjs` | lite | RES_RELOAD |
-| 7.8 | `mini.mjs` | Mini | RES_MINI |
+| 7.4 | `boot.mjs` | lite | Passed (title screen in 22 s) |
+| 7.5 | `firstdrive.mjs` | lite | Passed (0 new shader programs; shopping not among the slow parts) |
+| 7.6 | `r25crash.mjs` | lite | Ran (a timing probe, no pass/fail): first crash 3.6 ms |
+| 7.7 | `reload.mjs` | lite | Passed, after adding the missing `SPECS` import in game.js (main fails it with "SPECS is not defined"; the same one-line fix as `sbs-r30-body`) |
+| 7.8 | `mini.mjs` | Mini | 8 checks fail, the same 8 as on unchanged main (round-15 expectations about Mini's settings, missions and systems); nothing new (Needs Discussion: for the Mini session) |
 
 How to run: `NH_HTML=web/dist/SBS-SandboxSimulator-lite.html timeout 1200 node web/test/r30shopping.mjs web/test/shots/r30shopping`
 

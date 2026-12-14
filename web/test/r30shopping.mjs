@@ -132,7 +132,8 @@ try {
     check(props.browse.length > 0 && props.drinks.length > 0 && props.till.length > 0, 'the shop has shelves to take from, a fridge and a till');
     // stand in front of the n-th thing of a use (looked up again each time: the room may have been furnished again), facing it, then E
     // (as Interact would: the handler of its use)
-    const use = (u, n = 0) => page.evaluate(([u, n]) => {
+    const use = async (u, n = 0) => { await until('!S.act && !S.choice && !S.browsing', 30); return useNow(u, n); };
+    const useNow = (u, n = 0) => page.evaluate(([u, n]) => {
         const g = window.__NH, o = g.interiors.open.get(window.__site.place.id), F = o.floors.get(0);
         const all = F.uses.filter((it) => it.use === u || (u === 'till' && (it.use === 'buy' || it.use === 'fuelshop')));
         const it = all[Math.min(n, all.length - 1)];
