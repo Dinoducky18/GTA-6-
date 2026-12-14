@@ -23,6 +23,9 @@ const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
 const nums = args.filter((a) => /^\d+$/.test(a)).map(Number);
 const W = nums[0] || 1280, H = nums[1] || 720;
+// --plain: only the pictures that an older build can take as well (the phone, a store, the pause menu, a hurt player
+// with a subtitle), none of the checks: for the "before" pictures
+const plain = args.includes('--plain');
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-lite.html'));
 const out = path.resolve(opt('out', path.join(here, 'shots', 'r30ui', 'after', `extra_${W}x${H}`)));
 fs.mkdirSync(out, { recursive: true });
@@ -48,6 +51,7 @@ try {
     };
 
     // ---- 3, 4: the settings
+    if (!plain) {
     await page.evaluate(() => document.querySelector('#titlemenu button[data-act="settings"]').click());
     await page.waitForTimeout(400);
     const groups = await page.evaluate(() => Array.from(document.querySelectorAll('#settingstabs .tabgroup')).map((e) => e.textContent));
@@ -77,6 +81,7 @@ try {
     const r2 = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     check(Math.abs(r2 / r1 - 1.3) < 0.02, `Largest text makes the root size 1.3 times (${r1} px -> ${r2} px)`);
     await page.evaluate(() => document.querySelector('#settings button[data-act="back"]').click());
+    }
 
     // ---- play
     await page.evaluate(() => document.getElementById('btn-play').click());
@@ -85,6 +90,7 @@ try {
     await page.keyboard.down('KeyW'); await page.waitForTimeout(2000); await page.keyboard.up('KeyW');
     await page.evaluate(() => { const g = window.__NH, p = g.playerPos(); g.nav.setWaypoint(p.x + 420, p.z - 380, 'Waypoint'); g.police.wanted = 1; });
     await page.waitForTimeout(1200);
+    if (!plain) {
     await shot('hud_text_largest');
     const boxes = await page.evaluate(() => {
         const r = (id) => { const e = document.getElementById(id); if (!e || e.offsetParent === null) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
@@ -118,7 +124,9 @@ try {
     check(stack.lines === '3' && !over(stack2.hint, stack2.crime) && !over(stack2.crime, stack2.subs) && !over(stack2.hint, stack2.subs), `two prompts and a subtitle do not overlap (${JSON.stringify(stack2)})`);
     await shot('hud_two_prompts_subtitle');
     await page.evaluate(() => { const g = window.__NH; g.systems.splice(g.systems.indexOf(window.__r30), 1); g.crimes.prompt = window.__r30p; g.ui.subtitle(''); });
+    }
     // ---- 2: a prompt asked for on every second frame only
+    if (!plain) {
     const flick = await page.evaluate(async () => {
         const g = window.__NH, el = document.getElementById('hint');
         const sys = { perfName: 'r30 test', update() { if (g.stats.frames & 1) g.ui.hint('E: every second frame'); } };
@@ -130,6 +138,7 @@ try {
         return { empty, n };
     });
     check(flick.n > 5 && flick.empty === 0, `a prompt asked for on every second frame stays on screen (${flick.empty} of ${flick.n} looks found it empty)`);
+    }
     // ---- low health, the trail, a subtitle in a solid box, colour-blind markers
     await page.evaluate(() => {
         const g = window.__NH, v = g.vehicle; if (v) v.vel.set(0, 0, 0); g.exitVehicle(true);
@@ -141,10 +150,11 @@ try {
     const trail = await page.evaluate(async () => {
         const g = window.__NH, f0 = g.stats.frames;
         await new Promise((r) => { const t = () => (g.stats.frames > f0 ? r() : requestAnimationFrame(t)); t(); });
-        const an = document.getElementById('hptrail').getAnimations().map((a) => ({ p: a.transitionProperty, d: a.effect.getTiming().delay }));
+        const tr = document.getElementById('hptrail'); if (!tr) return { an: [] };
+        const an = tr.getAnimations().map((a) => ({ p: a.transitionProperty, d: a.effect.getTiming().delay }));
         return { an, bar: document.getElementById('hpbar').style.transform };
     });
-    check(trail.an.some((a) => a.p === 'transform' && a.d >= 300), `the damage trail drains after a moment (${JSON.stringify(trail)})`);
+    if (!plain) check(trail.an.some((a) => a.p === 'transform' && a.d >= 300), `the damage trail drains after a moment (${JSON.stringify(trail)})`);
     await page.waitForTimeout(250);
     await shot('hud_hurt_trail_cb_subtitle');
     await page.evaluate(() => { const g = window.__NH; g.settings.subBg = 'soft'; g.settings.subSize = 1; g.ui.changed('subBg'); g.ui.changed('subSize'); g.ui.subtitle(''); g.weapons.health = 100; });
