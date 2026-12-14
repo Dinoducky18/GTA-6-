@@ -1,0 +1,64 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "edition": "mini",
+ "city": "miami",
+ "tag": "before",
+ "perf": {
+  "road_day": {
+   "median": 50,
+   "worst": 66.7,
+   "p90": 50.1,
+   "calls": 114,
+   "tris": 295402
+  },
+  "pave_day": {
+   "median": 33.4,
+   "worst": 50.1,
+   "p90": 50.1,
+   "calls": 93,
+   "tris": 247382
+  },
+  "wide_day": {
+   "median": 16.7,
+   "worst": 16.8,
+   "p90": 16.7,
+   "calls": 65,
+   "tris": 195308
+  },
+  "road_night": {
+   "median": 33.4,
+   "worst": 50.1,
+   "p90": 50.1,
+   "calls": 85,
+   "tris": 213950
+  },
+  "pave_night": {
+   "median": 33.3,
+   "worst": 66.7,
+   "p90": 50,
+   "calls": 66,
+   "tris": 182582
+  },
+  "wide_night": {
+   "median": 16.7,
+   "worst": 33.4,
+   "p90": 33.3,
+   "calls": 38,
+   "tris": 124180
+  },
+  "all": {
+   "median": 33.3,
+   "worst": 66.7,
+   "p90": 50,
+   "frames": 240,
+   "avgCalls": 77,
+   "avgTris": 209801
+  }
+ },
+ "info": {
+  "programs": 118,
+  "textures": 54,
+  "geometries": 613,
+  "heapMB": 322
+ }
+}

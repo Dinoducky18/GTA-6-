@@ -1,0 +1,43 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "edition": "mini",
+ "city": "miami",
+ "tag": "before",
+ "perf": {
+  "road_day": {
+   "median": 50,
+   "worst": 83.3,
+   "p90": 66.7,
+   "calls": 115,
+   "tris": 292820
+  },
+  "pave_day": {
+   "median": 33.4,
+   "worst": 66.7,
+   "p90": 50,
+   "calls": 94,
+   "tris": 245454
+  },
+  "wide_day": {
+   "median": 16.7,
+   "worst": 33.3,
+   "p90": 16.7,
+   "calls": 65,
+   "tris": 194298
+  },
+  "all": {
+   "median": 33.4,
+   "worst": 83.3,
+   "p90": 50.1,
+   "frames": 120,
+   "avgCalls": 91,
+   "avgTris": 244191
+  }
+ },
+ "info": {
+  "programs": 118,
+  "textures": 54,
+  "geometries": 613,
+  "heapMB": 342
+ }
+}

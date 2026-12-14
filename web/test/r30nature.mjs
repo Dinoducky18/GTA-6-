@@ -144,5 +144,5 @@ try {
 } catch (e) { log(String(e.stack || e.message).split('\n').slice(0, 4).join(' ')); code = 1; }
 if (errors.length) { log(`page errors (${errors.length}): ${errors.slice(0, 6).join(' | ')}`); code = 1; }
 const jf = arg('json', path.join(out, `perf_${ed}_${city}_${tag}.json`));
-fs.writeFileSync(jf, JSON.stringify(result, null, 1));
+if (doPerf) fs.writeFileSync(jf, JSON.stringify(result, null, 1));      // (a pictures-only run leaves the timings as they are)
 process.exit(code);
