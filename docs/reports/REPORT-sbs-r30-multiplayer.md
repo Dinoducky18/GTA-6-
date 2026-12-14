@@ -27,7 +27,8 @@ Written for the owner: tables first, plain words, decimal numbering. Open items 
 | 2.3 | Out of scope | Co-op missions with real players, shared traffic and police, shooting or crashing into each other, voice chat, free text |
 | 2.4 | Assumption | Chrome, Edge, or the Windows app (all Chromium). Firefox and Safari not tested **(Needs Discussion)** |
 | 2.5 | Constraint | No new npm packages; original content; no `unsafe-eval`; no AI model names anywhere |
-| 2.6 | Test machine | No graphics card (software drawing, 5-10 frames a second), so movement checks allow for slow frames. Light here is built without its texture pack (the asset files are not on this machine): the code is the same as the shipped Light |
+| 2.6 | Found and fixed | `game.js` used `SPECS` when continuing a saved game without importing it, so **Continue** threw an error ("SPECS is not defined"). This was already on `main` (round 28's save fallback); the reload test found it. One import line fixes it (commit 33ec582) |
+| 2.7 | Test machine | No graphics card (software drawing, 5-10 frames a second), so movement checks allow for slow frames. Light here is built without its texture pack (the asset files are not on this machine): the code is the same as the shipped Light |
 
 ## 3.0 How two people play together (step by step)
 
@@ -90,7 +91,7 @@ Written for the owner: tables first, plain words, decimal numbering. Open items 
 | # | Test | Result |
 | --- | --- | --- |
 | 5.1 | `r30codes.test.mjs`: codes and message checks | 9 of 9 passed |
-| 5.2 | `r30multiplayer.mjs`: two browsers, **Light hosting, Mini joining**, invite codes through the real screen | RESULT_MP |
+| 5.2 | `r30multiplayer.mjs`: two browsers, **Light hosting, Mini joining**, invite codes through the real screen | **passed, 28 of 28 checks**: connected through the screens with 119-character codes; each sees the other's car where it is (0.00-0.06 m); the joiner sees the host drive 27 m in 6 s, at worst 4.5 m behind; the host sees the joiner walk (within 0.7 m); quick message, wave, the host's clock (20.5 h) and weather (rain) reach the joiner; the joiner rides along (the car moved 25.7 m, the passenger with it); removed by the host, both sides clean; a code from another version refused before any connection; no web request at all |
 | 5.3 | `r30tracker.mjs`: two browsers, room code through a fake tracker in the test | passed: joined in 4.3 s, "same network", the tracker carried 2 notes and could read none |
 | 5.4 | `r30tracker.mjs` live (`NH_LIVE=1`): the **real public trackers** and STUN, Light hosting, Mini joining | **passed**: joined in 5.1 s, the answer came through tracker.openwebtorrent.com; reachable from this machine: tracker.openwebtorrent.com, tracker.webtorrent.dev, tracker.novage.com.ua; not reachable: tracker.btorrent.xyz, tracker.files.fm (refused by this test machine's network, may work elsewhere). Shown as "same network" because both browsers ran on one machine |
 | 5.5 | `r30ai.mjs`: AI code with 6 players (lite build) | passed: 6 joined, 6 of 6 moved, 6 drove (10-14 m/s), a helper gave a ride (26.5 m), quick messages and an emote arrived, same code gave the same line-up, no network used |
