@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD, RUNWAY } from './plan.js';
 import { RL, RL_LEN } from './textures.js';
+import { MINI } from '../core/edition.js';
 
 // (round 20, drive: the vertices go into typed arrays that are kept and used again for the next chunk (GroundBuilder.take
 // and release), not into four plain arrays grown number by number and thrown away with every chunk streamed in:
@@ -506,11 +507,139 @@ function faceOrder(arr, n, faceRef) {
     return faceFront(f, n) ? arr : [arr[0], arr[3], arr[2], arr[1]];
 }
 
+// (round 30, nature) The wear of a used street, worked out per pixel from where it is (Light and Full; the Mini
+// edition keeps the shader it had, word for word):
+//   asphalt   a large-scale mottle; lane paint worn through in patches and dulled; wheel tracks polished darker in
+//             every lane and an oily strip down its middle; cut-and-patched rectangles (some fresh and black, some
+//             old and grey) with a dark seam; a network of fine cracks in some stretches; oil stains
+//   pavement  a mottle, stains, chewing gum, fallen leaves (fewer in a dry city: GROUND_WEAR.leafy)
+//   kerb      grime along its foot, chipped paint on its face
+//   wet       puddles gather in the gutters and the patches as well as the dips, and in the rain rings spread on
+//             them (and, weaker, on all wet ground)
+// No texture is added: the road texture and the detail noise the material already reads. Fine marks fade out from
+// 30 to 70 m, so nothing shimmers far off.
+export const GROUND_WEAR = { leafy: { value: 1 } };
+const WEAR_GLSL = /* glsl */`
+    {
+        float Ly = floor(vLayer + 0.5);
+        float dCam = distance(vWP2, cameraPosition);
+        float nearF = 1.0 - smoothstep(30.0, 70.0, dCam);
+        vec2 wp = vWP2.xz;
+        float co = texture2D(uDetail, wp / 41.0).g;
+        float fi = texture2D(uDetail, wp * 0.73).r;
+        bool asph = Ly < 4.5 || abs(Ly - 9.0) < 0.5 || abs(Ly - 12.0) < 0.5;
+        bool stripL = Ly < 3.5 || abs(Ly - 12.0) < 0.5;
+        if (asph) {
+            rt.rgb *= 0.88 + 0.24 * co;
+            float lum = dot(rt.rgb, vec3(0.3333));
+            float paint = smoothstep(0.36, 0.55, lum);
+            float worn = smoothstep(0.6, 0.76, texture2D(uDetail, wp / 3.1).g * 0.75 + fi * 0.4 + 0.25 * co);
+            rt.rgb = mix(rt.rgb, vec3(0.24, 0.24, 0.25) * (0.9 + 0.2 * co), paint * worn * 0.9);
+            rt.rgb = mix(rt.rgb, rt.rgb * vec3(0.88, 0.86, 0.82), paint * 0.55);
+            if (stripL) {
+                // the class's width, lanes each way and lane width, by layer (world/plan.js ROAD)
+                vec3 RW = Ly < 0.5 ? vec3(18.4, 2.0, 3.4) : Ly < 1.5 ? vec3(11.6, 1.0, 3.4) : Ly < 2.5 ? vec3(7.0, 1.0, 3.1) : Ly < 3.5 ? vec3(8.0, 1.0, 3.5) : vec3(17.0, 2.0, 3.6);
+                float off = abs(vRUv.x - 0.5) * RW.x, lx = off / RW.z;
+                gutter = smoothstep(RW.x * 0.5 - 1.3, RW.x * 0.5 - 0.15, off);
+                if (lx < RW.y) {
+                    float fl = (fract(lx) - 0.5) * RW.z;
+                    float trk = exp(-pow((abs(fl) - 0.85) / 0.28, 2.0));
+                    float mid = exp(-pow(fl / 0.32, 2.0)) * smoothstep(0.35, 0.7, texture2D(uDetail, wp / 1.7).g + 0.2 * co);
+                    rt.rgb *= 1.0 - 0.09 * trk - 0.16 * mid;
+                    polish = trk;
+                }
+                float vm = vRUv.y * 12.0;
+                vec2 cell = vec2(floor(vRUv.x * 2.0), floor(vm / 6.0));
+                float h = fract(sin(dot(cell + floor(wp / 97.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
+                if (h < 0.26) {
+                    vec2 f = vec2(fract(vRUv.x * 2.0), fract(vm / 6.0));
+                    float h2 = fract(h * 91.7);
+                    vec2 lo = vec2(0.1 + 0.3 * h2, 0.08 + 0.3 * fract(h2 * 7.1)), hi = vec2(0.55 + 0.38 * fract(h2 * 3.3), 0.5 + 0.42 * fract(h2 * 5.9));
+                    float inP = step(lo.x, f.x) * step(f.x, hi.x) * step(lo.y, f.y) * step(f.y, hi.y);
+                    vec2 em = min(f - lo, hi - f) * vec2(RW.x * 0.5, 6.0);
+                    float e = min(em.x, em.y);
+                    // (a patch covers the paint: the asphalt's own tone, darker when fresh, a little greyer when old)
+                    vec3 base = mix(rt.rgb, vec3(0.24, 0.24, 0.25) * (0.9 + 0.2 * co), paint);
+                    vec3 pc = h < 0.11 ? base * 0.62 : mix(base, vec3(dot(base, vec3(0.3333))), 0.6) * 1.18;
+                    rt.rgb = mix(rt.rgb, pc * (0.9 + 0.2 * fi), inP * 0.85);
+                    rt.rgb *= 1.0 - inP * (1.0 - smoothstep(0.03, 0.09, e)) * 0.55 * nearF;
+                    patchW = inP;
+                }
+            }
+            float r = abs(texture2D(uDetail, wp / 9.0).g - 0.5);
+            float cm = smoothstep(0.52, 0.66, texture2D(uDetail, wp / 57.0 + 0.37).g);
+            rt.rgb *= 1.0 - (1.0 - smoothstep(0.004, 0.02, r)) * cm * nearF * 0.55;
+            float oil = smoothstep(0.74, 0.82, texture2D(uDetail, wp / 2.3 + 0.61).g) * smoothstep(0.5, 0.7, co);
+            rt.rgb *= 1.0 - oil * 0.38;
+        } else if (abs(Ly - 6.0) < 0.5) {
+            rt.rgb *= 0.9 + 0.2 * co;
+            rt.rgb *= 1.0 - smoothstep(0.64, 0.8, texture2D(uDetail, wp / 11.0 + 0.21).g) * 0.12;
+            vec2 gc = floor(wp * 3.3);
+            float gh = fract(sin(dot(gc, vec2(41.3, 289.1))) * 15731.7);
+            float gum = step(0.962, gh) * (1.0 - smoothstep(0.07, 0.12, length(fract(wp * 3.3) - 0.5))) * nearF;
+            rt.rgb = mix(rt.rgb, vec3(0.3, 0.3, 0.31), gum * 0.65);
+            vec2 lc = floor(wp * 2.0);
+            float lh = fract(sin(dot(lc, vec2(17.1, 113.7))) * 24634.6), la = lh * 6.283;
+            vec2 lf = mat2(cos(la), -sin(la), sin(la), cos(la)) * (fract(wp * 2.0) - 0.5);
+            float leaf = step(1.0 - 0.04 * uLeafy, lh) * (1.0 - smoothstep(0.6, 1.0, length(lf * vec2(7.0, 13.0)))) * nearF;
+            rt.rgb = mix(rt.rgb, mix(vec3(0.3, 0.19, 0.08), vec3(0.45, 0.34, 0.12), fract(lh * 13.0)), leaf * 0.85);
+        } else if (abs(Ly - 7.0) < 0.5) {
+            rt.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.09, vRUv.y)) * 0.4 * (0.6 + 0.4 * co);
+            rt.rgb = mix(rt.rgb, rt.rgb * 1.18, step(0.82, texture2D(uDetail, wp * 1.3).r) * step(0.12, vRUv.y) * 0.5);
+        }
+    }`;
+// rings in the rain, on a grid of 0.6 m cells (one ring at a time in each)
+const RIPPLE_GLSL = /* glsl */`
+    if (uRain > 0.01 && uWet > 0.2) {
+        vec2 wp = vWP2.xz, c = floor(wp / 0.6);
+        float h = fract(sin(dot(c, vec2(27.17, 91.3))) * 43758.5453);
+        float t = fract(uTime * 0.85 + h);
+        vec2 d = wp - (c + 0.5) * 0.6;
+        float dl = length(d) + 1e-4, R = t * 0.28;
+        float ring = exp(-pow((dl - R) / 0.025, 2.0)) * (1.0 - t) * step(fract(h * 17.3), uRain);
+        rip = d / dl * ring * 0.9 * mix(0.25, 1.0, puddle) * (1.0 - smoothstep(10.0, 30.0, distance(vWP2, cameraPosition)));
+    }`;
 export function groundMaterial(roadTex) {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     mat.userData.uWet = { value: 0 };
     mat.userData.uDetail = { value: null };
-    mat.onBeforeCompile = (sh) => {
+    if (!MINI) { mat.userData.uRain = { value: 0 }; mat.userData.uTime = { value: 0 }; }
+    mat.onBeforeCompile = MINI ? groundCompileMini(mat, roadTex) : (sh) => {
+        sh.uniforms.uRoad = { value: roadTex };
+        sh.uniforms.uWet = mat.userData.uWet;
+        sh.uniforms.uDetail = mat.userData.uDetail;
+        sh.uniforms.uRain = mat.userData.uRain;
+        sh.uniforms.uTime = mat.userData.uTime;
+        sh.uniforms.uLeafy = GROUND_WEAR.leafy;
+        sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float aLayer;\nvarying float vLayer;\nvarying vec2 vRUv;\nvarying vec3 vWP2;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = aLayer;\nvRUv = uv;')
+            .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', `#include <common>
+                uniform highp sampler2DArray uRoad; uniform float uWet; uniform sampler2D uDetail; uniform float uRain; uniform float uTime; uniform float uLeafy;
+                varying float vLayer; varying vec2 vRUv; varying vec3 vWP2;
+                float puddle; vec2 rip;`)
+            .replace('#include <map_fragment>', `
+                vec4 rt = texture(uRoad, vec3(vRUv, floor(vLayer + 0.5)));
+                float gutter = 0.0, polish = 0.0, patchW = 0.0;
+                rip = vec2(0.0);
+                ${WEAR_GLSL}
+                float pn = texture2D(uDetail, vWP2.xz / 19.0).g + 0.14 * gutter + 0.06 * patchW;
+                puddle = smoothstep(0.6, 0.68, pn) * uWet * step(vLayer, 4.5);
+                vec3 rc = rt.rgb * (1.0 - 0.32 * uWet);
+                rc = mix(rc, rc * 0.45, puddle);
+                diffuseColor.rgb *= rc;
+                ${RIPPLE_GLSL}`)
+            .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.92 - 0.1 * polish, 0.42 - 0.12 * polish, uWet), 0.04, puddle);')
+            .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(rip.x, 0.0, rip.y));');
+    };
+    return mat;
+}
+// (the Mini edition's ground: the shader as it was before round 30)
+function groundCompileMini(mat, roadTex) {
+    return (sh) => {
         sh.uniforms.uRoad = { value: roadTex };
         sh.uniforms.uWet = mat.userData.uWet;
         sh.uniforms.uDetail = mat.userData.uDetail;
@@ -533,5 +662,4 @@ export function groundMaterial(roadTex) {
             .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.92, 0.42, uWet), 0.04, puddle);')
             .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;');
     };
-    return mat;
 }

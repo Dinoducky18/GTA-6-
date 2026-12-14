@@ -76,6 +76,7 @@ export class World {
         pbrSky(this.sky);
         this.weather = new Weather();
         this.water = new Water(this.plan, this.scene, this.sky.uniforms, this.quality);
+        if (this.content.landmarks && this.content.landmarks.pier) this.water.setPier(this.content.landmarks.pier);      // (round 30: rings round its piles)
         this.landmarks = new Landmarks(this.scene, this.content, this.plan);
         this.registerSeen();
         // what is not built by chunk is left out beyond the old reach of the camera (farcull.js);

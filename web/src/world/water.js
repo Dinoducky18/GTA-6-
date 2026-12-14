@@ -129,7 +129,10 @@ export class Water {
             uDeep: { value: new THREE.Color(0x0a3a5a) },
             uShallow: { value: new THREE.Color(0x2fb0b8) },
             uDay: { value: 1 },
+            uRipS: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) },
         }]);
+        this.baseDeep = this.uniforms.uDeep.value.clone(); this.baseShallow = this.uniforms.uShallow.value.clone();
+        this.piles = null; this.vehicles = null;
         // the sky uniforms are shared objects so the reflections follow the sky
         for (const k of Object.keys(skyUniforms)) this.uniforms[k] = skyUniforms[k];
         // the environment map and the scene behind the water (render/frame.js)
@@ -138,7 +141,7 @@ export class Water {
         this.mat = new THREE.ShaderMaterial({
             uniforms: this.uniforms,
             vertexShader: VERT,
-            fragmentShader: FRAG.replace('/*ENV*/', envSampleGlsl(envSize)),
+            fragmentShader: (MINI ? FRAG : natureFrag(FRAG)).replace('/*ENV*/', envSampleGlsl(envSize)),
             transparent: true,
             fog: true,
             depthWrite: true,
@@ -204,7 +207,57 @@ export class Water {
         this.lakeMat.uniforms.uSunCol = u.uSunCol;
         this.lakeMat.uniforms.uLightI = u.uLightI;
         this.lakeMat.uniforms.uDay = u.uDay;
+        if (!MINI) { this.tintByDay(sky, weather); this.ripples(camPos, time); }
     }
+
+    // (round 30, nature) the sea's colour by the hour and the sky: greener and paler in the low sun of morning and
+    // evening, a deep navy at night, greyer under cloud (the light on it was already dimmed; this is its hue)
+    tintByDay(sky, weather) {
+        const u = this.uniforms, night = sky.night || 0, sy = (sky.sunDir && sky.sunDir.y) || 0.5;
+        const golden = (1 - night) * (1 - THREE.MathUtils.smoothstep(sy, 0.05, 0.35)), oc = Math.min(1, weather.overcast || 0);
+        u.uDeep.value.copy(this.baseDeep).lerp(_c.setHex(0x16344c), golden * 0.5).lerp(_c.setHex(0x05182a), night * 0.6).lerp(_c.setHex(0x2c4a50), oc * 0.35);
+        u.uShallow.value.copy(this.baseShallow).lerp(_c.setHex(0x5fa596), golden * 0.45).lerp(_c.setHex(0x113d48), night * 0.5).lerp(_c.setHex(0x4d7a78), oc * 0.35);
+    }
+
+    // (round 30, nature) the eight nearest sources of rings: boats first (their speed makes the wake), then the
+    // piles of the pier; nothing is allocated
+    ripples(cam, time) {
+        const S = this.uniforms.uRipS.value;
+        let n = 0;
+        const add = (x, z, k, r) => { if (n < 8) S[n++].set(x, z, k, r); };
+        if (this.vehicles) for (const v of this.vehicles) {
+            if (!v || v.type !== 'boat' || !v.pos) continue;
+            const dx = v.pos.x - cam.x, dz = v.pos.z - cam.z;
+            if (dx * dx + dz * dz > 250 * 250 || v.pos.y < -3 || v.pos.y > 3) continue;
+            const sp = v.vel ? Math.hypot(v.vel.x, v.vel.z) : 0;
+            add(v.pos.x, v.pos.z, Math.min(1, 0.25 + sp / 14), ((v.T && v.T.L) || 6) * 0.42);
+        }
+        if (this.piles === null) this.piles = [];
+        if (this.piles.length) {
+            // the four piles nearest the camera
+            const P = this.piles; let best = [];
+            for (const p of P) { const d = (p[0] - cam.x) ** 2 + (p[1] - cam.z) ** 2; if (d < 200 * 200) best.push([d, p]); }
+            best.sort((a, b) => a[0] - b[0]);
+            for (let i = 0; i < best.length && i < 4; i++) add(best[i][1][0], best[i][1][1], 0.22 + 0.05 * Math.sin(time * 0.7 + i), 0.25);
+        }
+        for (let i = n; i < 8; i++) S[i].z = 0;
+    }
+    // the piles of a pier (world/roads.js pier(): a deck p.w wide from z0 to z1 at x), every 4 m down both sides
+    setPier(p) {
+        if (!p || !(p.z1 > p.z0)) return;
+        this.piles = [];
+        for (let z = p.z0 + 2; z < p.z1; z += 4) { this.piles.push([p.x - p.w / 2, z]); this.piles.push([p.x + p.w / 2, z]); }
+    }
+}
+const _c = new THREE.Color();
+// the shader with round 30's additions (not the Mini edition)
+function natureFrag(f) {
+    const r = (a, b) => { if (!f.includes(a)) throw new Error('water: shader text not found: ' + a.slice(0, 40)); f = f.replace(a, b); };
+    r('uniform float uOvercast;', 'uniform float uOvercast;\n' + RIPPLE_DECL);
+    // (no leading spaces in the text looked for: the Light and Mini builds take the indentation out)
+    r('vec3 N = normalize(vN + vec3(n1.x + n2.x, 0.0, n1.y + n2.y) * rip', RIPPLE_SLOPE + '\nvec3 N = normalize(vN + vec3(rs.x, 0.0, rs.y) + vec3(n1.x + n2.x, 0.0, n1.y + n2.y) * rip');
+    r('col = mix(col, vec3(0.9, 0.94, 0.96) * lightK', SWASH_FOAM + '\ncol = mix(col, vec3(0.9, 0.94, 0.96) * lightK');
+    return f;
 }
 
 // the waves' directions as written above belong to the game's usual wind (from the south-west)
@@ -262,6 +315,29 @@ void main() {
     #include <fog_vertex>
 }`;
 
+// (round 30, nature; not the Mini edition) rings round what stands or moves in the water: up to eight sources
+// (x, z, strength, radius) near the camera, set each frame by Water.update: boats (a wake ring that grows with their
+// speed, a bow wave of foam) and the piles of the pier (small rings where the swell runs past them). And a second,
+// thinner line of foam where the swash runs up the sand, and the wet sand's darker sheen just above it.
+const RIPPLE_DECL = /* glsl */`uniform vec4 uRipS[8];`;
+const RIPPLE_SLOPE = /* glsl */`
+    vec2 rs = vec2(0.0); float rfoam = 0.0;
+    if (vDist < 260.0) for (int i = 0; i < 8; i++) {
+        vec4 S = uRipS[i];
+        if (S.z <= 0.0) continue;
+        vec2 d = vWP.xz - S.xy; float dl = length(d) + 1e-3, x = dl - S.w;
+        if (x > 30.0) continue;
+        float env = exp(-max(x, 0.0) / (2.5 + 5.0 * S.z)) * smoothstep(-0.6, 0.2, x);
+        float ph = x * (3.2 - S.z) - uTimeW * 3.4;
+        rs += d / dl * cos(ph) * env * 0.16 * S.z;
+        rfoam = max(rfoam, env * smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(ph)) * (1.0 - smoothstep(0.0, 1.0 + 2.5 * S.z, x)) * smoothstep(0.35, 0.8, S.z));
+    }`;
+const SWASH_FOAM = /* glsl */`
+    if (uAmp > 0.0 && depth < 0.45) {
+        float sw = 0.12 + 0.1 * sin(uTimeW * 0.55 + dot(vWP.xz, vec2(0.031, 0.047)));
+        foam = max(foam, (1.0 - smoothstep(0.0, 0.07, abs(depth - sw))) * (0.55 + 0.45 * textureGrad(uNormals, f2, f2x, f2y).x) * (1.0 - vMarsh));
+    }
+    foam = max(foam, rfoam);`;
 const FRAG = /* glsl */`
 uniform float uOvercast;
 ${NH_BRDF_GLSL}

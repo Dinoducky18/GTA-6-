@@ -1,0 +1,127 @@
+{
+ "html": "SBS-SandboxSimulator-Light.html",
+ "edition": "light",
+ "city": "miami",
+ "tag": "after",
+ "perf": {
+  "road_day": {
+   "median": 250,
+   "worst": 333.3,
+   "p90": 300,
+   "calls": 214,
+   "tris": 590710
+  },
+  "pave_day": {
+   "median": 216.6,
+   "worst": 250,
+   "p90": 233.4,
+   "calls": 236,
+   "tris": 627064
+  },
+  "trees_day": {
+   "median": 449.9,
+   "worst": 533.4,
+   "p90": 483.3,
+   "calls": 142,
+   "tris": 503630
+  },
+  "shore_day": {
+   "median": 166.7,
+   "worst": 250,
+   "p90": 200,
+   "calls": 90,
+   "tris": 272886
+  },
+  "wide_day": {
+   "median": 250,
+   "worst": 283.4,
+   "p90": 283.3,
+   "calls": 303,
+   "tris": 710672
+  },
+  "road_night": {
+   "median": 250,
+   "worst": 316.7,
+   "p90": 299.9,
+   "calls": 255,
+   "tris": 994316
+  },
+  "pave_night": {
+   "median": 216.6,
+   "worst": 300,
+   "p90": 233.4,
+   "calls": 218,
+   "tris": 630952
+  },
+  "trees_night": {
+   "median": 500,
+   "worst": 583.3,
+   "p90": 550,
+   "calls": 178,
+   "tris": 825505
+  },
+  "shore_night": {
+   "median": 166.6,
+   "worst": 200,
+   "p90": 166.7,
+   "calls": 105,
+   "tris": 280628
+  },
+  "wide_night": {
+   "median": 249.9,
+   "worst": 316.7,
+   "p90": 266.7,
+   "calls": 292,
+   "tris": 694279
+  },
+  "road_rain": {
+   "median": 300,
+   "worst": 383.4,
+   "p90": 350,
+   "calls": 421,
+   "tris": 1186973
+  },
+  "pave_rain": {
+   "median": 283.3,
+   "worst": 333.3,
+   "p90": 300,
+   "calls": 412,
+   "tris": 1161354
+  },
+  "trees_rain": {
+   "median": 533.4,
+   "worst": 650,
+   "p90": 600,
+   "calls": 251,
+   "tris": 885985
+  },
+  "shore_rain": {
+   "median": 216.6,
+   "worst": 250,
+   "p90": 233.4,
+   "calls": 166,
+   "tris": 515311
+  },
+  "wide_rain": {
+   "median": 350,
+   "worst": 416.7,
+   "p90": 383.3,
+   "calls": 625,
+   "tris": 1479677
+  },
+  "all": {
+   "median": 250,
+   "worst": 650,
+   "p90": 466.6,
+   "frames": 600,
+   "avgCalls": 261,
+   "avgTris": 757329
+  }
+ },
+ "info": {
+  "programs": 168,
+  "textures": 251,
+  "geometries": 1221,
+  "heapMB": 1360
+ }
+}

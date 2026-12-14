@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { WORLD, HM_NX, HM_NZ, D, DISTRICTS } from './plan.js';
 import { keysSeabedColor } from './keys/keysplan.js';
 import { fbm2, clamp, smoothstep } from '../core/rng.js';
+import { MINI } from '../core/edition.js';
 // (round 21) a city's own ground: data/cities/<id>.js biome.groundColors = { <district kind or kind of ground>: [r, g, b] } in place of the
 // colours below for those, and biome.scree = [from, to] metres for where the high ground turns to rock (default 90 to 170)
 const CITY_BIOME = (CITYMAP && CITY_DEF.biome) || {}, CITY_GROUND = CITY_BIOME.groundColors || null, SCREE = CITY_BIOME.scree || [90, 170];
@@ -235,9 +236,12 @@ export function terrainMaterial(albedo, detail) {
                 // underwater: a little blue-green
                 base = mix(base, base * vec3(0.7, 0.85, 0.85), smoothstep(0.5, -2.0, vWP.y));
                 float wetK = uWet * smoothstep(-0.5, 1.0, vWP.y);
-                base *= 1.0 - 0.35 * wetK;
+                base *= 1.0 - 0.35 * wetK;${MINI ? '' : `
+                // (round 30, nature) the wet sand the waves reach: darker, with a sheen, in a band just above the sea
+                float shoreW = (1.0 - smoothstep(0.12, 0.7 + 0.25 * dt2.g, vWP.y)) * smoothstep(-0.7, 0.0, vWP.y);
+                base *= 1.0 - 0.3 * shoreW;`}
                 diffuseColor.rgb *= base;`)
-            .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.95, 0.55, uWet);');
+            .replace('#include <roughnessmap_fragment>', MINI ? 'float roughnessFactor = mix(0.95, 0.55, uWet);' : 'float roughnessFactor = mix(mix(0.95, 0.55, uWet), 0.4, shoreW);');
     };
     return mat;
 }
