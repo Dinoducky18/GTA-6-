@@ -895,9 +895,9 @@ export class Workshop {
         const lifted = S.liftH > 1.2, tuning = this.tuner && !this.tuner.done, stand = this.view === 'stand';
         const spots = lifted ? [[-0.9, BAYZ + 1.6, 'up'], [0.9, BAYZ - 1.4, 'up'], [2.6, -2.2, 'idle']]
             : tuning ? [[3.0, -1.0, 'type'], [-1.4, BAYZ + 2.6, 'work'], [1.4, BAYZ + 2.6, 'work']]
-                : S.bonnet ? [[-1.3, BAYZ + 2.5, 'work'], [-5.0, 2.0, 'work'], [3.0, -1.0, 'type']]
+                : stand ? [[-4.7, 3.4, 'work'], [-6.3, 3.4, 'watch'], [2.6, -2.2, 'idle']]
+                : S.bonnet ? [[-1.3, BAYZ + 2.5, 'work'], [-4.7, 3.4, 'work'], [3.0, -1.0, 'type']]
                     : S.phase === 'dyno' ? [[2.4, BAYZ + 0.2, 'watch'], [3.0, -1.0, 'type'], [-2.6, BAYZ - 1.0, 'watch']]
-                        : stand ? [[-4.8, 2.0, 'work'], [-5.9, 1.8, 'watch'], [2.6, -2.2, 'idle']]
                             : this.team.map((m) => [m.home[0], m.home[1], 'idle']);
         this.team.forEach((m, i) => {
             const [tx, tz, act] = spots[i];
