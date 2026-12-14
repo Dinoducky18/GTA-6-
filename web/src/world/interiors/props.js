@@ -13,7 +13,7 @@ import { makeInstanced } from '../nearfield.js';
 import { PBR } from '../pbr/pbr.js';
 import { MINI, EDITION } from '../../core/edition.js';
 import { interiorMaterial } from './material.js';
-import { BRANDED, EXTRA } from '../brands/stock.js';
+import { BRANDED, EXTRA, FOLD } from '../brands/stock.js';
 import { WHITE_UV } from '../brands/atlas.js';
 
 // Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
@@ -203,6 +203,7 @@ export const PROPS = {
 Object.assign(PROPS, BRANDED);
 PROPS.counter2 = { ...PROPS.counter };
 for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[k], stock: f };
+const LITE_KINDS = MINI || EDITION === 'light';      // (Light, Mini: brand kinds folded into a few, world/brands/stock.js FOLD)
 let BRAND_MAT = null;
 const brandMat = () => BRAND_MAT || (BRAND_MAT = interiorMaterial(true, true));
 
@@ -287,7 +288,7 @@ export class PropPools {
 
     // item: { t, x, y, z, rot, tint, hidden }; lamp: 0 to 1, how lit the room is
     add(it, lamp) {
-        const p = this.pool(it.t);
+        const p = this.pool(LITE_KINDS ? FOLD[it.t] || it.t : it.t);
         if (!p || p.n >= p.cap) return;
         _q.setFromAxisAngle(_up, it.rot || 0);
         _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc, it.sc) : _s.set(1, 1, 1));

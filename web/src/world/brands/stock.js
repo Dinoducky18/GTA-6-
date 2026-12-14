@@ -55,6 +55,9 @@ const GSTOCK = {
     gondola_pharmacy: [[['small', ['crest', 'bandaid']], ['small', P.pharmacy], ['small', ['tylenol', 'advil', 'pepto']]], 'aisle5'],
 };
 const plan3 = (p) => (p.length === 1 ? [p[0], p[0], p[0]] : p);
+// (Light and Mini: two mixed aisles stand for all the kinds above, so a store costs fewer draw calls)
+GSTOCK.gondola_mixa = [[['bag', P.chips], ['small', P.candy], ['cereal', P.cereal]], 'aisle1'];
+GSTOCK.gondola_mixb = [[['can', P.soda], ['cereal', ['cheezit', 'ritz', 'oreo', 'bounty']], ['small', P.pharmacy]], 'aisle2'];
 
 // ------------------------------------------------------------------ the wall of drinks fridges, 1.3 x 0.75 x 2.15
 const COOLER = [[1.3, 2.15, 0.05, 0, 0, -0.34, 0xeaf4ff, 'e'], [0.05, 2.15, 0.72, -0.63, 0, 0, DARK], [0.05, 2.15, 0.72, 0.63, 0, 0, DARK], [1.3, 0.32, 0.72, 0, 1.83, 0, DARK], [1.3, 0.24, 0.72, 0, 0, 0, DARK],
@@ -178,4 +181,14 @@ export const EXTRA = {
     counter2: () => [K.pbox(0.2, 0.3, 0.22, BLACK, -0.35, 0.92, -0.16), K.pcyl(0.06, 0.12, 0x2a2c30, -0.35, 0.92, 0.0, [0, 0.3, 0.6, 0], 10), ...K.bottle('heinz', 0.1, 0.92, -0.2, 0.2, 0.9), ...K.cereal('frootloops', 0.36, 0.92, -0.2, -0.2), ...K.flatBag('lays', 0.0, 0.92, 0.05, 0.7, 0.8)],
     desk: () => [...K.cup('starbucks_cup', 0.52, 0.75, 0.12, 0.3), ...K.sheet('usatoday', 0.28, 0.35, 0.28, 0.75, 0.05, 0.35), ...K.sheet('rx_receipt', 0.07, 0.14, 0.62, 0.75, -0.18, -0.4), K.pcyl(0.04, 0.1, 0xd8dde2, -0.6, 0.75, 0.15, [0, 0.4, 0, 0], 10)],
     coffee: () => [K.pbox(0.05, 0.018, 0.16, BLACK, 0.3, 0.42, 0.05, [0, 0.3, 0, 0], 0, 0.5, 0), ...K.sheet('mag_people', 0.21, 0.28, -0.25, 0.42, 0.0, -0.2), ...K.can('coke', 0.05, 0.42, -0.1, 0.5)],
+};
+
+// Light and Mini: each kind of fitting is one draw call, so the many kinds fold into a few (the labels stay)
+export const FOLD = {
+    gondola_chips: 'gondola_mixa', gondola_candy: 'gondola_mixa', gondola_cereal: 'gondola_mixa', gondola_snacks: 'gondola_mixa',
+    gondola_drinks: 'gondola_mixb', gondola_grocery: 'gondola_mixb', gondola_pharmacy: 'gondola_mixb',
+    cooler_energy: 'cooler_coke', cooler_beer: 'cooler_pepsi', cooler_water: 'cooler_coke', cooler_dairy: 'cooler_pepsi',
+    endcap_soda: 'endcap_chips', endcap_candy: 'endcap_chips', endcap_cereal: 'endcap_chips',
+    shelf_household: 'shelf_snacks', shelf_grocery: 'shelf_snacks', shelf_pharmacy: 'shelf_snacks',
+    vend_pepsi: 'vend_coke', vend_snack: 'vend_coke', posters_b: 'posters_a', posters_c: 'posters_a', counter2: 'counter',
 };
