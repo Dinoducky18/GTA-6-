@@ -33,6 +33,11 @@ export default function seattle(S) {
     S.zone(rect(500, 1300, 1200, 2100), { landuse: 'railway', name: 'Interbay Yards' });
     S.zone([[1300, 6300], [2150, 6280], [2200, 7480], [1350, 7500]], { landuse: 'industrial', name: 'Harbor Island Terminal' });
     S.zone(rect(4300, 2600, 4500, 2800), { leisure: 'park', name: 'Cal Anderson Park' });
+    // the landmarks' own ground (world/cities/seattle/): the two stadiums' plazas in SoDo (no street through them) and
+    // the crane quay along Harbor Island's east shore (no lots on it)
+    const stadiums = [rect(2690, 5920, 3030, 6215), rect(2690, 6235, 3030, 6530)];
+    for (const [k, p] of stadiums.entries()) S.zone(p, { leisure: 'stadium', name: ['Rainfield Stadium', 'Sound Diamond'][k] });
+    S.zone([[2092, 6300], [2152, 6300], [2199, 7460], [2092, 7460]], { leisure: 'quay', place: 'square', name: 'Harbor Island Quay' });
 
     // ---- streets
     // the waterfront road, 60 m inland of the shore (without the piers)
@@ -46,7 +51,7 @@ export default function seattle(S) {
     // the plain grid everywhere else (the canal and the lake are crossed only by the bridges below)
     const canalBand = rect(-20, 830, 2700, 1080), lakeBand = [[2650, 380], [3520, 230], [4100, 640], [3980, 1560], [3300, 1790], [2720, 1360], [2600, 900]];
     const all = [[-6, -6], [W + 6, -6], [W + 6, H + 6], [-6, H + 6]];
-    S.grid({ x0: 40, z0: 30, dx: 120, dz: 105, inside: all, exclude: [downtown, canalBand, lakeBand, rect(1750, 2950, 2350, 3350), rect(5200, 3000, 5560, 3420), rect(500, 1300, 1200, 2100), rect(2900, 180, 3280, 430)], bridge: false,
+    S.grid({ x0: 40, z0: 30, dx: 120, dz: 105, inside: all, exclude: [downtown, canalBand, lakeBand, ...stadiums, rect(1750, 2950, 2350, 3350), rect(5200, 3000, 5560, 3420), rect(500, 1300, 1200, 2100), rect(2900, 180, 3280, 430)], bridge: false,
         ns: (i) => ({ hw: i % 8 === 3 ? 'primary' : i % 4 === 1 ? 'secondary' : 'residential', name: `${['Thirty-Fourth', 'Thirty-Second', 'Thirtieth', 'Twenty-Eighth', 'Twenty-Sixth', 'Twenty-Fourth', 'Twenty-Second', 'Twentieth', 'Eighteenth', 'Sixteenth', 'Fourteenth', 'Twelfth', 'Tenth', 'Eighth', 'Sixth', 'Fourth', 'Second', 'Queen Anne', 'Taylor', 'Dexter', 'Aurora', 'Westlake', 'Fairview', 'Eastlake', 'Yale', 'Harvard', 'Broadway', 'Tenth East', 'Federal', 'Fifteenth', 'Seventeenth', 'Nineteenth', 'Twenty-Third', 'Martin Luther King', 'Thirty-First', 'Lake Washington', 'Rainier', 'Beacon', 'Swift', 'Airport'][((i % 40) + 40) % 40]} Avenue` }),
         ew: (j) => ({ hw: j % 8 === 2 ? 'primary' : j % 4 === 0 ? 'secondary' : 'residential', name: `${['Market', 'Fiftieth', 'Forty-Fifth', 'Fortieth', 'Thirty-Ninth', 'Thirty-Sixth', 'Leary', 'Nickerson', 'Dravus', 'Halladay', 'McGraw', 'Garfield', 'Galer', 'Highland', 'Prospect', 'Comstock', 'Lee', 'Aloha', 'Ward', 'Valley', 'Roy', 'Mercer', 'Republican', 'Harrison', 'Thomas', 'John', 'Denny', 'Howell', 'Olive', 'Pine', 'Pike', 'Union', 'Madison', 'Marion', 'Cherry', 'James', 'Jefferson', 'Yesler', 'Washington', 'Main', 'Jackson', 'King', 'Weller', 'Dearborn', 'Charles', 'Plum', 'Holgate', 'Lander', 'Hanford', 'Spokane', 'Columbian', 'Alaska', 'Orcas', 'Graham', 'Myrtle', 'Othello', 'Kenyon', 'Cloverdale', 'Henderson', 'Director', 'Trenton', 'Barton', 'Roxbury', 'Cambridge', 'Elmgrove', 'Thistle', 'Holden', 'Austin', 'Monroe', 'Webster', 'Juneau', 'Brandon', 'Findlay', 'Hudson', 'Edmunds'][((j % 75) + 75) % 75]} Street` }) });
     // the bridges over the canal, each on a line of the grid (from the band's north edge to its south edge)

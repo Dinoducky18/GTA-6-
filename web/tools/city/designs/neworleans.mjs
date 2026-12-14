@@ -48,13 +48,15 @@ export default function neworleans(S) {
     // (the fan's own area: between the levee and the fan's edge, and west of the canal)
     const fanArea = [...northOff(RB + 72), ...fanEdge.slice().reverse()];
     const canal = rect(6600, -20, 6760, 2900);
+    // (the great dome's plaza in the business district: no street through it; data/cities/neworleans.js nola_dome)
+    const domeAt = station(5560), domePlot = disc(domeAt.x + domeAt.nx * 1302, domeAt.z + domeAt.nz * 1302, 140, 28);
     // the avenues along the river (the first one on the levee's edge)
     const ALONG = ['Levee Road', 'Tchoupitoulas Street', 'Magazine Street', 'Constance Street', 'Laurel Street', 'Annunciation Street', 'Prytania Street', 'Coliseum Street', 'Saint Charles Avenue', 'Carondelet Street', 'Baronne Street', 'Dryades Street', 'Freret Street', 'Claiborne Avenue', 'Galvez Street', 'Johnson Street', 'Broad Street'];
     ALONG.forEach((name, k) => {
         const d = RB + 82 + k * 96;
         if (d >= FAN) return;
         const hw = k === 0 || k === 8 || k === 13 ? 'primary' : k % 3 === 2 ? 'secondary' : 'residential';
-        S.clipRoad(northOff(d), { hw, name }, null, [canal]);
+        S.clipRoad(northOff(d), { hw, name }, null, [canal, domePlot]);
     });
     // the rays out from the river, every 110 m of the bank
     const RAYN = ['Canal', 'Bienville', 'Conti', 'Saint Louis', 'Toulouse', 'Saint Peter', 'Orleans', 'Saint Ann', 'Dumaine', 'Saint Philip', 'Ursulines', 'Governor Nicholls', 'Barracks', 'Esplanade', 'Frenchmen', 'Elysian Fields', 'Mandeville', 'Spain', 'Press', 'Piety', 'Desire', 'Poland', 'Common', 'Gravier', 'Poydras', 'Lafayette', 'Girod', 'Julia', 'Saint Joseph', 'Howard', 'Calliope', 'Erato', 'Thalia', 'Melpomene', 'Felicity', 'Saint Mary', 'Saint Andrew', 'Jackson', 'Josephine', 'Washington', 'Sixth', 'Seventh', 'Eighth', 'Louisiana', 'Toledano', 'Pleasant', 'Napoleon', 'Jena', 'Cadiz', 'Valence', 'Bordeaux', 'Upperline', 'Robert', 'Jefferson', 'Octavia', 'Joseph', 'Nashville', 'State', 'Webster', 'Henry Clay', 'Calhoun', 'Broadway', 'Audubon', 'Walnut', 'Leake', 'Carrollton', 'Oak', 'Hampson', 'Maple', 'Burthe', 'Willow'];
@@ -62,7 +64,7 @@ export default function neworleans(S) {
     for (let s = 60; s < L - 40; s += 110, ri++) {
         const p = station(s), x0 = p.x + p.nx * (RB + 80), z0 = p.z + p.nz * (RB + 80), x1 = p.x + p.nx * FAN, z1 = p.z + p.nz * FAN;
         const name = RAYN[(RAYN.length * 4 - ri) % RAYN.length];
-        S.clipRoad([[x0, z0], [x1, z1]], { hw: ri % 9 === 0 ? 'primary' : ri % 3 === 0 ? 'secondary' : 'residential', name: `${name} ${ri % 9 === 0 ? 'Avenue' : 'Street'}` }, [[-6, -6], [W + 6, -6], [W + 6, H + 6], [-6, H + 6]], [canal]);
+        S.clipRoad([[x0, z0], [x1, z1]], { hw: ri % 9 === 0 ? 'primary' : ri % 3 === 0 ? 'secondary' : 'residential', name: `${name} ${ri % 9 === 0 ? 'Avenue' : 'Street'}` }, [[-6, -6], [W + 6, -6], [W + 6, H + 6], [-6, H + 6]], [canal, domePlot]);
     }
     void fanArea;
     // the plain grid beyond the fan (Mid-City, Gentilly, Lakeview), and the boulevard to the lake

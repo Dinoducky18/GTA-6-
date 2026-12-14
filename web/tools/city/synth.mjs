@@ -264,7 +264,13 @@ for (const r of lines) {
     seq.sort((a, b) => a.s - b.s);
     const ns = []; for (const q of seq) { const n = nodeAt(q.x, q.z); if (q.cross) n.cross = (n.cross || 0) + 1; if (!ns.length || ns[ns.length - 1] !== n) ns.push(n); }
     // runs over land and over water (a segment is wet when its middle is)
-    const wetSeg = ns.slice(0, -1).map((a, k) => isWater((a.x + ns[k + 1].x) / 2, (a.z + ns[k + 1].z) / 2));
+    // (a piece is wet when its middle is, or when its kerb on either side would stand in the water: a street running
+    // along a bank stops short of it instead of standing with one pavement in the river)
+    const hw0 = (HALF[r.hw] || 5) + 2.5;
+    const wetSeg = ns.slice(0, -1).map((a, k) => {
+        const b = ns[k + 1], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * hw0, nz = (b.x - a.x) / l * hw0;
+        return isWater(mx, mz) || isWater(mx + nx, mz + nz) || isWater(mx - nx, mz - nz);
+    });
     let k = 0;
     const tags = { highway: r.hw }; if (r.name) tags.name = r.name;
     let cur = [ns[0]];
