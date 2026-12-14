@@ -131,7 +131,7 @@ All in `web/test/shots/r30buildings/`. Single pictures: `<edition>_<city>_<quali
 | 7.3 | `sheet_full_newyork.jpg` | Ledges and sills on the rendered blocks; blinds and rooms at night. New York's side view stands close under a shop awning, so it shows less. |
 | 7.4 | `sheet_full_atlanta.jpg` | Brick and concrete fronts with ledges, AC units and dishes. |
 | 7.5 | `sheet_full_losangeles.jpg` | AC units and frames on the stucco blocks, shop fascias. |
-| 7.6 | `sheet_full_lasvegas.jpg` | Roof ducts and condensers, awnings. |
+| 7.6 | `sheet_full_lasvegas.jpg` | Framed, set-back windows with AC units; a figure in a lit room at night; roof ducts and condensers. Its "side" view lands inside a shop (the view rule picked a turned building badly), so it shows no wall. |
 | 7.7 | `sheet_full_houston.jpg` | Concrete fronts with ledges and downpipes. |
 | 7.8 | `sheet_mini.jpg` | Mini: the same before and after (proof it was not touched). |
 
