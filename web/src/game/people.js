@@ -405,7 +405,7 @@ export class People {
     seatOf(v) {
         if (v.type === 'car') {
             const m = v.model;
-            if (!m || !m.seats || v.glb) return null;      // (a model from a file: its inside is not known)
+            if (!m || !m.seats || (v.glb && !v.glbRig)) return null;      // (a model from a file: its inside is not known; round 29: a game-ready one sits where the generated car's seats are)
             return { seat: m.seats[0], steer: m.steer, roof: m.shape.top(m.xMid - m.seats[0].z) };
         }
         if (v.type === 'bike') { v.figureRider = true; return v.seatInfo || { seat: { x: 0, y: 0.8, z: -0.3 }, bars: [0.3, 1.02, 0.46], pegs: [0.17, 0.36, -0.12], bike: true }; }

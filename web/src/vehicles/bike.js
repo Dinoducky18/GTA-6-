@@ -11,6 +11,7 @@ import { circleVs } from '../world/collision.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { makeCrowd, setLook, lookDirty } from '../game/characters.js';
 import { buildBike, bikeSpec, BIKE_LIST } from './bikemodel.js';
+import { bikeGlb } from './carglb.js';
 import { metaOf } from './vehiclemeta.js';
 
 const BIKES = {
@@ -79,6 +80,19 @@ export class Bike {
         this.wheelF.geometry = buildWheelGeometry(model.front.r, model.front.w, model.rim, model.rimColor); this.wheelF.position.set(0, model.front.r, model.front.z);
         this.wheelR.geometry = buildWheelGeometry(model.rear.r, model.rear.w, model.rim, model.rimColor); this.wheelR.position.set(0, model.rear.r, model.rear.z);
         this.bodyGroup.add(this.wheelF, this.wheelR);
+        // (round 29) a model from a file (web/assets/cars/bike_<id>.glb, vehicles/carglb.js): its body in place of the
+        // generated one, its wheels on the bike's own (they spin and steer as before); the bike's material, so its paint
+        // and lamps work as on the generated one
+        const glb = bikeGlb(name);
+        if (glb) {
+            body.visible = false;
+            const inst = glb.root.clone(true);
+            inst.traverse((o) => { if (o.isMesh && !o.userData.glbGlass) { o.material = this.material; o.castShadow = true; } });
+            this.bodyGroup.add(inst);
+            this.wheelF.geometry = glb.front; this.wheelR.geometry = glb.rear;
+            this.wheelF.scale.setScalar(glb.k); this.wheelR.scale.setScalar(glb.k);
+            this.glb = inst;
+        }
         // a rider who leans with the bike
         this.rider = makeCrowd(1);
         this.rider.count = 1;

@@ -329,7 +329,10 @@ const dist = (c, lp) => Math.hypot(c[0] - lp.x, c[1] - lp.y, c[2] - lp.z);
 // (shapeOnly: the panels are dented and nothing else is asked of them: a kept crash put back on a loaded car)
 export function dentParts(car, lp, ld, amount, shapeOnly = false) {
     if (!car.parts || !car.model.profile || car.model.lod !== 0) return;
-    if (car.glb) { if (car.dentGlb) car.dentGlb(lp, ld, amount); return; }
+    // (round 29) a body from a model file: its body through its dent cage, its panels (doors, lids, bumpers) as pieces
+    // that dent, pop open and come off as the generated ones do, its panes and lamps through carglb.js's hooks
+    if (car.glb && car.dentGlb) car.dentGlb(lp, ld, amount);
+    if (car.glb && !car.glbRig) return;
     const fx = car.fx;
     const rnd = Math.random;
     for (const p of Object.values(car.parts)) {
@@ -337,7 +340,7 @@ export function dentParts(car, lp, ld, amount, shapeOnly = false) {
         const near = dist(p.def.centre || p.def.hinge, lp);
         const reach = p.name.startsWith('bumper') ? 1.3 : p.name.startsWith('mirror') ? 0.7 : 1.5;
         if (near > reach + amount * 2) continue;
-        dentGeometry(p.mesh.geometry, p.base, lp, ld, amount);
+        if (car.glbRig) { if (car.dentGlbPiece) car.dentGlbPiece(p, lp, ld, amount); } else dentGeometry(p.mesh.geometry, p.base, lp, ld, amount);
         if (shapeOnly) continue;
         p.hp -= amount * (p.def.loose ? 2.6 : 1.4) * (1.2 - Math.min(1, near / reach));
         if (p.def.loose) {
@@ -377,6 +380,7 @@ export function breakLamp(car, i) {
     const l = car.model.lamps[i];
     if (!l || car.lampOut.has(i)) return;
     car.lampOut.add(i);
+    if (car.glbLamp) car.glbLamp(i);
     const part = l.panel === 'shell' ? null : car.parts[l.panel];
     const geo = part ? part.mesh.geometry : car.bodyGeo;
     const off = l.panel === 'shell' ? car.model.bodyVerts : (part.def.geometry.userData.skinVerts || 0);
@@ -404,6 +408,7 @@ export function crackPane(car, name, level) {
     if (!pane || (car.paneState[name] || 0) >= level) return;
     const was = car.paneState[name] || 0;
     car.paneState[name] = level;
+    if (car.glbPane) car.glbPane(name, level, was);
     for (const r of pane.ranges) {
         const mesh = car.paneMesh[r.panel];
         if (!mesh) continue;
@@ -460,6 +465,13 @@ export function repairParts(car) {
     }
     reset(car.bodyGeo, car.model.geometry);
     if (car.shellGlass) reset(car.shellGlass.geometry, car.model.glass);
+    // (round 29) a body from a model file: its dented copies back to the model's shape, the dent cage made afresh
+    if (car.glb) {
+        const back = (o) => { if (o && o.isMesh && o.geometry.userData.own && o.userData.srcGeo) { reset(o.geometry, o.userData.srcGeo); o.geometry.computeBoundingSphere(); } };
+        car.glb.traverse(back);
+        for (const p of Object.values(car.parts)) { back(p.glbBody); back(p.glbGlass); }
+        car.glbCage = null;
+    }
     car.paneState = {};
     car.lampOut.clear();
     for (let i = 0; i < 4; i++) if (car.burst[i]) {

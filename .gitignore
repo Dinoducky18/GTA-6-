@@ -11,6 +11,8 @@ release/
 # Browser edition: downloaded CC0 assets (web/tools/fetch_assets.mjs) and the built game
 web/assets/*
 !web/assets/MANIFEST.json
+# (round 29) the car bodies made from CC-BY models (web/tools/carglb_slim.mjs) and their credits
+!web/assets/cars/
 web/dist/
 web/tools/__pycache__/
 web/test/shots/wip*
@@ -18,4 +20,6 @@ web/tools/.cache/
 web/test/shots/playthrough/
 web/tools/city/cache/
 web/test/shots/r27cars/*.png
+# (round 29: the raw pictures stay out; the side-by-side sheets *_compare.jpg are kept)
+web/test/shots/r29cars/*.png
 web/tools/mocap/cache/

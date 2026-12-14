@@ -67,6 +67,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
@@ -228,13 +229,30 @@ function bundle(entry, threeWrapped) {
 
 // Car models from files: every web/assets/cars/<id>.glb is embedded (base64) and takes
 // the place of the generated body of that id (src/vehicles/carglb.js).
+// (round 29) Gzipped first ("gz:" before the base64; the game unpacks them with the browser's own
+// DecompressionStream). The Light edition takes the lighter copies in web/assets/cars/light/ (a third
+// of the triangles, so that the file stays under 25 MB); the Mini edition none (its generated bodies,
+// tuned for 720p at 30 fps). --no-car-models leaves them out of any edition.
 function carModels() {
-    const dir = path.join(WEB, 'assets', 'cars');
-    if (!fs.existsSync(dir)) return { js: '', count: 0 };
+    const base = path.join(WEB, 'assets', 'cars');
+    if (process.argv.includes('--mini') || process.argv.includes('--no-car-models')) return { js: '', count: 0, bytes: 0 };
+    const dir = process.argv.includes('--light') ? path.join(base, 'light') : base;
+    if (!fs.existsSync(dir)) return { js: '', count: 0, bytes: 0 };
+    // (round 29) only the cars listed in web/assets/cars/embed.json go in the page (the rest, made in batches by
+    // web/tools/sketchfab_pipeline.mjs, ship in the HD pack: cars/<id>.glb); no list: every file
+    const listFile = path.join(base, 'embed.json');
+    const embed = fs.existsSync(listFile) ? new Set(JSON.parse(fs.readFileSync(listFile, 'utf8'))) : null;
     const out = {};
-    for (const f of fs.readdirSync(dir).sort()) if (f.toLowerCase().endsWith('.glb')) out[f.slice(0, -4)] = fs.readFileSync(path.join(dir, f)).toString('base64');
+    let bytes = 0;
+    for (const f of fs.readdirSync(dir).sort()) {
+        if (!f.toLowerCase().endsWith('.glb')) continue;
+        if (embed && !embed.has(f.slice(0, -4).replace(/\.rev$/, ''))) continue;
+        const gz = zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 });
+        out[f.slice(0, -4)] = 'gz:' + gz.toString('base64');
+        bytes += gz.length;
+    }
     const count = Object.keys(out).length;
-    return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
+    return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count, bytes };
 }
 
 // The vehicles' own models (round 5, web/models/cars/): the ambient occlusion baked in
@@ -393,12 +411,21 @@ async function hdPackFile(index, real) {
         fs.writeFileSync(f, JSON.stringify(EXPANSE));
         maps.push({ name: 'expanse', from: f });
     }
+    // (round 29) the car bodies from CC BY models that are not embedded in the page (web/assets/cars/embed.json):
+    // cars/<id>.glb, read by the game once the pack is accepted (assets/hdpack.js)
+    const cars = [];
+    if (!process.argv.includes('--no-car-models')) {
+        const cdir = path.join(WEB, 'assets', 'cars'), listFile = path.join(cdir, 'embed.json');
+        const embed = fs.existsSync(listFile) ? new Set(JSON.parse(fs.readFileSync(listFile, 'utf8'))) : new Set();
+        if (fs.existsSync(cdir)) for (const f of fs.readdirSync(cdir).sort()) if (/^[a-z0-9_]{1,40}\.glb$/.test(f) && !embed.has(f.slice(0, -4))) cars.push({ id: f.slice(0, -4), from: path.join(cdir, f) });
+    }
+    if (!sets.length && !vdir && !cars.length) { console.warn('warning: --hd-pack-file: nothing to pack: no pack written'); return; }
     const tmp = `${out}.check`;
-    const r = writeHdPack(tmp, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null, maps);
+    const r = writeHdPack(tmp, sets, fileOf, vdir && fs.existsSync(path.join(vdir, 'nv.json')) ? vdir : null, maps, cars);
     for (const m of maps) fs.rmSync(m.from, { force: true });
     if (r.size > max) { fs.rmSync(tmp, { force: true }); console.warn(`warning: --hd-pack-file: the pack would be ${r.size} bytes, over the ${max} allowed (--hd-pack-max): no pack written`); process.exitCode = 1; return; }
     fs.renameSync(tmp, out);
-    console.log(`HD texture pack (version ${r.version}${webp ? ', WebP' : ', UASTC'}): ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}${r.maps ? `, ${r.maps} map file` : ''}, ${r.size} bytes (${(r.size / 1e6).toFixed(1)} MB${Number.isFinite(max) ? ` of ${max}` : ''}), id ${r.id} -> ${path.relative(process.cwd(), out)}`);
+    console.log(`HD texture pack (version ${r.version}${webp ? ', WebP' : ', UASTC'}): ${r.sets} texture sets, ${r.files} files${r.voices ? ` (${r.voices} of them the voices')` : ''}${r.maps ? `, ${r.maps} map file` : ''}${cars.length ? `, ${cars.length} car models` : ''}, ${r.size} bytes (${(r.size / 1e6).toFixed(1)} MB${Number.isFinite(max) ? ` of ${max}` : ''}), id ${r.id} -> ${path.relative(process.cwd(), out)}`);
 }
 async function hdPack() {
     const indexFile = path.join(WEB, 'assets', 'hd', 'index.json');
@@ -648,7 +675,7 @@ async function main() {
     html = html.replace('/*__STYLE__*/', () => css);
     html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
     const cars = carModels();
-    if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
+    if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars (${(cars.bytes / 1048576).toFixed(2)} MB gzipped, before base64)`);
     const veh = vehicleModels();
     if (veh.ao || veh.glb) console.log(`embedding vehicle models: shading for ${veh.ao} car bodies, ${veh.glb} model file(s) (${(veh.bytes / 1048576).toFixed(2)} MB before base64)`);
     const world = worldModels();

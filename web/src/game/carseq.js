@@ -51,7 +51,7 @@ const DOOR_KEY = { doorFL: 'fl', doorFR: 'fr', doorRL: 'rl', doorRR: 'rr' };
 const xyz = (p) => (p ? [p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]] : null);
 function doorOf(car, name) {
     const part = car.parts && car.parts[name];
-    if (!part || !part.def.handle || car.glb) return null;
+    if (!part || !part.def.handle || (car.glb && !car.glbRig)) return null;      // (round 29: a model's doors open too: carglb.js hangPieces)
     const m = car.model, pts = m.points || {}, s = name.endsWith('L') ? 1 : -1;
     const pd = pts.doors && pts.doors[DOOR_KEY[name]];
     const h = xyz(pd && pd.handle) || part.def.handle, hinge = xyz(pd && pd.hinge) || part.def.hinge;

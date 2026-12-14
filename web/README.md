@@ -7425,6 +7425,54 @@ keep a model to 1-2 MB); nothing is embedded if the folder is empty or missing.
 This path has been run only against a small test model made by a script, not against a
 real downloaded or generated car.
 
+### Game-ready car models (round 29)
+
+Five cars now wear bodies made from CC BY 4.0 models from Sketchfab (credits:
+`web/assets/cars/CREDITS.md`, and in the game: Guide, last page). They are not dropped in as
+downloaded: `web/tools/carglb_slim.mjs` turns a downloaded `.glb` into a *game-ready* one, with
+per-car settings in `web/tools/carglb_cars.mjs`:
+
+    node web/tools/carglb_slim.mjs <id> <downloaded.glb> --inspect     the materials and where they sit
+    node web/tools/carglb_slim.mjs <id> <downloaded.glb>               web/assets/cars/<id>.glb (Full, HD)
+    node web/tools/carglb_slim.mjs <id> <downloaded.glb> --light       web/assets/cars/light/<id>.glb (Light)
+    node --import ./web/test/lib/three-node.mjs web/test/carglb.test.mjs   checks them
+
+| What the tool does | How |
+|---|---|
+| Turns, scales, centres | nose to +z, the catalogue's length, y = 0 under the tyres |
+| Removes what is never seen | a 3.5 cm voxel grid, flooded with air from outside: a triangle that touches no outside air (inside a door, under the floor) goes; loose bits under 2 cm go |
+| Simplifies | meshoptimizer (`web/vendor/tools/meshopt_simplifier.module.js`), the triangles shared out by surface area: full 30,000 (Light 9,000), mid 4,800 (Light 2,400) |
+| Merges the materials | one material for the whole body: each vertex carries its colour (the material's colour times its picture, sampled there: no pictures are kept) and the game's surface code `_AMAT` (paint mask, roughness, metalness, lamp code, `carkit.js`) |
+| Marks paint, lamps, glass | by the rules in `carglb_cars.mjs`: paint takes the car's colour; head lamps, tail and brake lamps, indicators, daytime lamps, police sirens light as on a generated body; windows use the game's car glass |
+| Separates the wheels | the tyres give the four corners; everything inside each wheel's drum goes with it (`wheel_rr`, `wheel_rl`, `wheel_fr`, `wheel_fl`, each with its origin at its centre) |
+| Mid copy | node `lod1`, windows dark and solid, the cabin behind them removed; far away the game draws its own generated far body (these models fell apart at 700 triangles) |
+
+For batches (round 29, the rest of the catalogue): `web/tools/sketchfab_coverage.mjs` searches Sketchfab for every
+vehicle and rates the candidates (`docs/reports/sketchfab-coverage.md`/`.json`); `web/tools/sketchfab_pipeline.mjs`
+checks the licence, downloads, slims (with a car's rules from `carglb_cars.mjs`, or automatic ones: `carglb_slim.mjs
+--auto`), checks the result against the catalogue's sizes (a model that fails is not installed) and writes the
+credits (one file a car, `web/assets/cars/credits/<id>.json`, and `CREDITS.md` made from them):
+
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_coverage.mjs
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --ids saloon,civic --work <scratch>
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --rating good --limit 10 --work <scratch>
+
+In the game (`src/vehicles/carglb.js` `prepareReady`), a game-ready file is placed by its wheels:
+scaled so that its wheelbase is the catalogue's, its axles on the game's axles. The player's car and
+the near traffic draw it with the car's own material (one draw call for the body, one for the glass,
+one per wheel). The build gzips the files (`gz:` before the base64); the page unpacks them with the
+browser's `DecompressionStream` (a browser without it keeps the generated bodies). The Light edition
+takes `cars/light/`, the Mini edition none (`--no-car-models` leaves them out of any build).
+
+Doors, bonnet, boot, bumpers and mirrors: the tool cuts the model's own panels out (`part_<name>`,
+`partglass_<name>`) by the generated panels' boxes, and the game hangs them on the generated panels' hinges
+(`carglb.js hangPieces`), so they open, pop, swing and come off as the generated ones do; panes crack and break
+and lamps go out through the nearest generated pane and lamp; the soft-body cage bends body, glass and panels;
+the body shop's wraps and kits apply (kits approximately). `graft: ['cabin', 'engine']` in `carglb_cars.mjs`
+keeps the generated cabin (with its moving wheel, needles and clutter) and engine bay inside a model that lacks
+them. Motorbikes: `bike_<name>.glb` (`bikemodel.js bikeId`), two wheels, same tool and pipeline. The HD pack
+carries `cars/<id>.glb` for every car not in `web/assets/cars/embed.json` (`--hd-pack-file`).
+
 ## Vehicles modelled in Blender (round 5)
 
 Blender's Python module (`bpy` 5.0, headless, installed with
