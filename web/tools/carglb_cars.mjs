@@ -201,4 +201,143 @@ export const CARS = {
             { m: /_WindowsTrims$/, as: 'body' },
         ],
     },
+    explorer: {
+        title: '2020 Ford Explorer XLT', author: 'blarg1', uid: 'ba986f9f9c44426ca7d5e91831b2c98d',
+        url: 'https://sketchfab.com/3d-models/2020-ford-explorer-xlt-ba986f9f9c44426ca7d5e91831b2c98d', licence: 'CC BY 4.0',
+        // (the paint is the Base_ panels; the lamps are their see-through lenses)
+        nose: '+z', rules: [
+            { m: /^Rubber$/, as: 'tyre' },
+            { m: /^(material|Steel_Wheel|Brake)$/, as: 'wheel' },
+            { m: /^Base_(Hood|FrontDoor|RearDoor|RearFender|Trunk|Bumper|Roof)$/, as: 'paint' },
+            { m: /^(Glass_Bumper|Glass)$/, as: 'drop' },
+            { m: /^Headlight(_2)?$/, as: K.HEAD, col: LENS_W },
+            { m: /^Backlight2?$/, as: K.TAIL, col: LENS_R },
+        ],
+    },
+    altima: {
+        title: 'Nissan Altima 2019', author: 'niev', uid: '47b0627190a44d04b39b75eb2b8175cd',
+        url: 'https://sketchfab.com/3d-models/nissan-altima-2019-47b0627190a44d04b39b75eb2b8175cd', licence: 'CC BY 4.0',
+        // (the lamps sit behind see-through covers, which are dropped; its pictures carry no colour here, so the colours are given)
+        nose: '+z', rules: [
+            { m: /^tire_mat4$/, as: 'tyre', col: [0.025, 0.025, 0.025] },
+            { m: /^(brakes1|silver_d)$/, as: 'wheel', col: [0.45, 0.46, 0.47] },
+            { m: /^body$/, as: 'paint' },
+            { m: /^(o_glass|r_glass)$/, as: 'drop' },
+            { m: /^lights$/, as: K.HEAD, col: LENS_W },
+            { m: /^orange$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /^(material_13|d_red|orange)$/, where: rear(-1.6), as: K.TAIL, col: LENS_R },
+            { m: /^d_glass$/, as: 'glass' },
+            { m: /^(black_m|black|material|interior)$/, as: 'body', col: [0.03, 0.03, 0.035] },
+            { m: /^silver$/, as: 'body', col: [0.45, 0.46, 0.47] },
+        ],
+    },
+    tahoe: {
+        title: '2021 Unmarked Chevrolet Tahoe Z71 Premier Unit', author: '3001105', uid: '298b079768eb47948421a40a3311868b',
+        url: 'https://sketchfab.com/3d-models/2021-unmarked-chevrolet-tahoe-z71-premier-unit-298b079768eb47948421a40a3311868b', licence: 'CC BY 4.0',
+        // (the automatic pass turned it back to front; the lens covers are dropped)
+        nose: '+z', rules: [
+            { m: /_tyres/, as: 'tyre' },
+            { m: /^(Rims2|Calipers|BrakeRotors1)$/, as: 'wheel' },
+            { m: /^Dark_Ash_Metallic$/, as: 'paint' },
+            { m: /_glasscl|^LightsGlass$|^BrakeLightsRedGLass$/, as: 'drop' },
+            { m: /^Lights1$/, as: K.HEAD, col: LENS_W },
+            { m: /^(Red1|Reflectors)$/, as: K.TAIL, col: LENS_R },
+            { m: /^OrangeLights$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^OrangeLights$/, as: K.IND_R, col: LENS_A },
+            { m: /^Windows$/, as: 'glass' },
+        ],
+    },
+    hilux: {
+        title: 'Toyota Hilux SRX 2019', author: 'David_Holiday', uid: '62355d6e59954b18b2670719bf09f9bf',
+        url: 'https://sketchfab.com/3d-models/toyota-hilux-srx-2019-62355d6e59954b18b2670719bf09f9bf', licence: 'CC BY 4.0',
+        // (materials without names: found by place and colour)
+        nose: '+z', rules: [
+            { m: /^PNEU_1$/, as: 'tyre' },
+            { m: /^material_[23]$/, as: 'wheel' },
+            { m: /^auto_7$/, as: 'paint' },
+            { m: /^auto_(17|19|33)$/, as: 'drop' },
+            { m: /^auto_10$/, as: K.HEAD, col: LENS_W },
+            { m: /^auto_(31|28)$/, as: K.TAIL, col: LENS_R },
+            { m: /^auto_27$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^auto_27$/, as: K.IND_R, col: LENS_A },
+            { m: /^auto_24$/, as: K.REV, col: LENS_W },
+        ],
+    },
+    defender: {
+        title: '2021 Land Rover Defender 110', author: 'David_Holiday', uid: '26f042fcf1594890a529bfb41f0fae0d',
+        url: 'https://sketchfab.com/3d-models/2021-land-rover-defender-110-26f042fcf1594890a529bfb41f0fae0d', licence: 'CC BY 4.0',
+        // (the spare wheel on the tailgate stays on the body)
+        nose: '+z', rules: [
+            { m: /tire_mat1$|rims_bump$|brakes1$|chrome_wheel_logo$/, where: ([, y, z]) => z < -2.05, as: 'body', keepWheel: false },
+            { m: /tire_mat1$/, as: 'tyre' },
+            { m: /rims_bump$|brakes1$|chrome_wheel_logo$/, as: 'wheel' },
+            { m: /110_2020body_1$/, as: 'paint' },
+            { m: /glass_bump$/, where: front(1.6), as: K.HEAD, col: LENS_W },
+            { m: /(r_glass|red|r_glass_bump|red_bump)$/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /glass_bump$/, as: 'drop' },
+            { m: /110_2020(d_glass|glass)$/, as: 'glass' },
+        ],
+    },
+    escalade: {
+        title: '2021 Cadillac Escalade', author: 'David_Holiday', uid: '8330bdf5cbaf4e25a9031990ca8621de',
+        url: 'https://sketchfab.com/3d-models/2021-cadillac-escalade-8330bdf5cbaf4e25a9031990ca8621de', licence: 'CC BY 4.0',
+        // (the window rubbers are not tyres; the spare wheel under the floor stays on the body)
+        nose: '+z', rules: [
+            { m: /^(Tires|spare_rim)$/, where: rear(-1.85), as: 'body', keepWheel: false },
+            { m: /^Tires$/, as: 'tyre' },
+            { m: /^(Chrome_Dark|Chrome_Bright_004|WHL_Dark_Android1_001|galvano_chrome|Paint_Black_Gloss_003|Metal_Steel_Cast\.001|Metal_Rotor_Txt\.001)$/, as: 'wheel' },
+            { m: /^Radiant_Silver_Metallic$/, as: 'paint' },
+            { m: /^(Headlight_Glass|Brakelight_Glass|Glass_Amber\.001)$/, as: 'drop' },
+            { m: /^(lights\.001|front_lamps_etched\.001)$/, as: K.HEAD, col: LENS_W },
+            { m: /^(Tailights_Long|0021_DarkRed|Brakelight_Reflector)$/, as: K.TAIL, col: LENS_R },
+            { m: /^Material\.002$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^Material\.002$/, as: K.IND_R, col: LENS_A },
+            { m: /^Rubber_Black\.001$/, as: 'body' },
+            { m: /^Windows_Glass_1$/, as: 'glass' },
+        ],
+    },
+    nsx: {
+        title: '2020 Acura NSX', author: 'homicivan53', uid: '02e1ec1bbf0b4c3ab0b770a155ae8105',
+        url: 'https://sketchfab.com/3d-models/2020-acura-nsx-02e1ec1bbf0b4c3ab0b770a155ae8105', licence: 'CC BY 4.0',
+        // (one lamp material front and back: split by place)
+        nose: '+z', rules: [
+            { m: /Wheel1B|CallipersC/, as: 'wheel' },
+            { m: /^NSXPaint_Material1$/, as: 'paint' },
+            { m: /^NSXLightEmissive_Material1$/, as: 'drop' },
+            { m: /^NSXLight_Material1$/, where: front(1.4), as: K.HEAD, col: LENS_W },
+            { m: /^NSXLight_Material1$/, where: rear(-1.6), as: K.TAIL, col: LENS_R },
+            { m: /^phong1$/, as: K.TAIL, col: LENS_R },
+            { m: /^NSXWindow_Material1$/, as: 'glass' },
+        ],
+    },
+    p918: {
+        title: 'Porsche 918 Spyder 2015 | www.vecarz.com', author: 'heynic', uid: '9fb9a088d0704a06ba69a8a6de100f10',
+        url: 'https://sketchfab.com/3d-models/porsche-918-spyder-2015-wwwvecarzcom-9fb9a088d0704a06ba69a8a6de100f10', licence: 'CC BY 4.0',
+        // (the cabin's rubber is not a tyre; the lamps sit behind patterned lenses)
+        nose: '+z', rules: [
+            { m: /^Tyre__Dirt_Version$/, as: 'tyre' },
+            { m: /^(Caliper|Rim_Screw|material_42|Disc)$/, as: 'wheel' },
+            { m: /^Rubber$/, as: 'body' },
+            { m: /^Body_Paint_-_GT_Silver_Metalic$/, as: 'paint' },
+            { m: /^Window_Glass_Red$/, as: 'drop' },
+            { m: /^Glass_Bumped(_2)?$/, where: front(1.3), as: K.HEAD, col: LENS_W },
+            { m: /^(Glass_Bumped(_2)?|Tail_Light_Base)$/, where: rear(-1.6), as: K.TAIL, col: LENS_R },
+            { m: /^Window_Glass/, as: 'glass' },
+        ],
+    },
+    mclarenf1: {
+        title: '1993 McLaren F1', author: 'ddiaz-design', uid: '5ec2311027b74a82ad630905ec9e305a',
+        url: 'https://sketchfab.com/3d-models/1993-mclaren-f1-5ec2311027b74a82ad630905ec9e305a', licence: 'CC BY 4.0',
+        // (the seals' rubber is not a tyre; one lamp material front and back, split by place)
+        nose: '+z', rules: [
+            { m: /Wheel1A/, as: 'tyre' },
+            { m: /^(RIM_MAT|RIM_IN|CALIPES_BREAKS)$/, as: 'wheel' },
+            { m: /^GOMA$/, as: 'body' },
+            { m: /^MAIN_PAINT_COLOR$/, as: 'paint' },
+            { m: /^(LIGHT_GLASS|GLASS_ORANGE|GLASS_TEXTURE)$/, as: 'drop' },
+            { m: /^LIGHTS$/, where: front(1.3), as: K.HEAD, col: LENS_W },
+            { m: /^(LIGHTS|RED_GLASS)$/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /^(GLASS|BLACK_GLASS)$/, as: 'glass' },
+        ],
+    },
 };
