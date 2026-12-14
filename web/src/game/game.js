@@ -72,6 +72,7 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';
 import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { SPECS } from '../vehicles/carmodels.js';      // (round 30: the save's car is checked against the models: it was used here without being imported; the same line as sbs-r30-body)
 import { installStreetLife } from './streetlife.js';   // (round 22) scenes of ordinary life on the pavements (streetlife.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
