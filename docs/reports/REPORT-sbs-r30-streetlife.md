@@ -5,10 +5,10 @@
 | Item | Result |
 | --- | --- |
 | 1.1 What was asked | Make every city (Miami, New York, Atlanta, Los Angeles, Las Vegas, Houston) feel busy and lived-in: everyday scenes on the streets, more people, parked cars and traffic, and small moving details |
-| 1.2 What was built | 14 new kinds of street scene (added to the 12 the game already had), fuller kerbs, busier rush hours and pavements, blowing litter, lamp-post banners, manhole steam, pigeons and gulls by the scenes |
+| 1.2 What was built | 14 new kinds of street scene (added to the 12 the game already had), fuller kerbs, busier rush hours and pavements, blowing litter, lamp-post banners, manhole steam, pigeons and gulls by the scenes; cyclists in the road; traffic that slows and moves over past road works and emergency scenes; sounds for the scenes |
 | 1.3 Safety | No child is ever placed in a scene; the police, ambulance, tow, road-works, building-site and bin-round scenes never draw children in as onlookers |
 | 1.4 No "popping" | A scene now only starts where the player cannot see it, or more than 100 m away; it is only removed when out of sight (or very far). This applies to the older scenes too |
-| 1.5 Speed, Light edition | About 7 % slower per frame in a busy street at midday (budget: about 10 %) |
+| 1.5 Speed, Light edition | The same as before within measuring noise, after the low-quality extras were trimmed (see 5.0; budget: about 10 %) |
 | 1.6 Speed, Mini edition | No change (within measuring noise); Mini gets only scenes with no props, so not one extra draw call |
 | 1.7 Required tests | boot, firstdrive, r25crash, weather pass; missions fails the same 2 of 6 checks it already fails on main (not caused by this work — see 9.0) |
 | 1.8 Pictures | `web/test/shots/r30streetlife/`: each city by day and by night, before and after; a picture of each new scene |
@@ -49,7 +49,7 @@
 | 4.1.11 | Farmers' market / street fair | Row of canopy stalls with produce, sellers, browsers who come and go; pigeons | 8–15, **two days in six per district** | Old town, centre |
 | 4.1.12 | Club queue | Velvet rope, a bouncer in black, a glowing sign, a queue of people in night-out clothes (some dancing); the bouncer lets people in | 21:30–3 | Las Vegas and Miami most |
 | 4.1.13 | Beach | Towels, umbrellas, cool box, people sunbathing or sitting on the sand beyond the promenade; gulls | 8:30–18:30, dry | Beach districts; Miami, Los Angeles most |
-| 4.1.14 | Cyclists and skateboarders | Riders gliding along the pavement; they slow down for the player | 6–21 | Beach, residential; Los Angeles, Miami most |
+| 4.1.14 | Cyclists and skateboarders | Cyclists ride **in the road**, with the traffic, at the kerb edge (beside the parked cars); skateboarders on the pavement. They slow down for the player; a cyclist in sight at the end of the block waits there, as at the lights | 6–21 | Beach, residential; Los Angeles, Miami most |
 
 The 12 scenes the game already had (buskers, film shoots, tourists' photos, protests, food-cart queues, weddings, bus stops, people hailing taxis, scaffolding, arguments, joggers, dog walkers) are unchanged, except that they too now never start in sight.
 
@@ -69,8 +69,8 @@ The 12 scenes the game already had (buskers, film shoots, tourists' photos, prot
 | # | Change | Not in Mini |
 | --- | --- | --- |
 | 4.3.1 | Parked cars: busy districts' kerbs about 38 % fuller (at most 82 % of spaces). Decided by the place itself, so nothing else in the street moves | Yes |
-| 4.3.2 | Traffic: rush hours (7–9:30, 16:30–19) 38 % above normal (was 20 %; 28 % on low quality), and a 10 % lunchtime bump | Yes |
-| 4.3.3 | Pedestrians: 25 % more at lunch (11:30–14), 20 % after work (16:30–19:30), 12 % in the evening; half of that on low quality | Yes |
+| 4.3.2 | Traffic: rush hours (7–9:30, 16:30–19) 38 % above normal (was 20 %; 28 % on low quality), and a 10 % lunchtime bump (not on low quality) | Yes |
+| 4.3.3 | Pedestrians: 25 % more at lunch (11:30–14), 20 % after work (16:30–19:30), 12 % in the evening; a quarter of that on low quality | Yes |
 
 ### 4.4 Small life
 
@@ -82,19 +82,49 @@ The 12 scenes the game already had (buskers, film shoots, tourists' photos, prot
 | 4.4.4 | Manhole steam | New York: steam from manholes in the street (beside the city's own steam stacks). Other cities: a little, only on cold or wet days |
 | 4.4.5 | Flashing lights | Police and ambulance light bars flash red and blue; the bin truck and tow truck flash amber |
 
+### 4.5 The traffic and the scenes
+
+| # | What the cars do (near the player) | Speed past it |
+| --- | --- | --- |
+| 4.5.1 | Road works: slow down from 35 m before, move about 0.8 m over to the left of the lane (away from the works) | 6 m/s (22 km/h) |
+| 4.5.2 | The flagger: slower still; while the paddle shows STOP, nearly a crawl | 2.2 m/s at STOP, 4.5 m/s at SLOW |
+| 4.5.3 | A police traffic stop or an ambulance at the kerb: slow down and move over ("move over") | 5.5 m/s (20 km/h) |
+| 4.5.4 | A tow truck at the kerb | 7 m/s |
+| 4.5.5 | A bin lorry, delivery truck, building-site mixer or food truck at the kerb | 6–9 m/s, a little over |
+| 4.5.6 | A cyclist in the road: move about a metre over to pass with room, slow to the cyclist's pace if it cannot | The cyclist's pace + 0.5 m/s |
+
+Measured in the game (test 8.9): cars passing road works stayed within 0.5 m/s of the zone's speed and were on average 0.8 m over, away from the kerb.
+
+### 4.6 Sounds
+
+Short sounds made by the game's own audio system (tones, noise bursts and voice syllables), placed in the world through its existing pool of voices: distance, buildings in the way and the voice budget all apply. Nothing new is loaded.
+
+| # | Scene | Sound |
+| --- | --- | --- |
+| 4.6.1 | Vendor, food cart | The seller calls out now and then |
+| 4.6.2 | Food truck | The generator's hum |
+| 4.6.3 | Road works | A jackhammer, four seconds on and four off; the digger's reversing beeps |
+| 4.6.4 | Building site | Hammering |
+| 4.6.5 | Bin round | Reversing beeps, the bin lift's whine, bins emptied |
+| 4.6.6 | Market, café | Chatter; the odd call from a stall; cups |
+| 4.6.7 | Club | The bass from inside, muffled through the wall (120 beats a minute) |
+| 4.6.8 | Pigeons, gulls | Pigeons coo, gulls call |
+| 4.6.9 | Mini | Mini's voice budget (10) is kept: a scene sound only while fewer than 8 voices are busy, one at a time. Mini's people-only scenes (joggers, dog walkers, arguments, taxi hailing) have no sounds of their own, so in practice Mini is unchanged |
+
 ## 5.0 Speed and memory (before → after)
 
 Measured with `web/test/r30streetlife_perf.mjs`: the player on foot on a busy avenue at 13:00, the view turning slowly, 20 s measured after 30 s of warm-up. **This machine has no graphics card (it draws in software), so only the differences between before and after mean anything**, not the numbers themselves.
 
 | # | Edition and quality | Game code per frame (median) | Drawing per frame (median) | Draw calls | Triangles | Memory (JS heap) | People / traffic / parked near |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5.1 | Light, low | 3.1 → 3.4 ms | 3.6 → 3.8 ms | 66 → 67 | 228 k → 227 k | 1053 → 1116 MB | 40 → 45 / 26 → 29 / 25 → 31 |
+| 5.1 | Light, low (first version) | 3.1 → 3.4 ms | 3.6 → 3.8 ms | 66 → 67 | 228 k → 227 k | 1053 → 1116 MB | 40 → 45 / 26 → 29 / 25 → 31 |
+| 5.1a | Light, low (final: with sounds and traffic zones, low-quality extras trimmed; two runs each) | 3.3 / 2.9 → 3.0 / 2.4 ms | 3.7 / 3.6 → 3.7 / 2.9 ms | 65 / 64 → 64 / 65 | 220 k / 221 k → 221 k / 223 k | 1049 / 1025 → 1100 / 1101 MB | 42 / 26 / 25 → 42 / 26 / 31 |
 | 5.2 | Full game (test build), medium | 3.5 → 3.5 ms | 5.4 → 5.8 ms | 105 → 102 | 278 k → 286 k | 1122 → 1157 MB | 76 → 87 / 40 → 44 / 25 → 31 |
 | 5.3 | Mini (two runs each) | 1.4 / 1.4 → 1.4 / 1.5 ms | 2.7 / 2.9 → 3.0 / 2.9 ms | 64 / 63 → 62 / 63 | 144 k / 143 k → 136 k / 143 k | 291 / 290 → 291 / 290 MB | 5 / 6 / 18 (unchanged) |
 
 | # | Reading |
 | --- | --- |
-| 5.4 | Light: game code + drawing together about 7 % slower, inside the ~10 % budget. The extra cost is mostly the extra people, cars and parked cars, not the scenes' props |
+| 5.4 | Light: the first version measured 7 % slower in one pair of runs, but 15 % in a second pair once the sounds and traffic zones were added (about 11 % on average, just over the budget). On low quality the lunchtime traffic bump was then removed and the extra pedestrians cut to a quarter; the final build (5.1a) measures the same as before within the run-to-run noise. The fuller kerbs stay (parked cars far off are drawn as cheap stand-ins) |
 | 5.5 | Mini: the same as before within the run-to-run noise (the two "before" runs differ from each other as much as before differs from after). A first version gave Mini a bus stop, a café and a food stand; it measured slightly slower, so Mini now only has joggers, dog walkers, arguments and taxi hailing, and makes no prop meshes at all |
 | 5.6 | Each scene's props are instanced (one draw call per kind of prop, only while a scene with that prop is near). The new props use the game's existing furniture material, so no new shader is compiled |
 | 5.7 | Memory: the "JS heap" figure moves by tens of MB between runs of the same build; the measured +35 to +63 MB in 5.1–5.2 is within that noise for most of it. The new prop shapes are small (a few thousand triangles in all) **(Needs Discussion: a longer memory soak test if the owner wants a firm figure)** |
@@ -128,15 +158,18 @@ Measured with `web/test/r30streetlife_perf.mjs`: the player on foot on a busy av
 | 8.4 | `web/test/streetlife.mjs` kinds (the 12 older scenes) | All pass |
 | 8.5 | boot, firstdrive, r25crash, weather | Pass |
 | 8.6 | missions | 4 of 6: the "save" and "story" checks fail, **the same two fail on main without this work** (see 9.4) |
+| 8.8 | `streetlife30.mjs` ride: cyclists ride in the road at its kerb edge, going the way of the traffic on that side | Pass |
+| 8.9 | `streetlife30.mjs` traffic: cars passing road works no faster than the zone's speed (+1.5 m/s at most) and moved over away from the kerb. Police stop and ambulance: the zones are there; no traffic happened to pass them in the test's 900 frames, so they were not judged (the same code as the road works) | Pass (road works) |
+| 8.10 | `streetlife30.mjs` sound: road works, club and market make their sounds near the listener (22, 31, 64 sounds in 400 frames) | Pass |
 | 8.7 | A real fault found and fixed: the club scene asked for two body poses as arm movements, which stopped the animation; scenes now ignore any arm movement the game does not know |  |
 
 ## 9.0 Open questions
 
 | # | Question |
 | --- | --- |
-| 9.1 | Sounds for the scenes (digger and shovels, bin lorry, police radio chatter, café murmur) are not added: the audio belongs to another session's work **(Needs Discussion)** |
-| 9.2 | Cyclists ride on the pavement (the game has no bicycles in traffic or cycle lanes). Should they move to the road once cycle lanes exist? **(Needs Discussion)** |
-| 9.3 | The traffic does not yet slow down or steer round a scene's vehicles; they stand in the parking lane, which traffic does not use **(Needs Discussion: a "slow down past road works" rule for the traffic)** |
+| 9.1 | Sounds are added (4.6); a police radio at the traffic stop and an ambulance's idle are not **(Needs Discussion)** |
+| 9.2 | Cyclists now ride in the road. The roads have no painted cycle lanes; if the roads session adds them, the cyclists should keep to them **(Needs Discussion)** |
+| 9.3 | The traffic slows and moves over (4.5) only for the cars near the player (the detailed ones); far-off traffic, which is drawn simply, does not. The flagger does not stop traffic completely, since the lane beside the works stays open **(Needs Discussion)** |
 | 9.4 | The missions test's "save" and "story" checks fail on main as well; owner of the missions code to look at it **(Needs Discussion)** |
 | 9.5 | Should Mini get one cheap prop scene (a bus stop) once the Mini session has its steady 30 fps? **(Needs Discussion)** |
 
@@ -147,7 +180,7 @@ All in `web/test/shots/r30streetlife/` (test build, software drawing, so the peo
 | # | Pictures | Files |
 | --- | --- | --- |
 | 10.1 | Each city by day (13:00) and by night (22:00), before and after, from the same place | `<city>_<day|night>_<before|after>.jpg` |
-| 10.2 | Each new scene | `kind_miami_<scene>.jpg` |
+| 10.2 | Each new scene | `kind_miami_<scene>.jpg` (the ride picture missed the cyclists, who had ridden out of the frame) |
 
 ### 10.3 What was in each city picture
 
@@ -176,6 +209,6 @@ At the Las Vegas spot (the longest avenue near the start) no scene started in ei
 | 11.1 | `web/src/game/streetlife30.js` (new) | The 14 new scenes, their props, rules, city mixes; litter, banners, steam |
 | 11.2 | `web/src/game/streetlife.js` | Hooks for the new scenes; never in sight; children kept out; Mini only cheap scenes; flashing lights, riders' bicycles and boards |
 | 11.3 | `web/src/world/lots.js` | Fuller parking lanes |
-| 11.4 | `web/src/ai/peds.js`, `web/src/ai/traffic.js` | Busier hours |
+| 11.4 | `web/src/ai/peds.js`, `web/src/ai/traffic.js` | Busier hours; the traffic slows and moves over for the scenes' zones |
 | 11.5 | `web/src/game/game.js` | Street life on in Mini (people-only scenes) |
 | 11.6 | `web/test/streetlife30.mjs`, `r30streetlife_perf.mjs`, `r30streetlife_shots.mjs` (new) | Tests, measurements, pictures |
