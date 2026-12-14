@@ -10,7 +10,7 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | 1.1 | Installed | **22** (1 by the automatic pass, 21 with hand-written rules) |
 | 1.2 | Rejected | **25** (wrong model, wrong proportions beyond the gate, or files that cannot be split into parts) |
 | 1.3 | Not attempted | **23**: from `m2` on, every download returned HTTP 401 ("credentials not provided"): the Sketchfab token stopped being added by the proxy part-way through **(Needs Discussion)** |
-| 1.4 | Size added | 36.6 MB of `.glb` (full + light copies), 22 credit files |
+| 1.4 | Size added | 38.6 MB of `.glb` (full + light copies), 22 credit files |
 | 1.5 | Test | `web/test/carglb.test.mjs` passed (54 files) |
 | 1.6 | Licences | all CC BY 4.0, checked through the API on 2026-12-14; `CREDITS.md` not touched (to be remade after merging, `--credits`) |
 | 1.7 | Visual check | every installed car drawn by a small software renderer from the files (no GPU); paint, lamps, wheels, orientation looked at by eye |
@@ -90,12 +90,12 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | maverick | (first candidate) | | | not attempted | download refused (HTTP 401) |
 | sentra | (first candidate) | | | not attempted | download refused (HTTP 401) |
 
-## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars afdfcbf)
+## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars ed18cf0)
 
 | # | Item | Detail |
 |---|---|---|
-| 3.0.1 | Panels cut at slimming time | 14 cars: altima, bronco, crv, explorer, gclass, huayra, jimny, mclarenf1, modely, niva, nsx, p918, r8, silverado (doors, bonnet, boot, bumpers, some mirrors as `part_*` nodes; checked in the pictures, no holes) |
-| 3.0.2 | Panels left to the game (no `part_*` in the file) | 8 cars: defender, escalade, hilux, pacifica, policetahoe, rangerover, rav4, tahoe. Cut at slimming time, their door skins came out with large holes (the sky showing through the doors in every view). It is not the fallback simplifier or the small-piece filter (both tried); it looks like the cut splits these models' paint shells, which then simplify badly **(Needs Discussion)**. They were slimmed without the cut (the same rules), so the game cuts their panels by the boxes when it loads them (carglb.js) |
+| 3.0.1 | Panels cut at slimming time | all 22 installed cars (doors, bonnet, boot or tailgate, bumpers, some mirrors as `part_*` nodes). An earlier cut (afdfcbf) left holes in 8 cars' doors; with ed18cf0 none show holes |
+| 3.0.2 | Pictures | `docs/reports/REPORT-sbs-r29-cars-half2-contact.jpg` (closed), `docs/reports/REPORT-sbs-r29-cars-half2-panels.jpg` (panels moved out: doors sideways, lids up, bumpers off, to show the cut edges) |
 | 3.0.3 | Re-slimmed from | the downloads already in the scratch folder; no API calls (the licence check was done on 2026-12-14 before the token stopped) |
 
 ## 4.0 Notes
