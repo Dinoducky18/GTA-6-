@@ -1,0 +1,152 @@
+{
+ "html": "play-Light.html",
+ "miami_low": {
+  "views": {
+   "street_day": {
+    "calls": 254,
+    "triangles": 479073,
+    "ms": 283.4,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 257,
+    "triangles": 483281,
+    "ms": 250,
+    "passes": [
+     "scene",
+     "exposure",
+     "composite",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 307.6,
+   "budgetMB": 256,
+   "categoriesMB": {
+    "textures": 157.8,
+    "vertex buffers": 138,
+    "render targets": 9.8,
+    "index buffers": 2
+   }
+  },
+  "size": "490x275 of 960x540",
+  "programs": 144,
+  "errors": []
+ },
+ "miami_medium": {
+  "views": {
+   "street_day": {
+    "calls": 339,
+    "triangles": 679348,
+    "ms": 850.1,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 305,
+    "triangles": 577063,
+    "ms": 733.4,
+    "passes": [
+     "scene",
+     "refraction",
+     "half",
+     "motion",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 520,
+   "budgetMB": 448,
+   "categoriesMB": {
+    "textures": 292.2,
+    "vertex buffers": 166.9,
+    "render targets": 44.7,
+    "render buffers (depth, multisample)": 14,
+    "index buffers": 2.2
+   }
+  },
+  "size": "643x362 of 960x540",
+  "programs": 168,
+  "errors": []
+ },
+ "miami_high": {
+  "views": {
+   "street_day": {
+    "calls": 413,
+    "triangles": 842728,
+    "ms": 1399.9,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   },
+   "street_night": {
+    "calls": 302,
+    "triangles": 800065,
+    "ms": 1266.6,
+    "passes": [
+     "shadows",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 737,
+   "budgetMB": 704,
+   "categoriesMB": {
+    "textures": 401.2,
+    "vertex buffers": 209.5,
+    "render targets": 81.3,
+    "render buffers (depth, multisample)": 42.4,
+    "index buffers": 2.6
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 170,
+  "errors": []
+ }
+}
