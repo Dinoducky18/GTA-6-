@@ -133,7 +133,7 @@ function props(game, car) {
 // A soft car whose key no longer matches is built again (softbodyFrame).
 function tuneKey(car) {
     const s = car.spec;
-    return s.mass + '|' + s.power + '|' + s.torque + '|' + s.grip + '|' + s.brake + '|' + (s.stiff || 1);
+    return s.mass + '|' + s.power + '|' + s.torque + '|' + s.grip + '|' + s.brake + '|' + (s.stiff || 1) + '|' + (s.tqKey || '') + '|' + s.final + '|' + s.gears.length + '|' + s.drag + '|' + s.drive;
 }
 
 // The soft body a car would be built as: the solver's parameters, and a name for them (the kind and its tune).

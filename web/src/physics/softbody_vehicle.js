@@ -142,6 +142,7 @@ export function softbodyVehicleLib(core) {
         if (S.vmax) o.vmax = S.vmax;
         if (S.tc === false) o.tc = false;
         if (S.curve) o.curve = S.curve;
+        if (S.tqTab) o.tqTab = S.tqTab.slice();      // (round 30: the garage's engine)
         if (kind === 'super') Object.assign(o, { engine: 'mid', front: 0.43, lsd: 0.4, rideHz: 2.1, bonnet: null });
         return vehicleParams(type, Object.assign(o, over || {}));
     }
@@ -1170,7 +1171,11 @@ export function softbodyVehicleLib(core) {
             // (round 28) the torque curve by kind of engine, as vehicles/car.js has it: electric flat, turbo flat from low revs,
             // diesel early, naturally aspirated building to a peak high up; the old curve for a vehicle that names none
             const cv = p.curve;
-            const curve = cv === 'e' ? 1
+            // (round 30) an engine of the garage's engine designer brings its own torque curve: torque as a share of the
+            // peak at rpm / red line 0 .. 1.05 (vehicles/carbuild.js torqueTable)
+            const tq = p.tqTab;
+            const curve = tq ? (() => { const f = Math.min(1, Math.max(0, x / 1.05)) * (tq.length - 1), i = Math.floor(f); return i >= tq.length - 1 ? tq[tq.length - 1] : tq[i] + (tq[i + 1] - tq[i]) * (f - i); })()
+                : cv === 'e' ? 1
                 : cv === 't' ? (x < 0.18 ? 0.6 : x < 0.32 ? 0.6 + 0.4 * (x - 0.18) / 0.14 : x < 0.75 ? 1 : 1 - (x - 0.75) * 0.9)
                 : cv === 'd' ? (x < 0.3 ? 0.7 + 0.3 * x / 0.3 : x < 0.6 ? 1 : 1 - (x - 0.6) * 0.9)
                 : cv === 'n' ? (x < 0.6 ? 0.72 + 0.28 * (x / 0.6) : x < 0.8 ? 1 : 1 - (x - 0.8) * 0.8)
