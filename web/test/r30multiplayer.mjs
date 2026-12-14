@@ -238,7 +238,10 @@ try {
 
     // ---- 4: riding along: the joiner gets in the host's car, the host drives
     // (straight into the car: the animated getting-in takes seconds of slow software frames, and is not what is tested)
-    await ev(A, () => { const g = window.__NH; if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); if (g.mode !== 'drive' && g.ownCar) g.enterVehicle(g.ownCar, true); g.vehicle.controls.handbrake = 0; });
+    // (integration round 30: the pilot let go first. Its 'stop' from 3b still held the brake, and a held brake at a standstill
+    // is reverse: the car backed away from the joiner, or into a wall, before the ride began. Flaky on sbs-r30-multiplayer too.)
+    await pilot(A, 'off');
+    await ev(A, () => { const g = window.__NH; if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); if (g.mode !== 'drive' && g.ownCar) g.enterVehicle(g.ownCar, true); const v = g.vehicle; v.controls.handbrake = 0; v.controls.brake = 0; v.controls.throttle = 0; v.vel.set(0, 0, 0); if (v.angVel) v.angVel.set(0, 0, 0); if (v.gear !== undefined && v.gear < 1) v.gear = 1; });
     await gameWait(A, 1);
     const ca = await self(A);
     await ev(B, (c) => { const g = window.__NH; const x = c.x + 2.6, z = c.z + 0.5; g.player.place(x, g.world.groundAt(x, z, 50), z, 0); }, ca);
