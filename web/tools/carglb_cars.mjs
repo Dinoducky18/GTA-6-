@@ -117,7 +117,7 @@ export const CARS = {
         title: 'Land Rover Range Rover Sport - 2023', author: 'unntech', uid: '640826210d2a4be9ae6e638fec1e84fa',
         url: 'https://sketchfab.com/3d-models/land-rover-range-rover-sport-2023-640826210d2a4be9ae6e638fec1e84fa', licence: 'CC BY 4.0',
         // (the automatic pass missed the paint and the lamps)
-        nose: '+z', rules: [
+        nose: '+z', minPiece: 0, rules: [
             { m: /_Tires$/, as: 'tyre' },
             { m: /_(Callipers|Rotors|Rotors2|RotorsScrew|object_29)$/, as: 'wheel' },
             { m: /_Firenze_Red$/, as: 'paint' },
@@ -125,6 +125,7 @@ export const CARS = {
             { m: /_DRLs$/, as: K.HEAD, col: LENS_W },
             { m: /_(RedMain|DarkRed|Reflectors)$/, as: K.TAIL, col: LENS_R },
             { m: /_Windows$/, as: 'glass' },
+            { m: /^material$/, as: 'body', col: [0.78, 0.78, 0.75] },
         ],
     },
     modely: {
