@@ -17,14 +17,15 @@
 
 // (round 20: a worker made from the game's modules has no window; carprebuild.js sets self.__NH_EDITION there)
 import { CITYMAP } from './city.js';
-import { MINI_CLASSIC, MINI_MODERN, MINI26_ISLE, MINI26_BOUNDS, MINI26_DISTRICT_MAP, MINI26_MAP_KINDS, MINI26_ON_SYSTEMS, MINI26_MISSIONS, MINI26_HEISTS } from './mini26.js';
+import { MINI_CLASSIC, MINI_RETRO, MINI_MODERN, MINI26_ISLE, MINI26_BOUNDS, MINI26_DISTRICT_MAP, MINI26_MAP_KINDS, MINI26_ON_SYSTEMS, MINI26_MISSIONS, MINI26_HEISTS } from './mini26.js';
 export const EDITION = (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
 export const MINI = EDITION === 'mini';
 // (round 15) "Potato" drawing: the Mini edition is for Intel UHD 6xx laptops and Chromebooks, so it always
 // draws the cheapest way: simple lit materials (render/potato.js), no post-processing passes (the scene is
 // drawn straight to the screen), a 200 m draw distance in a thicker haze, fewer trees, props and buildings.
 // (round 26: only with the Classic look; the Modern look (the default) draws with the game's own lit pipeline: core/mini26.js)
-export const POTATO = MINI && MINI_CLASSIC;
+export const POTATO = MINI && (MINI_CLASSIC || MINI_RETRO);      // (round 29: and the Retro look, core/mini26.js)
+export const MINI_RETRO_LOOK = MINI && MINI_RETRO;
 export const MINI_MODERN_LOOK = MINI_MODERN;
 
 // The land of the Mini edition: the island and a ring of its sea (metres, game coordinates).

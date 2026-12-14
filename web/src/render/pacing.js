@@ -36,6 +36,10 @@ export class Pacing {
         this.worst = 16.7;          // the longest an on-time frame is on screen, ms
         this.count = 0;
         this.cap = -1;
+        // (round 29, the Mini edition) the cap is a floor as well as a ceiling: the most refreshes per frame that still
+        // give at least the cap (30 on 60 Hz every 2nd refresh, 37.5 on 75 Hz every 2nd, 36 on 144 Hz every 4th,
+        // 50 on 50 Hz every refresh), never fewer frames than asked for
+        this.atLeast = false;
     }
 
     get refreshHz() { return 1000 / this.period; }
@@ -60,6 +64,7 @@ export class Pacing {
     plan(cap) {
         const period = this.period, hz = 1000 / period;
         if (!(cap > 0) || 1000 / cap <= period * 1.04) return { n: 1, rate: hz, even: true, worst: period };
+        if (this.atLeast) { const n = Math.max(1, Math.floor(hz / cap * 1.02)); return { n, rate: hz / n, even: true, worst: n * period }; }
         const n = Math.max(1, Math.round(1000 / cap / period));
         if (Math.abs(hz / n - cap) <= cap * 0.25) return { n, rate: hz / n, even: true, worst: n * period };
         return { n: 0, rate: cap, even: false, worst: Math.ceil(1000 / cap / period) * period };

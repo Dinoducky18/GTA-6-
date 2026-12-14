@@ -1,0 +1,365 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "window": "1366 x 768",
+ "fixed": 30,
+ "live": false,
+ "loadSeconds": 19.5,
+ "programsAtTitle": 118,
+ "playSeconds": 26.4,
+ "ownBench": true,
+ "allocTop": [
+  [
+   27.7,
+   "uo:xSimulator-Mini.html:1282 < setValue:xSimulator-Mini.html:1282 < setValue:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282"
+  ],
+  [
+   23.8,
+   "getParameters:xSimulator-Mini.html:1282 < qt:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282"
+  ],
+  [
+   10,
+   "step:xSimulator-Mini.html:62140 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662"
+  ],
+  [
+   7.2,
+   "go:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282"
+  ],
+  [
+   6.2,
+   "uo:xSimulator-Mini.html:1282 < setValue:xSimulator-Mini.html:1282 < setValue:xSimulator-Mini.html:1282 < upload:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282"
+  ],
+  [
+   6.1,
+   "sampleArg:xSimulator-Mini.html:50445 < groundRow:xSimulator-Mini.html:50561 < stepGround:xSimulator-Mini.html:50592 < update:xSimulator-Mini.html:51213 < update:xSimulator-Mini.html:51934"
+  ],
+  [
+   5,
+   "smoothNormals:xSimulator-Mini.html:62572 < flushDents:xSimulator-Mini.html:61955 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662"
+  ],
+  [
+   4.7,
+   "sampleArg:xSimulator-Mini.html:50445 < groundRow:xSimulator-Mini.html:50561 < stepGround:xSimulator-Mini.html:50592 < pumpGround:xSimulator-Mini.html:50617 < update:xSimulator-Mini.html:51213"
+  ],
+  [
+   4,
+   "update:xSimulator-Mini.html:80802 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662"
+  ],
+  [
+   3.7,
+   "setup:xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282 < Ht:xSimulator-Mini.html:1282"
+  ],
+  [
+   3.6,
+   "(anonymous):xSimulator-Mini.html:1282 < getProgramCacheKey:xSimulator-Mini.html:1282 < qt:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282"
+  ],
+  [
+   3.5,
+   "plan:xSimulator-Mini.html:45747 < update:xSimulator-Mini.html:45718 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   3.4,
+   "join::-1 < getProgramCacheKey:xSimulator-Mini.html:1282 < qt:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282"
+  ],
+  [
+   3,
+   "compact:xSimulator-Mini.html:45856 < update:xSimulator-Mini.html:45718 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   2.8,
+   "go:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Ht:xSimulator-Mini.html:1282"
+  ],
+  [
+   2.5,
+   "updateSitters:xSimulator-Mini.html:92895 < update:xSimulator-Mini.html:92384 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   2.3,
+   "uo:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282"
+  ],
+  [
+   2.3,
+   "scan:xSimulator-Mini.html:36692 < update:xSimulator-Mini.html:36733 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   2.1,
+   "fo:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.9,
+   "end:xSimulator-Mini.html:163720 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.9,
+   "gather:xSimulator-Mini.html:36221 < prepare:xSimulator-Mini.html:36194 < beginView:xSimulator-Mini.html:163639 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164"
+  ],
+  [
+   1.8,
+   "beginShadow:xSimulator-Mini.html:163728 < draw:xSimulator-Mini.html:163230 < sm.render:xSimulator-Mini.html:162602 < render:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:162752"
+  ],
+  [
+   1.8,
+   "(anonymous):xSimulator-Mini.html:1282 < update:xSimulator-Mini.html:1282 < update:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.8,
+   "setValue:xSimulator-Mini.html:1282 < setValue:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.8,
+   "bakeChunk:xSimulator-Mini.html:31131 < attachSil:xSimulator-Mini.html:48678 < work:xSimulator-Mini.html:36632 < update:xSimulator-Mini.html:36733 < update:xSimulator-Mini.html:48879"
+  ],
+  [
+   1.7,
+   "renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282 < Ht:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.7,
+   "frontToBack:xSimulator-Mini.html:1301 < sort::-1 < sort:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:162752"
+  ],
+  [
+   1.6,
+   "probePoints:xSimulator-Mini.html:62646 < groundBody:xSimulator-Mini.html:62666 < syncVisual:xSimulator-Mini.html:62731 < place:xSimulator-Mini.html:62119 < spawnCar:xSimulator-Mini.html:158313"
+  ],
+  [
+   1.6,
+   "(anonymous):xSimulator-Mini.html:1282 < update:xSimulator-Mini.html:1282 < update:xSimulator-Mini.html:1282 < Vt:xSimulator-Mini.html:1282 < Vt:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.5,
+   "setup:xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Ht:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.4,
+   "getPoint:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:49739 < update:xSimulator-Mini.html:49877 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1.4,
+   "update:xSimulator-Mini.html:89629 < updateSitters:xSimulator-Mini.html:92895 < update:xSimulator-Mini.html:92384 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1.4,
+   "idle:xSimulator-Mini.html:145844 < M.idle:xSimulator-Mini.html:145825 < update:xSimulator-Mini.html:121146 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1.4,
+   "refreshGlows:xSimulator-Mini.html:48615 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.3,
+   "beginView:xSimulator-Mini.html:163639 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.3,
+   "measure:xSimulator-Mini.html:163457 < beginView:xSimulator-Mini.html:163639 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1.3,
+   "collideStatic:xSimulator-Mini.html:62445 < step:xSimulator-Mini.html:62140 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.2,
+   "go:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.2,
+   "scatter:xSimulator-Mini.html:7050 < sky:xSimulator-Mini.html:7126 < colours:xSimulator-Mini.html:7117 < update:xSimulator-Mini.html:7641 < update:xSimulator-Mini.html:51934"
+  ],
+  [
+   1.2,
+   "uo:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Ht:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.2,
+   "endShadow:xSimulator-Mini.html:163752 < draw:xSimulator-Mini.html:163230 < sm.render:xSimulator-Mini.html:162602 < render:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:162752"
+  ],
+  [
+   1.2,
+   "limitBeams:xSimulator-Mini.html:165205 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662"
+  ],
+  [
+   1.2,
+   "places:xSimulator-Mini.html:82669 < update:xSimulator-Mini.html:82452 < update:xSimulator-Mini.html:84671 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.2,
+   "updateDrivetrain:xSimulator-Mini.html:62361 < step:xSimulator-Mini.html:62140 < updatePlay:xSimulator-Mini.html:158878 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.2,
+   "mixLayers:xSimulator-Mini.html:84106 < update:xSimulator-Mini.html:84062 < update:xSimulator-Mini.html:84671 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.2,
+   "sort::-1 < draw:xSimulator-Mini.html:36271 < prepare:xSimulator-Mini.html:36194 < beginView:xSimulator-Mini.html:163639 < render:xSimulator-Mini.html:162752"
+  ],
+  [
+   1.1,
+   "getProgramCacheKey:xSimulator-Mini.html:1282 < qt:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282"
+  ],
+  [
+   1.1,
+   "drawMinimap:xSimulator-Mini.html:15443 < drawMinimap:xSimulator-Mini.html:17177 < updateHud:xSimulator-Mini.html:159048 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841"
+  ],
+  [
+   1.1,
+   "gPop:xSimulator-Mini.html:25735 < step:xSimulator-Mini.html:25703 < playStep:xSimulator-Mini.html:26616 < sequence:xSimulator-Mini.html:26567 < sequence:xSimulator-Mini.html:84807"
+  ],
+  [
+   1.1,
+   "setup:xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282"
+  ],
+  [
+   1,
+   "update:xSimulator-Mini.html:164175 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662"
+  ],
+  [
+   1,
+   "refresh:xSimulator-Mini.html:30755 < refreshFields:xSimulator-Mini.html:48861 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1,
+   "_cullSmall:xSimulator-Mini.html:163792 < beginView:xSimulator-Mini.html:163639 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164 < frame:xSimulator-Mini.html:158741"
+  ],
+  [
+   1,
+   "setup:xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < b:xSimulator-Mini.html:1282 < Bl.render:xSimulator-Mini.html:1282"
+  ],
+  [
+   1,
+   "(anonymous):xSimulator-Mini.html:73015 < forEach::-1 < addChunk:xSimulator-Mini.html:73013 < add:xSimulator-Mini.html:73007 < attachFull:xSimulator-Mini.html:48714"
+  ],
+  [
+   1,
+   "sort::-1 < sort:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:162752 < render:xSimulator-Mini.html:165164"
+  ],
+  [
+   0.9,
+   "draw:xSimulator-Mini.html:163230 < sm.render:xSimulator-Mini.html:162602 < render:xSimulator-Mini.html:1282 < render:xSimulator-Mini.html:160788 < render:xSimulator-Mini.html:162752"
+  ],
+  [
+   0.9,
+   "hypot:xSimulator-Mini.html:165513 < plan:xSimulator-Mini.html:45747 < update:xSimulator-Mini.html:45718 < update:xSimulator-Mini.html:48879 < update:xSimulator-Mini.html:51934"
+  ],
+  [
+   0.9,
+   "refreshMaterialUniforms:xSimulator-Mini.html:1282 < (anonymous):xSimulator-Mini.html:1282 < renderBufferDirect:xSimulator-Mini.html:1282 < Xt:xSimulator-Mini.html:1282 < Wt:xSimulator-Mini.html:1282"
+  ],
+  [
+   0.9,
+   "fpsMeter:xSimulator-Mini.html:158848 < frame:xSimulator-Mini.html:158741 < game.frame:xSimulator-Mini.html:149841 < loop:xSimulator-Mini.html:158662 < (root)::-1"
+  ]
+ ],
+ "cpu": {
+  "n": 2131,
+  "median": 6.4,
+  "p95": 10.7,
+  "p99": 14.8,
+  "max": 38.9,
+  "mean": 6.87
+ },
+ "hitches": {
+  "over2_5xMedian": 7,
+  "over37": 1,
+  "over50": 0,
+  "ratioMaxToMedian": 6.1
+ },
+ "garbage": {
+  "kbPerFrame": 329.9,
+  "collections": 452,
+  "collectedMB": 522.9
+ },
+ "draw": {
+  "callsMean": 105,
+  "callsMax": 168,
+  "trisMeanK": 252,
+  "programsAtStart": 118,
+  "programsAtEnd": 118,
+  "newPrograms": [],
+  "newTextures": 1,
+  "newGeometries": 94
+ },
+ "bench": {
+  "pass": false,
+  "frames": 2131,
+  "fps": 2.9281860625266534,
+  "low1": 1.9266408741360215,
+  "low01": 1.5787811200750537,
+  "worst": 633.4000244140625,
+  "p99": 483.3999938964844,
+  "late": 2131,
+  "late50": 2131,
+  "cpuAvg": 6.86780854616295,
+  "cpu99": 14.800000190734863,
+  "per": {
+   "drive": {
+    "n": 1140,
+    "avgMs": 368.17245569061816,
+    "fps": 2.7161184508607503,
+    "low1": 1.9761426043731452,
+    "low01": 1.9357337345317933,
+    "worst": 516.5999755859375,
+    "p99": 499.8999938964844,
+    "late": 1140,
+    "late50": 1140,
+    "cpu": 7.478157907201533
+   },
+   "crash": {
+    "n": 211,
+    "avgMs": 381.4227488730191,
+    "fps": 2.6217628679848715,
+    "low1": 1.5787811200750537,
+    "low01": 1.5787811200750537,
+    "worst": 633.4000244140625,
+    "p99": 550,
+    "late": 211,
+    "late50": 211,
+    "cpu": 7.932227500807053
+   },
+   "walk": {
+    "n": 780,
+    "avgMs": 291.74038604345077,
+    "fps": 3.427705068749253,
+    "low1": 2.424315870424134,
+    "low01": 2.3078699011591044,
+    "worst": 433.29998779296875,
+    "p99": 400,
+    "late": 780,
+    "late50": 780,
+    "cpu": 5.687820506401551
+   }
+  },
+  "canvas": [
+   1280,
+   719
+  ],
+  "window": [
+   1366,
+   768
+  ],
+  "drawnEnd": [
+   1280,
+   719
+  ],
+  "drawnMin": [
+   1280,
+   719
+  ],
+  "minScale": 1,
+  "scaleEnd": 1,
+  "floorMax": 0,
+  "floorEnd": 0,
+  "look": "modern",
+  "crashes": 1,
+  "hz": 59.880239520958085,
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "log": [
+   "crash at the kerb side",
+   "crash: impact 15.8 m/s",
+   "other pavement"
+  ],
+  "edition": "mini",
+  "text": "SBS Mini benchmark - FAIL vs 30 fps average and 27 fps 1% low\nAverage 2.9 fps | 1% low 1.9 fps | 0.1% low 1.6 fps | worst frame 633.4 ms\nFrames 2131, late (over 37 ms) 2131, over 50 ms 2131; CPU per frame 6.9 ms avg, 14.8 ms 99th\nInternal resolution 1280 x 719 at the end, lowest 1280 x 719 (canvas 1280 x 719, window 1366 x 768, screen 60 Hz)\nFrame guard: lowest scale 100 %, quality steps taken 0 (at the end 0); look modern; crash yes\nBy part:\n  drive    2.7 fps avg, 1% low   2.0, worst  516.6 ms, late 1140\n  crash    2.6 fps avg, 1% low   1.6, worst  633.4 ms, late 211\n  walk     3.4 fps avg, 1% low   2.4, worst  433.3 ms, late 780\nGraphics: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\nBrowser: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36"
+ },
+ "heapMB": 341,
+ "slow": []
+}

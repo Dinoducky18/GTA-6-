@@ -95,6 +95,7 @@ export class GameAudio {
         this.offline = !!offlineCtx;
         this.seed = this.offline ? 20241121 : ((Date.now() ^ 0x9e3779b9) >>> 0) || 1;
         this.countNodes(ctx);
+        this.miniEd = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';      // (round 29)
         this.master = ctx.createGain();
         this.master.gain.value = 0;
         // the end of the chain: a limiter, then a soft clip that cannot pass full scale
@@ -428,7 +429,12 @@ export class GameAudio {
         const ven = !inCar && game.venues && game.venues.music.level > 0 ? game.venues.music : null;
         this.set(this.music.gain, inCar && this.station >= 0 && !outside ? Math.round(this.settings.music * 0.55 * (1 - 0.7 * chase) * talk * this.duckSet * 1000) / 1000 : ven ? Math.round(this.settings.music * 0.8 * ven.level * talk * 1000) / 1000 : 0, 0.3);
         if (this.radio.lp) this.set(this.radio.lp.frequency, ven && ven.muffle > 0.5 ? 240 : 11000, 0.15);
-        if (inCar && this.station >= 0 && !outside) this.sequence(STATIONS[this.station]);
+        // (round 29, the Mini edition: with the Music volume at nothing (Mini holds it there) the radio's band is not played at
+        // all: each note it schedules is a handful of new sound nodes made on the game's thread, a burst at every beat, for a
+        // sound nobody hears)
+        const silent = this.miniEd && !(this.settings.music > 0);
+        if (silent) { if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; } }
+        else if (inCar && this.station >= 0 && !outside) this.sequence(STATIONS[this.station]);
         else if (ven) this.sequence(STATIONS[ven.station]);
         else if (this.nextBeat) { this.nextBeat = 0; this.radio.cancelPending(); this.radio.cur = null; }
         this.radio.update(dt, game, inCar && !outside ? this.station : -1, v);

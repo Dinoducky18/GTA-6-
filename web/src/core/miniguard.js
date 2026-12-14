@@ -9,14 +9,14 @@
 //      walls, then the picture to 45 % and 40 %) and, when the main thread is the cause, fewer people and cars, slower
 //      world building, half-rate simulations;
 //   3. both count a frame as late from 37 ms (1000 / 27) instead of the usual target plus half a refresh (41.7 ms);
-//   4. a first start on a software renderer or a weak chip (core/device.js class) starts lower (75 % of the picture,
-//      no shadows) so that the first minute is not the one that teaches the guard;
+//   4. a first start on a software renderer or a weak chip (core/device.js class) starts lower (the dynamic scale at 75 %
+//      of the 720p picture, round 29) so that the first minute is not the one that teaches the guard;
 //   5. the first play session decides the detailed surfaces (core/mini26.js MINI_SURF): after 25 s of play at the full
 //      picture with no step taken, frames with room for about 60 % more drawing (the slowest 1 % under 22 ms) turn them on
 //      from the next start; otherwise they stay off. Remembered; Settings, "Surface detail" overrides it.
 //   6. if every step is taken and the slowest 1 % of frames is still under 27 a second for 30 s: on the first start (no look
-//      chosen yet) the Classic look is chosen for the next start and remembered (the first start's automatic pick); if the
-//      player chose Modern by hand, they are only told that Classic is the lighter way to play on this machine.
+//      chosen yet) the Retro look (round 29; Classic before) is chosen for the next start and remembered (the first start's automatic pick); if the
+//      player chose Modern by hand, they are only told that Retro is the fastest way to play on this machine.
 //
 // game.miniGuard.state() is what the tests read; hold(0) holds the full picture (for pictures), release() lets go.
 
@@ -62,10 +62,15 @@ export function installMiniGuard(game) {
                 if (!s.mini26Start) {
                     s.mini26Start = 1;
                     const dev = s.device || {};
-                    if (softwareRenderer() || dev.kind === 'software' || (dev.tier !== undefined && dev.tier <= 0)) { s.resScale = 0.6; if (game.applySettings) game.applySettings('resScale'); }
+                    if (softwareRenderer() || dev.kind === 'software' || (dev.tier !== undefined && dev.tier <= 0)) {
+                        // (round 29: the dynamic scale starts at 75 % of the 720p picture and climbs back when there is room; the setting
+                        // itself stays whole, so the picture is not held at the lower size for the whole first session as it was)
+                        this._weak = true;
+                    }
                 }
             }
             if (d) d.lateCap = LATE_MS;
+            if (this._weak && d && d.on && !held) { this._weak = false; d.set(Math.max(d.min, 0.75), 'weak chip start'); }
             if (held || game.state !== 'playing') return;
             const ms = dt * 1000;
             if (ms > 0 && ms < 2000) { ring[at] = ms; at = (at + 1) % ring.length; if (n < ring.length) n++; }
@@ -83,33 +88,27 @@ export function installMiniGuard(game) {
             }
             const ws = game.settings.miniSurf;
             if ((ws === 'on' || ws === 'off') && ws !== this._seenSurf) { if (this._seenSurf !== undefined) { setMiniSurf(ws); if (game.ui) game.ui.message(`Surface detail ${ws === 'on' ? 'On' : 'Off'} from the next start (reload the page).`, 5); } this._seenSurf = ws; }
-            // the Classic look offered once, when nothing is left to give
-            if (!told && F && F.exhausted) {
-                const l = low1();
-                badT = l > LATE_MS ? badT + dt : 0;
+            // the Retro look offered once, when nothing is left to give
+            if (!told && F && F.exhausted && ((this._lowT2 = (this._lowT2 || 0) + dt) >= 0.5)) {
+                // (round 29: looked at twice a second, not every frame: it sorts the last 600 frames)
+                const l = low1(), step = this._lowT2; this._lowT2 = 0;
+                badT = l > LATE_MS ? badT + step : 0;
                 if (badT > 30) {
                     told = true;
-                    // (the first start's pick, once: a look never chosen before goes to Classic from the next start; a look the
+                    // (the first start's pick, once: a look never chosen before goes to Retro from the next start; a look the
                     // player chose by hand is only advised, never changed)
-                    if (!MINI_LOOK_CHOSEN) { setMiniLook('classic'); game.settings.miniLook = 'classic'; this._seen = 'classic'; this.autoClassic = true; }
-                    if (game.ui) game.ui.message(this.autoClassic ? 'This computer cannot hold 27 frames a second with the Modern look: the Classic look from the next start (Settings, Picture, "Mini look" to change it back).' : 'This computer cannot hold 27 frames a second with the Modern look. Settings, Picture, "Mini look": Classic is the lightest way to play.', 8);
+                    // (round 29: the Retro look, the fastest, instead of Classic)
+                    if (!MINI_LOOK_CHOSEN) { setMiniLook('retro'); game.settings.miniLook = 'retro'; if (game.miniLookSeen) game.miniLookSeen('retro'); this.autoClassic = true; }
+                    if (game.ui) game.ui.message(this.autoClassic ? 'This computer cannot hold 27 frames a second with the Modern look: the Retro look from the next start (Settings, Picture, "Mini look" to change it back).' : 'This computer cannot hold 27 frames a second with the Modern look. Settings, Picture, "Mini look": Retro is the fastest way to play.', 8);
                 }
             }
-            // Settings, "Mini look": a change is stored for the next start
-            const want = game.settings.miniLook;
-            if ((want === 'classic' || want === 'modern') && want !== this._seen) {
-                if (this._seen !== undefined && want !== MINI_LOOK) { setMiniLook(want); if (game.ui) game.ui.message(`Mini look: ${want === 'classic' ? 'Classic' : 'Modern'} from the next start (reload the page).`, 5); }
-                this._seen = want;
-            }
+            // (round 29: Settings, "Mini look" is game.js installBench's now, in every look)
         },
     };
-    if (game.settings.miniLook !== 'classic' && game.settings.miniLook !== 'modern') game.settings.miniLook = MINI_LOOK;
     if (!['auto', 'on', 'off'].includes(game.settings.miniSurf)) game.settings.miniSurf = 'auto';
     game.miniGuard = g;
     game.systems.push(g);
     if (game.ui && game.ui.addSettings) game.ui.addSettings(({ row, select }) => {
-        row('Mini look', select('miniLook', ['modern', 'classic'], ['Modern: painted textures, shadows, bloom, night lights (held at 27 a second)', 'Classic: the lightest look of earlier versions (fixed midday)']),
-            'Applies from the next start. Modern lowers the picture by itself to stay at 27 frames a second or better.');
         row('Surface detail', select('miniSurf', ['auto', 'on', 'off'], ['Automatic: chosen by the first minute of play', 'On: painted relief and shine on roads, walls and ground', 'Off: the plain painted surfaces (faster)']),
             'Modern look only. Applies from the next start. On costs about 60 % more drawing time.');
     });

@@ -58,7 +58,7 @@ export const ARM = 2.5;             // High and above: s of a missed cap before 
 export const FIXED = 0.2;           // the share of the chip's time that does not follow the pixels
 
 // the lowest scale per level (the factor on what the settings draw)
-export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8, mini26: 0.5 };      // (round 26: mini26, the Mini edition's Modern look: down to half the picture before anything else gives)
+export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8, mini26: 0.5 };      // (round 29: half of the 720p canvas, 640 x 360, for Intel UHD 600 laptops measured at 22 a second)      // (round 26: mini26, the Mini edition's Modern look: down to half the picture before anything else gives)
 // Settings, Dynamic resolution: 'auto' (by level), 'on', 'off'
 export function dynResMode(settings) { const m = settings && settings.dynRes; return m === 'on' || m === 'off' ? m : 'auto'; }
 
@@ -211,8 +211,10 @@ export class DynRes {
             } else this.room = 0;
         } else {
             // no chip timer: late frames that are not the main thread's
+            // (round 29, Mini (lateCap set): room is a main thread under 75 % of the budget, not 60 %: a Celeron's main thread
+            // alone is often 20 ms of the 33, and a picture lowered once by a crash came back to 720p never)
             if (lateLoad && !cpuBound) { want = this.scale - (share > 0.25 ? 3 : 2) * STEP; why = 'late frames'; }
-            else if (late === 0 && busy90 < this.budget * 0.6) {
+            else if (late === 0 && busy90 < this.budget * (this.lateCap > 0 ? 0.75 : 0.6)) {
                 this.room += EVAL;
                 if (this.room >= this.hold * 2 && this.t - this.upAt >= UP_GAP * 2 && this.scale < top - 0.001) { want = Math.min(top, this.scale + STEP); why = 'room'; }
             } else this.room = 0;

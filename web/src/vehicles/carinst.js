@@ -22,6 +22,9 @@ import { glbBody } from './carglb.js';
 import { prebuild } from './carprebuild.js';
 import { merge, box } from '../core/geom.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+// (round 29, the Mini edition: at most one new car-model batch made in any 12 ms, and a near batch kept 20 s unused, not 40 frames)
+const MINI_ED = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
+let madeAt = -1e9;
 // (round 21) a city's own taxi paints (data/cities/<id>.js colors.taxis: ['#rrggbb', ...]); one after the other
 // (round 23) the slots' keys ('<kind>:<lod>') made once each: joining the two for every car, every frame, made new strings
 const KEYS = new Map();
@@ -147,6 +150,9 @@ export class CarInstancer {
             const ready = lod === 0 ? hasWhole(kind, 0) && isBuilt(kind, 0) : isBuilt(kind, lod);
             if (!ready) { prebuild.want(kind, lod, { whole: lod === 0 }); return null; }
         }
+        // (round 29, Mini: a new batch is a geometry copy and its upload, 5-18 ms on a slow laptop; two in one frame, from the
+        // traffic and the parked cars, made one of the slowest frames of a drive. The car is drawn a level down meanwhile.)
+        if (MINI_ED) { const now = performance.now(); if (now - madeAt < 12) return null; madeAt = now; }
         const cap = this.caps[lod];
         const src = glb || (lod === 2 ? buildBody(kind, 2) : wholeBody(kind, lod));
         const geo = src.geometry.clone();
@@ -262,7 +268,7 @@ export class CarInstancer {
             m.count = s.n; m.visible = s.n > 0;
             if (s.glass) { s.glass.count = s.n; s.glass.visible = s.n > 0; }
             t[s.lod] += s.n * s.tris;
-            if (!s.n && !s.was) { if (s.lod === 0 && this.frame - s.used > (this.dynamic ? 1800 : 40)) stale = s; continue; }
+            if (!s.n && !s.was) { if (s.lod === 0 && this.frame - s.used > (this.dynamic ? 1800 : MINI_ED ? 600 : 40)) stale = s; continue; }
             s.was = s.n;
             m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.geometry.attributes.aState.needsUpdate = true; m.geometry.attributes.aWear.needsUpdate = true;
         }

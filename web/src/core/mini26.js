@@ -21,16 +21,19 @@ const IS_MINI = ED === 'mini';
 export const MINI_LOOK_KEY = 'sbs.mini.look';
 function storedLook() {
     try {
-        const q = typeof location !== 'undefined' ? /[?&]minilook=(classic|modern)(&|$)/.exec(location.search || '') : null;
+        const q = typeof location !== 'undefined' ? /[?&]minilook=(classic|modern|retro)(&|$)/.exec(location.search || '') : null;
         if (q) return q[1];
     } catch (e) { /* no address */ }
-    try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MINI_LOOK_KEY) : null; return v === 'classic' ? 'classic' : 'modern'; } catch (e) { return 'modern'; }
+    try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MINI_LOOK_KEY) : null; return v === 'classic' || v === 'retro' ? v : 'modern'; } catch (e) { return 'modern'; }
 }
 export const MINI_LOOK = IS_MINI ? storedLook() : 'modern';
 export const MINI_CLASSIC = IS_MINI && MINI_LOOK === 'classic';
-export const MINI_MODERN = IS_MINI && !MINI_CLASSIC;
+// (round 29) Retro: Classic's simple materials drawn at 480 x 270 or 640 x 360, stretched to the window with square pixels, in a
+// limited palette with an ordered dither (render/grade.js, main.js): the fastest look, for laptops that cannot hold Modern
+export const MINI_RETRO = IS_MINI && MINI_LOOK === 'retro';
+export const MINI_MODERN = IS_MINI && !MINI_CLASSIC && !MINI_RETRO;
 export const MINI_LOOK_CHOSEN = (() => { try { return IS_MINI && typeof localStorage !== 'undefined' && localStorage.getItem(MINI_LOOK_KEY) !== null; } catch (e) { return false; } })();
-export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'classic' ? 'classic' : 'modern'); return true; } catch (e) { return false; } }
+export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'classic' || look === 'retro' ? look : 'modern'); return true; } catch (e) { return false; } }
 
 // The detailed surfaces (assets/proctex.js: painted texture sets with relief and roughness, through the photographic
 // pipeline): about 60 % more drawing time than the plain painted look on the reference machine, so they are an upgrade the
