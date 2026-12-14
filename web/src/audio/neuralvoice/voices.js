@@ -31,6 +31,11 @@ export const NV_CITY = {
     losangeles: { mix: [0.8, 0.6, 1.7, 1.5, 1.1, 0.6, 0.6, 1.5, 1, 1.7], accent: 'west', share: 0.55, speed: 1.0 },
     lasvegas: { mix: [1.1, 1.5, 0.9, 1.5, 0.8, 0.9, 1.1, 1.6, 1.4, 0.8], accent: 'west', share: 0.35, speed: 1.02 },
     houston: { mix: [1.0, 1.2, 1.1, 1.0, 1.3, 1.2, 1.5, 1.3, 1.0, 1.2], accent: 'south', share: 0.45, speed: 0.97 },
+    // (round 30) Chicago quick and flat; San Francisco and Seattle the west's; New Orleans slow and southern
+    chicago: { mix: [1.3, 1.3, 0.9, 1.0, 1.0, 1.2, 1.5, 1.2, 1.2, 1.0], accent: null, share: 0, speed: 1.05 },
+    sanfrancisco: { mix: [0.9, 0.8, 1.5, 1.4, 1.2, 0.8, 0.8, 1.3, 1.1, 1.5], accent: 'west', share: 0.4, speed: 1.02 },
+    neworleans: { mix: [1.0, 1.4, 1.0, 1.0, 1.4, 1.4, 1.6, 1.2, 0.9, 1.2], accent: 'south', share: 0.6, speed: 0.92 },
+    seattle: { mix: [1.1, 0.9, 1.3, 1.5, 1.1, 0.8, 0.9, 1.3, 1.2, 1.3], accent: 'west', share: 0.35, speed: 0.99 },
 };
 // The four who are played in Miami: Mara bright and quick, Lena lower and measured, Dez deep and quick, Tomas mid
 // and slow (as audio/speech.js CAST_TUNE has them for the present voices).

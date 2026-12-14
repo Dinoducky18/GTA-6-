@@ -1,6 +1,6 @@
 # Adding a city to SBS - Sandbox Simulator
 
-The contract for a round that adds or polishes one city (New York, Atlanta, Los Angeles, Las Vegas). It is written so that several rounds can work at the same time, each on its own city, without two of them ever editing the same file.
+The contract for a round that adds or polishes one city (New York, Atlanta, Los Angeles, Las Vegas, Houston; round 30: Chicago, San Francisco, New Orleans, Seattle, laid out by rule: section 3.8). It is written so that several rounds can work at the same time, each on its own city, without two of them ever editing the same file.
 
 ## 1.0 Purpose
 
@@ -136,6 +136,24 @@ The airport is built from the map's own runways, taxiways, aprons, terminals, ha
 | 3.7.7 | A creek: its water stands 0.8 m under the lowest ground met so far along its line (it only runs downhill), and comes down to a river within 260 m of it; its channel is cut 1.1 m under that, banks over 9 m. Never under a building of the map (it goes under, as in a culvert); the plan brings the ground back under every road that crosses it; no water is drawn on a road, under a building, in a culvert, or anywhere the finished ground does not hold it (floor under the water, a bank over it on both sides). |
 | 3.7.8 | No tree grows in a creek's water, and a lot a creek runs through is left as a green strip. |
 | 3.7.9 | The water (`world/cities/creekwater.js`): one opaque material (colour, the sea's ripple map sliding downstream, the sky's reflection), in pieces of 600 m drawn within 2.6 km of the camera. |
+
+### 3.8 An original city laid out by rule (round 30, `synth.mjs`)
+
+Chicago, San Francisco, New Orleans and Seattle are not made from OpenStreetMap: each is an original, stylised layout drawn by rule, so it reads as the city without being a copy of its map. The output goes through the same converter, so the game cannot tell the difference.
+
+| # | Step | Command or file | Notes |
+|---|------|-----------------|-------|
+| 3.8.1 | Write the city's module | `web/src/data/cities/<id>.js` | As 4.1; positions in metres of the area through a small helper at the top (`at(x, z)`: x east from the west edge, z south from the north edge), so districts, landmarks and flight points are written in the same frame as the design. |
+| 3.8.2 | Write the design | `web/tools/city/designs/<id>.mjs` | The shore (`S.coast`, land on the right of the walk), islands, rivers and lakes, hills (`S.heights`), parks and other land (`S.zone`), streets (`S.road`, `S.grid` with `inside`/`exclude`, `S.clipRoad`), the lots of each kind of district (`S.build`, rules in `designs/common.mjs`), named places (`S.poi`), trees. Every choice comes from a seeded hash: the same design always makes the same file. |
+| 3.8.3 | Make the map data | `node web/tools/city/synth.mjs --city <id>` | Writes `web/tools/city/cache/<id>/synth.osm` (and `dem/` height tiles when the design has hills); about 2 s. |
+| 3.8.4 | Convert | `node --max-old-space-size=10000 web/tools/city/convert.mjs --city <id> --png <file>` | Exactly as 3.1.4. Look at the picture. |
+
+| # | Rule (what the generator does) |
+|---|------|
+| 3.8.5 | Streets cross where they meet (a node at every crossing; an end within 6 m of another street joins it). Where a street crosses water it becomes a bridge when the design allows and the water is at most `span` metres across; otherwise it stops at each shore. |
+| 3.8.6 | Lots are laid along both sides of every street with the district's frontage, depth, set-back and gap; dense districts (`infill`) also fill the inside of their blocks. Nothing is placed on a street, in the water, in a park, cemetery or wood, or on a landmark's `clear` plot. |
+| 3.8.7 | Traffic lights where two main streets of different names cross. |
+| 3.8.8 | The licence of 3.3 does not apply to these four maps: nothing in them comes from OpenStreetMap. |
 
 ### 3.3 Licence
 

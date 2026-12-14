@@ -22,6 +22,7 @@ import { MIAMI_D0, MIAMI_DISTRICTS, signAspect } from './consts.js';
 import { CITYMAP, CITY_DEF } from '../../data/cities/index.js';
 import { CITY_WORLD } from '../cities/index.js';
 import { toGame } from './consts.js';
+const SIGNS_DRY = CITYMAP && CITY_DEF.kerbsDry === true;
 
 // (round 21, a city's own hooks, all optional: world/cities/<id>/index.js)
 //   style(kind, dkind, dname, h, area, r, FAC)  the facade of a building of the map, or undefined for the shared rule below
@@ -213,6 +214,7 @@ export function miamiChunk(G, M, ch, ctx) {
             const wdt = [18.4, 11.6, 6, 8, 17, 6, 8.4][e.cls] / 2 + 1.0;
             const along = (k % 2 === 0 ? n.hz : n.hx) + 2.2;
             const px = n.x + ax * along + rx * wdt, pz = n.z + az * along + rz * wdt, gy = H(px, pz);
+            if (SIGNS_DRY && gy < -0.2) continue;      // (round 30: a city with `kerbsDry`: no sign post in the river by a bridge's foot)
             if (ew) ch.msigns.push({ x: px, y: gy + 4.6, z: pz, rot: Math.atan2(ax, az), w: 0.42 * signAspect(ew, 2), h: 0.42, text: ew, look: 2 });
             if (ns) ch.msigns.push({ x: px, y: gy + 5.1, z: pz, rot: Math.atan2(ax, az) + Math.PI / 2, w: 0.42 * signAspect(ns, 2), h: 0.42, text: ns, look: 2 });
             G.prop(G.PROP.BOLLARD, px, pz, 0);

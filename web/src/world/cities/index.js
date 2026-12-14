@@ -6,6 +6,10 @@ import atlanta from './atlanta/index.js';
 import losangeles from './losangeles/index.js';
 import lasvegas from './lasvegas/index.js';
 import houston from './houston/index.js';
+import chicago from './chicago/index.js';
+import sanfrancisco from './sanfrancisco/index.js';
+import neworleans from './neworleans/index.js';
+import seattle from './seattle/index.js';
 
-const ALL = { newyork, atlanta, losangeles, lasvegas, houston };
+const ALL = { newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle };
 export const CITY_WORLD = ALL[CITY] || { landmarks: {} };

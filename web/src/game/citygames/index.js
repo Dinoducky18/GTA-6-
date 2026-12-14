@@ -40,8 +40,12 @@ import ATLANTA from './atlanta/index.js';
 import LOSANGELES from './losangeles/index.js';
 import LASVEGAS from './lasvegas/index.js';
 import HOUSTON from './houston/index.js';
+import CHICAGO from './chicago/index.js';
+import SANFRANCISCO from './sanfrancisco/index.js';
+import NEWORLEANS from './neworleans/index.js';
+import SEATTLE from './seattle/index.js';
 
-const CITY_GAMES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS, houston: HOUSTON };
+const CITY_GAMES = { newyork: NEWYORK, atlanta: ATLANTA, losangeles: LOSANGELES, lasvegas: LASVEGAS, houston: HOUSTON, chicago: CHICAGO, sanfrancisco: SANFRANCISCO, neworleans: NEWORLEANS, seattle: SEATTLE };
 const RANK = { GOLD: 3, SILVER: 2, BRONZE: 1 };
 const GUIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11z"/><circle cx="12" cy="10" r="2.600"/></svg>';
 export const fmtTime = (s) => { const m = Math.floor(s / 60), ss = Math.floor(s % 60); return `${m}:${ss < 10 ? '0' : ''}${ss}`; };
@@ -81,7 +85,7 @@ export class CityGames {
         def.p = { x: p.x, z: p.z, yaw: p.yaw || 0 };
         const start = () => { this.start(def.id); };
         const info = { cat: 'citygame', icon: def.icon || 'flag', color: '#00abeb', name: def.name, kind: `activity: ${def.blurb || def.name}` };
-        const data = { name: def.name, color: def.color ?? 0x00abeb, kindInfo: info, cg: def, hintDrive: `E: ${def.name}` };
+        const data = { name: def.name, color: def.color ?? 0x00abeb, kindInfo: info, cg: def, hintDrive: `E: ${def.name}`, onWater: !!def.onWater };      // (round 30: an activity started from a boat has its ring on the water)
         if (def.kind === 'drive') data.onStart = start; else { data.use = start; data.hint = `E: ${def.name}`; data.foot = def.kind === 'foot'; }
         def.marker = A.addMarker('other', p.x, p.z, def.r || 3, data);
         return true;

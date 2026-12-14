@@ -441,7 +441,7 @@ export function lookSettingsRows(row, button, restart, select = null) {
     wrap.append(topLine, lookLine, contLine, input);
     paint();
     if (!ROW.shown) lookStatus().then((st) => { if (!ROW.shown) ROW.shown = st; repaint(); }).catch(() => {});
-    row('Packs', wrap, `Optional extra files for this edition, each at most ${LOOK.CAP / 1e6} MB: the Look pack (${LOOK.FILE}: photographic textures, trees, props and the cars' shading) and the Content pack (${LOOK.CONTENT_FILE}: the other five cities to travel to, and realistic people). Choose file… takes either and checks every file in it before anything is kept; they stay in this browser and are never downloaded. Each is used from the next start. The game is complete without them.`);
+    row('Packs', wrap, `Optional extra files for this edition, each at most ${LOOK.CAP / 1e6} MB: the Look pack (${LOOK.FILE}: photographic textures, trees, props and the cars' shading) and the Content pack (${LOOK.CONTENT_FILE}: the other cities to travel to, and realistic people). Choose file… takes either and checks every file in it before anything is kept; they stay in this browser and are never downloaded. Each is used from the next start. The game is complete without them.`);
     if (select) row('Realistic people (Content pack)', select('packPeople', ['auto', 'on', 'off'], ['Automatic (on in Light; off in Mini, to save memory)', 'On', 'Off: the game\'s own simple figures']), 'Used from the next start, when the Content pack is installed. They need about 200 MB more memory.');
 }
 

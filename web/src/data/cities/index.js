@@ -8,8 +8,12 @@ import atlanta from './atlanta.js';
 import losangeles from './losangeles.js';
 import lasvegas from './lasvegas.js';
 import houston from './houston.js';
+import chicago from './chicago.js';
+import sanfrancisco from './sanfrancisco.js';
+import neworleans from './neworleans.js';
+import seattle from './seattle.js';
 
-export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas, houston };
+export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle };
 export const cityList = () => CITY_IDS.map((id) => CITIES[id]);
 // the city this page plays
 export const CITY_DEF = CITIES[CITY];

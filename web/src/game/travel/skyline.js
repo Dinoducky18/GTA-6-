@@ -10,6 +10,10 @@ export const CITY_LINES = {
     losangeles: ['Los Angeles', 'The basin, the dry river, and the sign up on the hill.'],
     lasvegas: ['Las Vegas', 'A mile of light, and the desert standing right behind it.'],
     houston: ['Houston', 'Towers on a bayou, freeways in loops, and a thunderstorm every afternoon.'],
+    chicago: ['Chicago', 'Towers on the river, a railway in the air, and the lake as far as the eye can see.'],
+    sanfrancisco: ['San Francisco', 'Steep hills, two great bridges, painted houses, and the fog pouring in through the strait.'],
+    neworleans: ['New Orleans', 'Iron balconies, streetcars under the oaks, a brass band round every corner, and the great river bending past it all.'],
+    seattle: ['Seattle', 'Towers climbing up from the bay, ferries on the water, the needle in its park, and the mountain out on a clear day.'],
 };
 
 // a small seeded generator, so a city's skyline is the same every time
@@ -90,7 +94,61 @@ const SHAPES = {
         l += lights(r, 433, 70, 54, 220) + lights(r, 522, 126, 48, 170) + lights(r, 612, 90, 44, 200) + 'M172 30l-40-24h4l38 22z';
         return [s, l, '#0d1830'];
     },
+    // the black tower of nine tubes with its two antennas, the tapering X-braced tower, two round cob towers, a clock
+    // tower, the elevated railway on its columns along the front, a big wheel on the pier and the flat lake
+    chicago(r) {
+        let [s, l] = blocks(r, 30, 50, 140, 60, 900);
+        s += rect(300, 100, 24, 200) + rect(324, 40, 24, 260) + rect(348, 70, 24, 230) + rect(330, 8, 2.5, 32) + rect(342, 2, 2.5, 38);
+        s += 'M600 300l12-214h30l12 214z' + rect(616, 40, 2.5, 46) + rect(634, 40, 2.5, 46);
+        s += 'M470 300V150a14 14 0 0 1 28 0V300zM508 300V150a14 14 0 0 1 28 0V300z';
+        s += rect(206, 150, 34, 150) + rect(214, 110, 18, 40) + 'M214 110l9-26 9 26z';
+        s += 'M0 262h1000v7H0z';
+        for (let i = 0; i < 25; i++) s += rect(i * 42 + 4, 269, 4, 31);
+        s += 'M880 214a44 44 0 1 0 0.1 0zm0 7a37 37 0 1 1-0.1 0z' + 'M846 300l34-86 34 86h-7l-27-70-27 70z';
+        l += lights(r, 302, 106, 68, 190) + lights(r, 604, 96, 44, 200) + lights(r, 472, 156, 62, 140) + lights(r, 208, 156, 30, 140) + 'M330 8h3v3h-3zM342 2h3v3h-3z';
+        return [s, l, '#0b1430'];
+    },
     // slabs with rounded corners, a causeway on low arches, and palms
+    // the red bridge on its two towers on the left, the needle pyramid, a fluted tower on a hill, painted gables
+    sanfrancisco(r) {
+        let [s, l] = blocks(r, 22, 30, 110, 330, 900);
+        s += 'M300 300V250Q420 200 520 232T720 220T900 246L1000 236V300z';
+        s += rect(70, 60, 9, 240) + rect(230, 60, 9, 240) + 'M0 250h330v6H0z' + 'M0 150Q40 120 74 62l1 3Q40 124 0 154zM79 62Q155 240 230 62l1 3Q155 246 79 65zM239 62Q280 120 330 200v4Q280 124 239 65z';
+        for (const y of [96, 150, 210]) s += rect(66, y, 17, 5) + rect(226, y, 17, 5);
+        s += 'M560 300L590 40l2-36 2 36 30 260z' + 'M568 210h-8v-60h6zM616 210h8v-60h-6z';
+        s += 'M740 228v-70h14v70z' + rect(737, 150, 20, 8);
+        for (let i = 0; i < 6; i++) { const x = 820 + i * 26; s += `M${x} 300V262l13-14 13 14V300z`; }
+        l += lights(r, 574, 120, 36, 170) + 'M590 6l-1 -6h6l-1 6z';
+        return [s, l, '#141a2e'];
+    },
+    // the cathedral's three spires, the dome, the towers of the business district, the cantilever bridge over the river,
+    // a riverboat with its twin stacks, and the old quarter's balconied rows
+    neworleans(r) {
+        let [s, l] = blocks(r, 20, 30, 120, 300, 700);
+        s += rect(380, 120, 40, 180) + rect(430, 90, 34, 210) + rect(472, 140, 30, 160);
+        s += 'M150 300V236a90 42 0 0 1 180 0V300z' + rect(150, 230, 180, 8);
+        s += rect(560, 200, 70, 100) + 'M560 200l35-12 35 12z' + rect(586, 120, 18, 80) + 'M586 120l9-70 9 70z' + rect(564, 160, 12, 40) + 'M564 160l6-40 6 40z' + rect(614, 160, 12, 40) + 'M614 160l6-40 6 40z';
+        s += 'M680 300V262h320v38z' + 'M690 262L760 170L830 262zM850 262L920 170L990 262z' + 'M680 268h320v-4H680z';
+        for (let i = 0; i < 8; i++) s += rect(700 + i * 36, 262, 4, 38);
+        s += 'M40 300V270h96v-10h-80v-8h70v-14h8v14h4v18h12v30z' + rect(62, 222, 5, 30) + rect(76, 222, 5, 30);
+        for (let i = 0; i < 6; i++) { const x = 0 + i * 24; s += rect(x, 276 - (i % 2) * 6, 22, 30) + rect(x, 286 - (i % 2) * 6, 22, 2); }
+        l += lights(r, 382, 128, 36, 160) + lights(r, 432, 98, 30, 190) + lights(r, 474, 148, 26, 140) + 'M150 230h180v2H150z';
+        return [s, l, '#1a1230'];
+    },
+    // the volcano far off behind everything, the needle tower with its saucer, the black tower, the stepped towers, the big
+    // wheel on the pier, a ferry on the water and the cranes of the island
+    seattle(r) {
+        let [s, l] = blocks(r, 24, 40, 130, 250, 780);
+        s += 'M520 300L700 150Q740 128 780 150L960 300z';
+        s += rect(150, 120, 3, 180) + 'M142 300l7-90h2l-7 90zM161 300l-7-90h-2l7 90z' + 'M130 124h46l-8-10h-30z' + rect(146, 104, 14, 10) + rect(152, 60, 2, 44);
+        s += rect(470, 70, 46, 230) + 'M470 70l23-14 23 14z';
+        s += rect(400, 130, 40, 170) + rect(408, 112, 24, 18) + rect(540, 150, 36, 150);
+        s += 'M640 236a40 40 0 1 0 0.1 0zm0 7a33 33 0 1 1-0.1 0z' + rect(636, 196, 8, 104);
+        s += 'M250 296h90l-6 8h-78z' + rect(262, 284, 64, 12) + rect(276, 274, 36, 10) + rect(290, 266, 8, 8);
+        for (let i = 0; i < 3; i++) { const x = 820 + i * 50; s += rect(x, 210, 4, 90) + rect(x + 18, 210, 4, 90) + rect(x - 30, 206, 80, 6); }
+        l += lights(r, 472, 80, 42, 210) + lights(r, 402, 136, 36, 160) + lights(r, 542, 156, 32, 140) + rect(266, 287, 56, 3) + 'M153 60l-34-20h4l32 18z';
+        return [s, l, '#0c1c26'];
+    },
     miami(r) {
         let [s, l] = blocks(r, 26, 50, 150, 180, 1000);
         s += 'M0 276h1000v6H0z';
@@ -101,7 +159,7 @@ const SHAPES = {
         return [s, l, '#06203c'];
     },
 };
-const SEEDS = { miami: 11, newyork: 23, atlanta: 37, losangeles: 41, lasvegas: 53, houston: 59 };
+const SEEDS = { miami: 11, newyork: 23, atlanta: 37, losangeles: 41, lasvegas: 53, houston: 59, chicago: 61, sanfrancisco: 67, neworleans: 71, seattle: 73 };
 
 export function skylineSvg(city) {
     const fn = SHAPES[city] || SHAPES.miami;

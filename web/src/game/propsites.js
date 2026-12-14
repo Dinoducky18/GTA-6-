@@ -398,7 +398,7 @@ export function planProperty(plan, C, opts = {}) {
 
 // (round 23) homes in another city: how many, and each city's level of prices against Miami's
 const CITY_HOMES = 9;
-const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75 };
+const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75, sanfrancisco: 2.0, seattle: 1.4, chicago: 1.0, neworleans: 0.7 };
 // (labels that only fit Miami's coast and old town)
 const CITY_LABEL = { 'Beach flat': 'Apartment', 'Old town flat': 'Walk-up flat', 'Waterside villa': 'Villa', 'Shore house': 'Large house', 'Lake house': 'Country house' };
 const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'home';

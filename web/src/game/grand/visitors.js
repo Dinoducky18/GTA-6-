@@ -16,8 +16,8 @@ import { MIAMI_CAST } from '../roster.js';
 import { applyFace } from '../citycast.js';
 
 const SLOTS = ['mara', 'dez', 'lena', 'tomas'];
-export const CITY_ORDER = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'];
-export const CITY_LABEL = { miami: 'Miami', newyork: 'New York', atlanta: 'Atlanta', losangeles: 'Los Angeles', lasvegas: 'Las Vegas', houston: 'Houston' };
+export const CITY_ORDER = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle'];
+export const CITY_LABEL = { miami: 'Miami', newyork: 'New York', atlanta: 'Atlanta', losangeles: 'Los Angeles', lasvegas: 'Las Vegas', houston: 'Houston', chicago: 'Chicago', sanfrancisco: 'San Francisco', neworleans: 'New Orleans', seattle: 'Seattle' };
 const HERE = CITY || 'miami';
 
 function castOf(city) {

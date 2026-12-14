@@ -126,6 +126,12 @@ const FLAVOUR = {
     atlanta: { w: { film: 2.2, wedding: 1.5, jog: 1.4, busstop: 1.2, queue: 1.1, cab: 0.5, protest: 1.2 }, acts: ['guitar', 'guitar', 'dance', 'drum'], cart: [0xf29a6a, 0xfff0d8], signs: [0xf2f2ee, 0xf29a6a, 0x2a6a44], crew: 1 },
     losangeles: { w: { film: 3, photo: 1.5, jog: 1.6, dog: 1.5, busk: 1.4, queue: 1.3, cab: 0.4, busstop: 0.8 }, acts: ['statue', 'guitar', 'juggle', 'dance'], cart: [0xd83a2a, 0x2aa6b8], signs: [0xf2f2ee, 0xf2c230, 0x2aa6b8], crew: 2 },
     houston: { w: { cab: 0.6, jog: 1.5, dog: 1.2, busstop: 1.1, scaffold: 1.5, queue: 1.3, film: 0.8, wedding: 1.2, protest: 0.8 }, acts: ['guitar', 'drum', 'guitar', 'dance'], cart: [0xe0702a, 0xfff4e0], signs: [0xf2f2ee, 0xe0702a, 0x1c2c58], crew: 1 },
+    // (round 30) Chicago: cabs, scaffolds and the food queues; San Francisco: dogs, joggers, protests and buskers on the
+    // hills; New Orleans: brass bands, weddings and second-line parades; Seattle: joggers, dogs and buskers in the rain
+    chicago: { w: { cab: 1.6, scaffold: 1.6, queue: 1.6, busstop: 1.3, busk: 1.2, jog: 1.1, protest: 1.0, film: 0.9 }, acts: ['guitar', 'drum', 'dance', 'guitar'], cart: [0xd8202a, 0xf2c230], signs: [0xf2f2ee, 0x2a8ad8, 0xd8202a], crew: 1 },
+    sanfrancisco: { w: { dog: 2, jog: 1.8, protest: 1.6, busk: 1.5, photo: 1.6, cab: 0.8, film: 1.2, scaffold: 1.0 }, acts: ['guitar', 'statue', 'juggle', 'drum'], cart: [0xe05a2a, 0xf8f0e0], signs: [0xf2f2ee, 0xe05a2a, 0x2a6a8a], crew: 1 },
+    neworleans: { w: { busk: 2.6, wedding: 2.2, photo: 1.5, queue: 1.3, protest: 0.6, cab: 0.7, jog: 0.7, film: 1.2 }, acts: ['drum', 'guitar', 'dance', 'drum'], cart: [0x5a2a8a, 0xf2c230], signs: [0xf2f2ee, 0x5a2a8a, 0x2a8a4a], crew: 1 },
+    seattle: { w: { jog: 1.8, dog: 1.8, busk: 1.6, queue: 1.3, busstop: 1.3, cab: 0.6, protest: 1.0, film: 0.8 }, acts: ['guitar', 'guitar', 'drum', 'statue'], cart: [0x2a6a4a, 0xf2e8d0], signs: [0xf2f2ee, 0x2a6a4a, 0x2a4a8a], crew: 1 },
     lasvegas: { w: { wedding: 3.5, photo: 2, busk: 1.8, cab: 1.5, queue: 1, jog: 0.5, dog: 0.6, protest: 0.5, scaffold: 0.8 }, acts: ['statue', 'juggle', 'dance', 'guitar'], cart: [0xe85aa0, 0xfff0f6], signs: [0xf2f2ee, 0xe85aa0, 0xf2c230], crew: 0 },
 };
 const HERE = FLAVOUR[CITY] || FLAVOUR.miami;
@@ -717,7 +723,7 @@ StreetLife.prototype.build = {
     },
     busstop(sc, s) {
         const B = sc.band, fy = this.yawOf(s, 0, -1);
-        this.prop(sc, 'busstop', 0, 0.25, fy, [0x2a6ad8, 0xd83a2a, 0x2a8a5a, 0xe8b830, 0x7a3aa0, 0xe0702a][['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston'].indexOf(CITY) % 6] || 0x2a6ad8);
+        this.prop(sc, 'busstop', 0, 0.25, fy, [0x2a6ad8, 0xd83a2a, 0x2a8a5a, 0xe8b830, 0x7a3aa0, 0xe0702a, 0x2a8ad8, 0xe05a2a, 0x5a2a8a, 0x2a6a4a][['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle'].indexOf(CITY) % 10] || 0x2a6ad8);
         // (traffic comes from the left of someone facing the road, where they drive on the right)
         const from = s.side > 0 ? -1 : 1;
         const sit = this.member(sc, 0.35, 1.0, fy, 'pensioner', this.rec(null, { role: 'wait', body: 'benchSit' }));

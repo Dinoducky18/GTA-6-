@@ -284,12 +284,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // ---- (round 26) the one pack for Light and Mini: the Content pack's other cities, the people when they fit beside enough
 // of the look, and the Look pack's parts, best first, in at most 22,000,000 bytes (kind 'pack', SBS-Pack.sbspack). The game
 // still reads the two older packs (src/assets/lookpack.js). Choice, in this order:
-//   1. the five cities' map data (4.4 MB: the bigger map again)
+//   1. the other cities' map data (round 30: nine cities, 6.4 MB)
 //   2. the look parts that change the picture most per byte (base, trees, cars, xsets, detail, xprops, then sharper)
 //      in the room left after the people, but never less than LOOK_MIN for the look
 //   3. the people (about 11.6 MB) only if 2 still has LOOK_MIN of room beside them; otherwise the look takes the room
 export const PACK_DEFAULT = path.join(WEB, 'dist', LOOK.PACK_FILE);
-export const LOOK_MIN = 5500000;
+// (round 30: 5.5 to 4.0 MB, so that the people still fit beside the nine cities' maps, 6.4 MB, in the same 22 MB:
+// about 4.4 MB of room is left for the look, some 0.4 MB over this)
+export const LOOK_MIN = 4000000;
 export function planOnePack({ cap = LOOK.CAP, people = true } = {}) {
     const HEADER = 320000;
     const cities = planContentPack({ parts: ['cities'], cap });
