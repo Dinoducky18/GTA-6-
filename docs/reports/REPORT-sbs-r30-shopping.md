@@ -108,7 +108,7 @@ Owner's ask: *"I don't want to be able to buy stuff outside the store. I should 
 | # | Test | Edition | Result |
 | --- | --- | --- | --- |
 | 7.1 | `r30shopping.mjs`: outside refused, door, basket, shelf, fridge, till, leave, eat, shoplift, restaurant, cost | lite | All 18 checks held; shopping costs 0.029 ms a frame away from shops (worst 0.10 ms) |
-| 7.2 | `r30shopping.mjs` | Mini | RESULTS_MINI |
+| 7.2 | `r30shopping.mjs` | Mini | All 18 checks held (same flow; no queue customer in Mini); shopping costs 0.018 ms a frame away from shops |
 | 7.3 | `stores.mjs` (updated) | lite | All checks passed (18) |
 | 7.4 | `boot.mjs` | lite | Passed (title screen in 22 s) |
 | 7.5 | `firstdrive.mjs` | lite | Passed (0 new shader programs; shopping not among the slow parts) |
