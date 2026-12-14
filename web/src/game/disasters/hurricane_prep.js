@@ -178,10 +178,10 @@ export class HurricanePrep {
         S._stormWrapped = true;
         const buy = S.buyItem.bind(S), open = S.open.bind(S), mgr = this.mgr;
         const rush = () => { const d = mgr.find('hurricane'); return d && d.prep && d.phase === 'warning' ? d.prep : null; };
-        S.buyItem = (C, it) => {
+        S.buyItem = (C, it, opts) => {
             const p = rush();
             if (p && RUSH_ITEMS.has(it.id) && p.shelf < 0.12) { this.game.ui.message(`Sold out: everyone is stocking up for Hurricane ${p.d.name}`, 3); p.soldOut = (p.soldOut || 0) + 1; return false; }
-            return buy(C, it);
+            return buy(C, it, opts);      // (round 30: opts.till, the till's payment: game/shop/shopping.js)
         };
         S.open = (site) => {
             const ok = open(site);

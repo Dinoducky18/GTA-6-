@@ -227,7 +227,7 @@ export class Weapons {
         const g = this.game, p = g.player;
         // (not while a car sequence has the player: his hands are on the door, carseq.js)
         // (nor while a crime's mini-game holds the player still: crime/crimes.js freeze)
-        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active) && !(g.crimes && g.crimes.freeze);
+        return g.state === 'playing' && g.mode === 'foot' && !p.swimming && p.knock <= 0 && !this.down && !(g.people && g.people.seq.active) && !(g.crimes && g.crimes.freeze) && !(g.shopping && g.shopping.handsFull);      // (round 30: shopping in the hands)
     }
     aimView() {
         if (this.aim <= 0.001) return null;

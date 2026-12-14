@@ -3,10 +3,11 @@
 //   node web/test/stores.mjs [folder for pictures]
 //   NH_HTML=web/dist/SBS-SandboxSimulator.html node web/test/stores.mjs     (the full build)
 // Counts the stores placed by rule (every chain at least once, each with a name on the
-// maps and in the phone's Maps list); walks into a Walmart, buys food (health back) and a
-// phone (the phone's look changes); walks into a Target, buys a cap (to the wardrobe) and
-// opens the clothing aisle; walks into a Nike store, buys trainers (owned and worn); the
-// counter of a store's room opens the store's menu; the robbery shops have real names;
+// maps and in the phone's Maps list); at a Walmart's door E sells nothing (round 30: buying is
+// done inside, web/test/r30shopping.mjs walks it); the till buys food (into the bag) and a
+// phone (the phone's look changes); Target's till a cap (to the wardrobe) and the clothing
+// aisle; at a Nike store's door E sells nothing, its shoe wall sells trainers (owned and worn);
+// the store's room is the chain's; the robbery shops have real names;
 // the clothes carry brand names and luxury is expensive; no shader program is compiled.
 // Exit code 0: all held.
 import { createRequire } from 'node:module';
@@ -112,50 +113,45 @@ try {
     check(brandInfo.af1.price === 115 && brandInfo.gucci.price >= 3000 && brandInfo.j4.price >= 200 && brandInfo.cheap.price < 20, `brand prices: Air Force 1 $${brandInfo.af1.price}, Jordan 4 $${brandInfo.j4.price}, a Gucci jacket $${brandInfo.gucci.price}, a plain tee $${brandInfo.cheap.price}`);
     const p0 = await programs();
 
-    // ---------------------------------------------------------------- Walmart: food and a phone
+    // ---------------------------------------------------------------- Walmart: nothing at the door; the till sells food (into the bag) and a phone
+    // (round 30, shopping: the door ring sells nothing; what is taken from the shelves is paid for at the till, game/shop/shopping.js;
+    // the whole walk through a shop is web/test/r30shopping.mjs. Here the till's own path: stores.buy(chain, item, { till: true }).)
     const wm = await goTo('stores', 's.chain === "walmart" && s.county === 1') || await goTo('stores', 's.chain === "walmart"');
     console.log(`   at ${wm.name} (${wm.inBuilding ? 'in its building' : 'at the door marker'})`);
     await front('stores_walmart_front');
-    await page.evaluate(() => { const g = window.__NH; g.money = 5000; g.loadouts[g.who].health = 40; });
-    await pressE('panel');
+    await page.evaluate(() => { const g = window.__NH; g.money = 5000; g.loadouts[g.who].health = 40; g.progress.bag = {}; });
+    await page.keyboard.press('KeyE');
+    await waitFrames(4);
     const w0 = await state();
-    check(w0.open && w0.title === 'Walmart', `E at the door of ${wm.name} opens Walmart's menu ("${w0.title}")`);
-    await shot('stores_walmart_menu');
-    const mlogo = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false, img: !!document.querySelector('#ipanelbody img.storelogo') }));
-    check(!mlogo.on || mlogo.img, `the store's mark in the menu's header (logos ${mlogo.on ? 'on' : 'off'})`);
-    await click('#ipanelbody button[data-do="storebuy"][data-item="chicken"]');
-    const w1 = await state();
-    check(w1.health - w0.health >= 34.5 && w1.health - w0.health < 37 && w1.money === 5000 - 8,   // (+35; health also comes back by itself a little)
-          `a rotisserie chicken: health ${Math.round(w0.health)} -> ${Math.round(w1.health)}, $${5000 - w1.money}`);
-    await click('#ipanelbody button[data-do="storebuy"][data-item="galaxy"]');
+    check(!w0.open && w0.money === 5000, `E at the door of ${wm.name} sells nothing (no menu; walk in)`);
+    if (w0.open) await closePanel();
+    const refused = await page.evaluate(() => window.__NH.stores.buy('walmart', 'chicken'));
+    check(!refused, 'the old buy() without the till refuses');
+    const w1 = await page.evaluate(() => { const g = window.__NH, r = g.stores.buy('walmart', 'chicken', { till: true }); return { r, money: g.money, health: g.loadouts[g.who].health, bag: g.shopping.bag.list().map((e) => e.id) }; });
+    check(w1.r && w1.money === 5000 - 8 && w1.bag.includes('chicken') && w1.health < 45, `a rotisserie chicken at the till: $${5000 - w1.money}, into the bag (${w1.bag.join(', ')}), eaten later (health still ${Math.round(w1.health)})`);
+    await page.evaluate(() => window.__NH.stores.buy('walmart', 'galaxy', { till: true }));
     const w2 = await state();
-    check(w2.phone === 'galaxy' && w2.model === 'galaxy' && w2.money === w1.money - 799, `a Samsung Galaxy: the phone's look is the new phone (${w2.model}), $${w1.money - w2.money}`);
-    await closePanel();
-    // the counter in the store's room opens the same menu
+    check(w2.phone === 'galaxy' && w2.model === 'galaxy' && w2.money === w1.money - 799, `a Samsung Galaxy at the till: the phone's look is the new phone (${w2.model}), $${w1.money - w2.money}`);
+    // the counter in the store's room is the store's till (its chain on the building's record)
     const counter = await page.evaluate(() => {
         const g = window.__NH, s = window.__site, I = g.interiors;
         if (!s.place) return { skip: 'no building' };
         const o = I.open.get(s.place.id);
         if (!o) return { skip: 'building not open' };
-        const ok = g.stores.openCounter(o, 'buy');
-        const t = document.getElementById('ipaneltitle').textContent;
-        g.panel.close();
-        return { ok, t, chain: g.stores.chainOf(o) && g.stores.chainOf(o).id, special: I.reg.special.get(s.place.id), rec: I.reg.rec(s.place.id).chain };
+        return { chain: g.stores.chainOf(o) && g.stores.chainOf(o).id, rec: I.reg.rec(s.place.id).chain, handler: typeof I.handlers.buy.label };
     });
     if (counter.skip) console.log(`   (the counter: ${counter.skip})`);
-    else check(counter.ok && counter.t === 'Walmart' && counter.chain === 'walmart' && counter.rec === 'walmart', `the counter of the store's room opens Walmart's menu; the building's record says chain "${counter.rec}"`);
+    else check(counter.chain === 'walmart' && counter.rec === 'walmart' && counter.handler === 'function', `the store's room is Walmart's (its till the shopping one); the building's record says chain "${counter.rec}"`);
 
     // ---------------------------------------------------------------- Target: a cap to the wardrobe, the clothing aisle
     const tg = await goTo('stores', 's.chain === "target"');
     console.log(`   at ${tg.name} (${tg.inBuilding ? 'in its building' : 'at the door marker'})`);
     await front('stores_target_front');
-    await pressE('panel');
     const t0 = await state();
-    check(t0.open && t0.title === 'Target', `E at ${tg.name} opens Target's menu`);
-    await click('#ipanelbody button[data-do="storebuy"][data-item="cap"]');
+    await page.evaluate(() => window.__NH.stores.buy('target', 'cap', { till: true }));
     const t1 = await state();
-    check(t1.owned.includes('cap_black') && t1.money === t0.money - 12, `a cap from Target hangs in the wardrobe ($${t0.money - t1.money})`);
-    await click('#ipanelbody button[data-do="storebuy"][data-item="clothes"]');
+    check(t1.owned.includes('cap_black') && t1.money === t0.money - 12, `a cap from Target's till hangs in the wardrobe ($${t0.money - t1.money})`);
+    await page.evaluate(() => window.__NH.stores.buy('target', 'clothes', { till: true }));
     await waitFrames(3);
     const aisle = await page.evaluate(() => ({ modal: window.__NH.modal === window.__NH.style, title: document.getElementById('sttitle').textContent, items: [...document.querySelectorAll('#stbody button[data-do="item"]')].length }));
     check(aisle.modal && /Target/.test(aisle.title) && aisle.items >= 3, `the clothing aisle opens the clothes screen ("${aisle.title}", ${aisle.items} things on the first shelf)`);
@@ -163,11 +159,17 @@ try {
     await click('#stfoot button[data-st="leave"]');
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
 
-    // ---------------------------------------------------------------- Nike: trainers, owned and worn
+    // ---------------------------------------------------------------- Nike: nothing at the door; the rails inside: trainers, owned and worn
     const nk = await goTo('style', 's.kind === "clothes" && s.store === "nike"');
     console.log(`   at ${nk.name} (${nk.inBuilding ? 'in its building' : 'at the door marker'})`);
     await front('stores_nike_front');
-    await pressE('style');
+    await page.keyboard.press('KeyE');
+    await waitFrames(4);
+    const atDoor = await page.evaluate(() => window.__NH.state);
+    check(atDoor === 'playing', `E at the door of ${nk.name} sells nothing (the rails are inside)`);
+    // (the shoe wall inside: what its rail's handler opens, game/style.js hookInteriors)
+    await page.evaluate(() => { const g = window.__NH; g.style.open(window.__site, 'shoes'); });
+    await waitFrames(3);
     const n0 = await page.evaluate(() => ({ title: document.getElementById('sttitle').textContent, money: window.__NH.money }));
     await click('#sttabs button[data-v="shoes"]');
     const shelf = await page.evaluate(() => [...document.querySelectorAll('#stbody button[data-do="item"]')].map((b) => b.textContent.trim()));
@@ -175,7 +177,7 @@ try {
     await click('#stbody button[data-do="item"][data-v="jordan4_red"]');
     await shot('stores_nike_try');
     await click('#stfoot button[data-st="buy"]');
-    const n1 = await page.evaluate(() => { const g = window.__NH; return { money: g.money, worn: g.style.cur.worn.shoes, owned: g.style.cur.owned.has('jordan4_red'), name: document.querySelector('#stbody button[data-v="jordan4_red"]') ? document.querySelector('#stbody button[data-v="jordan4_red"]').textContent : '' }; });
+    const n1 = await page.evaluate(() => { const g = window.__NH; return { money: g.money, worn: g.style.cur.worn.shoes, owned: g.style.cur.owned.has('jordan4_red') }; });
     check(n1.owned && n1.worn === 'jordan4_red' && n0.money - n1.money === 210, `Jordan 4 Retro bought at Nike: owned and on ($${n0.money - n1.money})`);
     await click('#stfoot button[data-st="leave"]');
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
@@ -185,7 +187,8 @@ try {
     const logos = await page.evaluate(() => ({ on: window.__NH.settings.logos !== false }));
     if (logos.on && out) {
         await goTo('style', 's.kind === "clothes" && s.store === "nike"');
-        await pressE('style');
+        await page.evaluate(() => window.__NH.style.open(window.__site));
+        await waitFrames(3);
         await click('#sttabs button[data-v="tops"]');
         await click('#stbody button[data-do="item"][data-v="tee_sky"]');
         const marks = await page.evaluate(() => document.querySelectorAll('#stbody button[data-do="item"] img').length);

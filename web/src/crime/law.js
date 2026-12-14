@@ -15,6 +15,7 @@ export const CRIME = {
     burglary: { name: 'Burglary', stars: 2, fine: 1500 },
     mugging: { name: 'Mugging', stars: 2, fine: 900, violent: true },
     pickpocket: { name: 'Pickpocketing', stars: 1, fine: 200 },
+    shoplifting: { name: 'Shoplifting', stars: 1, fine: 150 },      // (round 30: out of a shop's door without paying, game/shop/shopping.js)
     vandalism: { name: 'Criminal damage', stars: 1, fine: 250 },
     graffiti: { name: 'Graffiti', stars: 1, fine: 150 },
     hitrun: { name: 'Hit and run', stars: 2, fine: 1500 },

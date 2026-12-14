@@ -481,6 +481,8 @@ export class People {
         // a lock picked, a door forced, a car's wires: the crime's own clip ('pick', 'push')
         // plays and nothing is held up or aimed (weapons.armed() puts the gun away too)
         if (game.crimes && game.crimes.freeze) { this.gunUp = false; this.toolUp = false; fig.held = null; return; }
+        // (round 30: a basket, a bag, something to eat in the hands: game/shop/shopping.js places them itself)
+        if (game.shopping && game.shopping.handsFull) { if (this.gunUp || this.toolUp) an.playUpperBody(null); this.gunUp = false; this.toolUp = false; fig.held = null; return; }
         // (a screen that shows the player trying things on: nothing in the hands, the arms at rest)
         if (game.state === 'modal' && game.modal && game.modal.handsFree) { if (this.gunUp || this.toolUp) an.playUpperBody(null); this.gunUp = false; this.toolUp = false; fig.held = null; return; }
         const armed = !!(w && w.armed() && !w.stats.melee && pl.knock <= 0 && !pl.swimming);

@@ -819,9 +819,12 @@ export class Interiors {
 
     // Open the buildings nearest the player, close the ones left behind.
     choose(P) {
-        if (MINI) return;       // (round 15: the Mini edition has no walk-in buildings: the stores sell from the ring at the door)
+        // (round 15: the Mini edition has no walk-in buildings ... round 30: but for the one shop at whose door the player
+        // stands, so that buying is done inside there too: game/shop/shopping.js miniShopAt; nothing else is opened)
+        const miniShop = MINI ? (this.miniOpen ? this.miniOpen(P) : -1) : -1;
+        if (MINI && miniShop < 0 && !this.list.length) return;
         const T = this.tier, reg = this.reg, dest = this.game.destruction;
-        const cand = reg.near(P.x, P.z, T.radius + 4, this._cand || (this._cand = []));
+        const cand = MINI ? (miniShop >= 0 ? [miniShop] : []) : reg.near(P.x, P.z, T.radius + 4, this._cand || (this._cand = []));
         const scored = [];
         for (const id of cand) {
             if (this.claimed && this.claimed.has(id)) continue;      // (a walk-in bank of banks.js draws this building itself)
@@ -850,7 +853,7 @@ export class Interiors {
             this.ensure(id, true);
         }
         // damaged buildings within sight are drawn as they are
-        if (dest && opened === 0) for (const D of dest.states.values()) {
+        if (dest && opened === 0 && !MINI) for (const D of dest.states.values()) {
             if (!D.rev || this.open.has(D.id) || this.farCount() > 14) continue;
             if (reg.dist(D.id, P.x, P.z) < 300) { this.ensure(D.id, false); break; }
         }
@@ -957,7 +960,8 @@ export class Interiors {
             const dist = Math.hypot(P.x - d.x, P.z - d.z);
             const lev = Math.abs(P.y - base) < 2.5;
             const reach = big ? (veh ? 9 : 3.5) : (veh ? 0 : d.interior ? 1.15 : 1.35);
-            if (lev && dist < reach && !this.locked(o, d)) { d.want = 1; d.hold = 0.9; } else if (!d.held || dist > 12) { d.held = false; d.hold = (d.hold || 0) - dt; if (d.hold <= 0) d.want = 0; }
+            // (round 30: a shop's front door opens under the player's hand: game/shop/shopping.js doorGate)
+            if (lev && dist < reach && !this.locked(o, d) && (!this.doorGate || this.doorGate(o, d, dist, veh))) { d.want = 1; d.hold = 0.9; } else if (!d.held || dist > 12) { d.held = false; d.hold = (d.hold || 0) - dt; if (d.hold <= 0) d.want = 0; }
             if (d.open === d.want) return;
             const before = d.open;
             d.open += Math.sign(d.want - d.open) * Math.min(Math.abs(d.want - d.open), dt * (big ? 1.2 : 3.4));

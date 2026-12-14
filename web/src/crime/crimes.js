@@ -505,6 +505,8 @@ export class Crimes {
     }
 
     prompt(game) {
+        // (round 30: a shelf, a fridge, the till or a bite has the player and the E key: game/shop/shopping.js)
+        if (game.shopping && game.shopping.busy) { this.offers.length = 0; if (this.el.hint.textContent) this.el.hint.textContent = ''; return; }
         let top = null;
         for (const o of this.offers) if (!top || (o.pri || 0) > (top.pri || 0)) top = o;
         const input = game.input;
