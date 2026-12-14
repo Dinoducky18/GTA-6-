@@ -40,6 +40,7 @@ import { Life } from './life.js';
 import { Score } from './music.js';
 import { Speech } from './speech.js';
 import { Crowd } from './crowd.js';
+import { StoreSound } from './stores.js';
 
 // The compressor adds its own make-up gain (about 0.6 of the reduction it would apply at
 // full scale); this takes it out again so that the limiter only ever turns things down.
@@ -137,6 +138,7 @@ export class GameAudio {
         this.radio = new Radio(this);
         this.score = new Score(this);
         this.speech = new Speech(this);
+        this.stores = new StoreSound(this);       // (round 30: shops' fridges and strip lights, the door chime)
         // names from before the rebuild, kept for anything that reaches in
         this.eng = this.vehicle; this.horn = this.vehicle.hornGain.gain; this.sirenG = this.ambience.sirens[0].gain;
         this.ok = true;
@@ -194,7 +196,8 @@ export class GameAudio {
     }
     // From the interiors: { kind: 'indoor', volume (cubic metres), soft (0..1) }, or null
     // for outdoors again.
-    setSpace(space) { if (this.ok) this.spaces.set(space); }
+    // (round 30) with use (what the room is: 'shop', 'restaurant' ...) and id (the building), a shop's own sound
+    setSpace(space) { if (this.ok) { this.spaces.set(space); this.stores.set(space); } }
     // From the animals: a call at a place (dog, bird, gull, cat, cow, crow, owl).
     animal(kind, x, y, z) { if (this.ok) this.life.animal(kind, x, y, z); }
     // From people: a voice at a place (scream, shout, hey).
@@ -375,6 +378,7 @@ export class GameAudio {
             this.ambience.quiet();
             this.life.quiet();
             this.crowd.quiet();
+            this.stores.quiet();
             this.radio.quiet();
             return;
         }
@@ -385,6 +389,7 @@ export class GameAudio {
         this.life.update(dt, game, v);
         this.crowd.update(dt, game, this.ambience);
         this.spaces.update(dt, this.ambience.space, v);
+        this.stores.update(dt);
         this.space.update(dt);
         // radio in cars
         const inCar = this.radioAnywhere || (v && (v.type === 'car' || v.type === 'boat'));
@@ -506,7 +511,7 @@ export class GameAudio {
     // An explosion at a place (energy: the game's units, about 500 for a car): the blast from there,
     // late by distance, and for a close one the ears ring and everything else ducks.
     explosion(x, y, z, k = 1) { if (this.ok) this.at(x, y, z).explosion(k); }
-    knock(mass) { if (this.ok) this.shots.knock(mass); }
+    knock(mass, mat) { if (this.ok) this.shots.knock(mass, undefined, mat); }
     // breaking glass (game/glass.js): kind 'tempered' | 'laminated' | 'plate', k 0..1, near 0..1
     shatter(kind, k = 1, near = 1) { if (this.ok && near > 0) this.shots.shatter(this.now() + 0.001, kind, k, near, this.sfx); }
     glassCrack(near = 1) { if (this.ok && near > 0) this.shots.glassCrack(this.now() + 0.001, near, this.sfx); }
@@ -533,7 +538,7 @@ class Here {
     burst(gain, freq, decay, type, q, delay = 0, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.burst(gain, freq, decay, type, q, d, delay ? this.A.now() + delay : 0); return this; }
     tone(freq, gain, dur, type, slide, kind = 'small') { const d = this.out(kind, gain); if (d) this.A.tone(freq, gain, dur, type, slide, d); return this; }
     impact(strength, own, mat) { const d = this.out('impact', Math.min(1, strength / 18)); if (d) this.A.shots.impact(strength, own, d, mat); if (strength > 14 && this.A.crowd) this.A.crowd.react(this.x, this.z, Math.min(1, strength / 30)); return this; }
-    knock(mass) { const d = this.out('impact', 0.5); if (d) this.A.shots.knock(mass, d); return this; }
+    knock(mass, mat) { const d = this.out('impact', 0.5); if (d) this.A.shots.knock(mass, d, mat); return this; }
     thud() { const d = this.out('impact', 0.4); if (d) this.A.shots.thud(d); return this; }
     glass(k = 1) { const d = this.out('glass', k); if (d) this.A.shots.glass(this.A.now() + 0.001, k, d); return this; }
     toot(k = 1) { const d = this.out('horn', k); if (d) this.A.shots.toot(k, 0, d); return this; }

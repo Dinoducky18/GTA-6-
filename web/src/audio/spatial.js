@@ -27,6 +27,8 @@
 // turned into the camera's frame here and handed to the panner relative to it, so the
 // AudioListener itself never moves (the same in every browser).
 
+import { MINI } from '../core/edition.js';
+
 const SOUND_SPEED = 343;
 export const TIERS = {
     // (round 18: fewer HRTF panners, which cost the audio thread most of all, and a ceiling on the
@@ -36,7 +38,14 @@ export const TIERS = {
     medium: { voices: 20, hrtf: 2, sources: 90 },
     high: { voices: 28, hrtf: 4, sources: 120 },
     ultra: { voices: 32, hrtf: 6, sources: 150 },
+    // (round 30) 'verylow' had no entry and fell back to High; the Mini edition (which forces 'verylow', or
+    // 'medium' with its Modern look) now always has its own small budget, whatever its quality says: ten
+    // voices, none with HRTF, and fewer short sounds at once. Only its ten voices are ever built.
+    verylow: { voices: 12, hrtf: 0, sources: 56 },
+    mini: { voices: 10, hrtf: 0, sources: 40 },
 };
+// (round 30) the tier the quality setting gives (the Mini edition: always its own)
+export const tierFor = (q) => (MINI ? 'mini' : TIERS[q] ? q : 'high');
 const NEW_PER_FRAME = 6;          // one-shots that may claim a new voice in one frame (8 if loud)
 const STARTS_PER_FRAME = 10;      // one-shots started in one frame at all, shared voices included (14 if loud)
 const OCC_EVERY = 0.2;            // seconds between building tests for one voice
@@ -148,9 +157,9 @@ export class Spatial {
         const ctx = A.ctx;
         this.out = ctx.createGain();
         this.out.connect(A.outside);
-        this.tier = TIERS[tier] ? tier : 'high';
+        this.tier = tierFor(tier);
         this.voices = [];
-        for (let i = 0; i < TIERS.ultra.voices; i++) this.voices.push(new Voice(this, i));
+        for (let i = 0; i < (MINI ? TIERS.mini.voices : TIERS.ultra.voices); i++) this.voices.push(new Voice(this, i));
         this.emitters = [];
         this.L = { x: 0, y: 2, z: 0 };
         this.R = { x: 1, y: 0, z: 0 }; this.U = { x: 0, y: 1, z: 0 }; this.F = { x: 0, y: 0, z: -1 };
@@ -166,7 +175,7 @@ export class Spatial {
     // (round 18) short-lived sources allowed at once: the tier's, less while the audio thread is strained
     sourceCap() { const s = this.A.strain || 0; return Math.round(TIERS[this.tier].sources * (s >= 2 ? 0.5 : s >= 1 ? 0.75 : 1)); }
     setTier(t) {
-        if (!TIERS[t] || t === this.tier) return;
+        if (MINI || !TIERS[t] || t === this.tier) return;
         this.tier = t;
         // voices beyond the new size are let go
         for (let i = this.size; i < this.voices.length; i++) if (this.voices[i].owner) this.release(this.voices[i], true);

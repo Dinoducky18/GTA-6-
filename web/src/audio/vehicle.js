@@ -13,6 +13,15 @@ const HORNS = { car: [420, 516], bike: [520, 655], boat: [300, 372], truck: [338
 
 // the engine against the rest: guns, explosions and crashes are louder than an engine at full revs
 const ENGINE_LEVEL = 0.7;
+// (round 30) the crackle under the tyres on each ground: how loud, and how bright
+// and the rush of a slide on it (the slide channel: the water pushed aside on a wet road, stones and dust
+// thrown on dirt, a soft heavy whoosh of sand; grass has its own channel); slideHz: where its band sits
+const SURF_SOUND = {
+    road: { crackle: 0, crackleHz: 4600, slide: 0.5, slideHz: 1600 },
+    dirt: { crackle: 0.34, crackleHz: 4600, slide: 0.42, slideHz: 1100 },
+    grass: { crackle: 0.08, crackleHz: 2600, slide: 0, slideHz: 600 },
+    sand: { crackle: 0.22, crackleHz: 1800, slide: 0.5, slideHz: 520 },
+};
 const onGroundNow = (v) => Math.min(1, (v.groundedCount === undefined ? 4 : v.groundedCount) / 3);
 
 export class VehicleSound {
@@ -99,6 +108,21 @@ export class VehicleSound {
         this.scrapeG.disconnect(); this.scrapeG.connect(this.scrapeRough).connect(A.sfx);
         A.drift(this.scrapeRough.gain, 1.6, 0.45);
 
+        // ---- (round 30) more of what the tyres say about the ground:
+        //   grass  a soft brushing swish and the thud of clods (no crackle of stones)
+        //   wet    a slide on a wet road does not sing, it hisses and squelches as the water is pushed aside
+        //   scrub  a tyre pushed wide at the edge of grip (before it squeals): a low, broad rasp
+        this.grass = A.noiseChannel('lowpass', 900, 0.6, 0, A.pinkBuf);
+        // (the clumps: its level wanders, on a node of its own after the channel's gain, so that at 0 it is silent)
+        const clumps = ctx.createGain(); clumps.gain.value = 1;
+        this.grass.g.disconnect(); this.grass.g.connect(clumps).connect(A.sfx);
+        A.drift(clumps.gain, 0.5, 0.5);
+        this.wetSlide = A.noiseChannel('bandpass', 2300, 0.55, 0, A.pinkBuf);
+        A.drift(this.wetSlide.f.detune, 400, 0.4);
+        this.scrub = A.noiseChannel('bandpass', 1100, 0.9, 0, A.pinkBuf);
+        A.drift(this.scrub.f.detune, 300, 0.2);
+        this.surface = 'road'; this.limT = 0; this.limits = 0;
+
         // ---- wind: a band of noise that climbs with speed, with gusts
         this.wind = A.noiseChannel('bandpass', 400, 0.5, 0, A.pinkBuf);
         this.gust = ctx.createGain(); this.gust.gain.value = 1;
@@ -152,6 +176,7 @@ export class VehicleSound {
         A.set(this.jetRoar.g.gain, 0); A.set(this.jetHiss.g.gain, 0); A.set(this.jetWhine.gain, 0); A.set(this.burner.g.gain, 0); A.set(this.burnerAM.gain, 0);
         A.set(this.roll.g.gain, 0); A.set(this.rumble.g.gain, 0); A.set(this.spray.g.gain, 0); A.set(this.gravelG.gain, 0);
         A.set(this.squealG.gain, 0); A.set(this.scrapeG.gain, 0); A.set(this.buffet.g.gain, 0);
+        A.set(this.grass.g.gain, 0); A.set(this.wetSlide.g.gain, 0); A.set(this.scrub.g.gain, 0);
         if (!keepWind) A.set(this.wind.g.gain, 0);
         A.set(this.water.g.gain, 0); A.set(this.slap.g.gain, 0); A.set(this.hornGain.gain, 0);
     }
@@ -207,6 +232,15 @@ export class VehicleSound {
         if (type === 'plane') load = v.throttle;
         if (type === 'car' && v.shiftTimer > 0.05) load *= 0.2;       // the throttle is lifted for a gear change
         const rn = Math.min(1, rpm / red);
+        // (round 30) the rev limiter: flat out against the red line the ignition is cut and let back
+        // in a dozen times a second, the stutter every driver knows (not on an electric motor or a jet)
+        if (!this.cfg.ev && !jet && type !== 'heli' && rn > 0.975 && load > 0.8) {
+            this.limT += dt;
+            const ph = (this.limT * 13) % 1;
+            if (ph < 0.38) load *= 0.08;
+            if (this.limT > 0.05 && ph < (this.limPh || 0)) this.limits++;
+            this.limPh = ph;
+        } else this.limT = 0;
         // ---- engine
         if (e && !jet) {
             // (round 11: in slow motion the engine drops in pitch with the game's clock: audio.setTimeScale)
@@ -274,11 +308,18 @@ export class VehicleSound {
         this.surfT -= dt;
         if (this.surfT <= 0 && wheels) {
             this.surfT = 0.2;
-            const p = v.group.position, plan = game.world.plan;
-            const nr = plan.nearestRoad ? plan.nearestRoad(p.x, p.z, 16) : null;
-            this.offroad = type === 'plane' || (nr && nr.dist < 12) ? 0 : 1;
-            const h = plan.heightAt ? plan.heightAt(p.x, p.z) : 10;
-            this.sand = this.offroad && h < 2.2 ? 1 : 0;
+            // (round 30) the car's own physics knows what its tyres are on (vehicles/realperf.js surfaceAt:
+            // road, dirt, grass, sand); anything else is looked up from the road network as before
+            let sf = typeof v.surface === 'string' && SURF_SOUND[v.surface] ? v.surface : null;
+            if (!sf) {
+                const p = v.group.position, plan = game.world.plan;
+                const nr = plan.nearestRoad ? plan.nearestRoad(p.x, p.z, 16) : null;
+                const h = plan.heightAt ? plan.heightAt(p.x, p.z) : 10;
+                sf = type === 'plane' || (nr && nr.dist < 12) ? 'road' : h < 2.2 ? 'sand' : 'dirt';
+            }
+            this.surface = sf;
+            this.offroad = sf === 'road' ? 0 : 1;
+            this.sand = sf === 'sand' ? 1 : 0;
         }
         const onGround = !wheels ? 0 : type === 'car' ? Math.min(1, (v.groundedCount === undefined ? 4 : v.groundedCount) / 3) : type === 'plane' ? 1 : (v.airTime > 0.1 ? 0 : 1);
         const wet = game.world.weather.wet || 0;
@@ -301,9 +342,13 @@ export class VehicleSound {
         A.set(this.roll.f.frequency, Math.round(520 + speed * 14 + 320 * wet * hard), 0.1);
         A.set(this.rumble.g.gain, Math.pow(Math.min(1, speed / 35), 1.3) * onGround * (0.15 + 0.25 * this.offroad), 0.1);
         A.set(this.spray.g.gain, wet * sk * hard * 0.16, 0.2);
-        // (off the road: sand is a soft hiss, grass and earth a duller crackle, loose stones the full one)
-        A.set(this.gravelG.gain, this.offroad * onGround * Math.min(1, speed / 9) * (this.sand ? 0.22 : 0.34), 0.08);
-        A.set(this.gravelF.frequency, this.sand ? 1800 : 4600, 0.1);
+        // (off the road: sand is a soft hiss, loose stones and dirt the full crackle; round 30: grass only a
+        // little of it, under its own brushing swish)
+        const SF = SURF_SOUND[this.surface] || SURF_SOUND.road, grassy = this.surface === 'grass' ? 1 : 0;
+        A.set(this.gravelG.gain, this.offroad * onGround * Math.min(1, speed / 9) * SF.crackle, 0.08);
+        A.set(this.gravelF.frequency, SF.crackleHz, 0.1);
+        A.set(this.grass.g.gain, Math.round(grassy * onGround * Math.min(1, speed / 12) * 0.3 * 1000) / 1000, 0.1);
+        A.set(this.grass.f.frequency, Math.round(500 + speed * 18), 0.15);
         if (this.gravelSrc) A.set(this.gravelSrc.playbackRate, Math.round((0.55 + speed / 28) * 50) / 50, 0.1);
         // ---- squeal: only rubber on a hard dry-ish road sings
         const skid = v.skidAmount || 0;
@@ -320,13 +365,25 @@ export class VehicleSound {
             const f = Math.round(sf * (i === 0 ? 1 : i === 1 ? 2.07 : 3.2));
             A.set(this.squeal[i].frequency, f, 0.07); A.set(this.squeal[i].wide.frequency, f, 0.07);
         }
-        // off the road a slide throws gravel instead
-        if (this.offroad && skid > 0.2 && speed > 3) A.set(this.gravelG.gain, Math.min(0.6, 0.4 + skid * 0.3), 0.05);
+        // off the road a slide throws gravel instead (round 30: on grass it tears the turf: a deeper, louder swish)
+        if (this.offroad && skid > 0.2 && speed > 3) {
+            if (grassy) A.set(this.grass.g.gain, Math.round(Math.min(0.7, 0.35 + skid * 0.45) * 1000) / 1000, 0.05);
+            else A.set(this.gravelG.gain, Math.min(0.6, 0.4 + skid * 0.3) * (SF.crackle / 0.34), 0.05);
+        }
+        // (round 30) the rush of a slide: on a wet road the squeal (above) is mostly gone and the hiss of water
+        // pushed aside takes its place; off the road stones, dust or sand are thrown
+        const slideK = skid > 0.12 && speed > 3 && onGround > 0 ? Math.min(1, (skid - 0.08) * 1.8) : 0;
+        const wslide = slideK * (hard ? wet : 1) * SF.slide;
+        A.set(this.wetSlide.g.gain, Math.round(wslide * 1000) / 1000, wslide > 0 ? 0.04 : 0.12);
+        A.set(this.wetSlide.f.frequency, Math.round(SF.slideHz * (1 + 0.8 * skid) + speed * 10), 0.08);
+        // (round 30) scrub: at the edge of grip, before the squeal, on a hard road; it fades as the squeal takes over
+        const edge = skid > 0.03 && speed > 4 && onGround > 0 ? Math.min(1, (skid - 0.03) / 0.12) * (1 - Math.min(1, Math.max(0, (skid - 0.2) / 0.2))) * hard : 0;
+        A.set(this.scrub.g.gain, Math.round(edge * Math.min(1, speed / 20) * 0.3 * 1000) / 1000, 0.06);
         // ---- scrape
         const scr = v.scraping || 0;
         if (v.scraping !== undefined) v.scraping = 0;
         this.scrape = Math.max(this.scrape * Math.exp(-dt / 0.12), Math.min(1, scr / 6));
-        A.set(this.scrapeG.gain, this.scrape * 0.4, 0.04);
+        A.set(this.scrapeG.gain, this.scrape * 0.6, 0.04);      // (round 30: 0.4 was barely over the tyres)
         // (the faster it slides, the higher it screams: the bands follow the sliding speed)
         for (const f of this.scrapeF) A.set(f.frequency, Math.round(f.nhBase * (0.65 + 0.7 * this.scrape) / 10) * 10, 0.05);
         // ---- wind

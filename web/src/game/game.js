@@ -106,6 +106,7 @@ import { installPlay22 } from './r22play.js';      // (round 22) city stories, t
 import { installReport } from './report.js';
 import { installSavePort } from './saveport.js';
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
+import { propMaterial } from '../audio/materials.js';      // (round 30, sound: what a knocked-over prop is made of)
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
 
 const WAKE_WANT = { whole: false, urgent: true };
@@ -937,8 +938,8 @@ export class Game {
         this.debris.spawn(p, p.mat || this.world.city.propMat, car.vel, col.phys.mass);
         if (car === this.vehicle) {
             this.rig.addShake(Math.min(0.4, speed / 30));
-            if (this.audio) this.audio.knock(col.phys.mass);
-        } else if (this.audio) this.audio.at(col.x, (col.y0 || 0) + 0.5, col.z).knock(col.phys.mass);
+            if (this.audio) this.audio.knock(col.phys.mass, propMaterial(p));
+        } else if (this.audio) this.audio.at(col.x, (col.y0 || 0) + 0.5, col.z).knock(col.phys.mass, propMaterial(p));
     }
 
     // ------------------------------------------------------------------ pause and save

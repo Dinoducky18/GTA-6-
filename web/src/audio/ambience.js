@@ -7,6 +7,7 @@
 // way, Doppler-shifted. What is everywhere (rain, the city's roar, trees, crickets) is a
 // bed on the "outside" bus. It also decides which outdoor reverb fits (this.space).
 
+import { MINI } from '../core/edition.js';
 import { makeDroplets, makeCrickets, makeEngineLoop, makeCicadas, makeFrogs, makeBirdCalls, engineOf } from './dsp.js';
 import { placeProfile } from './places.js';
 import { PROFILES } from '../vehicles/carprofiles.js';
@@ -29,7 +30,7 @@ const PASS_KIND = { saloon: 'i4', taxi: 'i4', hatch: 'i4', suv: 'v6', pickup: 'v
 const SOUND_SPEED = 343;
 const SIREN_LOW = 650, SIREN_HIGH = 1540;
 const SIRENS = 3;                                     // police sirens heard at once
-const CAR_VOICES = { low: 3, medium: 4, high: 6, ultra: 8 };
+const CAR_VOICES = { verylow: 3, low: 3, medium: 4, high: 6, ultra: 8, mini: 2 };      // (round 30: verylow and the Mini edition's own)
 const RADIO_ON = 0.35;                                // the share of cars with a radio playing
 
 export class Ambience {
@@ -164,7 +165,7 @@ export class Ambience {
             A.later(() => { this.loops[name] = A.buffer([makeEngineLoop(ctx.sampleRate, 1.6, name, PASS_ENGINES[name][0], PASS_ENGINES[name][1], 5)]); });
         }
         this.voices = [];
-        for (let i = 0; i < CAR_VOICES.ultra; i++) {
+        for (let i = 0; i < (MINI ? CAR_VOICES.mini : CAR_VOICES.ultra); i++) {      // (round 30: the Mini edition builds only the two it uses)
             const em = S.emitter('car', { doppler: true });
             const eg = ctx.createGain(); eg.gain.value = 0;
             const tyre = A.loop(A.pinkBuf);
