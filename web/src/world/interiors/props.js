@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { box, cyl, merge } from '../../core/geom.js';
 import { makeInstanced } from '../nearfield.js';
 import { PBR } from '../pbr/pbr.js';
-import { MINI, EDITION } from '../../core/edition.js';
+import { MINI } from '../../core/edition.js';
 import { interiorMaterial } from './material.js';
 import { BRANDED, EXTRA, FOLD } from '../brands/stock.js';
 import { WHITE_UV } from '../brands/atlas.js';
@@ -229,7 +229,9 @@ function buildGeo(def) {
     if (def.stock) {
         // plain parts look at the brand texture's white cell; the products bring their own labels
         for (const g of P) { const uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { uv[i] = WHITE_UV[0]; uv[i + 1] = WHITE_UV[1]; } }
-        P.push(...def.stock(MINI || EDITION === 'light'));        // (Mini and Light: every product a labelled box)
+        // (every product a labelled box, the same labels: the rounded bottles, cans and pillow-shaped packets cost Full's store views
+        // about a fifth of their time in software drawing; they are kept in the kit for cars and the street, where there are few)
+        P.push(...def.stock(true));
     }
     const g = merge(P);
     if (!def.stock) g.deleteAttribute('uv');
