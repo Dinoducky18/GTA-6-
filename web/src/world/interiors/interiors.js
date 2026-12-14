@@ -1101,7 +1101,7 @@ export class Interiors {
         const area = (r.x1 - r.x0) * (r.z1 - r.z0), h = (F ? F.plan.ceil : B.storeys[I.s].floor + 3) - B.storeys[I.s].floor;
         let things = 0;
         if (F && room) { const ri = F.plan.rooms.indexOf(room); for (const it of F.items) if (it.room === ri && it.solid) things++; }
-        a.setSpace({ kind: 'indoor', volume: Math.round(area * h), soft: Math.max(0, Math.min(1, things / Math.max(4, area) * 3)) });
+        a.setSpace({ kind: 'indoor', volume: Math.round(area * h), soft: Math.max(0, Math.min(1, things / Math.max(4, area) * 3)), use: usageOf(B, I.s), id: I.o.id });      // (round 30: use and id for a shop's own sound, audio/stores.js)
     }
 
     // Lamps come on at dusk in the storeys that are lived in, unless someone has used the switch.

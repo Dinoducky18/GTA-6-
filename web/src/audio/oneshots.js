@@ -45,7 +45,8 @@ export class OneShots {
         const n = faint ? 1 : 2 + Math.floor(k * 4);
         for (let j = 0; j < n; j++) {
             const at = t + (j ? 0.012 + 0.11 * A.rnd() * j / n : 0);
-            A.burst(0.75 * k * lv * (j ? 0.5 : 1), 500 + 1400 * A.rnd(), 0.05 + 0.1 * k, 'bandpass', 1.2, dest, at);
+            // (round 30: the band climbs with the energy: a tap is a dull knock, a smash a bright crunch)
+            A.burst(0.75 * k * lv * (j ? 0.5 : 1), (300 + 700 * k) * (1 + 1.5 * A.rnd()), 0.05 + 0.1 * k, 'bandpass', 1.2, dest, at);
         }
         A.burst(0.3 * k * k * lv, 3200 + 2000 * A.rnd(), 0.04 + 0.05 * k, 'highpass', 0.7, dest, t);       // (the treble grows faster than the thump: a hard crash is brighter)
     }
@@ -128,15 +129,59 @@ export class OneShots {
             // the crumple: a longer grinding of folding metal under the hit
             A.burst(0.35 * k * L, 420 + 300 * A.rnd(), 0.18 + 0.2 * k, 'bandpass', 0.9, out, t + 0.01);
         }
+        // (round 30) plastic trim and clips snapping: a bright crackle that grows with the square of the energy,
+        // so that a parking knock is a dull bump and a real crash bites
+        for (let j = 0; j < 1 + Math.floor(4 * k); j++) A.burst(0.9 * k * k * L, 3500 + 3000 * A.rnd(), 0.015 + 0.03 * k, 'highpass', 0.8, out, t + 0.003 + 0.06 * j * A.rnd());
         if (k > 0.5) this.glass(t + 0.02, (k - 0.4) / 0.6, out, L);
         // small parts rattling down after a hard one
         if (k > 0.45) for (let j = 0; j < 3 + Math.floor(4 * k); j++) this.ping(t + 0.15 + 0.6 * Math.pow(A.rnd(), 1.3), 500 + 1800 * A.rnd(), 0.04 * k * L, 0.04 + 0.05 * A.rnd(), out);
     }
 
-    // Street furniture goes over: light things clang, heavy ones thud and ring low.
-    knock(mass, dest) {
+    // Street furniture goes over. (round 30) What it is made of decides the sound (audio/materials.js):
+    //   metal    a lamp post, a hydrant, a mail box: a low clang that rings on (cast iron rings longer)
+    //   plastic  a bin, a cone, a barrier: a hollow, short bonk and a rattle as it tumbles, no ring at all
+    //   wood     a bench, a cafe table, a crate of fruit: a dry crack and splinters
+    //   glass    a bus shelter, a phone box: the frame's clang and its pane shattering
+    //   stone    a planter, a bollard: a dead thud and grit, the car takes the hit
+    // Without a material it is the old sound: light things clang, heavy ones thud and ring low.
+    knock(mass, dest, mat) {
         const A = this.A, t = A.now() + 0.001, out = dest || A.sfx;
         const k = Math.min(1, mass / 150);
+        this.knocks = (this.knocks || 0) + 1;
+        if (mat === 'plastic') {
+            // a hollow body: one low-mid resonance that dies at once, and the thing bouncing away
+            this.ping(t, 190 + 120 * A.rnd(), 0.32, 0.07, out, 0.8);
+            A.burst(0.4, 700 + 400 * A.rnd(), 0.05, 'bandpass', 1.6, out, t);
+            for (let j = 0; j < 3; j++) { const at = t + 0.12 + 0.22 * j + 0.08 * A.rnd(); this.ping(at, 240 + 160 * A.rnd(), 0.12 / (1 + j), 0.05, out, 0.85); A.burst(0.12 / (1 + j), 1200, 0.03, 'bandpass', 1.4, out, at); }
+            return;
+        }
+        if (mat === 'wood') {
+            // a plank's own hollow modes (a "tok", no ring), the dry crack as it breaks, splinters
+            A.burst(0.6, 1500 + 700 * A.rnd(), 0.035, 'bandpass', 1.1, out, t);             // the crack
+            this.ping(t, 260 + 50 * A.rnd(), 0.3, 0.07, out, 0.9);                            // the plank's first mode
+            this.ping(t, 690 + 120 * A.rnd(), 0.16, 0.05, out, 0.95);                         // and its second
+            for (let j = 0; j < 7; j++) A.burst(0.12 + 0.1 * A.rnd(), 2200 + 2600 * A.rnd(), 0.012 + 0.015 * A.rnd(), 'bandpass', 2.2, out, t + 0.02 + 0.3 * Math.pow(A.rnd(), 1.3));      // splinters
+            for (let j = 0; j < 2; j++) this.ping(t + 0.22 + 0.15 * j + 0.06 * A.rnd(), 300 + 200 * A.rnd(), 0.1 / (1 + j), 0.05, out, 0.9);       // the pieces land
+            return;
+        }
+        if (mat === 'stone') {
+            // a dead weight: a deep thud with no ring, the crunch of concrete and grit spilling
+            this.ping(t, 50 + 12 * A.rnd(), 0.8, 0.2, out, 0.55);
+            A.burst(0.6, 180, 0.14, 'lowpass', 0.8, out, t);
+            A.burst(0.3, 900, 0.16, 'lowpass', 0.7, out, t + 0.01);                          // the crunch
+            for (let j = 0; j < 12; j++) A.burst(0.06, 600 + 1400 * A.rnd(), 0.025, 'bandpass', 1.6, out, t + 0.05 + 0.6 * Math.pow(A.rnd(), 1.2));      // grit (concrete is dull: no highs)
+            return;
+        }
+        if (mat === 'metal' || mat === 'glass') {
+            // a post or a frame: the low clang of a long piece of steel, ringing for longer the heavier it is
+            this.ping(t, 70 + 50 * (1 - k), 0.35 + 0.25 * k, 0.2, out, 0.6);
+            this.metal(t, 0.45 + 0.35 * k, out, 360 - 200 * k);
+            // the long ring of the post (two of its bending modes, rings on for a second or two)
+            this.ping(t + 0.004, 610 + 200 * A.rnd(), 0.08 + 0.05 * k, 2.2 + 1.6 * k, out, 0.997);
+            this.ping(t + 0.004, 1630 + 300 * A.rnd(), 0.035 + 0.02 * k, 1.4 + 0.8 * k, out, 0.998);
+            if (mat === 'glass') this.shatter(t + 0.015, 'tempered', 0.8, 1, out);
+            return;
+        }
         this.ping(t, 80 + 60 * (1 - k), 0.3 + 0.25 * k, 0.16, out, 0.6);
         this.metal(t, 0.3 + 0.3 * k, out, 520 - 300 * k);
     }
@@ -204,6 +249,7 @@ export class OneShots {
     // from the exhaust as the throttle comes back.
     shift(up, pop) {
         const A = this.A, t = A.now() + 0.001;
+        this.shifts = (this.shifts || 0) + 1;
         A.burst(0.05, 380, 0.04, 'bandpass', 1.4, A.veh, t);
         this.ping(t, up ? 140 : 120, 0.045, 0.05, A.veh, 0.8);
         if (pop > 0) {
@@ -242,6 +288,7 @@ export class OneShots {
     // A turbo letting go of its pressure.
     blowoff(k) {
         const A = this.A, ctx = A.ctx, t = A.now() + 0.001;
+        this.blowoffs = (this.blowoffs || 0) + 1;
         const s = ctx.createBufferSource(); s.buffer = A.noiseBuf;
         const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
         f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(1300, t + 0.3);
