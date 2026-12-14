@@ -73,7 +73,6 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';
 import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
-import { SPECS } from '../vehicles/carmodels.js';      // (round 30: the save's car is checked against the models: it was used here without being imported)
 import { installBody } from './body.js';             // (round 30) the body: beard, hair, dirt, muscle, fat, fitness ... (body.js)
 import { installStreetLife } from './streetlife.js';   // (round 22) scenes of ordinary life on the pavements (streetlife.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
@@ -84,7 +83,8 @@ import { installClothLogos } from './clothlogos.js';
 import { installPadUi } from '../ui/padui.js';      // ROUND 12 CONTROLLER      // ROUND 12 LOGOS: brand logos on worn clothes       // clothes shops, barbers, tattoo parlours; what the four own and wear
 import { installMapPlaces } from './mapplaces.js';
 import { installHDSites } from './hdsites.js';   // (HD map) markers and hooks for the new land's things to do (hdsites.js; HD only)   // round 14: hospitals and police stations on the maps (mapplaces.js)
-import { installStores } from './stores.js';     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
+import { installStores } from './stores.js';
+import { installShopping } from './shop/shopping.js';      // (round 30) buying with your hands: doors, shelves, the till, eating (shop/)     // the real stores: Walmart, Target, Publix, Best Buy ... (stores.js, data/chains.js)
 import { installSocial } from './social/social.js';     // viral clips, the feed, fame, the news
 import { CATS } from '../ui/maps.js';
 import { flushSoftCages } from '../vehicles/cage.js';
@@ -382,6 +382,7 @@ export class Game {
         installMissions(this);    // missions, heists and the story (missions/missions.js)
         if (!MINI) installVoiceLines(this);  // what people and the police say (voicelines.js, audio/speech.js; Mini: subtitles only)
         installPhone(this);       // the phone: T (phone.js, phone/)
+        installShopping(this);    // (round 30) doors, shelves, fridges, the till, vending machines, the bag and eating (shop/shopping.js)
         if (!miniOff('photomode')) installPhotoMode(this);   // PHOTO MODE (round 12): F2 or the phone's Photo Mode app (photomode.js)
         if (!MINI) installProperty(this);    // homes and businesses to buy (property.js; not in Mini)
         if (!miniOff('jobs')) installJobs(this);        // the service jobs and the street encounters (jobs.js, encounters.js)
@@ -1555,6 +1556,7 @@ export class Game {
         else this.rig.foot(this.player, dt, input, this.weapons.aimView());
         if (this.interiors) this.interiors.fixCamera(this.camera, this.rig);      // indoors the camera stays in the room
         if (this.venues) this.venues.afterCamera(this.camera, dt);                // the sway of a drink (venues.js)
+        if (this.shopping && this.mode === 'foot') this.shopping.camera(this.camera, dt);      // (round 30) close up on a shelf, the till, a bite (shop/shopping.js)
         if (this.slowmo && this.slowmo.on) this.slowmo.camera(this.camera);       // SLOW-MOTION MOMENTS: the moment's camera (slowmo.js)
         if (this.debugCam) {
             // a fixed viewpoint for screenshots and tests: { x, y, z, yaw, pitch }

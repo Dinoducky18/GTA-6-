@@ -381,8 +381,9 @@ export class Style {
             if (Math.hypot(P.x - s.x, P.z - s.z) > s.r + 0.8) continue;
             if (g.mode !== 'foot') { g.ui.hint(s.hintDrive); break; }
             if (g.crimes && (g.crimes.action || g.crimes.freeze)) break;
-            g.ui.hint(s.hint);
-            if (g.input.consume('start')) this.open(s);
+            // (round 30, shopping: nothing is sold at the door; the rails, the counter and the chairs are inside)
+            g.ui.hint(s.place ? `${s.name}: walk in (the rails, the counter and the mirror are inside)` : s.noPlace ? `${s.name}: closed for a refit` : `${s.name}: opening up, a moment`);
+            if (g.input.consume('start')) g.ui.message('Walk in: everything is inside', 2.5);
             break;
         }
     }

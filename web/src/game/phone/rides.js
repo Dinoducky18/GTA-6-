@@ -6,7 +6,8 @@
 //
 // Uber Eats: order food from a short menu. It is paid at once; a courier drives a small car to
 // the kerb near the player (the missions' driver, as the cab) and hands it over a few minutes
-// later (about a minute of play). Eating restores health. One order at a time; a courier that
+// later (about a minute of play). (round 30) The food goes into the bag (game/shop/inventory.js) and is eaten
+// with its animation when the player wants it (H); eating restores health. One order at a time; a courier that
 // cannot get through arrives all the same after 75 seconds. Nothing of it runs without an order.
 
 import { MissionCars } from '../missions/actors.js';
@@ -142,10 +143,16 @@ export class Eats {
     }
     handOver() {
         const o = this.order, g = this.game, W = g.weapons;
-        const before = W ? W.health : 100;
-        if (W && !W.down) { W.health = Math.min(100, W.health + o.item.hp); W.vitKey = ''; }
-        const gained = W ? Math.round(W.health - before) : 0;
-        g.ui.toast(`Uber Eats: ${o.courier} handed over your ${o.item.what.toLowerCase()}. ${gained > 0 ? `+${gained} health` : 'You were not hungry, but it was good'}`, { kind: 'good', key: 'eats', secs: 5 });
+        // (round 30, shopping) the courier hands over a bag: into your bag, eaten when you want it (H), with its animation
+        const it = o.item, good = { key: `eats:${it.id}`, id: it.id, name: it.what, price: it.price, kind: 'food', shape: it.id === 'pizza' ? 'box' : 'meal', open: 'box', cal: Math.round(it.hp * 22), heal: it.hp, color: 0xe2681c };
+        let gained = 0;
+        if (g.shopping && g.shopping.deliver(good)) g.ui.toast(`Uber Eats: ${o.courier} handed over your ${it.what.toLowerCase()}. It is in your bag: H to eat`, { kind: 'good', key: 'eats', secs: 5 });
+        else {
+            const before = W ? W.health : 100;
+            if (W && !W.down) { W.health = Math.min(100, W.health + it.hp); W.vitKey = ''; }
+            gained = W ? Math.round(W.health - before) : 0;
+            g.ui.toast(`Uber Eats: ${o.courier} handed over your ${it.what.toLowerCase()}. ${gained > 0 ? `+${gained} health` : 'You were not hungry, but it was good'}`, { kind: 'good', key: 'eats', secs: 5 });
+        }
         if (g.audio && g.audio.ok && g.audio.cash) g.audio.tone(660, 0.08, 0.06, 'sine');
         this.phone.notify({ from: 'Uber Eats', kind: 'receipt', quiet: true, text: `Delivered by ${o.courier}: ${o.item.what} from ${o.item.place}. ${money(o.item.price + FEE)} paid (with the ${money(FEE)} delivery fee).` });
         this.delivered = (this.delivered || 0) + 1;

@@ -39,6 +39,8 @@ import { btn } from './panel.js';
 import { SIGN_NAMES } from '../world/lots.js';
 import { logoFor, logoCanvas, logoDataURL, logosOn } from '../data/logos.js';
 import { ICONS } from '../ui/maps.js';
+import { goodOf } from './shop/goods.js';
+import { BAG_MAX } from './shop/inventory.js';      // (integration: the bag's own size, 8 in Mini)
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const RING_R = 160, MAXR = 8;
@@ -69,7 +71,8 @@ export class Stores {
             s.hex = parseInt(C.bg === '#ffffff' || C.bg === '#f5f5f7' ? C.fg.slice(1) : C.bg.slice(1), 16);
             // (the kind is the map kind's, so the phone's Maps list keeps one row per kind: the nearest store, the nearest corner shop ...)
             s.blip = { x: s.x, z: s.z, color: cat.color, size: s.big ? 4.5 : 3.6, cat: 'store_' + C.cat, label: s.name, kind: cat.kind };
-            s.hint = `E: ${C.name} (${C.what})`;
+            // (round 30, shopping: nothing is sold at the door any more; the door is walked through, game/shop/shopping.js)
+            s.hint = `${C.name} (${C.what}): walk in through the door`;
             s.hintDrive = `${C.name}: get out and walk in`;
             if (g.parked) g.parked.clearAround(s.x, s.z, 3);
         }
@@ -164,8 +167,8 @@ export class Stores {
             if (Math.hypot(P.x - s.x, P.z - s.z) > s.r + 0.8) continue;
             if (g.mode !== 'foot') { g.ui.hint(s.hintDrive); break; }
             if (g.crimes && (g.crimes.action || g.crimes.freeze)) break;
-            g.ui.hint(s.hint);
-            if (g.input.consume('start')) this.open(s);
+            g.ui.hint(s.noPlace ? `${CHAINS[s.chain].name}: closed for a refit` : s.place ? s.hint : `${CHAINS[s.chain].name}: opening up, a moment`);
+            if (g.input.consume('start')) g.ui.message(s.place ? 'Walk in: the shelves, the fridges and the till are inside' : 'Nothing is sold here on the pavement: walk in when the door opens', 2.5);
             break;
         }
     }
@@ -241,6 +244,8 @@ export class Stores {
     open(site) {
         const g = this.game, C = CHAINS[site.chain];
         if (!C || g.state !== 'playing' || !g.panel) return false;
+        // (round 30, shopping: the catalogue is a list to read inside the shop; buying is done at the shelves and the till)
+        if (!this.insideOf(C)) { g.ui.message(`Walk into ${C.name}: take what you want from the shelves to the till`, 3); return false; }
         if (g.police && g.police.seen && g.police.wanted > 0 && !site.counter) { g.ui.message('Not with the police on your heels', 2.5); return false; }
         const Lo = () => g.loadouts[g.who];
         this.site = site;
@@ -263,7 +268,7 @@ export class Stores {
             act: (d) => {
                 if (d.do !== 'storebuy') return;
                 const it = C.items[Number(d.v)];
-                if (it) return this.buyItem(C, it);
+                if (it) g.ui.message(`${it.name}: take it from the shelf (or ask at the counter) and pay at the till`, 3);
             },
         });
         if (ok) this.lastOpen = { chain: C.id, title: C.name, site: site.id || null };
@@ -280,13 +285,25 @@ export class Stores {
         if (it.clothes) return 'try on, buy, wear';
         return '';
     }
-    buy(chainId, itemId) {
+    // (round 30) the open building the player is in, if it is this chain's
+    insideOf(C) {
+        const I = this.game.interiors, ins = I && I.inside;
+        if (!ins) return false;
+        const c = this.chainOf(ins.o);
+        return !!(c && (!C || c.id === C.id));
+    }
+    buy(chainId, itemId, opts = {}) {
         const C = CHAINS[chainId], it = C && C.items.find((x) => x.id === itemId);
-        return C && it ? this.buyItem(C, it) : false;
+        return C && it ? this.buyItem(C, it, opts) : false;
     }
     // One thing bought; what it does. Returns 'closed' when the menu was closed for another screen.
-    buyItem(C, it) {
-        const g = this.game, L = g.loadouts[g.who], P = g.panel, say = (t, s = 2.5) => g.ui.message(t, s);
+    // (round 30, shopping) Only the till buys (opts.till: game/shop/shopping.js, after the scan); opts.pay(price) takes
+    // the money (default: the panel's pay), opts.quiet no message. Food and drink go into the bag, to be had later.
+    buyItem(C, it, opts = {}) {
+        const g = this.game, L = g.loadouts[g.who], P = g.panel, say = (t, s = 2.5) => { if (!opts.quiet) g.ui.message(t, s); };
+        if (!opts.till) { g.ui.message(`${it.name}: take it to the till inside ${C.name}`, 2.5); return false; }
+        const pay = opts.pay || ((p) => P.pay(p));
+        const SH = g.shopping;
         if (it.clothes) {
             const st = CLOTHES_STORES[it.clothes], S = g.style;
             if (!st || !S) return false;
@@ -295,13 +312,22 @@ export class Stores {
             S.open(site);
             return 'closed';
         }
+        if (it.heal && SH) {
+            // into the bag (game/shop/inventory.js), eaten later with its animation
+            if (SH.bag.count >= BAG_MAX) { g.ui.message(`Your bag is full: ${it.name} stays on the counter`, 2.5); return false; }
+            if (!pay(it.price)) return false;
+            this.bought++;
+            SH.bag.add(goodOf(it, C.id));
+            say(`${it.name}: in your bag (H to have it)`, 2);
+            return true;
+        }
         if (it.heal && L.health >= 100 && it.heal < 100 && !(g.body && g.body.hungry())) { say('You are not hungry: health is full'); return false; }
         if (it.tool && L.has(it.tool) && it.tool !== 'jerrycan' && it.tool !== 'spraycan') { say('You have one already'); return false; }
         if (it.wear && g.style && g.style.cur.owned.has(it.wear)) { say('That is in your wardrobe already'); return false; }
         if (it.phone && g.progress.phoneModel === it.phone) { say('That is the phone you have'); return false; }
         let car = null;
         if (it.car) { car = g.vehicle || g.lastVehicle || g.ownCar; if (!car) { say('No car of yours near: bring one'); return false; } }
-        if (!P.pay(it.price)) return false;
+        if (!pay(it.price)) return false;
         this.bought++;
         if (it.heal) { L.health = Math.min(100, L.health + it.heal); g.progress.eaten = (g.progress.eaten || 0) + 1; if (g.body) g.body.eat(it.name, { heal: it.heal }); say(`${it.name}: ${it.heal >= 100 ? 'full health' : `+${it.heal} health`}`, 2); }
         else if (it.armour) { L.armour = Math.min(100, (L.armour || 0) + it.armour); say(`${it.name}: +${it.armour} armour`); }

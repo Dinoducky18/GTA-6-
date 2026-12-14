@@ -215,7 +215,7 @@ try {
         const slow = onRoutes.filter((a) => a.vmax < 6).length;
         // the shops: try to buy water at a shop that sells it
         let water = null;
-        try { water = g.stores.buy('seveneleven', 'water'); } catch (e) { water = 'error ' + e.message; }
+        try { water = g.stores.buy('seveneleven', 'water', { till: true }); } catch (e) { water = 'error ' + e.message; }
         return { alerts: (h.alerts || []).map((a) => a.stage), hours: +h.hoursToLandfall().toFixed(1), boards: k.boards.count, boardList: p.boards.length, shelf: +p.shelf.toFixed(2), evac: p.evacuating, weatherK: T.weatherK, jam: p.jamTotal, queue: p.queueTotal, onRoutes: onRoutes.length, slow, agents: T.agents.length, water, line: h.line() };
     });
     log('warning stage', JSON.stringify(s2));
@@ -254,7 +254,7 @@ try {
     // the shelves empty by now? (the water is sold out under 12 %)
     await page.evaluate(() => window.__NH.disasters.find('hurricane').skip(2));
     await run(2);
-    const shop = await page.evaluate(() => { const g = window.__NH, p = g.disasters.find('hurricane').prep; g.money = 1000; const r = g.stores.buy('seveneleven', 'water'); return { shelf: +p.shelf.toFixed(2), bought: r, soldOut: p.soldOut || 0 }; });
+    const shop = await page.evaluate(() => { const g = window.__NH, p = g.disasters.find('hurricane').prep; g.money = 1000; const r = g.stores.buy('seveneleven', 'water', { till: true }); return { shelf: +p.shelf.toFixed(2), bought: r, soldOut: p.soldOut || 0 }; });
     check(shop.shelf < 0.12 && shop.bought === false && shop.soldOut > 0, `build-up: water sold out at the shop (${JSON.stringify(shop)})`);
     // the map, with the cone (the pause menu)
     if (doShots) {

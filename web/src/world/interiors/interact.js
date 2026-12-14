@@ -123,6 +123,8 @@ export class Interact {
     update(dt, game) {
         const I = this.I, pl = game.player;
         if (game.mode !== 'foot' || game.state !== 'playing') { this.best = null; if (pl.sitting || pl.lying) this.stand(); return; }
+        // (round 30: a shelf, a fridge, the till or a bite to eat has the player: game/shop/shopping.js)
+        if (game.shopping && game.shopping.blocks()) { this.best = null; return; }
         if (pl.sitting || pl.lying) {
             // seated: stay put until a key says otherwise
             const s = game.input.state, sp = this.seat;

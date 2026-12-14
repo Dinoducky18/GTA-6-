@@ -338,8 +338,8 @@ export class StreetEvents {
         const g = this.game, ST = g.stores;
         if (!ST || !ST.buyItem) return;
         const buy = ST.buyItem.bind(ST);
-        ST.buyItem = (C, it) => {
-            const m0 = g.money, r = buy(C, it);
+        ST.buyItem = (C, it, opts) => {
+            const m0 = g.money, r = buy(C, it, opts);      // (round 30: opts.till, the till's payment: game/shop/shopping.js)
             const spent = m0 - g.money, t = this.tier, k = t === 'hero' ? 0.1 : t === 'feared' ? 0.05 : 0;
             if (r && r !== 'closed' && spent > 0 && k) {
                 const back = Math.max(1, Math.round(spent * k));

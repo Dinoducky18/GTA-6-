@@ -45,7 +45,8 @@ export class Player {
 
     update(dt, input, camYaw, vehicles, agents) {
         const s = input.state;
-        const mx = s.moveX, my = s.moveY;
+        // (round 30: still while a hand is at a shelf, a fridge, the till, a door: game/shop/shopping.js)
+        const mx = this.still ? 0 : s.moveX, my = this.still ? 0 : s.moveY;
         const len = Math.hypot(mx, my);
         const run = s.run > 0.5 && !this.slow;
         const target = (len > 0.05 ? (run ? 6.4 : 2.6) : 0) * (this.speedMul || 1);
@@ -66,7 +67,7 @@ export class Player {
             this.vel.z *= Math.max(0, 1 - dt * 12);
         }
         if (this.faceYaw !== null && this.knock <= 0) this.yaw = this.yaw + wrapAngle(this.faceYaw - this.yaw) * Math.min(1, dt * 18);
-        if (s.jump > 0.5 && this.onGround && this.knock <= 0) { this.vel.y = 5.2; this.onGround = false; }
+        if (s.jump > 0.5 && this.onGround && this.knock <= 0 && !this.still) { this.vel.y = 5.2; this.onGround = false; }
         this.vel.y -= 18 * dt;
         this.pos.y += this.vel.y * dt;
         // walls and poles (a long step, when frames are slow, is taken in pieces: a wall of
