@@ -14,6 +14,9 @@
 //   internal resolution  the canvas's size and the share of it the scene was drawn at (dynamic resolution), lowest seen
 //   PASS / FAIL          average 29.5 fps or better AND 1 % low 27 fps or better
 //
+// After the run: the last result of each Mini look on this computer is kept in the browser and shown with this one, and a
+// 1 % low under 27 picks the Retro look for the next start (opts.pickRetro, game.js installBench).
+//
 // Started from the pause menu ("Benchmark (75 s)") or with F9 in play; F9 or Esc stops it. The game's own frame guard
 // stays on during the run (what the player would get); the settings are not changed, the hour is put back at the end.
 // This file imports nothing: the round's test (web/test/r29mini.mjs) runs the same course in older builds as well.
@@ -301,8 +304,18 @@ export function installMiniBench(game, opts = {}) {
             pass, frames: all.n, fps: all.fps, low1: all.low1, low01: all.low01, worst: all.worst, p99: all.p99, late: all.late, late50: all.late50,
             cpuAvg: all.cpu, cpu99, per, canvas: [cv.width, cv.height], window: [typeof window !== 'undefined' ? window.innerWidth : 0, typeof window !== 'undefined' ? window.innerHeight : 0],
             drawnEnd, drawnMin: B.drawnMin || drawnEnd, minScale: B.minScale, scaleEnd: d && d.on ? d.scale : 1, floorMax: B.maxFloor, floorEnd: F ? F.level : 0,
-            look: game.miniGuard ? game.miniGuard.state().look : '', crashes: B.crashes, hz, gpu, ua, log: B.log.slice(0, 12), edition: (typeof window !== 'undefined' && window.__NH_EDITION) || '',
+            look: game.miniLook || (game.miniGuard ? game.miniGuard.state().look : ''), crashes: B.crashes, hz, gpu, ua, log: B.log.slice(0, 12), edition: (typeof window !== 'undefined' && window.__NH_EDITION) || '',
         };
+        // (the last result of each look on this computer, kept in the browser: the text shows them side by side)
+        r.others = [];
+        try {
+            const H = JSON.parse(localStorage.getItem('sbs.mini.bench') || '{}') || {};
+            if (r.look) H[r.look] = { fps: +r.fps.toFixed(1), low1: +r.low1.toFixed(1), worst: +r.worst.toFixed(1), drawn: `${drawnEnd[0]}x${drawnEnd[1]}`, pass: pass, at: new Date().toISOString().slice(0, 16) };
+            localStorage.setItem('sbs.mini.bench', JSON.stringify(H));
+            for (const k of ['modern', 'classic', 'retro']) if (H[k] && k !== r.look) r.others.push([k, H[k]]);
+        } catch (e) { /* no storage: no history */ }
+        // the automatic choice: a 1 % low under 27 picks the Retro look for the next start (the game's own rule, opts.pickRetro)
+        r.retroPicked = !pass && r.low1 < BENCH_PASS.low1 && !!(opts.pickRetro && opts.pickRetro());
         r.text = B.text(r);
         return r;
     };
@@ -310,13 +323,15 @@ export function installMiniBench(game, opts = {}) {
     B.text = (r) => {
         const line = (name, p) => (p ? `  ${name.padEnd(6)} ${f1(p.fps).padStart(5)} fps avg, 1% low ${f1(p.low1).padStart(5)}, worst ${f1(p.worst).padStart(6)} ms, late ${p.late}` : `  ${name.padEnd(6)} (no frames)`);
         return [
-            `SBS Mini benchmark - ${r.pass ? 'PASS' : 'FAIL'} vs 30 fps average and 27 fps 1% low`,
+            `SBS Mini benchmark - ${r.pass ? 'PASS' : 'FAIL'} vs 30 fps average and 27 fps 1% low - ${r.look || '?'} look`,
             `Average ${f1(r.fps)} fps | 1% low ${f1(r.low1)} fps | 0.1% low ${f1(r.low01)} fps | worst frame ${f1(r.worst)} ms`,
             `Frames ${r.frames}, late (over 37 ms) ${r.late}, over 50 ms ${r.late50}; CPU per frame ${f1(r.cpuAvg)} ms avg, ${f1(r.cpu99)} ms 99th`,
             `Internal resolution ${r.drawnEnd[0]} x ${r.drawnEnd[1]} at the end, lowest ${r.drawnMin[0]} x ${r.drawnMin[1]} (canvas ${r.canvas[0]} x ${r.canvas[1]}, window ${r.window[0]} x ${r.window[1]}, screen ${Math.round(r.hz)} Hz)`,
             `Frame guard: lowest scale ${Math.round(r.minScale * 100)} %, quality steps taken ${r.floorMax} (at the end ${r.floorEnd}); look ${r.look || '-'}; crash ${r.crashes ? 'yes' : 'no'}`,
             'By part:',
             line('drive', r.per.drive), line('crash', r.per.crash), line('walk', r.per.walk),
+            ...r.others.map(([k, o]) => `Earlier run, ${k} look (${o.at}): ${o.fps} fps avg, 1% low ${o.low1}, worst ${o.worst} ms at ${o.drawn} - ${o.pass ? 'PASS' : 'FAIL'}`),
+            ...(r.retroPicked ? ['1% low under 27: the Retro look is chosen for the next start (reload the page to use it, then run the benchmark again)'] : []),
             `Graphics: ${r.gpu || 'unknown'}`,
             `Browser: ${r.ua}`,
         ].join('\n');
@@ -338,7 +353,7 @@ export function installMiniBench(game, opts = {}) {
         const big = (label, v, ok) => `<div style="flex:1 1 7rem;padding:0.45rem 0.6rem;border-radius:0.4rem;background:rgba(255,255,255,0.07)"><div style="font-size:0.72rem;opacity:0.8">${label}</div><div style="font-size:1.35rem;font-weight:800;color:${ok === undefined ? '#00abeb' : ok ? '#5fe08f' : '#ff6b7d'}">${v}</div></div>`;
         el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;margin-bottom:0.6rem"><b style="font-size:1.05rem">Benchmark results</b><b style="padding:0.15rem 0.7rem;border-radius:0.4rem;background:${r.pass ? '#1f8a4c' : '#b3263a'}">${r.pass ? 'PASS' : 'FAIL'}</b></div>`
             + `<div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.6rem">${big('Average', f1(r.fps) + ' fps', r.fps >= BENCH_PASS.avg)}${big('1% low', f1(r.low1) + ' fps', r.low1 >= BENCH_PASS.low1)}${big('0.1% low', f1(r.low01) + ' fps')}${big('Worst frame', f1(r.worst) + ' ms')}${big('Internal resolution', r.drawnEnd[0] + ' x ' + r.drawnEnd[1])}</div>`
-            + `<div style="margin-bottom:0.4rem;opacity:0.9">Goal: 30 fps average and 27 fps 1% low. Copy the text below and send it back.</div>`
+            + `<div style="margin-bottom:0.4rem;opacity:0.9">Look: <b>${r.look || '-'}</b>. Goal: 30 fps average and 27 fps 1% low. Copy the text below and send it back.${r.retroPicked ? ' <b style="color:#ffc837">The Retro look is chosen for the next start: reload the page, then run the benchmark again.</b>' : ''}</div>`
             + '<textarea id="minibenchtext" readonly spellcheck="false" style="width:100%;box-sizing:border-box;height:11.5rem;font:0.72rem/1.3 ui-monospace,Menlo,Consolas,monospace;background:#020c2b;color:#fff6ee;border:1px solid rgba(255,255,255,0.2);border-radius:0.35rem;padding:0.4rem"></textarea>'
             + '<div style="display:flex;gap:0.5rem;margin-top:0.6rem;justify-content:flex-end"><button type="button" data-b="copy" style="padding:0.4rem 0.9rem;border-radius:0.35rem;border:0;background:#ffc837;color:#051a53;font-weight:800;cursor:pointer">Copy text</button><button type="button" data-b="again" style="padding:0.4rem 0.9rem;border-radius:0.35rem;border:0;background:#00abeb;color:#051a53;font-weight:800;cursor:pointer">Run again</button><button type="button" data-b="close" style="padding:0.4rem 0.9rem;border-radius:0.35rem;border:1px solid rgba(255,255,255,0.4);background:transparent;color:#fff6ee;cursor:pointer">Close</button></div>';
         const ta = el.querySelector('#minibenchtext'); ta.value = r.text;

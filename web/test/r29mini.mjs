@@ -27,6 +27,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', 'SBS-SandboxSimulator-Mini.html'));
 const slowMs = +arg('slow', 12), W = +arg('w', 1366), H = +arg('h', 768), fixed = +arg('fixed', 30), live = flag('live'), shot = arg('shot', ''), throttle = +arg('throttle', 1);
 const outName = arg('out', path.basename(html, '.html'));
+const look = arg('look', '');      // --look modern|classic|retro: the Mini look (?minilook= in the address)
 const benchSrc = fs.readFileSync(path.join(here, '..', 'src', 'game', 'minibench.js'), 'utf8').replace(/^export /gm, '');
 
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'] });
@@ -37,7 +38,7 @@ try {
     page.on('pageerror', (e) => { console.error('[r29mini] page error', e.message); code = 1; });
     await page.addInitScript(SEED, {});
     const t0 = Date.now();
-    await page.goto(pathToFileURL(html).href);
+    await page.goto(pathToFileURL(html).href + (look ? `?minilook=${look}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     out.loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
     out.programsAtTitle = await page.evaluate(() => window.__NH.renderer.info.programs.length);
@@ -78,6 +79,11 @@ try {
         P.last = new Float32Array(P.names.length + 64);
         P.frame = (a, b, c, d) => { if (P.last.length < P.names.length) P.last = new Float32Array(P.names.length + 64); for (let j = 0; j < P.names.length; j++) P.last[j] = P.cur[j]; P.lastNote = P.pendingNote || ''; return pf(a, b, c, d); };
     });
+    // (the city's chunk listeners: the longest time each took to take a chunk in)
+    await page.evaluate(() => {
+        const L = window.__NH.world.city && window.__NH.world.city.listeners; window.__LT = [];
+        if (L) L.forEach((l, i) => { const add = l.add; window.__LT[i] = { n: 0, max: 0, sum: 0, src: String(add).slice(0, 60) }; l.add = function (ch) { const t = performance.now(); try { return add.call(this, ch); } finally { const d = performance.now() - t, e = window.__LT[i]; e.n++; e.sum += d; if (d > e.max) e.max = d; } }; });
+    });
     if (throttle > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle }); }
     const ok = await page.evaluate(() => window.__NH.miniBench.start());
     if (!ok) throw new Error('the benchmark did not start');
@@ -88,6 +94,7 @@ try {
         await page.screenshot({ path: path.join(dir, `${shot}.png`), timeout: 180000 });
         out.shotDrawn = await page.evaluate(() => { const B = window.__NH.miniBench; const r = B.drawn(); const c = window.__NH.renderer.domElement; return { drawn: [r[0], r[1]], canvas: [c.width, c.height] }; });
         await page.evaluate(() => { const B = window.__NH.miniBench; B.next = B._hold; });
+        if (flag('shotonly')) { console.log(`[r29mini] picture only: ${JSON.stringify(out.shotDrawn)}`); await browser.close(); process.exit(code); }
     }
     // --prof <phase>: the browser's sampling profiler over that part of the course; the functions with the most own time
     if (arg('prof', '')) {
@@ -132,7 +139,8 @@ try {
         const g = window.__NH, B = g.miniBench, R = window.__R, res = B.result;
         if (res) { delete res.ua; }
         const st = g.world.city && g.world.city.stream && g.world.city.stream.stats; const kinds = st && st.kinds ? Object.entries(st.kinds).map(([k, v]) => [k, v[0], +v[1].toFixed(1), +v[2].toFixed(1)]).sort((a, b) => b[3] - a[3]).slice(0, 12) : null;
-        return { stream: st ? { longestStep: +st.longestStep.toFixed(1), longestKind: st.longestKind, max: +st.max.toFixed(1), over: st.over, kinds } : null, res, R, prog1: g.renderer.info.programs.length, tex1: g.renderer.info.memory.textures, geo1: g.renderer.info.memory.geometries, heapMB: Math.round(performance.memory ? performance.memory.usedJSHeapSize / 1e6 : 0), log: B.log };
+        const lt = (window.__LT || []).map((e) => ({ n: e.n, max: +e.max.toFixed(1), sum: +e.sum.toFixed(1), src: e.src }));
+        return { lt, stream: st ? { longestStep: +st.longestStep.toFixed(1), longestKind: st.longestKind, max: +st.max.toFixed(1), over: st.over, kinds } : null, res, R, prog1: g.renderer.info.programs.length, tex1: g.renderer.info.memory.textures, geo1: g.renderer.info.memory.geometries, heapMB: Math.round(performance.memory ? performance.memory.usedJSHeapSize / 1e6 : 0), log: B.log };
     });
     if (!r.res) throw new Error('the course did not finish: ' + JSON.stringify(r.log));
     if (flag('panel') || shot) {
@@ -147,7 +155,7 @@ try {
     out.hitches = { over2_5xMedian: hitches, over37: R.cpu.filter((x) => x > 37).length, over50: R.cpu.filter((x) => x > 50).length, ratioMaxToMedian: +(out.cpu.max / Math.max(0.01, med)).toFixed(1) };
     out.garbage = { kbPerFrame: +(allocs.reduce((a, b) => a + b, 0) / Math.max(1, allocs.length)).toFixed(1), collections: R.gc, collectedMB: +R.gcMB.toFixed(1) };
     out.draw = { callsMean: Math.round(R.calls.reduce((a, b) => a + b, 0) / Math.max(1, R.calls.length)), callsMax: Math.max(...R.calls), trisMeanK: Math.round(R.tris.reduce((a, b) => a + b, 0) / Math.max(1, R.tris.length) / 1000), programsAtStart: R.prog0, programsAtEnd: r.prog1, newPrograms: R.newProg, newTextures: r.tex1 - R.tex0, newGeometries: r.geo1 - R.geo0 };
-    out.stream = r.stream; out.bench = r.res; out.heapMB = r.heapMB; out.slow = R.slow.slice(0, 120);
+    out.stream = r.stream; out.listeners = r.lt; out.bench = r.res; out.heapMB = r.heapMB; out.slow = R.slow.slice(0, 120);
     console.log(`[r29mini] ${out.html} (${own ? 'its own benchmark' : 'benchmark put in'}): wall ${r.res.fps.toFixed(1)} fps avg, 1% low ${r.res.low1.toFixed(1)}, worst ${r.res.worst.toFixed(0)} ms (software drawing: compare builds only)`);
     console.log(`[r29mini] main thread per frame: ${JSON.stringify(out.cpu)}; hitches ${JSON.stringify(out.hitches)}; garbage ${JSON.stringify(out.garbage)}`);
     console.log(`[r29mini] draw ${JSON.stringify(out.draw)}; drawn ${r.res.drawnEnd.join('x')} (canvas ${r.res.canvas.join('x')}); crash ${r.res.crashes}; log ${JSON.stringify(r.log)}`);

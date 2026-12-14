@@ -27,6 +27,7 @@ import { Post } from './world/pbr/post.js';
 import { installCsm } from './render/csm.js';
 import { installGpuMem } from './render/gpumem.js';
 import { installGlLimits } from './render/gllimits.js';
+import { MINI_RETRO_LOOK } from './core/edition.js';
 const MINI_720 = window.__NH_EDITION === 'mini';      // (round 29: the Mini edition draws at 720p at most)
 
 async function main() {
@@ -118,7 +119,10 @@ async function main() {
         // (round 29, the Mini edition) the canvas is never more than 1280 x 720 (the window's shape kept inside that box) and
         // the browser scales it to the window: the game draws at 720p on a Chromebook whatever its screen or display
         // scaling; a smaller window is drawn at its own size (in its physical pixels, up to 720p)
-        if (MINI_720) dpr = Math.min(window.devicePixelRatio || 1, 1280.999 / Math.max(1, w), 720.999 / Math.max(1, h));      // (the canvas's size is the whole pixels under w and h times this: never over 1280 x 720, and 1366 x 768 gives 1280 x 720, not 1280 x 719)
+        // (round 29, the Mini edition's Retro look) the canvas itself is 480 x 270 or 640 x 360 (Settings, "Retro pixel size") and the
+        // browser stretches it with square pixels (image-rendering: pixelated, set below)
+        if (MINI_RETRO_LOOK) { const ph = String(settings.retroPx) === '360' ? 360 : 270, pw = Math.round(ph * 16 / 9); dpr = Math.min(window.devicePixelRatio || 1, (pw + 0.999) / Math.max(1, w), (ph + 0.999) / Math.max(1, h)); }
+        else if (MINI_720) dpr = Math.min(window.devicePixelRatio || 1, 1280.999 / Math.max(1, w), 720.999 / Math.max(1, h));      // (the canvas's size is the whole pixels under w and h times this: never over 1280 x 720, and 1366 x 768 gives 1280 x 720, not 1280 x 719)
         const post = game && game.post, dyn = post && post.dynamicResolution;
         // the canvas keeps the screen's size; the resolution scale (the setting, automatic
         // resolution, the quality level's own share) only sets how much of the pipeline's
@@ -156,6 +160,7 @@ async function main() {
         return changed;     // (false when only the scene's share of the targets moved: automatic resolution costs nothing)
     };
     let game = null;
+    if (MINI_RETRO_LOOK) canvas.style.imageRendering = 'pixelated';      // (round 29: square pixels, no smoothing, when stretched)
     window.addEventListener('resize', resize);
     resize();
 

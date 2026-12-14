@@ -58,7 +58,7 @@ export const ARM = 2.5;             // High and above: s of a missed cap before 
 export const FIXED = 0.2;           // the share of the chip's time that does not follow the pixels
 
 // the lowest scale per level (the factor on what the settings draw)
-export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8, mini26: 0.6 };      // (round 29: mini26 0.6 of the 720p canvas, was 0.5 of a smaller one)      // (round 26: mini26, the Mini edition's Modern look: down to half the picture before anything else gives)
+export const MIN_SCALE = { verylow: 0.6, low: 0.62, medium: 0.66, high: 0.72, ultra: 0.78, hd: 0.78, mini: 0.8, mini26: 0.5 };      // (round 29: half of the 720p canvas, 640 x 360, for Intel UHD 600 laptops measured at 22 a second)      // (round 26: mini26, the Mini edition's Modern look: down to half the picture before anything else gives)
 // Settings, Dynamic resolution: 'auto' (by level), 'on', 'off'
 export function dynResMode(settings) { const m = settings && settings.dynRes; return m === 'on' || m === 'off' ? m : 'auto'; }
 

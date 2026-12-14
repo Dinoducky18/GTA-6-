@@ -98,7 +98,7 @@ const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfoc
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
-import { MINI26_DAYNIGHT } from '../core/mini26.js';
+import { MINI26_DAYNIGHT, MINI_LOOK, setMiniLook } from '../core/mini26.js';
 import { installMiniGuard } from '../core/miniguard.js';
 import { installMiniBench } from './minibench.js';
 import { RecvShadowSweep } from '../render/recvshadow.js';
@@ -1710,7 +1710,29 @@ export class Game {
 
     // (round 29, Mini) the built-in benchmark: F9 in play, or "Benchmark (75 s)" in the pause menu
     installBench() {
-        const B = installMiniBench(this);
+        this.miniLook = MINI_LOOK;
+        const B = installMiniBench(this, {
+            // (the benchmark's automatic choice: a 1 % low under 27 with another look picks Retro for the next start, unless Retro is already on)
+            pickRetro: () => { if (MINI_LOOK === 'retro') return false; setMiniLook('retro'); this.settings.miniLook = 'retro'; this._lookSeen = 'retro'; return true; },
+        });
+        // Settings, Picture: the look (every Mini look; read at the start, so a change applies after a reload) and Retro's pixel size
+        const s = this.settings;
+        if (!['modern', 'classic', 'retro'].includes(s.miniLook)) s.miniLook = MINI_LOOK;
+        this._lookSeen = s.miniLook;
+        this.miniLookSeen = (v) => { this._lookSeen = v; };
+        if (this.ui && this.ui.addSettings) this.ui.addSettings(({ row, select }) => {
+            row('Mini look', select('miniLook', ['modern', 'classic', 'retro'], ['Modern: painted textures, shadows, bloom, night lights (held at 27 a second)', 'Classic: the light look of earlier versions (fixed midday)', 'Retro (fastest): big square pixels, a limited palette, a shorter view']),
+                'Applies from the next start (reload the page). Retro is the fastest: for laptops that cannot hold 30 frames a second with the others.');
+            row('Retro pixel size', select('retroPx', ['270', '360'], ['480 x 270 (fastest, chunkier)', '640 x 360 (sharper)']), 'Retro look only. Applies at once.');
+        });
+        this.systems.push({ perfName: 'mini look', update: () => {
+            const want = s.miniLook;
+            if (want !== this._lookSeen && (want === 'classic' || want === 'modern' || want === 'retro')) {
+                this._lookSeen = want; setMiniLook(want);
+                if (want !== MINI_LOOK && this.ui) this.ui.message(`Mini look: ${want === 'classic' ? 'Classic' : want === 'retro' ? 'Retro' : 'Modern'} from the next start (reload the page).`, 5);
+            }
+            if (s.retroPx !== this._pxSeen) { if (this._pxSeen !== undefined) this.pendingResize = true; this._pxSeen = s.retroPx; }
+        } });
         this.ui.on('bench', () => { this.resume(); B.start(); });
         const menu = document.getElementById('pausemenu'), perf = menu && menu.querySelector('button[data-act="perf"]');
         if (menu && !menu.querySelector('button[data-act="bench"]')) {

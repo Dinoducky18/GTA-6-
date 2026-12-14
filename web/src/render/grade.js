@@ -16,6 +16,7 @@
 
 import * as THREE from 'three';
 import { Target } from './fsq.js';
+import { MINI_RETRO } from '../core/mini26.js';      // (round 29: the Retro look's palette and dither, in the composite)
 
 export const ACES_GLSL = /* glsl */`
 // ACES filmic (the RRT and ODT fit by Stephen Hill), the curve the game always used
@@ -286,6 +287,16 @@ void main() {
     if (uLens.w > 0.0) c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * uLens.w * (0.4 + 0.6 * (1.0 - l));
     c += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.yx + vec2(41.0, 17.0)) - 1.0) / 255.0;
     c = clamp(c, 0.0, 1.0);
+#ifdef NH_RETRO
+    // (round 29, the Mini edition's Retro look) a limited palette: eight levels a channel (512 colours), the step between two
+    // levels spread by a 4 x 4 ordered dither at the picture's own (large, square) pixels
+    {
+        const float B4[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+        ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+        float d = (B4[q.x + q.y * 4] + 0.5) / 16.0;
+        c = floor(c * 7.0 + d) / 7.0;
+    }
+#endif
     o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }`;
 
@@ -398,7 +409,7 @@ export class Grade {
         this.gradeOn = true;
         this.key = 0.42;
         const v3 = () => ({ value: new THREE.Vector3(1, 1, 1) });
-        this.mComposite = fs.material('composite', COMPOSITE_FRAG, {
+        this.mComposite = fs.material('composite', (MINI_RETRO ? '#define NH_RETRO\n' : '') + COMPOSITE_FRAG, {
             tScene: { value: null }, uS: { value: null }, tDepth: { value: null }, uProj: { value: new THREE.Vector4() },
             tAO: { value: white }, uAOSize: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 },
             tBloom: { value: white }, uB: { value: new THREE.Vector4(1, 1, 1, 1) }, uBloom: { value: 0 }, uThreshold: { value: new THREE.Vector2(4, 2) },
