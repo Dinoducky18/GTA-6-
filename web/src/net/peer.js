@@ -108,6 +108,23 @@ export class Peer {
         return true;
     }
 
+    // How the connection goes, once open: 'lan' (straight across the same network), 'internet' (straight, through the
+    // addresses STUN found), 'relay' (through a TURN relay), or '' (not known)
+    async kind() {
+        try {
+            const st = await this.pc.getStats();
+            let pair = null;
+            st.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+            if (!pair) st.forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+            if (!pair) return '';
+            const l = st.get(pair.localCandidateId), rc = st.get(pair.remoteCandidateId);
+            const t = [l && l.candidateType, rc && rc.candidateType];
+            if (t.includes('relay')) return 'relay';
+            if (t.every((x) => x === 'host')) return 'lan';
+            return 'internet';
+        } catch (e) { return ''; }
+    }
+
     close(why = 'closed') {
         if (this.closed) return;
         this.closed = true; this.open = false;

@@ -28,6 +28,11 @@ import { saveSettings } from '../core/settings.js';
 import { CITY, cityCarried, chooseCity } from '../core/city.js';
 import { AiCrew, parseAiCode, makeAiCode, MINI_MAX } from './aiplayers.js';
 import { signalBase, relayServers, hostRoom, joinRoom } from '../net/signal.js';
+import { makeRoomCode, parseRoomCode, roomKeys } from '../net/roomcode.js';
+import { DEFAULT_TRACKERS, trackerList, hostOnTrackers, joinOnTrackers } from '../net/tracker.js';
+
+// How a connection goes (net/peer.js kind())
+const KIND_TEXT = { lan: 'same network', internet: 'over the internet', relay: 'through a relay', '': '' };
 import { bodyMatrix } from './carseq.js';
 import { MINI26_DAYNIGHT } from '../core/mini26.js';
 
@@ -199,6 +204,16 @@ export class Multiplayer {
             if (stun) r2.appendChild(stun);
             box.appendChild(r2);
             box.appendChild(el('p', 'small', `On (the default): players in different homes can usually connect too. Only once you press Host or Join, the game asks free public "STUN" servers for this computer's internet address (${STUN_SERVERS.map((x) => x.replace(/^stun:/, '')).join(', ')}); they see the address, not the game. Off: only players on the same network (the same Wi-Fi) or with a direct route can connect, and the game contacts nobody else.`));
+            // the meeting services for room codes (public WebTorrent trackers): the player's own list
+            const det = el('details');
+            det.appendChild(el('summary', 'small', 'Meeting services for room codes (advanced)'));
+            const tl = el('textarea'); tl.id = 'mptrackers'; tl.rows = 4; tl.spellcheck = false; tl.value = trackerList(s.mpTrackers).join('\n');
+            tl.setAttribute('aria-label', 'Meeting services, one wss:// address per line');
+            tl.addEventListener('change', () => { const l = trackerList(tl.value.split(/\s+/)); s.mpTrackers = l.join() === DEFAULT_TRACKERS.join() ? undefined : l; tl.value = trackerList(s.mpTrackers).join('\n'); saveSettings(this.game.settings); });
+            det.appendChild(tl);
+            det.appendChild(btn('Reset to the default list', () => { delete s.mpTrackers; tl.value = DEFAULT_TRACKERS.join('\n'); saveSettings(this.game.settings); }));
+            det.appendChild(el('p', 'small', 'Free public services (WebTorrent trackers) that two games use to find each other by a room code, with no account. They only pass sealed notes they cannot read; the game itself goes straight from one computer to the other. Used only after Host or Join. Any of them may stop working one day: the game tries them all at once, and the invite codes and AI players always work.'));
+            box.appendChild(det);
             const row = el('div', 'menu row');
             row.appendChild(btn('Host a session', () => this.host(), 'primary'));
             row.appendChild(btn('Join a session', () => this.joinScreen()));
@@ -246,6 +261,7 @@ export class Multiplayer {
             else li.appendChild(el('span', 'ed', EDNAME[p.ed] || p.ed));
             const R = this.remotes.get(p.id);
             if (R && R.lost) li.appendChild(el('span', 'ed', 'connection lost...'));
+            else if (p.kind) li.appendChild(el('span', 'ed', KIND_TEXT[p.kind]));
             if (S.role === 'host' && p.id !== S.me) li.appendChild(btn('Remove', () => { S.kick(p.id); this.render(); }));
             ul.appendChild(li);
         }
@@ -255,14 +271,21 @@ export class Multiplayer {
     renderHost(box) {
         const S = this.session;
         box.appendChild(el('h3', '', `Your session (${S.count} of ${MAX_PLAYERS})`));
-        if (this.roomCode) { const r = el('div', 'mpstep'); r.appendChild(el('p', '', `Room code: ${this.roomCode}. Friends type it in Join a session (or use an invite code below).`)); box.appendChild(r); }
+        if (this.roomCode) {
+            const r = el('div', 'mpstep');
+            const p = el('p'); p.innerHTML = 'Room code: <b class="mproom"></b>. Friends type it in <i>Join a session</i>. Up to 8 players; only people with the code can join, and you can remove anyone.';
+            p.querySelector('.mproom').textContent = this.roomCode;
+            r.appendChild(p);
+            r.appendChild(btn('Copy room code', () => { const ta = el('textarea'); ta.value = this.roomCode; this.copy(ta); }));
+            box.appendChild(r);
+        }
         box.appendChild(this.listEl());
         const st = el('div', 'mpstep');
         if (!this.invite) {
             st.appendChild(el('p', '', 'To add a player, make an invite for them. Each invite works once, for one player.'));
             st.appendChild(btn('Invite a player', () => this.makeInvite(), 'primary'));
         } else {
-            const p1 = el('p'); p1.innerHTML = '<b>1.</b> Send this invite code to the player (show them the screen, or use a message app you both already use).';
+            const p1 = el('p'); p1.innerHTML = '<b>1.</b> Send this invite code to the player (show them the screen, or use a message app you both already use). An invite code needs no meeting service: use it when the room code does not work.';
             st.appendChild(p1);
             st.appendChild(this.codeBox(this.invite, 'Invite code'));
             const p2 = el('p'); p2.innerHTML = '<b>2.</b> They paste it in <i>Join a session</i> and send you back an answer code. Paste it here:';
@@ -307,7 +330,7 @@ export class Multiplayer {
 
     joinScreen() { this.joining = true; this.answerCode = null; this.render(); const t = document.getElementById('mpinvite'); if (t) t.focus(); }
     renderJoin(box) {
-        if (signalBase()) {
+        {
             const rs = el('div', 'mpstep');
             rs.appendChild(el('p', '', 'Type the host\'s room code:'));
             const r = el('div', 'mprow');
@@ -315,7 +338,7 @@ export class Multiplayer {
             r.appendChild(inp);
             r.appendChild(btn('Join room', () => this.joinByRoom(inp.value), 'primary'));
             rs.appendChild(r);
-            rs.appendChild(el('p', 'small', 'Or, with an invite code:'));
+            rs.appendChild(el('p', 'small', 'Or, if a room code cannot connect, the host makes an invite code (always works on the same network):'));
             box.appendChild(rs);
         }
         const st = el('div', 'mpstep');
@@ -374,14 +397,41 @@ export class Multiplayer {
         if (base) {
             relayServers(base).then((list) => { if (list.length) S.iceServers = [...S.iceServers, ...list]; });
             this.room = hostRoom(base, S, (code) => { this.roomCode = code; this.status(`Room code ${code}: friends type it in Join a session.`); this.refreshSoon(); }, (t, bad) => this.status(t, bad));
+        } else {
+            // (no server of ours: the room code is made here, and the public meeting services carry the sealed notes)
+            const code = this.roomCode = makeRoomCode();
+            roomKeys(code).then((room) => {
+                if (this.session !== S || !S.active) return;
+                this.room = hostOnTrackers(trackerList(this.settings().mpTrackers), room, (c) => S.acceptOffer(c), (t, bad) => this.status(t, bad));
+            });
+            this.status(`Room code ${code}: friends type it in Join a session.`);
         }
         this.render();
     }
-    // A room code typed in Join (only with a room server)
+    // A room code typed in Join, found on the public meeting services (no server of ours)
+    async joinByTrackers(text) {
+        const code = parseRoomCode(text);
+        if (!code) { this.status('A room code has six letters and digits, like K7M-42Q.', true); return; }
+        const S = this.session = this.newSession();
+        this.status('Looking for the room...');
+        const r = await S.joinOffer();
+        if (r.error) { this.session = null; this.status(r.error, true); return; }
+        const room = await roomKeys(code);
+        const a = await joinOnTrackers(trackerList(this.settings().mpTrackers), room, r.code);
+        if (this.session !== S) return;
+        if (a.error) { S.end('left'); this.session = null; this.status(a.error, true); return; }
+        this.via = a.via;
+        const e = await S.joinAnswer(a.code);
+        if (e.error) { S.end('left'); this.session = null; this.status(e.error, true); return; }
+        this.joining = false;
+        this.status('Found the room: connecting to the host...');
+        this.render();
+    }
+    // A room code typed in Join (with a room server of the owner's: server/cloudflare/)
     async joinByRoom(room) {
         if (this.session && this.session.active) return;
         const base = signalBase();
-        if (!base) return;
+        if (!base) return this.joinByTrackers(room);
         const S = this.session = this.newSession();
         this.status('Looking for the room...');
         const list = await relayServers(base);
@@ -453,7 +503,7 @@ export class Multiplayer {
     cleanup() {
         if (this.crew) { this.crew = null; }
         if (this.room) { this.room.close(); this.room = null; }
-        this.roomCode = null;
+        this.roomCode = null; this.via = null; this.connKind = '';
         for (const id of [...this.remotes.keys()]) this.removeRemote(id);
         if (this.ride) this.unride(true);
         if (this.heldWx !== null) {
@@ -477,11 +527,14 @@ export class Multiplayer {
             this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now() };
             this.applyWx(a.wx);
             this.status(`Connected to ${this.hostNick()}'s session.`);
+            const hp = S.hostPeer;
+            if (hp) hp.kind().then((k) => { const h = S.players.get(0); if (h) h.kind = k; this.connKind = k; if (k) this.status(`Connected to ${this.hostNick()}'s session, ${KIND_TEXT[k]}${this.via ? ` (found through ${new URL(this.via).hostname})` : ''}.`); this.refreshSoon(); });
             ui.toast(`Joined *${this.hostNick()}*'s session`, { kind: 'good', secs: 4 });
             this.lastLook = undefined;
             this.refreshSoon();
             return;
         }
+        if (type === 'join' && a.peer) a.peer.kind().then((k) => { a.kind = k; this.refreshSoon(); });
         if (type === 'join') { if (S.role === 'host' && !a.ai) this.invite = null; this.remote(a); ui.toast(`*${a.nick}* joined`, { kind: 'good', secs: 3.5 }); this.refreshSoon(); return; }
         if (type === 'leave') {
             if (this.ride && this.ride.id === a.id) this.unride(true);

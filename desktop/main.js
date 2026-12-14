@@ -177,6 +177,9 @@ try { policy = { ...policy, ...JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'c
 // addresses) so the game's "Play a link" can control the player. Built with --no-music-apis,
 // the game falls back to the plain embeds.
 const MUSIC_API_SCRIPTS = ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://open.spotify.com/embed/iframe-api/', 'https://embed-cdn.spotifycdn.com/_next/static/', 'https://w.soundcloud.com/player/api.js'];
+// (round 30) multiplayer room codes: the public WebTorrent trackers the game may meet on (web/src/net/tracker.js
+// DEFAULT_TRACKERS; keep the two lists the same). Only these wss:// hosts, and only used after Host or Join.
+const TRACKER_ORIGINS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev', 'wss://tracker.novage.com.ua', 'wss://tracker.btorrent.xyz', 'wss://tracker.files.fm:7073'];
 function signalOrigin() {
     try { const u = new URL(String(policy.signal || '')); return u.protocol === 'https:' && !u.username && u.pathname === '/' ? u.origin : ''; } catch (e) { return ''; }
 }
@@ -201,7 +204,7 @@ function gameCsp(edition) {
         "font-src 'self' data:",
         // (round 30: the multiplayer room server, only when the app was built with one: its https:// and wss:// origin and
         // nothing wider; multiplayer itself is WebRTC, which connect-src does not govern)
-        `connect-src 'self' data: blob:${signalOrigin() ? ` ${signalOrigin()} ${signalOrigin().replace(/^https:/, 'wss:')}` : ''}`,
+        `connect-src 'self' data: blob: ${TRACKER_ORIGINS.join(' ')}${signalOrigin() ? ` ${signalOrigin()} ${signalOrigin().replace(/^https:/, 'wss:')}` : ''}`,
         `frame-src ${EMBED_FRAME_HOSTS.map((x) => 'https://' + x).join(' ')}`,
         "object-src 'none'",
         "base-uri 'none'",

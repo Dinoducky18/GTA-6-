@@ -84,6 +84,23 @@ export class Session {
         return {};
     }
 
+    // (room codes, net/tracker.js) A joiner's own invite arrived: answer it. The joiner made the offer here, so the host's
+    // game answers; everything after (hello, welcome) is the same. Returns { code } (the answer) or { error }.
+    async acceptOffer(code) {
+        if (this.role !== 'host') return { error: 'not hosting' };
+        if (this.players.size + this.opening.size >= MAX_PLAYERS) return { error: `This session is full (${MAX_PLAYERS} players).` };
+        const peer = new Peer(this.iceServers);
+        peer.onmessage = (m, fast) => this.hostGot(peer, m, fast);
+        peer.onclose = (why) => this.hostLost(peer, why);
+        peer.helloBy = performance.now() + OPEN_MS + 8000;
+        this.opening.add(peer);
+        peer.onopen = () => { peer.helloBy = performance.now() + 8000; this.status('Connected: waiting for the other game to say hello...'); };
+        let r;
+        try { r = await peer.answer(code); } catch (e) { r = { error: String(e.message || e) }; }
+        if (r.error) { this.opening.delete(peer); peer.onclose = null; peer.close('bad'); }
+        return r;
+    }
+
     hostGot(peer, m, fast) {
         if (fast) {
             if (peer.id === undefined || m[0] !== 's' || m[1] !== peer.id) return;
@@ -212,6 +229,23 @@ export class Session {
         this.openBy = performance.now() + OPEN_MS;
         this.start();
         return r;
+    }
+
+    // (room codes) The joiner makes the offer: its invite code for the host's game. Then joinAnswer() with the answer.
+    async joinOffer() {
+        this.role = 'join';
+        const peer = this.hostPeer = new Peer(this.iceServers);
+        peer.onmessage = (m, fast) => this.joinGot(m, fast);
+        peer.onclose = (why) => this.end(this.me < 0 && why === 'lost' ? 'noconnect' : 'lost');
+        peer.onopen = () => { peer.send({ t: 'hello', v: PROTO, nick: cleanNick(this.nick), ed: this.ed, city: this.city, build: String(this.build || '').slice(0, 64) }); this.status('Connected: saying hello to the host...'); };
+        try { return { code: await peer.offer() }; } catch (e) { this.role = null; peer.onclose = null; peer.close('bad'); return { error: String(e.message || e) }; }
+    }
+    async joinAnswer(code) {
+        const err = await this.hostPeer.accept(code);
+        if (err) return err;
+        this.openBy = performance.now() + OPEN_MS;
+        this.start();
+        return {};
     }
 
     joinGot(m, fast) {
