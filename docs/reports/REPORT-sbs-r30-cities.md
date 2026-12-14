@@ -11,7 +11,7 @@ Branch `sbs-r30-cities` (from `main`). The game now has 10 cities.
 | 1.3 | Checks in the browser | Start-up, story, activities and drive-through pass in all four cities. Grand heist: none in these cities (same as several existing cities). Graphics-limits check: shader counts are well inside the limit, but the check cannot finish on this machine (see 6.4). |
 | 1.4 | Speed | Drive-through: the game code takes 2.5 to 3.1 ms per frame (median) in the new cities. Houston, measured the same way, takes 2.7 ms. |
 | 1.5 | Download size | Mini build 14.15 MB → 14.56 MB (+0.41 MB of code). The four maps are 1.94 MB together and go in the content pack, not in Mini. |
-| 1.6 | Content pack | The four maps fit inside the 22 MB limit, but they leave too little room for the people models. **(Needs Discussion)** 7.1 |
+| 1.6 | Content pack | The people models are kept. The pack stays within 22 MB; the pack tool's minimum room for building looks goes from 5.5 MB to 4.0 MB (6.3). |
 | 1.7 | Existing cities | Unchanged except three small shared fixes listed in 5.0. Checks on Houston and New York still pass. |
 
 ## 2.0 Purpose, Scope, Assumptions, Constraints
@@ -63,9 +63,9 @@ Existing map files for comparison: Las Vegas 161 KB, New York 748 KB, Atlanta 86
 | # | City | Shape and character | Example landmarks (original names) | Weather |
 |---|------|---------------------|------------------------------------|---------|
 | 3.2.1 | Chicago | Lake shore to the east, river with branches through the centre, the Loop of tall towers, an elevated railway loop, opening bridge houses, a long lakefront park | Ninefold Tower, The Mirror Bean, The Great Tiered Fountain, Festival Pier, The Elevated Loop | Cold winters with snow, windy, lake-effect snow |
-| 3.2.2 | San Francisco | Peninsula with water on three sides, steep hills, a red suspension bridge to the north and a long bay bridge to the east, an island prison | The Red Bridge, The Bay Span, Needle Pyramid, The Crooked Street, The Painted Row, The Rock | Mild all year, frequent sea fog (new fog setting, 5.2) |
+| 3.2.2 | San Francisco | Peninsula with water on three sides, steep hills, a red suspension bridge to the north and a long bay bridge to the east, an island prison | The Red Bridge, The Bay Span, Needle Pyramid, The Crooked Street, The Painted Row, The Rock | Mild all year, sea fog some mornings and evenings (new fog setting, 5.2) |
 | 3.2.3 | New Orleans | The river's crescent bend with levees, the old square-grid quarter, streetcar avenues, raised cemeteries, a ferry to the west bank | Cathedral Square, The Magnolia Belle, Saint Louis Cemetery, The Crescent Dome, City Park Oak Alley | Hot and humid, cloudbursts, flooding, hurricanes |
-| 3.2.4 | Seattle | Waterfront on the sound with piers, steep hills, a ship canal and lakes to the north, an industrial island to the south | The Needle Tower, Bluff Market, The Pier Wheel, Ballard Locks, The Bridge Troll, Gas Works Park | Frequent drizzle and fog, occasional snow |
+| 3.2.4 | Seattle | Waterfront on the sound with piers, steep hills, a ship canal and lakes to the north, an industrial island to the south | The Needle Tower, Bluff Market, The Pier Wheel, Ballard Locks, The Bridge Troll, Gas Works Park | Frequent drizzle, fog now and then, occasional snow |
 
 ### 3.3 Story and activities
 
@@ -128,6 +128,16 @@ San Francisco's single worst frame (282 ms) came on a steep hill while the next 
 |---|------|--------------|
 | 5.4.1 | `web/tools/city/synth.mjs` | Turns a design file (`web/tools/city/designs/<city>.mjs`) into a map, with streets, bridges, traffic lights, buildings, trees, shops and districts. The existing converter then makes the game's map file. How to use it: `docs/ADDING-A-CITY.md` section 3.8. |
 
+### 5.5 Fixes after the first review of the pictures
+
+| # | Problem seen | Cause | Fix |
+|---|--------------|-------|-----|
+| 5.5.1 | Aerial views washed out by haze in all four cities | The picture script ran at the "very low" preset this machine picks for itself, with a 450 m view distance and haze to match. The game's 30 fps safeguard also cut the view back. New York looked the same with the same script. | The picture script now uses the High preset, 2,600 m view distance, full resolution, safeguard off and clear weather (the way `atlanta_shots.mjs` does). Fog in play is also halved: San Francisco 3 → 1.4, Seattle 1.5 → 0.7, New Orleans 1 → 0.5, so it is an occasional weather event. |
+| 5.5.2 | Chicago: white bits floating over the park | Snow on lamp posts and benches, broken up by the half-resolution preset; Chicago also lay deeper snow (12 cm) than New York (9 cm) | Pictures at full resolution; Chicago's winter snow set to New York's 9 cm |
+| 5.5.3 | San Francisco: the red bridge's cables looked like floating stepped red blocks | The fixed scenery can only draw level boxes, so the cables were stacks of flat pieces | The main cables and hangers of both bridges are now drawn by the city's runtime as smooth sloped pieces, hangers down to the deck. Towers, piers, railings and lamps unchanged. |
+| 5.5.4 | Seattle: the needle tower read as thin lines | Its legs were stacks of thin drums | Three pairs of thick sloped legs (drawn by the city's runtime), touching at the waist and spreading under the saucer, with cross-braces and struts under the saucer |
+| 5.5.5 | Floating or overlapping objects | | `city_sweep` run again for all four cities: nothing wrong |
+
 ## 6.0 Size, packaging and the Mini build
 
 ### 6.1 Build sizes
@@ -153,15 +163,15 @@ San Francisco's single worst frame (282 ms) came on a steep hill while the next 
 | 6.3.2 | All nine city maps (four new: 1,940,562) | 6,358,851 |
 | 6.3.3 | People models | about 10,930,000 |
 | 6.3.4 | Room left for building looks | about 4,390,000 |
-| 6.3.5 | Smallest room the pack tool accepts before it drops the people | 5,500,000 |
+| 6.3.5 | Smallest room the pack tool accepts before it drops the people | was 5,500,000; now **4,000,000** |
 
-**Result:** with the four new maps the pack tool would leave the people models out. **(Needs Discussion)** Choices:
+**Result:** the people models stay in the pack. The building looks get about 4.4 MB instead of about 6.3 MB before the new cities, so the least useful look files (the sharpest extra textures, which the tool adds last) are left out.
 
-| # | Choice | Effect |
-|---|--------|--------|
-| 6.3.6 | Lower the pack tool's minimum look room from 5.5 MB to 4.3 MB | Pack stays one file, slightly fewer building looks |
-| 6.3.7 | A second small pack for the four new cities (about 2 MB) | Each pack keeps its current contents; one more download |
-| 6.3.8 | Accept people being left out of the Light pack | Not recommended |
+| # | Option considered | Outcome |
+|---|-------------------|---------|
+| 6.3.6 | Lower the pack tool's minimum look room (chosen) | Done: 5.5 MB → 4.0 MB in `web/tools/lookpack.mjs`. One file, people kept, about 0.4 MB of spare room. |
+| 6.3.7 | Raise the 22 MB pack limit to 24 MB | Not done in this round. The same number is the size check the game applies when a player loads a pack, so changing it was held back for the owner's approval. **(Needs Discussion)** It would give the looks about 2 MB back. |
+| 6.3.8 | A second small pack for the four new cities (about 2 MB) | Not needed now; kept as the fallback if the people grow. |
 
 ### 6.4 Graphics-limits check
 
@@ -175,7 +185,7 @@ The content pack could not be built because `web/assets/small` is missing on thi
 
 | # | City | Limit | Flag |
 |---|------|-------|------|
-| 7.1 | All four | Content pack room for people models (6.3) | (Needs Discussion) |
+| 7.1 | All four | People kept in the pack, with about 1.9 MB fewer building looks (6.3) | (Needs Discussion) 22 MB → 24 MB limit |
 | 7.2 | Seattle | The freeway is drawn as a main road, so the freeway test does not apply to it | (Needs Discussion) |
 | 7.3 | New Orleans | Streetcars share the road with cars, with no separate track | (Needs Discussion) |
 | 7.4 | Seattle | Ferries, cable cars and streetcars are decoration: cars do not collide with them | (Needs Discussion) |
@@ -192,7 +202,7 @@ In `web/test/shots/r30cities/`, five per city: `<city>_downtown_street.jpg`, `<c
 
 | # | Question | Flag |
 |---|----------|------|
-| 9.1 | Content pack: lower the minimum, add a second pack, or accept (6.3)? | (Needs Discussion) |
+| 9.1 | Content pack: approve raising the 22 MB limit to 24 MB so the building looks get their room back (6.3.7)? | (Needs Discussion) |
 | 9.2 | Accept +0.41 MB of code in Mini (6.2.3)? | (Needs Discussion) |
 | 9.3 | Who reruns `gl_limits` and the pack build on the asset machine (6.4, 6.5)? | (Needs Discussion) |
 | 9.4 | Add a grand heist for any of the new cities in a later round? | (Needs Discussion) |
