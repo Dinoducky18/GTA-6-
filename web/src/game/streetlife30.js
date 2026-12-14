@@ -578,7 +578,7 @@ export function installR30(proto, K) {
     // (cyclists ride in the road with the traffic, at its kerb edge: beside the parked cars where there is a parking
     // lane; skateboarders keep to the pavement, either way)
     B.ride = function (sc, s) {
-        const n = 1 + Math.floor(this.rnd() * 2), bike = this.rnd() < (CITY === 'losangeles' || CITY === 'miami' ? 0.5 : 0.65);
+        const n = 1 + Math.floor(this.rnd() * 2), bike = this.wantBike ?? this.rnd() < (CITY === 'losangeles' || CITY === 'miami' ? 0.5 : 0.65);      // (wantBike: tests)
         const dir = bike ? (s.side > 0 ? 1 : -1) : this.rnd() < 0.5 ? 1 : -1;
         const w = this.game.world;
         for (let k = 0; k < n; k++) {

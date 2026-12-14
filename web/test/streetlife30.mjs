@@ -98,7 +98,9 @@ try {
             const r = await ev(({ kind, p }) => {
                 const g = window.__NH, S = g.streetlife;
                 let sc = null;
+                S.wantBike = kind === 'ride' ? true : undefined;
                 for (let k = 0; k < 6 && !sc; k++) sc = S.force(kind, p.x + k * 7, p.z - k * 5);
+                S.wantBike = undefined;
                 if (!sc) return null;
                 window.__sc = sc;
                 const s = sc.site, d = S.debug().find((q) => q.kind === kind);
