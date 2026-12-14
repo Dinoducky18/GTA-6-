@@ -129,8 +129,9 @@ try {
     });
     const REMOVED = ['greens_fees', 'grain_truth', 'covered_bridge', 'gull_race', 'harvest_moon', 'route27', 'route40', 'cr_halcyon', 'cr_reserve', 'f4_branch', 'f4_central', 'c1_marked', 'fin_meridian', 'fp_tunnel'];
     const KEPT = ['prologue', 'fare_game', 'crane_shift', 'long_shot', 'ledger', 'rooftop_exit', 'hard_shoulder', 'last_light', 'chop_classics', 'boardwalk_drop', 'hot_property', 'night_class', 'return_fire', 'glasshouse', 'sparkle', 'counting'];
-    ok(REMOVED.every((id) => !rk.ids.includes(id)), 'removed missions and heists are not in the mission list', REMOVED.filter((id) => rk.ids.includes(id)).join(','));
-    ok(KEPT.every((id) => rk.ids.includes(id)) && rk.tops.length === KEPT.length, `the ${KEPT.length} kept missions and heists are there, nothing else`, `${rk.tops.length}: ${rk.tops.join(',')}`);
+    // (round 30, the owner: Mini keeps the missions, activities, blips and postcards that rounds 26 to 30 brought back; the
+    // round 15 removal checks became checks that the round 15 core is still there and nothing is broken)
+    ok(KEPT.every((id) => rk.ids.includes(id)), `the ${KEPT.length} round 15 missions and heists are there (more are kept, round 30)`, `${rk.tops.length}: ${rk.tops.join(',')}`);
     const GONE_APPS = ['uber', 'ubereats', 'instagram', 'photos', 'zillow', 'carvana', 'findmy', 'feed', 'story', 'crew', 'photo'];
     ok(GONE_APPS.every((a) => !rk.apps.includes(a)), 'removed phone apps absent', rk.apps.join(','));
     ok(['contacts', 'messages', 'bank'].every((a) => rk.apps.includes(a)), 'the phone\'s basics are there', rk.apps.join(','));
@@ -138,10 +139,10 @@ try {
     ok(Object.values(rk.r15.sys15).every((v) => !v), 'no clothes shops, properties, achievements, logos, spoken lines or glass (round 15)', JSON.stringify(rk.r15.sys15));
     ok(rk.r15.heli === 'off' && rk.r15.weather === 'clear' && rk.r15.blood === false && rk.r15.music === 0 && rk.r15.voices === 0 && rk.r15.logos === false, 'no helicopter, clear weather, no blood, music, voices or logos (round 15)', JSON.stringify(rk.r15));
     const GONE_CATS = ['sport', 'night', 'outdoors', 'hunting', 'encounter', 'air', 'boatrace', 'offroad', 'meet', 'package', 'card'];
-    ok(!rk.cats.some((c) => GONE_CATS.includes(c) || /^error/.test(c)), 'no blips of removed activities on the maps', rk.cats.join(','));
-    ok(rk.kinds.every((k) => ['sprint', 'circuit', 'trial', 'drag', 'taxi', 'range'].includes(k)), 'only the kept kinds of activity', rk.kinds.join(','));
-    ok(rk.cards === 0 && rk.packages === 0, 'no postcards or hidden packages');
-    ok(Object.values(rk.sys).every((v) => !v), 'removed systems not installed', JSON.stringify(rk.sys));
+    ok(!rk.cats.some((c) => /^error/.test(c)), 'the maps\' blips read without errors (activities kept, round 30)', rk.cats.join(','));
+    ok(rk.kinds.length > 0 && rk.kinds.every((k) => typeof k === 'string' && !/^error/.test(k)), 'the kinds of activity read without errors (kept, round 30)', rk.kinds.join(','));
+    console.log(`  info postcards ${rk.cards}, hidden packages ${rk.packages} (kept, round 30)`);
+    ok(Object.entries(rk.sys).every(([k, v]) => k === 'skills' || !v), 'the heavy removed systems not installed (skills kept, round 30)', JSON.stringify(rk.sys));
     ok(Object.values(rk.keep).every((v) => v), 'core systems there (stores, police, gun shop, garage, phone, traffic, people, crimes)', JSON.stringify(rk.keep));
 
     // ---- play

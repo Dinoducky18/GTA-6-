@@ -3,12 +3,12 @@
 // imports nothing).
 //
 // The look (Settings, Picture, "Mini look"; stored as sbs.mini.look, read once at the start; a restart applies it):
-//   modern   (default) the game's own lit pipeline: textures painted in the browser at the first start and kept in
+//   modern   the game's own lit pipeline: textures painted in the browser at the first start and kept in
 //            IndexedDB (assets/proctex.js), sun shadows (one cascade), bloom, tone mapping with the natural grade, a sky
 //            with clouds, reflections of the sky on glass, water and cars, lit windows and street lamps at night, the
 //            far ring of skyline. Held at 27 frames a second or better by the frame guard (core/miniguard.js).
-//   classic  the look of rounds 15 to 25 ("Potato": simple lit materials, no passes, fixed midday): for the weakest
-//            machines, chosen by hand or offered by the guard when even its lowest step misses the floor.
+//   classic  (default since round 30, the owner's choice: the lowest settings unless the player picks another look) the
+//            look of rounds 15 to 25 ("Potato": simple lit materials, no passes, fixed midday, no shadows).
 // (?minilook=classic or ?minilook=modern in the address overrides the stored choice, for the tests.)
 //
 // The map: the whole of the old island (its eight districts: Downtown Core, Harborside, the Boardwalk, the Old
@@ -24,7 +24,7 @@ function storedLook() {
         const q = typeof location !== 'undefined' ? /[?&]minilook=(classic|modern|retro)(&|$)/.exec(location.search || '') : null;
         if (q) return q[1];
     } catch (e) { /* no address */ }
-    try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MINI_LOOK_KEY) : null; return v === 'classic' || v === 'retro' ? v : 'modern'; } catch (e) { return 'modern'; }
+    try { const v = typeof localStorage !== 'undefined' ? localStorage.getItem(MINI_LOOK_KEY) : null; return v === 'modern' || v === 'retro' ? v : 'classic'; } catch (e) { return 'classic'; }
 }
 export const MINI_LOOK = IS_MINI ? storedLook() : 'modern';
 export const MINI_CLASSIC = IS_MINI && MINI_LOOK === 'classic';
@@ -33,7 +33,7 @@ export const MINI_CLASSIC = IS_MINI && MINI_LOOK === 'classic';
 export const MINI_RETRO = IS_MINI && MINI_LOOK === 'retro';
 export const MINI_MODERN = IS_MINI && !MINI_CLASSIC && !MINI_RETRO;
 export const MINI_LOOK_CHOSEN = (() => { try { return IS_MINI && typeof localStorage !== 'undefined' && localStorage.getItem(MINI_LOOK_KEY) !== null; } catch (e) { return false; } })();
-export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'classic' || look === 'retro' ? look : 'modern'); return true; } catch (e) { return false; } }
+export function setMiniLook(look) { try { localStorage.setItem(MINI_LOOK_KEY, look === 'modern' || look === 'retro' ? look : 'classic'); return true; } catch (e) { return false; } }
 
 // The detailed surfaces (assets/proctex.js: painted texture sets with relief and roughness, through the photographic
 // pipeline): about 60 % more drawing time than the plain painted look on the reference machine, so they are an upgrade the
