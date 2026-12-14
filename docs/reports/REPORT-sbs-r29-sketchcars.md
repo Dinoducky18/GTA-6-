@@ -14,7 +14,7 @@ Branch `sbs-r29-sketchcars` (from `main` 2769eee). Pictures: `web/test/shots/r29
 | 1.6 | Editions | Full and HD: full detail. Light: a lighter copy (9,000 triangles). Mini: unchanged (keeps the generated bodies). |
 | 1.7 | File growth | Full +3.21 MB, HD +3.21 MB (same car data), Light +1.18 MB, Mini +0.01 MB (see 6.0) |
 | 1.8 | Tests | See 7.0 |
-| 1.9 | What no longer works on these five cars | Opening doors/bonnet/boot, panels falling off, breaking windows and lamps, soft-body crumple (a simpler dent is used), body-shop kits and wraps, the round-28 generated interiors/engine bays/clutter (see 5.0) **(Needs Discussion)** |
+| 1.9 | What no longer works on these five cars | Opening doors/bonnet/boot, panels falling off, breaking windows and lamps, body-shop kits and wraps, the round-28 generated interiors/engine bays/clutter (see 5.0) **(Needs Discussion)** |
 
 ## 2.0 Purpose
 
@@ -53,7 +53,7 @@ Replace the game-generated bodies of five American performance cars with real, f
 | 5.4 | Wheels spin, steer, suspension | Yes | **Yes** (the model's own wheels) |
 | 5.5 | Window tint and the game's glass | Yes | **Yes** (tint follows; windows do not crack or break) |
 | 5.6 | Dirt and wear on the paint | Yes | **Yes** (same shader) |
-| 5.7 | Dents in a crash | Soft-body crumple of the whole body | **Simpler**: the model is dented through a coarse cage around the point of impact (`dentGlb`); the soft-body solver still runs underneath (handling and damage numbers unchanged) but its crumple shape is not shown on the model **(Needs Discussion)** |
+| 5.7 | Dents in a crash | Soft-body crumple, or the cheap dent | **Yes**: with the soft-body crash model on, the model's body and glass follow the solver's cage like the generated body did (added this round); with it off, the cheap dent bends the model through a coarse cage (`dentGlb`). Panels do not come off (5.8). Scratched paint shows as before. |
 | 5.8 | Doors, bonnet, boot open; panels fall off | Yes | **No**: the model is one piece **(Needs Discussion)** |
 | 5.9 | Lamps and windows break | Yes | **No** |
 | 5.10 | Body shop kits, wraps, liveries, number-plate text | Yes | **No** (paint colour only) **(Needs Discussion)** |
@@ -81,7 +81,18 @@ Builds made here without the downloadable texture packs (they are not in this ch
 
 ## 7.0 Tests
 
-TESTS_TABLE
+All on the tests' build (`--lite`, the Full edition's code without the texture packs), software drawing (no GPU).
+
+| # | Test | Result | Notes |
+|---|---|---|---|
+| 7.1 | `boot.mjs` (lite, Light, Mini) | **pass** (all three) | title screen in 21.8 s (lite; 21.7 s before), 21.9 s (Light), 19.9 s (Mini) |
+| 7.2 | `firstdrive.mjs` | **pass** | the player starts in the Camaro, so this drove the new model: first drive median 9 ms, 1 % low 70 ms, 0 new shader programs; warm drive median 8 ms, worst frame 15 ms (main's committed run, from another build and computer: median 10 / 8 ms) |
+| 7.3 | `r25crash.mjs` | **pass** | crash 1: 2.9 ms, then 0.9 and 0.5 ms |
+| 7.4 | `softbody_game.mjs` | **pass** | the player's Camaro is a soft body; driven into a building at 58 km/h, 52 beams broken; the model's body and glass now follow the soft-body cage (new in this round) |
+| 7.5 | `carbody.test.mjs all` (node) | **pass** | all 174 catalogue bodies |
+| 7.6 | `realperf.test.mjs` (node) | **unchanged** | 121 of 125 within the bounds, the same output as on main (the 4 outside are not these cars) |
+| 7.7 | `carglb.test.mjs` (node, new) | **pass** | the 10 model files: budgets, four wheels on the right sides, wheelbase within 1 %, length within 3 %, height within 6 %, head/tail lamps (sirens on the police car), credits |
+| 7.8 | `r29cars.mjs` (pictures, new) | no errors | studio and city pictures, old and new |
 
 ## 8.0 How close to the real cars
 
@@ -123,7 +134,7 @@ Sizes measured on the slimmed models, compared with the game's catalogue (which 
 
 | # | File | What it shows |
 |---|---|---|
-| 10.1 | `<car>_compare.jpg` (one per car) | Top row: the old generated body; bottom row: the new model; same camera: front three-quarter, rear three-quarter, side, and at night with lamps and brake lights on |
+| 10.1 | `<car>_compare.jpg` (one per car) | Top row: the old generated body; bottom row: the new model; same camera: front three-quarter, rear three-quarter, side, dented at the front left corner, and at night from behind with the lamps and brake lights on |
 | 10.2 | `city_compare.jpg` | The five cars parked in a row in Miami, old (left) and new (right), by day (top) and at night (bottom) |
 
 ## 11.0 Files changed
@@ -142,3 +153,38 @@ Sizes measured on the slimmed models, compared with the game's catalogue (which 
 
 To redo a car: download the model, then
 `node web/tools/carglb_slim.mjs <id> <file.glb>` and `... --light`, then `node web/build.mjs`.
+
+## 12.0 The rest of the catalogue (scope added by the owner)
+
+### 12.1 The pipeline (repeatable, for batches)
+
+| # | Step | Tool | What it does |
+|---|---|---|---|
+| 12.1.1 | Search and rate | `web/tools/sketchfab_coverage.mjs` | Every catalogue vehicle: Sketchfab search for downloadable CC BY / CC0 models, each candidate rated from its title (make, model, year or generation, triangle count, not a toy, kit, part, convertible, race or police version unless that is what the vehicle is). Writes `docs/reports/sketchfab-coverage.md` and `.json` |
+| 12.1.2 | Licence check | `web/tools/sketchfab_pipeline.mjs` | Looks the chosen model up again: still downloadable, licence CC BY or CC0; otherwise skipped with the reason |
+| 12.1.3 | Download | same | The `.glb` into a scratch folder (at most 400 MB; checked to be a glTF file; never run) |
+| 12.1.4 | Slim, fit, merge | `carglb_slim.mjs` | Hand-written rules where the car has them (`carglb_cars.mjs`), else **automatic**: which way the nose points (the red lamps are at the back), the paint (a material named for it, else the largest coloured surface high on the car; police and taxi liveries kept), lamps by name, colour and place, glass by name or see-through, lens covers removed, wheels by name or, failing that, by shape (the dark rubber round the catalogue's axles). Full and Light copies |
+| 12.1.5 | Gate | same | The made model against the catalogue: wheelbase within 3 %, tyre radius within 15 %, height within 8 %, width over the mirrors at most 1.2 x the body's, triangle budgets. A model that fails is **not installed**; it is listed as "needs hand-written rules" |
+| 12.1.6 | Credits | same | `web/assets/cars/credits.json` (title, author, link, licence, uid, date checked) and `CREDITS.md` made from it; the in-game credits page reads each file's own credit |
+
+Proved on the pilot: the pipeline re-made the Challenger byte for byte. The automatic mode, tried on the five pilot downloads (hand rules switched off), made all five; its first try failed the gate on two (the Camaro's wheels taken too large, the police car's lens-flare cards kept), which is what the gate is for. **Expect about one in three automatic results to need a person's rules** (Needs Discussion: the share is a guess from five cars).
+
+### 12.2 Coverage (summary; the table is `docs/reports/sketchfab-coverage.md`)
+
+COVERAGE_TABLE
+
+### 12.3 Where hundreds of models would go (size plan)
+
+| # | Item | Number | Basis |
+|---|---|---|---|
+| 12.3.1 | One car, full copy (30,000 triangles), compressed | about 0.48 MB (0.39-0.58) | the five pilot cars |
+| 12.3.2 | One car, Light copy (9,000 triangles), compressed | about 0.18 MB (0.14-0.21) | the same |
+| 12.3.3 | GOOD_N good matches, full copies | GOOD_MB MB | 12.2 x 12.3.1 |
+| 12.3.4 | GOOD_N + ROUGH_N good and rough, full copies | ALL_MB MB | |
+| 12.3.5 | HD texture pack (desktop) | limit 2,048 MB, about 450 MB today | `desktop/hdpack.js` MAX_TOTAL. **Fits easily: chosen.** A new path `cars/<id>.glb` is needed in the pack's format and the desktop reader (not done this round) |
+| 12.3.6 | The one pack `SBS-Pack.sbspack` (Look + Content, e-mailable) | 21.5 MB of a 22 MB cap | `lookpack_format.js` CAP. **No room** (not even the Light copies: GOOD_LMB MB) |
+| 12.3.7 | A third pack | not needed | the HD pack has the room (the owner's rule: a third only if both are full) |
+| 12.3.8 | The single-file HD .exe (395 MB cap) | not used for models | the models stay in the HD pack, outside the .exe |
+| 12.3.9 | Full edition (the browser file) | the five pilot cars embedded (+3.2 MB); more only through the HD pack | each further car embedded would add about 0.64 MB (base64) |
+| 12.3.10 | Light edition | the five pilot cars, Light copies (+1.2 MB, about 24.7 MB with its packs) | about 1 MB of room left under 25 MB: at most 3-4 more of the commonest traffic cars **(Needs Discussion)** |
+| 12.3.11 | Mini edition | code-built bodies (owner's decision) | |

@@ -38,10 +38,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n) => args.includes('--' + n);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
-const [id, srcFile] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['out', 'work'].includes(args[i - 1].slice(2))));
+const [id, srcFile] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['out', 'work', 'auto'].includes(args[i - 1].slice(2))));
 if (!id || !srcFile) { console.error('usage: node web/tools/carglb_slim.mjs <id> <source.glb> [--inspect] [--out file] [--work dir]'); process.exit(2); }
-const C = CARS[id];
-if (!C) { console.error(`no settings for ${id} in carglb_cars.mjs`); process.exit(2); }
+// the settings: written by hand in carglb_cars.mjs, or --auto <meta.json> (the pipeline, sketchfab_pipeline.mjs): then
+// the nose, the paint, the lamps, the glass and the wheels are found by autoRules() below
+const autoMeta = opt('auto', null);
+const C = autoMeta ? { ...JSON.parse(fs.readFileSync(autoMeta, 'utf8')), auto: true, rules: [] } : CARS[id];
+if (!C) { console.error(`no settings for ${id} in carglb_cars.mjs (or --auto meta.json)`); process.exit(2); }
 
 // the catalogue's size of the car: [L, W, H, wb, fo, track], tyre [r, w]
 const PR = PROFILES[id];
@@ -196,7 +199,8 @@ function bounds(groups, keep) {
 //           as: 'drop' | 'paint' | 'glass' | 'tyre' | 'wheel' | 'body' | lamp code (number),
 //           col: [r,g,b] (linear, replaces the colour), rough, metal, keepWheel: false (never part of a wheel) }
 const CODE = { HEAD: 1, TAIL: 2, SIREN_R: 3, SIREN_B: 4, IND: 6, GLASS: 7, REV: 8, DRL: 12, BRAKE: 14, SIDE: 15 };
-function classify(G, cx, cy, cz) {
+function classify(G, cx, cy, cz, col) {
+    if (C.auto && autoClassify) { const r = autoClassify(G, cx, cy, cz, col); if (r) return r; }
     for (const r of C.rules || []) {
         if (r.m && !r.m.test(G.name)) continue;
         if (r.n && !r.n.test(G.nodeAt)) continue;
@@ -221,11 +225,11 @@ function sort(groups) {
             const o = t * 9;
             const cx = (G.pos[o] + G.pos[o + 3] + G.pos[o + 6]) / 3, cy = (G.pos[o + 1] + G.pos[o + 4] + G.pos[o + 7]) / 3, cz = (G.pos[o + 2] + G.pos[o + 5] + G.pos[o + 8]) / 3;
             G.nodeAt = G.node[t];
-            const r = classify(G, cx, cy, cz);
+            const r = classify(G, cx, cy, cz, [(G.col[t * 12] + G.col[t * 12 + 4] + G.col[t * 12 + 8]) / 3, (G.col[t * 12 + 1] + G.col[t * 12 + 5] + G.col[t * 12 + 9]) / 3, (G.col[t * 12 + 2] + G.col[t * 12 + 6] + G.col[t * 12 + 10]) / 3]);
             if (r.as === 'drop') continue;
             // (a picture's see-through parts on an opaque surface: decals' empty corners)
             if (r.as === 'body' && !r.m && (G.col[t * 12 + 3] + G.col[t * 12 + 7] + G.col[t * 12 + 11]) / 3 < 0.08) continue;
-            const key = `${r.as}|${C.rules ? C.rules.indexOf(r) : -1}`;
+            const key = `${r.as}|${r.key ?? (C.rules ? C.rules.indexOf(r) : -1)}`;
             let P = out.get(key);
             if (!P) out.set(key, P = { src: G.name, as: r.as, rule: r, pos: [], col: [], mat: [] });
             for (let k = 0; k < 3; k++) {
@@ -250,11 +254,16 @@ function findWheels(parts) {
     // the tyres say where the wheels are: their triangles by corner
     const corner = (x, z) => (z > 0 ? 2 : 0) + (x > 0 ? 1 : 0);      // rl, rr... as the game numbers them: 0 rear right (x < 0)
     const box = [0, 1, 2, 3].map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
-    for (const P of parts.tyre) for (let i = 0; i < P.pos.length; i += 3) {
+    // (no part called a tyre: the parts called wheels give the corners)
+    for (const P of parts.tyre.length ? parts.tyre : parts.wheel) for (let i = 0; i < P.pos.length; i += 3) {
         const b = box[corner(P.pos[i], P.pos[i + 2])];
         for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], P.pos[i + k]); b[k + 3] = Math.max(b[k + 3], P.pos[i + k]); }
     }
-    const W = box.map((b) => ({ c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r: ((b[4] - b[1]) + (b[5] - b[2])) / 4, w: b[3] - b[0] }));
+    let W = box.map((b) => ({ c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r: ((b[4] - b[1]) + (b[5] - b[2])) / 4, w: b[3] - b[0] }));
+    // (--auto: a corner whose named parts make no wheel of about the catalogue's size is found by shape: the dark
+    // triangles low at that corner, round the catalogue's axle)
+    const fits = (w) => w.r > PR.wr * 0.65 && w.r < PR.wr * 1.4 && w.w > 0.08 && w.w < 0.6;
+    if (C.auto && W.some((w) => !fits(w))) W = W.map((w, i) => (fits(w) ? w : wheelByShape(parts, i) || w));
     if (W.some((w) => !(w.r > 0.1 && w.r < 0.6))) throw new Error('the tyres were not found at all four corners: ' + JSON.stringify(W));
     // every triangle (of a part that may turn) inside a wheel's drum turns with it
     const inside = (w, x, y, z) => Math.abs(x - w.c[0]) < w.w / 2 + 0.03 && Math.hypot(y - w.c[1], z - w.c[2]) < w.r * 1.02;
@@ -279,6 +288,24 @@ function findWheels(parts) {
     for (const P of [...parts.tyre, ...parts.wheel]) take(P, true);
     parts.body = parts.body.map((P) => (P.rule.keepWheel === false ? P : take(P, false))).filter((P) => P.pos.length);
     return wheels.map((w) => ({ c: w.c, r: w.r, w: w.w, part: { src: 'wheel', pos: Float32Array.from(w.pos), col: Float32Array.from(w.col), mat: Float32Array.from(w.mat) } }));
+}
+
+function wheelByShape(parts, i) {
+    const front = i >= 2, left = i % 2 === 1, axle = front ? L / 2 - DIM[4] : L / 2 - DIM[4] - DIM[3];
+    const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+    let n = 0;
+    for (const P of [...parts.body, ...parts.tyre, ...parts.wheel]) {
+        for (let t = 0; t < P.pos.length / 9; t++) {
+            const o = t * 9, x = (P.pos[o] + P.pos[o + 3] + P.pos[o + 6]) / 3, y = (P.pos[o + 1] + P.pos[o + 4] + P.pos[o + 7]) / 3, z = (P.pos[o + 2] + P.pos[o + 5] + P.pos[o + 8]) / 3;
+            if ((x > 0) !== left || Math.abs(x) < DIM[1] * 0.28 || y > PR.wr * 2.1 || Math.abs(z - axle) > PR.wr * 1.35) continue;
+            const c = [P.col[t * 9], P.col[t * 9 + 1], P.col[t * 9 + 2]];
+            if (lum(c) > 0.06 || P.mat[t * 12] > 0.5) continue;      // (rubber is dark, and never paint)
+            for (let k = 0; k < 3; k++) for (const v of [0, 3, 6]) { b[k] = Math.min(b[k], P.pos[o + v + k]); b[k + 3] = Math.max(b[k + 3], P.pos[o + v + k]); }
+            n++;
+        }
+    }
+    if (n < 20) return null;
+    return { c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r: ((b[4] - b[1]) + (b[5] - b[2])) / 4, w: b[3] - b[0] };
 }
 
 // ------------------------------------------------------------------ hidden surfaces (voxels)
@@ -552,12 +579,96 @@ function writeGlb(file, meshes, meta) {
     fs.writeFileSync(file, Buffer.concat([head, jh, jb, bh, bin]));
 }
 
+// ------------------------------------------------------------------ automatic settings (--auto)
+// For the pipeline's batches: a first pass a person should look at (the pictures of web/test/r29cars.mjs).
+let autoClassify = null;
+const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const isRed = (c) => c[0] > 0.12 && c[0] > 2.2 * c[1] && c[0] > 2.2 * c[2];
+const isAmber = (c) => c[0] > 0.25 && c[1] > 0.12 * c[0] && c[1] < 0.7 * c[0] && c[2] < 0.25 * c[0];
+const isBlue = (c) => c[2] > 0.15 && c[2] > 1.8 * c[0] && c[2] > 1.2 * c[1];
+const RX = {
+    drop: /shadow|flare|glow|lens_?flare|ground|floor|backdrop|plane_?shadow|ao_?plane|studio/i,
+    tyre: /tyre|tire|rubber|reifen|pneu|\bgum\b|tread|sidewall/i,
+    wheel: /wheel|\brim|felge|jante|brake|disc|disk|caliper|calliper|hub|spoke/i,
+    notWheel: /steer|lenk|volant/i,
+    paint: /paint|carpaint|car_?body|\bbody|bodywork|exterior|carros|lack|\bshell|colou?r/i,
+    notPaint: /black|chrome|interior|inner|glass|window|light|lamp|rubber|tyre|tire|trim|plastic/i,
+    lamp: /light|lamp|led|drl|head|scheinwerfer|phare|optic/i,
+    glass: /glass|window|windscreen|windshield|vitre|scheibe|cristal/i,
+};
+// the nose: the end with the red lamps is the back; the long side along z
+function autoNose(groups) {
+    let b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+    for (const G of groups) { if (RX.drop.test(G.name)) continue; for (let i = 0; i < G.pos.length; i += 3) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], G.pos[i + k]); b[k + 3] = Math.max(b[k + 3], G.pos[i + k]); } }
+    const alongX = b[3] - b[0] > (b[5] - b[2]) * 1.15, ax = alongX ? 0 : 2, mid = (b[ax] + b[ax + 3]) / 2, half = (b[ax + 3] - b[ax]) / 2;
+    let plus = 0, minus = 0;
+    for (const G of groups) {
+        for (let t = 0; t < G.pos.length / 9; t++) {
+            const c = [G.col[t * 12], G.col[t * 12 + 1], G.col[t * 12 + 2]];
+            if (!isRed(c)) continue;
+            const u = (G.pos[t * 9 + ax] - mid) / half;
+            if (u > 0.82) plus++; else if (u < -0.82) minus++;
+        }
+    }
+    const nose = (alongX ? 'x' : 'z');
+    return plus > minus * 1.3 ? '-' + nose : '+' + nose;
+}
+function autoRules(groups) {
+    // the paint: a material named for it, else the opaque, coloured one with the most surface high on the car
+    const area = new Map();
+    let named = null;
+    for (const G of groups) {
+        const pbr = G.M.pbrMetallicRoughness || {}, a = (pbr.baseColorFactor || [1, 1, 1, 1])[3];
+        if (a < 0.9 || G.M.alphaMode === 'BLEND') continue;
+        if (RX.paint.test(G.name) && !RX.notPaint.test(G.name) && !named) named = G;
+        let A = 0, r = 0, g = 0, bl = 0;
+        for (let t = 0; t < G.pos.length / 9; t++) {
+            const o = t * 9, p = G.pos;
+            if ((p[o + 1] + p[o + 4] + p[o + 7]) / 3 < DIM[2] * 0.45) continue;
+            const ux = p[o + 3] - p[o], uy = p[o + 4] - p[o + 1], uz = p[o + 5] - p[o + 2], vx = p[o + 6] - p[o], vy = p[o + 7] - p[o + 1], vz = p[o + 8] - p[o + 2];
+            const s = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+            A += s; r += G.col[t * 12] * s; g += G.col[t * 12 + 1] * s; bl += G.col[t * 12 + 2] * s;
+        }
+        if (A > 0) area.set(G, { A, c: [r / A, g / A, bl / A] });
+    }
+    let paint = named;
+    if (!paint) { let best = 0; for (const [G, v] of area) { const sat = Math.max(...v.c) - Math.min(...v.c); if ((sat > 0.08 || lum(v.c) > 0.3) && !RX.lamp.test(G.name) && !RX.glass.test(G.name) && v.A > best) { best = v.A; paint = G; } } }
+    const police = !!PR.police, Lh = L / 2, H = DIM[2];
+    autoClassify = (G, x, y, z, col) => {
+        const n = G.name, node = G.nodeAt || '', both = n + ' ' + node;
+        const pbr = G.M.pbrMetallicRoughness || {}, a = (pbr.baseColorFactor || [1, 1, 1, 1])[3], seeThrough = G.M.alphaMode === 'BLEND' && a < 0.9;
+        if (RX.drop.test(n)) return { as: 'drop', key: 'd' };
+        const front0 = z > Lh - 0.7, back0 = z < -Lh + 0.7;
+        // windows by name, however see-through the file says they are (some say 4 %, some are opaque)
+        if (RX.glass.test(both) && !RX.lamp.test(both) && !((front0 || back0) && y < 1.0 && y > 0.3 && !/wind|screen|shield/i.test(both))) return { as: 'glass', key: 'g' };
+        if (a < 0.05) return { as: 'drop', key: 'd' };
+        if (RX.tyre.test(both) && !RX.notWheel.test(both)) return { as: 'tyre', key: 't' };
+        if (RX.wheel.test(both) && !RX.notWheel.test(both) && y < H * 0.65) return { as: 'wheel', key: 'w' };
+        const front = z > Lh - 0.7, back = z < -Lh + 0.7, lampH = y > 0.3 && y < 1.3;
+        // lens covers at the ends go (the lamp behind shows); see-through elsewhere is glass
+        if (seeThrough && (front || back) && lampH && !RX.glass.test(both)) {
+            if (back && isRed(col)) return { as: 2, col: [0.32, 0.012, 0.01], key: 'tl' };
+            return { as: 'drop', key: 'd' };
+        }
+        if (seeThrough) return { as: 'glass', key: 'g' };
+        if (police && y > H * 0.85 && isRed(col)) return { as: 3, key: 'sr' };
+        if (police && y > H * 0.85 && isBlue(col)) return { as: 4, key: 'sb' };
+        if (back && lampH && isRed(col)) return { as: 2, key: 'tl' };
+        if ((front || back) && lampH && isAmber(col) && G !== paint) return { as: x > 0 ? 9 : 10, key: x > 0 ? 'il' : 'ir' };
+        if (front && lampH && RX.lamp.test(both) && lum(col) > 0.15) return { as: 1, key: 'hl' };
+        if (G === paint && !police) return { as: 'paint', key: 'p' };
+        return { as: 'body', key: 'b' };
+    };
+}
+
 // ------------------------------------------------------------------ the whole job
 const { json: g, bin } = readGlb(srcFile);
 const pics = loadPictures(g, bin);
 const groups = gather(g, bin, pics);
+if (C.auto) C.nose = autoNose(groups);
 orient(groups);
 // the size from what is kept (shadow planes, flares and stray objects left out)
+if (C.auto) autoClassify = (G) => (RX.drop.test(G.name) ? { as: 'drop', key: 'd' } : null);      // (for measuring: shadow planes and flares out)
 const sorted0 = sort(groups);
 const keptPos = [...sorted0.body, ...sorted0.glass, ...sorted0.tyre, ...sorted0.wheel];
 // scaled to the catalogue's length, centred, stood on y = 0
@@ -570,6 +681,8 @@ const keptPos = [...sorted0.body, ...sorted0.glass, ...sorted0.tyre, ...sorted0.
     const kx = k * (C.xScale || 1);
     for (const G of groups) for (let i = 0; i < G.pos.length; i += 3) { G.pos[i] = (G.pos[i] - cx) * kx; G.pos[i + 1] = (G.pos[i + 1] - b[1]) * k; G.pos[i + 2] = (G.pos[i + 2] - cz) * k; }
 }
+// (--auto: what is what, found now that the car is in metres with its nose to +z)
+if (C.auto) autoRules(groups);
 
 if (flag('inspect')) {
     const rows = [];
