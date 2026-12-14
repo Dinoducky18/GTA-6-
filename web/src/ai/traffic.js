@@ -147,11 +147,13 @@ export class Traffic {
 
     target() {
         const h = this.game.hour;
-        const rush = (h > 7 && h < 9.5) || (h > 16.5 && h < 19) ? 1.2 : h > 23 || h < 5 ? 0.45 : 1;
+        // (round 30, not in Mini: the rush hours heavier, a lunchtime bump; low quality a little less so)
+        const peak = MINI ? 1.2 : this.game.quality && this.game.quality.name === 'low' ? 1.28 : 1.38;
+        const rush = (h > 7 && h < 9.5) || (h > 16.5 && h < 19) ? peak : !MINI && h > 12 && h < 14 ? 1.1 : h > 23 || h < 5 ? 0.45 : 1;
         // busy in the city, moderate in the suburbs, sparse in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z) : this.busy + (this.world.busy(P.x, P.z) - this.busy) * 0.02;
-        return Math.round(this.max * this.game.eff.traffic * rush * this.busy * (this.weatherK ?? 1));      // (less of it in bad weather)
+        return Math.min(this.cap - 8, Math.round(this.max * this.game.eff.traffic * rush * this.busy * (this.weatherK ?? 1)));      // (less of it in bad weather)
     }
 
     // A new agent of `kind` on edge e, direction dir, lane, at s metres along the edge.
