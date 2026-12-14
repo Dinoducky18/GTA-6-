@@ -8,7 +8,7 @@ Branch `sbs-r29-cars-half1` (from f497f97). Picture: `docs/reports/REPORT-sbs-r2
 | # | Item | Result |
 |---|---|---|
 | 1.1 | Vehicles in half 1 | 71 (`saloon` .. `mclaren`) |
-| 1.2 | Installed | 11, all with hand-written rules in `web/tools/carglb_cars.mjs` (the two the automatic pass installed, `saloon` and `suv`, were redone: grey tyres, black headlamps, red paint taken as tail lamps) |
+| 1.2 | Installed | 11, all with hand-written rules in `web/tools/carglb_cars.mjs` (the three the automatic pass installed, `saloon`, `taxi` and `suv`, were redone: grey tyres, black headlamps, red paint taken as tail lamps) |
 | 1.3 | First candidate rejected | 8 (wrong car or body style, or a file the tools cannot turn; see 2.0) |
 | 1.4 | Not done | 52 plus the 8 above: **Sketchfab downloads stopped working** after the first 19 downloads (HTTP 429, then 401; the proxy answers `upstream auth failed` for api.sketchfab.com). The stored token needs renewing **(Needs Discussion)** |
 | 1.5 | Size added | 20.1 MB of `.glb` (full and light copies of 11 cars) |
