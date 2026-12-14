@@ -89,10 +89,11 @@ export function hillClimb(CG, game) {
 }
 
 export function bridgeToBridge(CG, game) {
-    const VIA = [{ landmark: 'city_sf_ferry' }, { landmark: 'city_sf_bayspan' }];
+    // (the marker is at the rotunda by the bridge's south foot, on dry land; the run goes over the red bridge first)
+    const VIA = [{ landmark: 'city_sf_redbridge' }, { landmark: 'city_sf_ferry' }, { landmark: 'city_sf_bayspan' }];
     return timeTrial(CG, game, {
-        id: 'sf_bridges', name: 'Bridge to Bridge', blurb: 'from the middle of the red bridge, along the waterfront, out onto the bay span', color: 0xc0402c, r: 4,
-        at: { landmark: 'city_sf_redbridge' },
+        id: 'sf_bridges', name: 'Bridge to Bridge', blurb: 'from the rotunda over the red bridge and back, along the waterfront, out onto the bay span', color: 0xc0402c, r: 4,
+        at: { landmark: 'city_sf_rotunda' },
     }, (k) => { const stops = stopsVia(CG, game, k, VIA, 'sf_bridges', false); return stops.length > 2 ? gatesThrough(game.net, stops, 220) : null; },
     { GOLD: 2600, SILVER: 1500, BRONZE: 800, none: 250 });
 }

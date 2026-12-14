@@ -9,6 +9,7 @@
 
 import { DISTRICTS } from '../../../world/plan.js';
 import { SEA_SITES } from '../../../world/cities/seattle/sites.js';
+import { Boat } from '../../../vehicles/boat.js';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const PURSE = { GOLD: 2400, SILVER: 1500, BRONZE: 800, none: 250 };
@@ -63,13 +64,22 @@ export function ferryRace(CG, game) {
     };
     const boat = () => { const v = game.mode === 'drive' ? game.vehicle : null; return v && v.type === 'boat' ? v : null; };
     return {
-        id: 'sea_ferry', name: 'Ferry Race', blurb: 'by boat from the ferry terminal, round Harbor Island and back', kind: 'drive', color: 0x3ad6c0, r: 9, unit: 's',
-        at: () => start(),
+        id: 'sea_ferry', name: 'Ferry Race', blurb: 'by boat from the ferry terminal, round Harbor Island and back (a speedboat is lent at the line)', kind: 'any', color: 0x3ad6c0, r: 9, unit: 's',
+        // (the marker stands on the dock, at the street nearest the ferry slip: the race lends a speedboat at the line)
+        at: () => { const F = SEA_SITES.FERRY; if (!F) return null; const nr = plan().nearestRoad(F.x + 120, F.z, 400); return nr ? { x: nr.x, z: nr.z } : null; },
         start(run) {
-            const g = game, v = boat();
-            if (!v) { g.ui.message('Ferry Race is for boats: take one from the moorings', 3); return false; }
-            const G = lay();
-            if (!G) { g.ui.message('The fog is too thick for racing today', 3); return false; }
+            const g = game;
+            const G = lay(), L = start();
+            if (!G || !L) { g.ui.message('The fog is too thick for racing today', 3); return false; }
+            let v = boat();
+            if (!v) {
+                if (g.mode === 'drive' && g.vehicle) g.exitVehicle();
+                v = new Boat(g.world, 0);
+                v.place(L.x, g.world.groundAt(L.x, L.z), L.z, -Math.PI / 2);
+                v.rental = false;
+                g.scene.add(v.group); g.vehicles.push(v); v.syncVisual(1, 0);
+                g.enterVehicle(v, true);
+            }
             if (v.vel) v.vel.set(0, 0, 0);
             run.s = { i: 0, t: -3, count: 4, note: '' };
             g.ui.message(`Ferry Race: ${(G.len / 1000).toFixed(1)} km round Harbor Island, ${G.length} gates. Gold in ${fmt(G.par)}.`, 5);

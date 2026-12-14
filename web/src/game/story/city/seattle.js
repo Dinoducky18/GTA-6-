@@ -58,7 +58,7 @@ export default {
         },
         {
             id: 'sea_raindelay', name: 'Rain Delay', who: [2], giver: 'sea_ruth',
-            at: { landmark: 'city_sea_diamond' },
+            at: { landmark: 'city_sea_stadium' },      // (the other stadium, along the street: the meeting is not to see her arrive)
             blurb: 'Halvard Strand watches every home game from a box at the ballpark, and Boyd Kerrigan meets him outside before the first pitch. Hetty can hold still in a crowd for as long as it takes.',
             ring: 'Henrietta? Ruth. Halvard Strand is at the ballpark tonight with his dock boss. I need a picture of the two of them together, taken from a long way off.',
             reward: { money: 2600, rep: 12 },

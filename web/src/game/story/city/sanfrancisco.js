@@ -57,7 +57,7 @@ export default {
         },
         {
             id: 'sf_gala', name: 'The Rotunda Gala', who: [2], giver: 'sf_honora',
-            at: { landmark: 'city_sf_rotunda' },
+            at: { district: 'villas', pick: 1 },      // (a street of the Marina's side, away from the rotunda: the meeting is not to see her arrive)
             blurb: 'Corwin Ashgrove gives a gala every year at the rotunda by the lagoon. Ondine can shoot a clay off the bluffs at a hundred metres; tonight she only has to take a photograph.',
             ring: 'Ondine? Honora. Ashgrove is at the rotunda tonight with Rudd Kessler. I need the two of them in one picture, and I need it from across the lagoon.',
             reward: { money: 2600, rep: 12 },

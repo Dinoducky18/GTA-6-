@@ -58,7 +58,7 @@ export default {
         },
         {
             id: 'chi_bleachers', name: 'Bleacher Seats', who: [2], giver: 'chi_teddy',
-            at: { landmark: 'city_chi_ballpark' },
+            at: { district: 'villas', pick: 1 },      // (a street of the north side, a walk from the ballpark: the meeting is not to see her arrive)
             blurb: 'The alderman meets Szabo at the ballpark on game days, in the seats behind home plate. Inge can hit a moving target at four hundred metres in a wind off the lake; a photograph is easier.',
             ring: 'Inge? Teddy. Dwyer and Szabo are at the ballpark this afternoon. I need a picture of the two of them, together, from far enough that nobody turns round.',
             reward: { money: 2600, rep: 12 },
