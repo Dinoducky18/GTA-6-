@@ -28,6 +28,75 @@ const HEADINGS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const DEG = 0.2;                // rem of compass strip per degree
 const STRIP0 = -60;             // the heading at the left end of the strip
 
+// (round 30) the speedometer's geometry, in units of a 220-wide dial
+const SP = { cx: 110, cy: 112, R: 90, rR: 52, segs: 24, a0: Math.PI * 0.75, a1: Math.PI * 2.25 };
+function rrect(c, x, y, w, h, r) { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+// (round 30) the settings' sections, grouped down the left of the screen, and a line that says what each is for
+const TAB_GROUPS = [
+    ['Graphics', ['Picture']],
+    ['Gameplay', ['Game', 'Weather', 'Flying']],
+    ['Sound', ['Sound', 'My Music']],
+    ['Controls', ['Controls', 'Controller', 'Keys and buttons']],
+    ['Interface', ['Interface', 'Accessibility', 'Support']],
+];
+const TAB_DESC = {
+    Picture: 'How the world looks and how smoothly it runs. Pick a preset card first, then change single settings below it if you like.',
+    Game: 'Saving, the length of a day, units, and how the action feels.',
+    Weather: 'Rain, storms, seasons and disasters: how often they come, or one weather all the time.',
+    Flying: 'Help for aircraft and helicopters.',
+    Sound: 'How loud each kind of sound is, and how sound plays on this computer.',
+    'My Music': 'Your own music, on the radio and on the phone.',
+    Controls: 'The mouse and the crosshair.',
+    Controller: 'A gamepad: the sticks, vibration and aim assist.',
+    'Keys and buttons': 'Change which key or button does what. Every action can be moved.',
+    Interface: 'Menu motion and the phone.',
+    Accessibility: 'Bigger text, easier subtitles and colour-blind-safe markers.',
+    Support: 'A report to send when something goes wrong.',
+};
+// (round 30) the preset cards: what each level shows, in a few plain words
+const PRESETS = {
+    verylow: { name: 'Very low', lines: ['No shadows', 'Short view', 'Older laptops'] },
+    low: { name: 'Low', lines: ['No shadows', 'Half-size scene', 'Weak graphics'] },
+    medium: { name: 'Medium', lines: ['Shadows', 'Glow', 'Iris Xe class'] },
+    high: { name: 'High', lines: ['Soft shadows', 'Mirrored wet roads', 'Graphics card'] },
+    ultra: { name: 'Ultra', lines: ['Everything on', 'Longest view', 'Fast card'] },
+    hd: { name: 'HD', lines: ['HD textures', 'More trees', '16 GB, a card'] },
+};
+// A small drawn street for a preset card: what the level adds can be seen in it (the far skyline, shadows, the
+// glow round the lamps and the sun, the wet road's mirror, the trees). SVG text, made when the settings are built.
+export function presetSVG(k) {
+    const lvl = { verylow: 0, low: 1, medium: 2, high: 3, ultra: 4, hd: 5 }[k] ?? 4;
+    const id = `pv${k}`;
+    const flat = lvl === 0;
+    let o = `<svg class="pv" viewBox="0 0 160 90" aria-hidden="true" focusable="false"><defs>`;
+    o += `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1d6e"/><stop offset="0.6" stop-color="#ff7a5a"/><stop offset="1" stop-color="#ffc23a"/></linearGradient>`;
+    o += `<radialGradient id="${id}g"><stop offset="0" stop-color="#fff3c4" stop-opacity="0.95"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>`;
+    o += flat ? '<rect width="160" height="58" fill="#9a5a7a"/>' : `<rect width="160" height="58" fill="url(#${id}s)"/>`;
+    if (lvl >= 2) o += `<circle cx="118" cy="40" r="${lvl >= 4 ? 26 : 20}" fill="url(#${id}g)"/>`;
+    o += '<circle cx="118" cy="40" r="7" fill="#fff0b8"/>';
+    // the far skyline only where the view reaches it, a middle row from Low
+    if (lvl >= 3) o += '<path d="M0 50h8v-9h6v5h7v-12h5v16h9v-7h8v7h10v-10h6v10h12v-6h9v6h11v-14h6v14h13v-8h8v8h12v-11h7v11h13v8H0z" fill="#7a4f8f" opacity="0.55"/>';
+    if (lvl >= 1) o += '<path d="M0 54h12v-16h10v16h6v-22h12v22h9v-12h11v12h14v-19h9v19h10v-14h12v14h8v-25h11v25h12v-10h9v10h15v4H0z" fill="#4a2c6e" opacity="0.8"/>';
+    o += '<path d="M0 58h20v-30h18v30h8v-20h14v20h40v-24h16v24h10v-34h20v34h14v0H0z" fill="#22164a"/>';
+    // the road, wet from High (the car and the lamps mirrored)
+    o += `<rect y="58" width="160" height="32" fill="${lvl >= 3 ? '#2a2a3c' : '#3a3946'}"/>`;
+    o += '<rect x="0" y="73" width="160" height="1.6" fill="#ffd35a" opacity="0.8"/>';
+    // trees: more with each level
+    const trees = [0, 1, 2, 3, 4, 5][lvl];
+    for (let i = 0; i < trees; i++) { const x = 8 + i * 30; o += `<rect x="${x + 3}" y="47" width="1.6" height="12" fill="#3b2a1e"/><ellipse cx="${x + 4}" cy="46" rx="6" ry="3" fill="#2f7a4f"/>`; }
+    // a lamp, with its glow from Medium
+    if (lvl >= 2) o += '<circle cx="34" cy="44" r="7" fill="#ffd98a" opacity="0.35"/>';
+    o += '<rect x="33.4" y="44" width="1.2" height="15" fill="#151030"/><circle cx="34" cy="44" r="1.6" fill="#ffe7a8"/>';
+    // the car, its shadow from Medium (soft from High), its mirror on the wet road from High
+    if (lvl >= 2) o += `<ellipse cx="80" cy="79.5" rx="${lvl >= 3 ? 20 : 17}" ry="${lvl >= 3 ? 3.6 : 2.4}" fill="#000" opacity="${lvl >= 3 ? 0.42 : 0.55}"/>`;
+    if (lvl >= 3) o += '<path d="M64 80h32l-3 6H67z" fill="#ff3d9a" opacity="0.22"/><circle cx="34" cy="82" r="3" fill="#ffd98a" opacity="0.18"/>';
+    o += '<path d="M63 78v-5l5-6h20l6 6h3v5z" fill="#ff3d9a"/><path d="M70 68h16l4 5H67z" fill="#5ee9e2" opacity="0.8"/>';
+    o += '<circle cx="69" cy="78.5" r="3" fill="#0b0a2a"/><circle cx="91" cy="78.5" r="3" fill="#0b0a2a"/>';
+    if (lvl >= 4) o += '<rect width="160" height="90" fill="#ffb347" opacity="0.06"/>';
+    return o + '</svg>';
+}
+
 export const TIPS = [
     'Press M in the game for the map, and click it to set a waypoint.',
     'The pink line on the minimap is the way to your waypoint; the gold one leads to an objective.',
@@ -101,14 +170,28 @@ export class UI {
         for (const s of this.screens) { const el = $(s); if (el) el.classList.toggle('hidden', s !== id); }
         this.current = id;
         if (id) this.focusFirst();
+        this.navHints();
     }
-    hideAll() { this.maps.hideTip(); for (const s of this.screens) { const el = $(s); if (el) el.classList.add('hidden'); } this.current = null; if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur(); }
+    hideAll() { this.maps.hideTip(); for (const s of this.screens) { const el = $(s); if (el) el.classList.add('hidden'); } this.current = null; this.navHints(); if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur(); }
+    // (round 30) the strip of keys at the foot of a menu screen (#navhints): shown on every screen but the loading
+    // screen and the title (whose buttons say it all), on the panels (settings, controls, saves, the record), with LB / RB when the screen has tabs; keyboard or pad glyphs
+    // follow body.pad-active (ui/padui.js)
+    navHints() {
+        const el = $('navhints');
+        if (!el) return;
+        // (the panels only: the pause menu, the title and the shops with a scene behind them have their own layouts)
+        const r = this.current ? $(this.current) : null, on = !!r && r.classList.contains('panel') && !r.querySelector('.shophead');
+        el.classList.toggle('hidden', !on);
+        if (on) el.classList.toggle('tabs', !!r.querySelector('.tabs, .shoptabs'));
+    }
     push(id) { this.stack.push(this.current); this.show(id); }
     pop() { const prev = this.stack.pop(); if (prev) this.show(prev); else this.hideAll(); if (prev === 'pause' && this.onPauseShown) this.onPauseShown(); }
 
     progress(frac, text) {
-        $('loadbar').style.width = `${Math.round(frac * 100)}%`;
+        const pc = Math.round(frac * 100);
+        $('loadbar').style.width = `${pc}%`;
         $('loadtext').textContent = text;
+        const p = $('loadpct'); if (p) p.textContent = `${pc}%`;
     }
 
     // ------------------------------------------------------------ small builders
@@ -160,6 +243,7 @@ export class UI {
             const el = document.createElement('select');
             options.forEach((o, i) => { const op = document.createElement('option'); op.value = String(o); op.textContent = labels ? labels[i] : String(o); el.appendChild(op); });
             el.value = String(s[key]);
+            if (key === 'quality') this.qualitySel = el;
             el.addEventListener('change', () => {
                 const v = el.value;
                 s[key] = typeof DEFAULTS[key] === 'number' ? Number(v) : typeof DEFAULTS[key] === 'boolean' ? v === 'true' : v;
@@ -190,6 +274,29 @@ export class UI {
         const pct = (v) => `${Math.round(v * 100)}%`;
 
         section('Picture');
+        // (round 30) the five levels as cards with a drawn preview of what each one shows: a click is the same as
+        // choosing the level in the list below
+        {
+            const keys = ['verylow', 'low', 'medium', 'high', 'ultra'].concat(window.__NH_EDITION === 'hd' ? ['hd'] : []);
+            const wrap = this.el('div', 'presets');
+            wrap.setAttribute('role', 'radiogroup'); wrap.setAttribute('aria-label', 'Picture quality presets');
+            for (const k of keys) {
+                const P = PRESETS[k] || PRESETS.ultra;
+                const b = this.el('button', `preset${s.quality === k ? ' on' : ''}`);
+                b.type = 'button'; b.dataset.preset = k;
+                b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(s.quality === k));
+                b.innerHTML = `${presetSVG(k)}<b>${esc(P.name)}</b><span>${esc(P.lines.join(' \u00b7 '))}</span>`;
+                b.addEventListener('click', () => {
+                    const sel = this.qualitySel;
+                    if (!sel || sel.value === k) return;
+                    sel.value = k; sel.dispatchEvent(new Event('change', { bubbles: true }));
+                    const again = $('settingsform').querySelector(`.preset[data-preset="${k}"]`);
+                    if (again) again.focus({ preventScroll: true });
+                });
+                wrap.appendChild(b);
+            }
+            f.appendChild(tag(wrap));
+        }
         row('Picture quality', select('quality', ['verylow', 'low', 'medium', 'high', 'ultra'].concat(window.__NH_EDITION === 'hd' ? ['hd'] : []), ['Very low (older laptops: Intel HD and UHD Graphics)', 'Low (weak integrated graphics)', 'Medium', 'High', 'Ultra'].concat(window.__NH_EDITION === 'hd' ? ['HD (16 GB of memory and a graphics card: streams the HD textures and models)'] : [])),
             ({ verylow: 'Very low: about 100 draw calls or fewer, a short draw distance, no shadows or effects, simple people and fewer cars: for an Intel HD 620 and the like.',
                 low: 'Low: no shadows, the scene drawn at about half size: weak integrated graphics.',
@@ -337,26 +444,45 @@ export class UI {
         section('Interface');
         row('Interface animation', select('uiAnim', ['auto', true, false], ['As the system asks (reduce motion)', 'On', 'Off']),
             'Menus that slide and fade, notifications, the pulse of the stars. Off also stops the beat of the low-health warning.');
+        // (round 30) reading and seeing
+        section('Accessibility');
+        row('Text size', select('uiText', [0.9, 1, 1.15, 1.3], ['Small', 'Normal', 'Large', 'Largest']),
+            'The size of every menu and of the HUD: the speedometer, the minimap, money and prompts grow with it.');
+        row('Subtitle size', select('subSize', [1, 1.2, 1.4], ['Normal', 'Large', 'Largest']), 'What people say in missions and on the phone, at the bottom of the screen.');
+        row('Subtitle background', select('subBg', ['soft', 'solid', 'none'], ['A light shade (the default)', 'A solid dark box: easiest to read over a bright street', 'None: the words alone, with an outline']));
+        row('Colour-blind markers', toggle('cbMarkers'), 'Map and minimap markers and the route lines in colours that stay apart for every kind of colour blindness; the objective\'s route is also dashed, the waypoint\'s solid.');
         for (const hook of this.settingsHooks) { try { hook({ section, row, select, range, toggle, form: f }); } catch (e) { console.error(e); } }
 
         // the tabs
+        // (round 30) grouped down the left: Graphics, Gameplay, Sound, Controls, Interface; a section a module adds
+        // that no group names goes under Gameplay
         const tb = $('settingstabs');
         tb.innerHTML = '';
-        for (const t of tabs) { const b = this.el('button', '', t); b.type = 'button'; b.dataset.tab = t; b.setAttribute('role', 'tab'); tb.appendChild(b); }
+        const placed = new Set();
+        const groups = TAB_GROUPS.map(([name, list]) => [name, list.filter((t) => tabs.includes(t))]);
+        const rest = tabs.filter((t) => !TAB_GROUPS.some(([, list]) => list.includes(t)));
+        if (rest.length) groups[1][1].push(...rest);
+        for (const [name, list] of groups) {
+            if (!list.length) continue;
+            const h = this.el('div', 'tabgroup', name); h.setAttribute('aria-hidden', 'true'); tb.appendChild(h);
+            for (const t of list) { if (placed.has(t)) continue; placed.add(t); const b = this.el('button', '', t); b.type = 'button'; b.dataset.tab = t; b.setAttribute('role', 'tab'); tb.appendChild(b); }
+        }
         if (!tabs.includes(this.tab)) this.tab = tabs[0];
         this.settingsTab(this.tab, true);
     }
     // Show one section of the settings.
     settingsTab(name, quiet = false) {
         this.tab = name;
-        for (const b of $('settingstabs').children) { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+        for (const b of $('settingstabs').querySelectorAll('button')) { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+        const desc = $('settingsdesc');
+        if (desc) { const g = TAB_GROUPS.find(([, list]) => list.includes(name)); desc.innerHTML = `<b>${esc(g && g[0] !== name ? `${g[0]} \u203a ${name}` : name)}</b><span>${esc(TAB_DESC[name] || '')}</span>`; }
         for (const el of $('settingsform').children) {
             const hide = el.dataset.sec !== name;
             // (the restart row has its own reason to hide)
             if (el.id === 'restartrow') el.classList.toggle('hidden', hide || !this.restartNeeded);
             else el.classList.toggle('hidden', hide);
         }
-        if (!quiet) { const f = $('settingsform'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
+        if (!quiet) { const f = $('settingsform'); f.scrollTop = 0; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }
     }
     setRestartNeeded(v) {
         this.restartNeeded = !!v;
@@ -366,6 +492,7 @@ export class UI {
     changed(key) {
         saveSettings(this.settings);
         if (key === 'uiAnim' || key === 'all') this.applyAnim();
+        else if (key === 'uiText' || key === 'subSize' || key === 'subBg' || key === 'cbMarkers') this.applyLook();
         if (this.onSettingsChanged) this.onSettingsChanged(key);
     }
     // Interface animation: on, off, or as the system's "reduce motion" asks.
@@ -374,6 +501,19 @@ export class UI {
         const c = document.documentElement.classList;
         c.toggle('noanim', v === false || v === 'false');
         c.toggle('anim', v === true || v === 'true');
+        this.applyLook();
+    }
+    // (round 30) text size, the subtitles' size and background, colour-blind markers: CSS variables and classes on
+    // the page, set when a setting changes (never on a frame); the HUD's canvases are sized again for the new text
+    applyLook() {
+        const s = this.settings, root = document.documentElement;
+        const t = [0.9, 1, 1.15, 1.3].includes(Number(s.uiText)) ? Number(s.uiText) : 1;
+        if (t !== this.lookText) { this.lookText = t; root.style.setProperty('--ui-text', String(t)); this.sized = false; this.stripDrawn = false; if (this.e) this.drawCompassStrip(); }
+        root.style.setProperty('--sub-scale', String([1, 1.2, 1.4].includes(Number(s.subSize)) ? Number(s.subSize) : 1));
+        root.dataset.subbg = s.subBg === 'solid' || s.subBg === 'none' ? s.subBg : 'soft';
+        const cb = s.cbMarkers === true || s.cbMarkers === 'true';
+        root.classList.toggle('cbsafe', cb);
+        if (this.maps && this.maps.cb !== cb) { this.maps.cb = cb; this.maps.filtersChanged(); }
     }
 
     // ------------------------------------------------------------ keyboard and gamepad in the menus
@@ -491,9 +631,7 @@ export class UI {
             }
             if (dir) {
                 e.preventDefault();
-                if (dir[0] && el && this.adjust(el, dir[0])) return;
-                if (dir[0] && el && el.closest && el.closest('.tabs, .shoptabs') && this.nextTab(dir[0])) return;
-                this.moveFocus(dir[0], dir[1]);
+                this.padMove(dir[0], dir[1]);
             } else if (k === 'Tab') {
                 const list = this.focusables();
                 if (!list.length) return;
@@ -547,6 +685,14 @@ export class UI {
     padMove(dx, dy) {
         const el = document.activeElement;
         if (dx && el && this.adjust(el, dx)) return;
+        // on a row of tabs the arrows along the row change the tab; (round 30) the settings' tabs stand in a column
+        // down the left, so there up and down change it and right goes into the section
+        const bar = el && el.closest ? el.closest('.tabs, .shoptabs') : null;
+        if (bar) {
+            const vert = bar.getAttribute('aria-orientation') === 'vertical' && getComputedStyle(bar).flexDirection === 'column';
+            const along = vert ? dy : dx;
+            if (along && this.nextTab(along)) return;
+        }
         this.moveFocus(dx, dy);
     }
 
@@ -557,12 +703,30 @@ export class UI {
         el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     }
     // A prompt at the bottom of the screen. "E: start" shows the key as a key cap.
-    hint(text) {
-        const el = this.e.hint; text = text || '';
-        if (this.hintText === text) return;
-        this.hintText = text;
-        const m = /^([A-Z0-9]{1,5}): (.*)$/s.exec(text);
-        if (m) el.innerHTML = `<kbd>${esc(m[1])}</kbd>: ${esc(m[2])}`; else el.textContent = text;
+    hint(text) { this.hintText = this.hintReq = text || ''; this.hintReqHTML = null; }
+    // (round 30) the prompt of places and crimes (#crimehint, crime/crimes.js prompt()): the same rule as hint()
+    crimeHint(text) { this.crimeReq = text || ''; }
+    // (round 30) The two prompt lines are written here, once a frame, not by each caller: a prompt that is asked
+    // for on one frame and not the next (a system that runs every second frame) stays up for a moment instead of
+    // flickering, a new prompt shows at once, and the HUD knows how many lines are up so they stack without
+    // covering each other or the subtitles (a class on #hud, set only when it changes).
+    commitPrompts(d) {
+        const P = this.prompts || (this.prompts = [{ el: this.e.hint, shown: '', hold: 0, kbd: true }, { el: $('crimehint'), shown: '', hold: 0, kbd: false }]);
+        const req = [this.hintReq || '', this.crimeReq || ''];
+        let lines = 0;
+        for (let i = 0; i < 2; i++) {
+            const p = P[i], want = req[i];
+            if (want) { p.hold = 0.28; if (want !== p.shown) this.writePrompt(p, want, i === 0 ? this.hintReqHTML : null); }
+            else if (p.shown) { p.hold -= d; if (p.hold <= 0) this.writePrompt(p, ''); }
+            if (p.shown) lines |= 1 << i;
+        }
+        if (lines !== this.promptLines) { this.promptLines = lines; this.hudEl.dataset.prompts = String(lines); }
+    }
+    writePrompt(p, text, html) {
+        p.shown = text;
+        if (html) { p.el.innerHTML = html; return; }
+        if (p.kbd) { const m = /^([A-Z0-9]{1,5}): (.*)$/s.exec(text); if (m) { p.el.innerHTML = `<kbd>${esc(m[1])}</kbd>: ${esc(m[2])}`; return; } }
+        p.el.textContent = text;
     }
     // The panel of a running mission or activity (HTML), or null to remove it.
     mission(text) {
@@ -578,10 +742,19 @@ export class UI {
     subtitle(text, secs = 4, who = '') {
         const el = this.e.subs;
         this.subCur = text;                                    // (what is up: speech.js clears only its own)
-        if (!text) { el.classList.remove('show'); this.subTimer = 0; return; }
+        if (!text) { el.classList.remove('show'); this.subTimer = 0; this.subRoom(0); return; }
         el.innerHTML = `${who ? `<b>${esc(who)}</b>` : ''}${esc(text)}`;
         el.classList.add('show');
         this.subTimer = secs;
+        // (round 30) a tall subtitle (two lines, the larger sizes) lifts the weather radio's line above it: the height is
+        // read once here, when a line is set, never on a frame
+        this.subRoom(el.offsetHeight);
+    }
+    subRoom(h) {
+        const rem = this.rem || parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const over = h > 0 ? Math.round((5.4 + 0.5) * rem + h - 8.6 * rem) : 0;
+        const v = over > 0 ? `${-over}px` : '0px';
+        if (v !== this.wxShift) { this.wxShift = v; this.hudEl.style.setProperty('--wx-shift', v); }
     }
     // A notification that slides in on the right and stacks under the others.
     //   kind: 'info', 'good', 'bad', 'money', 'wanted', 'mission', 'save', 'nav'
@@ -628,7 +801,8 @@ export class UI {
         const d = dt || 0.016;
         if (this.msgTimer > 0) { this.msgTimer -= dt; if (this.msgTimer <= 0) this.e.msg.style.opacity = 0; }
         if (this.bigTimer > 0) { this.bigTimer -= dt; if (this.bigTimer <= 0) this.e.big.style.opacity = 0; }
-        if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) this.e.subs.classList.remove('show'); }
+        if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) { this.e.subs.classList.remove('show'); this.subRoom(0); } }
+        this.commitPrompts(d);
         if (this.pauseNoteTimer > 0) { this.pauseNoteTimer -= d; if (this.pauseNoteTimer <= 0) $('pausenote').textContent = ''; }
         if (this.saveTimer > 0) { this.saveTimer -= d; if (this.saveTimer <= 0) this.e.save.classList.add('hidden'); }
         if (this.toasts.length) {
@@ -826,7 +1000,9 @@ export class UI {
         const rf = v.rpm !== undefined ? Math.min(1, v.rpm / v.redline) : -1;
         const dmg = v.damage !== undefined && v.damage > 0.02 ? Math.min(1, v.damage) : 0;
         // (numbers, not strings: nothing is allocated on a frame where nothing changed)
-        const key = Math.round(speed * 2) + Math.round((rf + 1) * 120) * 4096 + Math.round(dmg * 40) * 2097152;
+        // (round 30: the speed as it is written, whole numbers, and the rev counter's lit segments: a redraw only when
+        // what can be seen changes)
+        const key = Math.round(speed) + (rf < 0 ? 0 : Math.round(rf * SP.segs) + 1 + (rf > 0.92 ? 32 : 0)) * 4096 + Math.round(dmg * 40) * 2097152;
         if (key === this.speedoKey && v.gear === this.gearText && v.extra === this.extraText && maxS === this.faceMax) return;
         this.speedoKey = key; this.gearText = v.gear; this.extraText = v.extra;
         const ctx = this.speedo, S = ctx.canvas.width, u = S / 220;
@@ -835,52 +1011,93 @@ export class UI {
         ctx.clearRect(0, 0, S, S);
         ctx.drawImage(this.face, 0, 0);
         ctx.setTransform(u, 0, 0, u, 0, 0);
-        const cx = 110, cy = 116, R = 92;
-        const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+        const cx = SP.cx, cy = SP.cy, R = SP.R, a0 = SP.a0, a1 = SP.a1;
         ctx.lineCap = 'round';
+        // (round 30) the rev counter: a ring of segments inside the dial, aqua, then gold, red at the top; all of them red
+        // at the shift point
         if (rf >= 0) {
-            ctx.beginPath(); ctx.arc(cx, cy, R - 17, a0, a0 + (a1 - a0) * rf);
-            ctx.strokeStyle = rf > 0.9 ? '#ff5a5a' : '#5ee9e2'; ctx.lineWidth = 5; ctx.stroke();
+            // (one path a colour: three strokes at most, however many segments are lit)
+            const lit = Math.round(rf * SP.segs), shift = rf > 0.92, da = (a1 - a0) / SP.segs;
+            ctx.lineWidth = 5; ctx.lineCap = 'butt';
+            for (let k = 0; k < 3; k++) {
+                let any = false;
+                ctx.beginPath();
+                for (let i = 0; i < lit; i++) {
+                    const f = i / SP.segs, grp = shift || f >= 0.86 ? 2 : f >= 0.68 ? 1 : 0;
+                    if (grp !== k) continue;
+                    const s0 = a0 + i * da + 0.012;
+                    ctx.moveTo(cx + Math.cos(s0) * SP.rR, cy + Math.sin(s0) * SP.rR); ctx.arc(cx, cy, SP.rR, s0, a0 + (i + 1) * da - 0.022); any = true;
+                }
+                if (any) { ctx.strokeStyle = k === 2 ? '#ff4d5e' : k === 1 ? '#ffc23a' : '#5ee9e2'; ctx.stroke(); }
+            }
+            ctx.lineCap = 'round';
         }
+        // the speed: a bright arc with a dot at its end
         const sf = Math.min(1, speed / maxS);
-        if (sf > 0.002) { ctx.beginPath(); ctx.arc(cx, cy, R, a0, a0 + (a1 - a0) * sf); ctx.strokeStyle = this.speedGrad; ctx.lineWidth = 10; ctx.stroke(); }
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#fff6ee'; ctx.font = '900 42px sans-serif';
-        ctx.fillText(String(Math.round(speed)), cx, cy - 4);
-        if (v.gear !== undefined) {
-            ctx.beginPath(); ctx.arc(cx, cy + 50, 15, 0, 7); ctx.fillStyle = 'rgba(11,10,42,0.85)'; ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = '#ffc23a'; ctx.stroke();
-            ctx.font = '900 18px sans-serif'; ctx.fillStyle = '#ffc23a';
-            ctx.fillText(v.gear, cx, cy + 51);
+        if (sf > 0.002) {
+            const ae = a0 + (a1 - a0) * sf;
+            ctx.beginPath(); ctx.arc(cx, cy, R, a0, ae); ctx.strokeStyle = this.speedGrad; ctx.lineWidth = 8; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx + Math.cos(ae) * R, cy + Math.sin(ae) * R, 5.5, 0, 7); ctx.fillStyle = '#fff6ee'; ctx.fill();
         }
-        if (v.extra) { ctx.font = '700 12px sans-serif'; ctx.fillStyle = '#fff6ee'; ctx.fillText(v.extra, cx, cy + 76); }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff6ee'; ctx.font = '900 44px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(String(Math.round(speed)), cx, cy - 6);
+        if (v.gear !== undefined && v.gear !== '') {
+            const gtxt = String(v.gear), gw = Math.max(30, 12 + gtxt.length * 12);
+            ctx.fillStyle = 'rgba(11,10,42,0.9)'; ctx.beginPath(); rrect(ctx, cx - gw / 2, cy + 33, gw, 24, 6); ctx.fill();
+            ctx.lineWidth = 1.6; ctx.strokeStyle = gtxt === 'R' ? '#ff3d9a' : rf > 0.92 ? '#ff4d5e' : '#ffc23a'; ctx.stroke();
+            ctx.font = '900 16px "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = gtxt === 'R' ? '#ff7ab8' : gtxt === 'N' ? '#fff6ee' : '#ffc23a';
+            ctx.fillText(gtxt, cx, cy + 45.5);
+        }
+        if (v.extra) { ctx.font = '700 11px "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = '#fff6ee'; ctx.fillText(v.extra, cx, cy + 69); }
         if (dmg > 0) {
-            ctx.fillStyle = 'rgba(255,246,238,0.22)'; ctx.fillRect(cx - 40, cy + 86, 80, 5);
-            ctx.fillStyle = dmg > 0.7 ? '#ff5a5a' : '#ffc23a'; ctx.fillRect(cx - 40, cy + 86, 80 * dmg, 5);
+            // the bodywork's damage: a thin bar under the gear, gold then red
+            ctx.fillStyle = 'rgba(255,246,238,0.2)'; ctx.beginPath(); rrect(ctx, cx - 34, cy + 80, 68, 4, 2); ctx.fill();
+            ctx.fillStyle = dmg > 0.7 ? '#ff4d5e' : '#ffc23a'; ctx.beginPath(); rrect(ctx, cx - 34, cy + 80, Math.max(4, 68 * dmg), 4, 2); ctx.fill();
         }
     }
+    // The dial's face, drawn once into a picture (again when the size, the unit or the top speed changes): the
+    // glass disc, the ticks and numbers, the unlit rev segments and the unit.
     drawFace(S, maxS, unit) {
         const c = this.face && this.face.width === S ? this.face : document.createElement('canvas');
         c.width = S; c.height = S;
         const ctx = c.getContext('2d'), u = S / 220;
         ctx.setTransform(u, 0, 0, u, 0, 0);
-        const cx = 110, cy = 116, R = 92, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-        // a dark disc behind the gauge, so it reads over zebra stripes and tail lights
-        const bg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R + 14);
-        bg.addColorStop(0, 'rgba(11,10,42,0.82)'); bg.addColorStop(0.85, 'rgba(27,21,82,0.66)'); bg.addColorStop(1, 'rgba(27,21,82,0)');
+        const cx = SP.cx, cy = SP.cy, R = SP.R, a0 = SP.a0, a1 = SP.a1;
+        // a dark glass disc behind the gauge, so it reads over zebra stripes and tail lights
+        const bg = ctx.createRadialGradient(cx, cy - 20, R * 0.1, cx, cy, R + 14);
+        bg.addColorStop(0, 'rgba(27,21,82,0.9)'); bg.addColorStop(0.75, 'rgba(11,10,42,0.82)'); bg.addColorStop(1, 'rgba(11,10,42,0.35)');
         ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(cx, cy, R + 14, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, R + 13, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, R + 13, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,246,238,0.16)'; ctx.lineWidth = 1.2; ctx.stroke();
+        // the track of the speed arc
         ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.strokeStyle = 'rgba(255,246,238,0.14)'; ctx.lineWidth = 12; ctx.stroke();
-        ctx.beginPath(); ctx.arc(cx, cy, R - 17, a0, a1); ctx.strokeStyle = 'rgba(255,246,238,0.1)'; ctx.lineWidth = 5; ctx.stroke();
-        ctx.fillStyle = 'rgba(255,246,238,0.9)'; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.strokeStyle = 'rgba(255,246,238,0.13)'; ctx.lineWidth = 8; ctx.stroke();
+        // ticks: long at each number, short between
         const step = maxS > 800 ? 200 : maxS > 250 ? 40 : 20;
+        ctx.lineCap = 'butt';
+        for (let s = 0; s <= maxS + 0.01; s += step / 2) {
+            const a = a0 + (a1 - a0) * (s / maxS), major = Math.round(s / step) * step === s;
+            const r0 = R - 7, r1 = major ? R - 15 : R - 11;
+            ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+            ctx.strokeStyle = major ? 'rgba(255,246,238,0.85)' : 'rgba(255,246,238,0.4)'; ctx.lineWidth = major ? 2 : 1.2; ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255,246,238,0.88)'; ctx.font = '700 10px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (let s = 0; s <= maxS; s += step) {
             const a = a0 + (a1 - a0) * (s / maxS);
-            ctx.fillText(String(s), cx + Math.cos(a) * (R - 34), cy + Math.sin(a) * (R - 34));
+            ctx.fillText(String(s), cx + Math.cos(a) * (R - 25), cy + Math.sin(a) * (R - 25));
         }
-        ctx.font = '800 11px sans-serif'; ctx.fillStyle = '#5ee9e2';
-        ctx.fillText(unit, cx, cy + 24);
+        // the rev counter's unlit segments
+        const da = (a1 - a0) / SP.segs;
+        ctx.lineWidth = 5;
+        for (let i = 0; i < SP.segs; i++) {
+            ctx.strokeStyle = i / SP.segs >= 0.86 ? 'rgba(255,77,94,0.28)' : 'rgba(255,246,238,0.1)';
+            ctx.beginPath(); ctx.arc(cx, cy, SP.rR, a0 + i * da + 0.012, a0 + (i + 1) * da - 0.022); ctx.stroke();
+        }
+        ctx.font = '800 10px "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = '#5ee9e2';
+        ctx.fillText(unit, cx, cy + 20);
+        ctx.font = '700 8px "Segoe UI", system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,246,238,0.5)';
+        ctx.fillText('RPM', cx + Math.cos(a1 - 0.2) * (SP.rR - 11), cy + Math.sin(a1 - 0.2) * (SP.rR - 11));
         // the colours of the speed arc: aqua, gold, orange, pink round the dial
         const g = ctx.createConicGradient ? ctx.createConicGradient(a0 - 0.2, cx, cy) : null;
         if (g) { g.addColorStop(0, '#5ee9e2'); g.addColorStop(0.3, '#ffc23a'); g.addColorStop(0.55, '#ff8a3c'); g.addColorStop(0.8, '#ff3d9a'); g.addColorStop(1, '#ff3d9a'); }

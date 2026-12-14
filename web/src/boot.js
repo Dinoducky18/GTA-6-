@@ -53,6 +53,7 @@
         try {
             document.getElementById('loadbar').style.width = (f * 30).toFixed(1) + '%';
             document.getElementById('loadtext').textContent = 'Reading the game file ' + Math.round(f * 100) + '%';
+            var pc = document.getElementById('loadpct'); if (pc) pc.textContent = Math.round(f * 30) + '%';
         } catch (e) { /* the bar is not essential */ }
     };
     window.addEventListener('error', function (ev) {

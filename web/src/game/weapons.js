@@ -104,7 +104,7 @@ export class Weapons {
         this.targets = null;        // the shooting range, when it is running
         this.lastHurt = -99; this.lastShot = -99; this.shots = 0; this.hits = 0;
         this.resetState();
-        this.el = { cross: $('crosshair'), scope: $('scope'), panel: $('weapon'), icon: $('wicon'), name: $('wname'), mag: $('wmag'), res: $('wres'), sub: $('wsub'), hp: $('hpbar'), ar: $('arbar'), vit: $('vitals'), dmg: $('dmg') };
+        this.el = { cross: $('crosshair'), scope: $('scope'), panel: $('weapon'), icon: $('wicon'), name: $('wname'), mag: $('wmag'), res: $('wres'), sub: $('wsub'), hp: $('hpbar'), ar: $('arbar'), hpT: $('hptrail'), arT: $('artrail'), vit: $('vitals'), dmg: $('dmg') };
         this.cx = this.el.cross.getContext('2d');
         this.hudKey = ''; this.crossKey = ''; this.vitKey = '';
         this.over = 0; this.overT = 0;              // what the crosshair is on: 0 nothing, 1 a person, 2 a vehicle
@@ -978,9 +978,15 @@ export class Weapons {
         const vk = Math.round(this.health) * 1000 + Math.round(this.armour);
         if (vk !== this.vitKey) {
             this.vitKey = vk;
-            el.hp.style.transform = `scaleX(${(Math.max(0, Math.min(100, this.health)) / 100).toFixed(3)})`;
+            const hs = `scaleX(${(Math.max(0, Math.min(100, this.health)) / 100).toFixed(3)})`, as = `scaleX(${(Math.max(0, Math.min(100, this.armour)) / 100).toFixed(3)})`;
+            el.hp.style.transform = hs;
             el.hp.classList.toggle('low', this.health < 35);
-            el.ar.style.transform = `scaleX(${(Math.max(0, Math.min(100, this.armour)) / 100).toFixed(3)})`;
+            el.ar.style.transform = as;
+            // (round 30) the light trail behind each bar: what a hit took away, shown for a moment before it drains
+            // (CSS: a transition with a delay; a gain moves it at once)
+            if (el.hpT) { const up = this.health > (this.vitH ?? 1e9) - 0.5; el.hpT.classList.toggle('up', up); el.hpT.style.transform = hs; }
+            if (el.arT) { const up = this.armour > (this.vitA ?? 1e9) - 0.5; el.arT.classList.toggle('up', up); el.arT.style.transform = as; }
+            this.vitH = this.health; this.vitA = this.armour;
             el.ar.parentElement.classList.toggle('hidden', this.armour <= 0);
         }
         // hurt: the edges of the screen redden and clear again in a second; low health
