@@ -112,6 +112,8 @@ export function macroTargets(s) {
         }
         for (let r = 0; r < 3; r++) if (race[r] > 0) out.push([`${RN[r]}-${sn}-${an}`, sw * aw * race[r]]);
     }
+    // (round 29) a child: the pack's child and baby shapes (each one difference from the young adult, both sexes) over the adult made above
+    if (s.kid) { if (s.kid.child) out.push(['kid-child', s.kid.child]); if (s.kid.baby) out.push(['kid-baby', s.kid.baby]); }
     return out;
 }
 // A detail slider: name without its ending, value -1 .. 1 ('nose-hump' 0.6 -> nose-hump-incr 0.6).

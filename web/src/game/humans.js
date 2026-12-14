@@ -1038,8 +1038,12 @@ export class Humans {
         morph(P, [...macroTargets(e.body), ...detailTargets(P, e.face || {})], V);
         const J = {}, jp = [0, 0, 0];
         const g = jointOf(P, V, 'ground', [0, 0, 0]), hl = jointOf(P, V, 'l-upper-leg', [0, 0, 0]), hr = jointOf(P, V, 'r-upper-leg', [0, 0, 0]);
-        const hipH = 0.92 * (e.height || 1);
-        const s = hipH / ((hl[1] + hr[1]) / 2 - g[1]), ox = (hl[0] + hr[0]) / 2, oy = g[1], oz = (hl[2] + hr[2]) / 2;
+        let hipH = 0.92 * (e.height || 1);
+        let s = hipH / ((hl[1] + hr[1]) / 2 - g[1]);
+        // (round 29) a child is scaled to its standing height (the crown of the head), not to an adult's hips: its own short legs
+        // and big head then come out as the child shape made them
+        if (e.stature) { let top = -1e9; for (let i = 0; i < P.nBody; i++) if (V[i * 3 + 1] > top) top = V[i * 3 + 1]; s = e.stature / (top - g[1]); hipH = ((hl[1] + hr[1]) / 2 - g[1]) * s; }
+        const ox = (hl[0] + hr[0]) / 2, oy = g[1], oz = (hl[2] + hr[2]) / 2;
         for (let i = 0; i < P.nBase; i++) { V[i * 3] = (V[i * 3] - ox) * s; V[i * 3 + 1] = (V[i * 3 + 1] - oy) * s; V[i * 3 + 2] = (V[i * 3 + 2] - oz) * s; }
         for (const name of Object.keys(P.joints)) { jointOf(P, V, name, jp); J[name] = new THREE.Vector3(jp[0], jp[1], jp[2]); }
         const shape = { index, entry: e, scale: s / P.unit * P.unit, k: s, J, hipH, rows: {} };

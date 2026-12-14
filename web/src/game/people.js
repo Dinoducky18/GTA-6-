@@ -294,6 +294,7 @@ export class People {
         this.updateOfficers(dt, game);
         this.updateDrivers(dt, game);
         this.updateSitters(dt, game);
+        if (game.kids) game.kids.draw(dt, game, this);      // (round 29: the children, game/kids.js)
         for (const a of this.actors) {
             if (a.skip) continue;
             if (a.update) a.update(dt, a);

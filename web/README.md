@@ -4554,8 +4554,8 @@ and of the embedded files are in `web/assets/MANIFEST.json`):
 | Stone 01 | model | https://polyhaven.com/a/stone_01 | CC0 1.0 | 139 | b2627dfab97d |
 | Detail masks (leaks, grime, cracks) | detail masks (detail) | https://ambientcg.com/a/Leaking012A https://ambientcg.com/a/SurfaceImperfections003 https://polyhaven.com/a/cracked_concrete | CC0 1.0 | 84 | aa05aef9c0e5 |
 | Kloofendal 48d Partly Cloudy (Pure Sky) | sky panorama | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | 63 | 6b61596e617b |
-| Human base mesh, shape targets, skeleton, clothes, skin (MakeHuman) | people pack (people) | http://www.makehumancommunity.org | CC0 1.0 | 15883 | 665f48fdedec b1fe42830d4d 2dcef376d22a and 45 more |
-| **Total: 176 assets** | | | | **87.3 MB** | |
+| Human base mesh, shape targets, skeleton, clothes, skin (MakeHuman) | people pack (people) | http://www.makehumancommunity.org | CC0 1.0 | 16283 | c614173bb4d2 02a1dafb0b08 2dcef376d22a and 45 more |
+| **Total: 176 assets** | | | | **87.7 MB** | |
 <!-- assets:end -->
 
 All of them are CC0 1.0 (public domain); no attribution is required, the list is here

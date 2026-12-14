@@ -47,7 +47,6 @@ import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
 import { BodyShop } from './bodyshop.js';
 import { Workshop } from './workshop.js';
-import { SPECS } from '../vehicles/carmodels.js';      // (a save's car kind is checked against the catalogue: startGame)
 import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild, prewake } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
@@ -103,6 +102,7 @@ const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfoc
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
+import { installKids } from './kids.js';
 import { MINI26_DAYNIGHT, MINI_LOOK, setMiniLook } from '../core/mini26.js';
 import { installMiniGuard } from '../core/miniguard.js';
 import { installMiniBench } from './minibench.js';
@@ -341,6 +341,7 @@ export class Game {
         // (round 16) soft patches under cars and people where no shadow map is drawn (Low, Very low, the Mini edition)
         this.blobs = new Blobs(this);
         this.systems.push(this.blobs);
+        installKids(this);        // (round 29) children beside their adults, kept out of every harm (kids.js; moved before people.js draws them)
         installPeople(this);      // figures and animations for everyone (people.js)
         installCrashFx(this);     // flying pieces, glass and lamps of soft bodies, the engine, the crunch (crashfx.js)
         installBuildings(this);   // every building can be entered and destroyed (buildings.js)

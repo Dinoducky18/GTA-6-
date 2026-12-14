@@ -254,8 +254,79 @@ for (const e of ROSTER) {
 // The mesh an old outfit id is cut from, for a playable character (null: their own).
 export function legacyMesh(entry, outfit) { const kind = WEAR_KIND[outfit]; return kind && entry ? WEAR_MESH[kind](entry.female) : null; }
 // every shape the people's meshes are built for
-export const SHAPES = ROSTER.concat(WARDROBE);
+// (round 29) Children, in three age bands. They are NOT in ROSTER: nothing that picks a person for the street, a job, a
+// mission, a crime or a scene can ever pick one. Only game/kids.js draws them, beside an adult (KIDS, kidLook). A child is
+// the same person-maker's numbers (skin, tone, face, hair, clothes) on a child's body: the pack's child and baby shapes laid
+// over a slim young adult as a share by age (humanpack.js macroTargets), and the whole figure scaled to the child's standing
+// height, not to an adult's hip (humans.js buildShape): so the head is big for the body and the legs short, as a child's are.
+//   band 0: about 5 to 8, band 1: 9 to 12, band 2: 13 to 16
+export const KID_BANDS = [
+    { ages: '5-8', stature: [1.08, 1.3], child: 1, baby: 0.38, n: 8, nMini: 2, hold: true, speed: 1.05 },
+    { ages: '9-12', stature: [1.3, 1.52], child: 0.88, baby: 0.06, n: 8, nMini: 2, hold: false, speed: 1.15 },
+    { ages: '13-16', stature: [1.5, 1.72], child: 0.42, baby: 0, n: 8, nMini: 2, hold: false, speed: 1.25 },
+];
+// the block figures' proportions of a band (figure.js blockDims and blocksPlan; the lite build and the Mini without its pack)
+export const KID_BLOCKS = [{ h: 0.68, leg: 0.84, trunk: 1.02, head: 1.2, w: 0.92 }, { h: 0.8, leg: 0.89, trunk: 1.04, head: 1.09, w: 0.94 }, { h: 0.9, leg: 0.97, trunk: 1.02, head: 1.03, w: 0.96 }];
+const KID_JOB = { job: 'child', m: ['tee', 'tee', 'shirt', 'track', 'jacket'], w: ['tee', 'shorts', 'sport', 'track', 'tee'],
+    top: [null, P.red, P.sky, P.yellow, P.green, P.purple, P.pink, P.orange, P.white, P.teal, P.blue, 0x7ab0c8, 0xf0a0a0], bottom: [P.denim, P.denim, P.navy, P.black, P.khaki, P.grey, P.olive],
+    shoes: ['shoes06', 'shoes05', 'shoes02'] };
+const KID_FACE = { 'head-age': -0.85, 'eye-scale': 0.45, 'nose-scale-vert': -0.45, 'nose-scale-horiz': -0.3, 'nose-scale-depth': -0.35, 'nose-point': 0.2, 'chin-width': -0.4, 'chin-prominent': -0.45, 'chin-height': -0.3,
+    'cheek-volume': 0.35, 'cheek-bones': -0.3, 'head-fat': 0.2, 'neck-scale-horiz': -0.5, 'neck-scale-depth': -0.3, 'mouth-scale-horiz': -0.2, 'eyebrows-trans': 0.15, 'forehead-scale-vert': 0.25, 'ear-scale': -0.1 };
+function kid(r, id, band, female) {
+    const B = KID_BANDS[band], pick = (a) => a[Math.floor(r() * a.length) % a.length];
+    const kind = pick(female ? KID_JOB.w : KID_JOB.m), outfit = pick((female ? F : M)[kind]);
+    const e = person(r, id, 'street', female, { age: 0, weight: 0.25 + r() * 0.35, muscle: 0.3 + r() * 0.2, outfit, hat: r() < 0.15 ? 'cap' : null, face: {} });
+    // a child's face: the person's own random sliders, softer, on a child's (more so the younger)
+    const young = 1 - band * 0.35;
+    for (const [name, amp] of SLIDERS) { const v = ((r() + r() + r()) / 1.5 - 1) * amp * 0.5; if (Math.abs(v) > 0.08) e.face[name] = v; }
+    e.face[pick(FACE)] = 0.3 + r() * 0.4;
+    for (const [k, v] of Object.entries(KID_FACE)) e.face[k] = Math.max(-1, Math.min(1, (e.face[k] || 0) * 0.5 + v * young));
+    const stature = B.stature[0] + r() * (B.stature[1] - B.stature[0]) - (female && band === 2 ? 0.03 : 0);
+    Object.assign(e, {
+        job: 'child', kid: band, stature: +stature.toFixed(3), height: +(stature / 1.76).toFixed(3),
+        top: R10_OWN.has(outfit) ? null : pick(KID_JOB.top), bottom: R10_OWN.has(outfit) ? null : pick(KID_JOB.bottom), shoes: pick(KID_JOB.shoes),
+        beard: 'none', stubble: 0, faceLines: 0, tattoo: false, scar: false, glasses: r() < 0.08, freckles: e.freckles ? e.freckles * 1.4 : r() < 0.15 ? 0.15 : 0,
+        hairStyle: female ? pick(e.hairStyle === 'afro' || e.hairStyle === 'braids' || e.hairStyle === 'curls' ? ['braids', 'curls', 'afro', 'ponytail', 'bun'] : ['long', 'ponytail', 'bob', 'fringe', 'braids', 'ponytail', 'bun'])
+            : pick(['short', 'cropped', 'fringe', 'curls', 'buzz', 'short', e.hairStyle === 'afro' ? 'afro' : 'cropped']),
+        voice: +((female ? 1.32 : 1.26) - band * (female ? 0.05 : 0.1) + (r() - 0.5) * 0.06).toFixed(3), mood: pick(['calm', 'cheerful', 'cheerful', 'brisk']),
+    });
+    if (e.hat && ['afro', 'bun', 'curls', 'long', 'fringe'].includes(e.hairStyle)) e.hairStyle = female ? 'ponytail' : 'short';
+    e.browColor = e.hairColor;
+    e.body.kid = { child: B.child, baby: B.baby }; e.body.cup = undefined; e.body.age = 0;
+    // what they wear on the head, the nose and the back: a cap, glasses, a school backpack
+    e.props = [];
+    if (e.hat) e.props.push({ kind: 'cap', c: [[pick(KID_JOB.top.filter(Boolean)), 0x15161a, 0x15161a], [0x2a4a8a, 0x2a4a8a, 0x15161a]][Math.floor(r() * 2)] });
+    if (e.glasses) e.props.push({ kind: 'glasses', c: [0x101010, [0x1a3a8a, 0x8a1a3a, 0x141414][Math.floor(r() * 3)], 0x0a0a0c] });
+    if (r() < 0.45 + band * 0.15) e.props.push({ kind: 'backpack', c: [[0xc02a2a, 0x7a1a1a], [0x2a4a9a, 0x1a2a5a], [0xe8a020, 0x8a5a10], [0x2a8a4a, 0x1a5a2a], [0x8a3a9a, 0x4a1a5a], [0x26262a, 0x18181a]][Math.floor(r() * 6)] });
+    e.bag = e.props.some((p) => p.kind === 'backpack') ? 'backpack' : null;
+    // a child's walk: livelier arms and bounce, upright, no stoop (steps come from the shorter legs by themselves: mocapgait.js)
+    e.gait = { stride: 1 + (r() - 0.5) * 0.08, arms: 1.15 + r() * 0.25, bounce: 1.2 + r() * 0.3 - band * 0.12, lean: 0.01 + (r() - 0.5) * 0.02, sway: 0.75 + r() * 0.25, cadence: 1.02 + r() * 0.06, stoop: 0, width: -0.05 };
+    return e;
+}
+export const KIDS = (() => {
+    const r = rng(0x29_c41d), out = [];
+    KID_BANDS.forEach((B, band) => { const n = MINI ? B.nMini : B.n; for (let i = 0; i < n; i++) out.push(kid(r, `child${band}_${String(i + 1).padStart(2, '0')}`, band, i % 2 === 0)); });
+    return out;
+})();
+// every shape the people's meshes are built for
+export const SHAPES = ROSTER.concat(WARDROBE, KIDS);
 const BY_ID = new Map(SHAPES.map((e) => [e.id, e]));
+// A child's look for FigurePool.make() (game/kids.js): one of KIDS of the band, in colours of the moment; with the block
+// figures, the band's proportions and colours of their own (there is no pack to draw the person with)
+const KID_SKIN = [0xf1c8a8, 0xe0ac86, 0xc68c64, 0x9a6a46, 0x6e4a32, 0xf6d6bc];
+const KID_HAIR = [0x1a1410, 0x3a2a1a, 0x6a4a2a, 0xb08a50, 0xd8c890, 0x7a2a1a];
+export function kidLook(band, rnd = Math.random, female = rnd() < 0.5) {
+    const list = KIDS.filter((e) => e.kid === band && e.female === female), e = list.length ? list[Math.floor(rnd() * list.length) % list.length] : KIDS.find((k) => k.kid === band) || KIDS[0];
+    const K = KID_BLOCKS[band], pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
+    const look = { ...rosterLook(e), kid: band, kidLeg: K.leg, kidTrunk: K.trunk, kidHead: K.head, height: e ? e.height : K.h, width: K.w, build: 0.9, belly: 1,
+        skin: pick(KID_SKIN), shirt: pick(KID_JOB.top.filter(Boolean)), pants: pick(KID_JOB.bottom.filter(Boolean)), hair: pick(KID_HAIR), shoes: pick([0xe8e8e8, 0x2a4a8a, 0xc02a2a, 0x141414]), hat: pick(KID_JOB.top.filter(Boolean)) };
+    look.height = K.h * (e.stature / ((KID_BANDS[band].stature[0] + KID_BANDS[band].stature[1]) / 2));      // (blocks: the band's height, by this child's)
+    look.hairStyle = e.hat ? 3 : e.female ? 1 : 0;
+    // clothes of the moment: re-dyed from the children's palette (the shape is the same)
+    if (!MINI) { const t = pick(KID_JOB.top.concat(CASUAL_KID)), b = pick(KID_JOB.bottom); const dye = {}; if (typeof t === 'number' && e.top !== null) dye.shirt = t; if (typeof b === 'number' && e.bottom !== null) dye.pants = b; if (Object.keys(dye).length) look.dye = dye; look.fseed = rnd(); }
+    return look;
+}
+const CASUAL_KID = [0xe85a5a, 0x5ab0e8, 0xf0d040, 0x60c080, 0xb080d0, 0xff9a50];
 export function rosterEntry(id) { return BY_ID.get(id) || null; }
 // (round 23f) The four playable people as they were made, before a city's cast (citycast.js) makes them over into its own:
 // the grand heists (game/grand/visitors.js) bring Miami's four and the other cities' fours to any city.
