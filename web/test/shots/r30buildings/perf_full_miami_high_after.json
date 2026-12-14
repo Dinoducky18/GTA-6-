@@ -4,142 +4,28 @@
  "city": "miami",
  "quality": "high",
  "tag": "after",
- "views": {},
- "perf": {
-  "facade_day": {
-   "median": 300,
-   "p90": 349.9,
-   "worst": 416.7,
-   "calls": 219,
-   "tris": 634588
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
   },
-  "oblique_day": {
-   "median": 283.3,
-   "p90": 300,
-   "worst": 316.7,
-   "calls": 223,
-   "tris": 713770
+  "oblique": {
+   "x": 37,
+   "z": 449
   },
-  "side_day": {
-   "median": 266.8,
-   "p90": 300,
-   "worst": 300,
-   "calls": 162,
-   "tris": 507205
+  "side": {
+   "x": 21,
+   "z": 549
   },
-  "roof_day": {
-   "median": 316.7,
-   "p90": 350.1,
-   "worst": 366.7,
-   "calls": 276,
-   "tris": 845704
+  "roof": {
+   "x": -16,
+   "z": 466
   },
-  "street_day": {
-   "median": 349.9,
-   "p90": 383.3,
-   "worst": 400,
-   "calls": 315,
-   "tris": 935626
-  },
-  "facade_night": {
-   "median": 300,
-   "p90": 349.9,
-   "worst": 366.7,
-   "calls": 203,
-   "tris": 584396
-  },
-  "oblique_night": {
-   "median": 266.6,
-   "p90": 299.9,
-   "worst": 316.7,
-   "calls": 215,
-   "tris": 667294
-  },
-  "side_night": {
-   "median": 250,
-   "p90": 266.7,
-   "worst": 300,
-   "calls": 138,
-   "tris": 537564
-  },
-  "roof_night": {
-   "median": 300,
-   "p90": 333.3,
-   "worst": 350,
-   "calls": 270,
-   "tris": 854200
-  },
-  "street_night": {
-   "median": 316.7,
-   "p90": 333.4,
-   "worst": 350,
-   "calls": 292,
-   "tris": 885134
-  },
-  "all": {
-   "median": 299.9,
-   "p90": 333.4,
-   "worst": 416.7,
-   "frames": 400,
-   "calls": 231,
-   "tris": 716548
+  "street": {
+   "x": 40,
+   "z": 426
   }
  },
- "info": {
-  "quality": "high",
-  "fpsCap": 0,
-  "programs": 160,
-  "textures": 196,
-  "geometries": 1172,
-  "gpuMB": 526.7,
-  "kit": {
-   "on": true,
-   "units": 158,
-   "l0": 18,
-   "pieces": 15352,
-   "tris": 111328,
-   "used": 111328,
-   "cap": 136850,
-   "queue": 0,
-   "ms": 0,
-   "maxMs": 0.71,
-   "planMax": 3.9,
-   "placeMax": 3.6
-  }
- },
- "street": {
-  "chunks": 37,
-  "trees": 5178,
-  "parked": 1477,
-  "props": {
-   "0": 1562,
-   "1": 1193,
-   "2": 645,
-   "3": 602,
-   "4": 92,
-   "5": 305,
-   "6": 115,
-   "7": 3,
-   "8": 129,
-   "10": 59,
-   "12": 3,
-   "13": 67,
-   "15": 2,
-   "16": 70,
-   "17": 20,
-   "18": 18,
-   "20": 1426,
-   "21": 976,
-   "22": 499,
-   "23": 441,
-   "24": 509,
-   "25": 219,
-   "26": 172,
-   "27": 359,
-   "28": 1041,
-   "29": 606
-  },
-  "total": 11133
- },
+ "perf": {},
  "errors": []
 }
