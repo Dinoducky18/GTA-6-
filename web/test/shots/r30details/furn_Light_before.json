@@ -1,0 +1,32 @@
+{
+ "html": "SBS-SandboxSimulator-Light.html",
+ "edition": "light",
+ "tag": "before",
+ "perf": {
+  "furn_day": {
+   "median": 183.3,
+   "worst": 250,
+   "p90": 216.6,
+   "calls": 285,
+   "tris": 719968,
+   "textures": 136,
+   "geometries": 1179,
+   "programs": 160
+  },
+  "all": {
+   "median": 183.3,
+   "worst": 250,
+   "p90": 216.6,
+   "frames": 40
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 263,
+  "tris": 643822,
+  "textures": 136,
+  "geometries": 1179,
+  "programs": 160
+ },
+ "heap": 1221
+}

@@ -1,0 +1,42 @@
+{
+ "html": "SBS-SandboxSimulator-Light.html",
+ "edition": "light",
+ "tag": "before",
+ "perf": {
+  "gas_day": {
+   "median": 233.3,
+   "worst": 283.3,
+   "p90": 250,
+   "calls": 206,
+   "tris": 877796,
+   "textures": 107,
+   "geometries": 1100,
+   "programs": 160
+  },
+  "gas_night": {
+   "median": 233.4,
+   "worst": 283.2,
+   "p90": 266.6,
+   "calls": 180,
+   "tris": 730185,
+   "textures": 108,
+   "geometries": 1104,
+   "programs": 160
+  },
+  "all": {
+   "median": 233.3,
+   "worst": 283.3,
+   "p90": 250,
+   "frames": 80
+  }
+ },
+ "views": {},
+ "info": {
+  "calls": 211,
+  "tris": 808718,
+  "textures": 108,
+  "geometries": 1104,
+  "programs": 160
+ },
+ "heap": 1459
+}

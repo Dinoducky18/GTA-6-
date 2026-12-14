@@ -4,48 +4,48 @@
  "tag": "after",
  "perf": {
   "food_day": {
-   "median": 249.9,
+   "median": 233.3,
    "worst": 283.3,
-   "p90": 266.7,
-   "calls": 159,
-   "tris": 648763,
-   "textures": 114,
-   "geometries": 1205,
+   "p90": 266.6,
+   "calls": 171,
+   "tris": 689292,
+   "textures": 118,
+   "geometries": 1211,
    "programs": 163
   },
   "wide_day": {
-   "median": 266.7,
-   "worst": 383.3,
-   "p90": 300,
-   "calls": 385,
-   "tris": 959831,
-   "textures": 156,
-   "geometries": 1252,
+   "median": 266.6,
+   "worst": 300,
+   "p90": 283.4,
+   "calls": 391,
+   "tris": 1025468,
+   "textures": 164,
+   "geometries": 1237,
    "programs": 163
   },
   "food_night": {
-   "median": 216.8,
+   "median": 233.3,
    "worst": 250.1,
-   "p90": 233.4,
-   "calls": 180,
-   "tris": 717768,
-   "textures": 167,
-   "geometries": 1227,
+   "p90": 250,
+   "calls": 204,
+   "tris": 769672,
+   "textures": 174,
+   "geometries": 1263,
    "programs": 163
   },
   "all": {
-   "median": 250,
-   "worst": 383.3,
+   "median": 233.4,
+   "worst": 300,
    "p90": 266.7,
    "frames": 120
   }
  },
  "views": {},
  "info": {
-  "calls": 199,
-  "tris": 715104,
-  "textures": 167,
-  "geometries": 1250,
+  "calls": 219,
+  "tris": 828375,
+  "textures": 174,
+  "geometries": 1263,
   "programs": 163
  },
  "heap": 1459
