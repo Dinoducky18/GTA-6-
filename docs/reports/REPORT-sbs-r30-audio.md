@@ -14,7 +14,7 @@ Branch `sbs-r30-audio`, made from `main` at 2769eee (round 28b). No pull request
 | 1.6 | Mixer, voice cap, Mini | **Fixed a real Mini problem.** Mini forces the quality "very low", which the sound system did not know, so it silently used the **High** budget (28 voices, 4 of them with costly 3-D "HRTF" panning, 6 passing-car voices, 32 voices built). Mini now has its own budget: **10 voices, no HRTF, 40 short sounds at once, 2 passing-car voices**, and only those are built. Mini's sound is **not slower** (7.3) |
 | 1.7 | A bug found and fixed on the way | The new grass sound's random "clumps" were first wired so that they leaked a low rumble (about −35 dBFS) even with the car standing still. The test caught it; fixed before commit (8.1) |
 | 1.8 | Samples to listen to | **25 short WAV clips** in `web/test/shots/r30audio/` (5.0) |
-| 1.9 | Tests | Round 30 sound test **passed** on Lite and on Mini; boot, firstdrive, r25crash: see 6.0 |
+| 1.9 | Tests | Round 30 sound test **passed** on Lite and on Mini; boot, firstdrive, r25crash and the older sound test **passed** (6.0) |
 | 1.10 | Not done / limits | Nobody has listened yet: everything was measured, not heard (9.0) |
 
 ## 2.0 Purpose, scope, assumptions, constraints
@@ -81,9 +81,9 @@ Mono, 22 kHz, made by the game's own sound code. Best with headphones.
 | 6.1 | `web/test/r30audio.mjs` (round 30, 70 measurements) | Lite | **Passed** |
 | 6.2 | `web/test/r30audio.mjs` | Mini | **Passed** (budget: tier mini, 10 voices built, 40 short sounds, 2 car voices) |
 | 6.3 | `web/test/boot.mjs` | Lite | **Passed** (title screen in 22.3 s) |
-| 6.4 | `web/test/firstdrive.mjs` | Lite | see 6.6 |
-| 6.5 | `web/test/r25crash.mjs` | Lite | see 6.6 |
-| 6.6 | Results of 6.4 and 6.5 | | FIRSTDRIVE_RESULT / R25CRASH_RESULT |
+| 6.4 | `web/test/firstdrive.mjs` | Lite | **Passed** (the sound's share of the slowest frames is no worse than in main's recorded run) |
+| 6.5 | `web/test/r25crash.mjs` | Lite | **Passed** (crash frames 3.2 / 0.7 / 1.0 ms) |
+| 6.6 | `web/test/audio.mjs` (the older sound test, 159 measurements) | Lite | **Passed**: nothing that was there got worse |
 
 ## 7.0 Key measurements (full table: `web/test/shots/r30audio/report.md`)
 
