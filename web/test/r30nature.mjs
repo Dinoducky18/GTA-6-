@@ -104,7 +104,7 @@ try {
     if (doShots) {
         const { browser, page, V } = await open(W, H);
         log(`${ed} ${city}: views ${V.map((v) => v.name).join(', ')}`);
-        log('state ' + JSON.stringify(await page.evaluate(() => { const g = window.__NH, c = g.world.city; return { quality: g.settings.quality, q: c.quality && c.quality.name, nature: c.nature ? c.nature.stats() : null, decals: g.post && g.post.decals ? g.post.decals.stats() : null }; })));
+        log('state ' + JSON.stringify(await page.evaluate(() => { const g = window.__NH, c = g.world.city; return { quality: g.settings.quality, q: c.quality && c.quality.name, nature: c.nature ? c.nature.stats() : null, street: c.street ? c.street.stats() : null, decals: g.post && g.post.decals ? g.post.decals.stats() : null }; })));
         for (const c of conds) for (const v of V) {
             await setView(page, v, c);
             await page.waitForTimeout(7000);

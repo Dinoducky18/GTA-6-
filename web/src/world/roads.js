@@ -581,7 +581,7 @@ const WEAR_GLSL = /* glsl */`
             vec2 lc = floor(wp * 2.0);
             float lh = fract(sin(dot(lc, vec2(17.1, 113.7))) * 24634.6), la = lh * 6.283;
             vec2 lf = mat2(cos(la), -sin(la), sin(la), cos(la)) * (fract(wp * 2.0) - 0.5);
-            float leaf = step(1.0 - 0.025 * uLeafy, lh) * (1.0 - smoothstep(0.6, 1.0, length(lf * vec2(7.0, 13.0)))) * nearF;
+            float leaf = step(1.0 - 0.04 * uLeafy, lh) * (1.0 - smoothstep(0.6, 1.0, length(lf * vec2(7.0, 13.0)))) * nearF;
             rt.rgb = mix(rt.rgb, mix(vec3(0.3, 0.19, 0.08), vec3(0.45, 0.34, 0.12), fract(lh * 13.0)), leaf * 0.85);
         } else if (abs(Ly - 7.0) < 0.5) {
             rt.rgb *= 1.0 - (1.0 - smoothstep(0.0, 0.09, vRUv.y)) * 0.4 * (0.6 + 0.4 * co);

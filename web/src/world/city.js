@@ -21,6 +21,7 @@ import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
 import { regionGround, groundMaterial, GroundSlab } from './roads.js';
 import { Nature } from './nature.js';
+import { StreetDetail } from './streetdetail.js';
 import { Terrain, paintAlbedo, terrainMaterial, plainTerrainMaterial } from './terrain.js';
 import { makeFacadeArray, makeSignAtlas, makeRoadArray, makeDetailTexture, makeLeafTexture, makeGlowTexture, SIGN_COLS, SIGN_ROWS } from './textures.js';
 import { setWorldLod } from './worldmodels.js';
@@ -293,6 +294,8 @@ export class City {
         // (round 30, nature: ground cover, shrubs, desert plants, blowing litter, flags, the park fountain's water; world/nature.js.
         // Not in the Mini edition)
         if (!MINI) { try { this.nature = new Nature(this, this.plan, scene, C); this.nature.addChunk(C); } catch (e) { console.warn('nature not made:', e); this.nature = null; } }
+        // (round 30, the street's painted and posted detail: lane arrows, bike and bus markings, name and speed signs, cones; world/streetdetail.js)
+        if (!MINI) { try { this.street = new StreetDetail(this, this.plan, scene); this.street.addChunk(C); } catch (e) { console.warn('street detail not made:', e); this.street = null; } }
     }
 
     matrixOfTree(t, m) { return m.compose(_p.set(t.x, t.y - 0.1, t.z), _q.setFromAxisAngle(UP, t.rot), _s.setScalar(t.s)); }
@@ -872,6 +875,7 @@ export class City {
         // (round 30, nature: the rings of the rain on the wet road, world/roads.js; not in the Mini edition)
         if (this.groundMat.userData.uRain) { this.groundMat.userData.uRain.value = weather.rain || 0; this.groundMat.userData.uTime.value = this.time; }
         if (this.nature) this.nature.update(camPos, this.time, weather, dt, sky);
+        if (this.street) this.street.update(camPos);
         if (this.leafMats) for (const m of this.leafMats) m.userData.uTime.value = this.time * (0.6 + weather.wind);
         this.glowMat.uniforms.uNight.value = night;
         this.glowMat.uniforms.uTime.value = this.time;

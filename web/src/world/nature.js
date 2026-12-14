@@ -240,17 +240,22 @@ export class Nature {
             const at = (s, o) => { const t = Math.max(0, Math.min(1, s / e.len)); return [A.x + dx * s + rx * o, plan.edgeHeight(e, t), A.z + dz * s + rz * o]; };
             if (cls.walk > 0) for (const side of [-1, 1]) {
                 // weeds in the gutter at the kerb's foot
-                for (let s = rng.float(2, 9); s < e.len - 3; s += rng.float(worn ? 3 : 6, worn ? 9 : 16)) {
+                for (let s = rng.float(2, 7); s < e.len - 3; s += rng.float(worn ? 2.5 : 4, worn ? 7 : 11)) {
                     const [x, y, z] = at(s, side * (half - 0.07));
                     const n = rng.int(1, 3);
                     for (let k = 0; k < n; k++) tuft(x + dx * k * 0.18, y + 0.02, z + dz * k * 0.18, rng.float(0.14, 0.26));
                 }
                 // the joint at the back of the pavement, and beyond it: front-yard beds in a residential street
                 const back = half + cls.walk;
-                for (let s = rng.float(2, 8); s < e.len - 3; s += rng.float(4, 11)) {
+                for (let s = rng.float(2, 6); s < e.len - 3; s += rng.float(2.5, 7)) {
                     const [x, y, z] = at(s, side * (back - 0.1));
                     if (blocked(x, z)) continue;
                     tuft(x, y + 0.17, z, rng.float(0.18, 0.34));
+                }
+                // (and a few small ones in the slab joints across the pavement)
+                for (let s = rng.float(3, 9); s < e.len - 3; s += rng.float(5, 12)) {
+                    const [x, y, z] = at(s, side * (half + rng.float(0.4, cls.walk - 0.3)));
+                    if (!blocked(x, z)) put('tuft', x, y + 0.17, z, rng.float(0.12, 0.2), rng.float(0.08, 0.14), grass(0.95));
                 }
                 if (leafy && !DESERT) {
                     for (let s = rng.float(3, 10); s < e.len - 4; s += rng.float(2.2, 4)) {
