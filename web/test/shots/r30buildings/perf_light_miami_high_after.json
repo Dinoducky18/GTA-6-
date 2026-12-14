@@ -1,0 +1,31 @@
+{
+ "html": "Light.html",
+ "edition": "light",
+ "city": "miami",
+ "quality": "high",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
+  },
+  "oblique": {
+   "x": 37,
+   "z": 449
+  },
+  "side": {
+   "x": 21,
+   "z": 549
+  },
+  "roof": {
+   "x": -16,
+   "z": 466
+  },
+  "street": {
+   "x": 40,
+   "z": 426
+  }
+ },
+ "perf": {},
+ "errors": []
+}

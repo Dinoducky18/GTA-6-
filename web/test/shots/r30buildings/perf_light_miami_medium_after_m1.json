@@ -1,0 +1,146 @@
+{
+ "html": "Light.html",
+ "edition": "light",
+ "city": "miami",
+ "quality": "medium",
+ "tag": "after",
+ "views": {},
+ "perf": {
+  "facade_day": {
+   "median": 183.3,
+   "p90": 200,
+   "worst": 200,
+   "calls": 191,
+   "tris": 530386
+  },
+  "oblique_day": {
+   "median": 166.7,
+   "p90": 183.3,
+   "worst": 200.1,
+   "calls": 174,
+   "tris": 445158
+  },
+  "side_day": {
+   "median": 150,
+   "p90": 166.6,
+   "worst": 166.7,
+   "calls": 153,
+   "tris": 466194
+  },
+  "roof_day": {
+   "median": 199.9,
+   "p90": 200.1,
+   "worst": 216.7,
+   "calls": 224,
+   "tris": 697202
+  },
+  "street_day": {
+   "median": 200,
+   "p90": 216.7,
+   "worst": 216.7,
+   "calls": 242,
+   "tris": 650422
+  },
+  "facade_night": {
+   "median": 133.3,
+   "p90": 133.4,
+   "worst": 150,
+   "calls": 163,
+   "tris": 426901
+  },
+  "oblique_night": {
+   "median": 133.3,
+   "p90": 150,
+   "worst": 150.1,
+   "calls": 156,
+   "tris": 429583
+  },
+  "side_night": {
+   "median": 133.2,
+   "p90": 133.4,
+   "worst": 133.4,
+   "calls": 120,
+   "tris": 363953
+  },
+  "roof_night": {
+   "median": 166.6,
+   "p90": 166.7,
+   "worst": 183.2,
+   "calls": 187,
+   "tris": 587201
+  },
+  "street_night": {
+   "median": 166.7,
+   "p90": 183.4,
+   "worst": 183.4,
+   "calls": 216,
+   "tris": 560225
+  },
+  "all": {
+   "mean": 162.1,
+   "median": 166.6,
+   "p90": 200,
+   "worst": 216.7,
+   "frames": 400,
+   "calls": 183,
+   "tris": 515723
+  }
+ },
+ "info": {
+  "quality": "medium",
+  "fpsCap": 0,
+  "programs": 158,
+  "textures": 150,
+  "geometries": 1039,
+  "gpuMB": 417.5,
+  "kit": {
+   "on": true,
+   "units": 112,
+   "l0": 11,
+   "pieces": 13016,
+   "tris": 61326,
+   "used": 61326,
+   "cap": 79350,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.52,
+   "planMax": 2.4,
+   "placeMax": 1.2
+  }
+ },
+ "street": {
+  "chunks": 25,
+  "trees": 3451,
+  "parked": 1082,
+  "props": {
+   "0": 1057,
+   "1": 798,
+   "2": 426,
+   "3": 384,
+   "4": 63,
+   "5": 208,
+   "6": 70,
+   "7": 2,
+   "8": 87,
+   "10": 44,
+   "12": 1,
+   "13": 37,
+   "15": 2,
+   "16": 70,
+   "17": 4,
+   "18": 3,
+   "20": 1250,
+   "21": 801,
+   "22": 391,
+   "23": 370,
+   "24": 435,
+   "25": 187,
+   "26": 147,
+   "27": 315,
+   "28": 966,
+   "29": 428
+  },
+  "total": 8546
+ },
+ "errors": []
+}

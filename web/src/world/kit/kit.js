@@ -70,7 +70,7 @@ function kitMaterial(city) {
 }
 
 // vertices for a quality's budget, with room for the far units (pools, landmark tops) and the gaps before they are closed
-const slabCap = (k) => Math.ceil((k.tris + 9000) * 3 * 1.15);
+const slabCap = (k, r30) => Math.ceil(((r30 && k.tris >= KIT_Q.high.tris ? k.tris * 1.1 : k.tris) + 9000) * 3 * 1.15);
 
 class Slab {
     constructor(cap) {
@@ -132,6 +132,11 @@ export class BuildingKit {
         this.city = city;
         this.styles = opts.styles || null;
         this.windows = !!opts.windows;
+        // (round 30, Light and Full only: kit/r30.js's pieces, and the city they are chosen for; never in Mini)
+        this.r30 = !!opts.r30; this.cityId = opts.city || 'miami';
+        // (at Low and Very low the kit stays as it was before round 30: the new pieces, and the painted windows' pieces, from Medium up)
+        this.r30All = this.r30; this.winPhoto = !!opts.winPhoto; this.ptd = !!opts.ptd;
+        if (this.r30All && (city.quality.name === 'low' || city.quality.name === 'verylow')) { this.r30 = false; this.windows = this.winPhoto; }
         this.frontOf = opts.frontOf || (() => 2);
         this.farRadius = opts.farRadius || (() => 400);         // (q) -> how far the far units are drawn (the garden pools: where the old pools field drew them)
         this.farR = 400;
@@ -139,7 +144,7 @@ export class BuildingKit {
         this.on = false;
         // (the buffer is sized for the quality's budget, and the pools and landmark tops beside it; made bigger, all at once,
         // only if a higher quality is chosen in the menu)
-        this.slab = new Slab(slabCap(KIT_Q[city.quality.name] || KIT_Q.low));
+        this.slab = new Slab(slabCap(KIT_Q[city.quality.name] || KIT_Q.low, this.r30));
         // (an instanced mesh of one: the very program of the street props' fields)
         this.mesh = new THREE.InstancedMesh(this.slab.geo, kitMaterial(city), 1);
         this.mesh.setMatrixAt(0, new THREE.Matrix4());
@@ -166,16 +171,24 @@ export class BuildingKit {
     get ready() { return !!KIT.pieces; }
 
     setQuality(q) {
+        if (this.r30All) {
+            const on30 = q.name !== 'low' && q.name !== 'verylow', w = this.winPhoto || (on30 && this.ptd);
+            if (on30 !== this.r30 || w !== this.windows) {
+                this.r30 = on30; this.windows = w;
+                this.clear(true);
+                for (const u of this.units.values()) if (u.b) u.list = null;      // (worked out again with the new rules)
+            }
+        }
         const k = KIT_Q[q.name] || KIT_Q.low;
         // (Very low has detail 1 and the name 'low': off there, and when the frame floor has taken the detail away, 0)
         const on = this.ready && k.tris > 0 && (q.detail ?? 2) >= 2;
         this.q = k;
-        if (slabCap(k) > this.slab.cap) {
+        if (slabCap(k, this.r30) > this.slab.cap) {
             // a bigger budget than the buffer holds: everything taken down, a new buffer, filled again over the next frames
             this.clear();
             this.filling = null;
             const old = this.slab.geo;
-            this.slab = new Slab(slabCap(k));
+            this.slab = new Slab(slabCap(k, this.r30));
             this.mesh.geometry = this.slab.geo;
             old.dispose();
         }
@@ -330,7 +343,10 @@ export class BuildingKit {
             }
         }
         near.sort(byLastD);
-        let budget = q.tris;
+        // (round 30, Light and Full: the budget a quarter bigger, and a quarter of it kept for the simple far level, so the round-30
+        // detail of the nearest buildings cannot take the cornices, copings and roof plant away from the rest of the street)
+        let budget = this.r30 && q.tris >= KIT_Q.high.tris ? Math.round(q.tris * 1.1) : q.tris;      // (a tenth more at High and Ultra only)
+        const keep = this.r30 ? budget * 0.25 : 0;
         for (const u of near) {
             // (a big tower's placements take a few milliseconds to work out: what is left waits for the next frame)
             if (!u.list) { if (performance.now() - t0 > PLAN_MS) { late = true; break; } this.place(u); }
@@ -338,6 +354,7 @@ export class BuildingKit {
             // 0 detailed, 1 simple, 2 simple without the small pieces (a unit at an edge keeps its level a little longer)
             let lod = u.lastD <= R0 || (u.lod === 0 && u.lastD < R0 + 4) ? 0 : u.lastD <= R1 * NEAR_ONLY || (u.lod === 1 && u.lastD < R1 * NEAR_ONLY + 6) ? 1 : 2;
             let c = lod === 0 ? u.c0 : lod === 1 ? u.c1 : u.c2;
+            if (keep > 0 && lod < 2 && budget - c < keep) { lod = 2; c = u.c2; }
             if (c > budget && lod === 0) { lod = 1; c = u.c1; }
             if (c > budget && lod === 1) { lod = 2; c = u.c2; }
             if (c > budget) lod = -1; else budget -= c;
@@ -366,7 +383,7 @@ export class BuildingKit {
                 if (s && s.ruin) { u.dead = true; u.list = []; u.c0 = u.c1 = u.c2 = 0; return; }
                 if (s && s.height != null) height = s.height;
             }
-            buildingKit(u.b, this.frontOf(u.b), this.styles, { windows: this.windows, skipTop: !!u.skipTop, height }, list);
+            buildingKit(u.b, this.frontOf(u.b), this.styles, this.r30 ? { windows: this.windows, skipTop: !!u.skipTop, height, r30: true, city: this.cityId } : { windows: this.windows, skipTop: !!u.skipTop, height }, list);
             if (height != null && height < u.b.h - u.b.bury - 0.01) { u.list = list; u.dropRecs = true; } else u.dropRecs = false;
         }
         // (round 23: the records as placements of the one shape the building's own have, world/kit/rules.js put(): records of the

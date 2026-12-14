@@ -14,6 +14,8 @@ import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings, facadeMaterial } from './buildings.js';
 import { bakeFacadeTiles, plainFacadeMaterial, TILES, IMPOSTOR } from './facadeplain.js';     // (round 16)
 import { POTATO, MINI } from '../core/edition.js';
+import { CITY as CITY_ID } from '../core/city.js';
+import { PAINTED_STYLES } from './kit/r30.js';     // (round 30: the painted windows and the kit's new pieces; Light and Full only)
 // (round 30, sbs-r30-graphics) Light and Full at night: the street lamps' pools on the ground 1.7 times as bright, and a warm
 // pool of shop-window light on the pavement in front of every shop sign (the same additive decals, no new draw call).
 // The Mini edition keeps its own.
@@ -276,14 +278,17 @@ export class City {
         this.propFields = new Map();
         // every kind made now, not when the first one turns up on the road (a new mesh, a
         // new upload, perhaps a new shader during play); empty fields draw nothing
-        for (const t of Object.values(PROP)) if (t !== PROP.TLIGHT) this.propField(t, false);
+        for (const t of Object.values(PROP)) if (t !== PROP.TLIGHT && !(MINI && (t === PROP.TREEPIT || t === PROP.METER))) this.propField(t, false);      // (round 30: the two new kinds are never used in Mini)
         this.propField(PROP.LAMP, true);
         this.buildTrafficLights();
         this.buildGlows();
         // scattered props, decals and grass (the photographic build)
         pbrDress(this);
         // the building kit near the player: sills, cornices, balconies, fire escapes, shop fronts, rooftop plant ... as one mesh (world/kit/)
-        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || null, windows: !!(PBR.ready && this.facadeMat.userData.styleTable), frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+        // (round 30, not in Mini: with the painted facade (no photographic pack) the kit fits its window pieces to the painted
+        // windows (kit/r30.js PAINTED_STYLES), and adds its round-30 pieces on every facade)
+        const r30 = !MINI, ptd = r30 && !this.facadeMat.userData.styleTable;
+        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || (ptd ? PAINTED_STYLES : null), windows: !!(PBR.ready && this.facadeMat.userData.styleTable) || ptd, winPhoto: !!(PBR.ready && this.facadeMat.userData.styleTable), ptd, r30, city: CITY_ID, frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
         this.kit.setQuality(q);
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region
@@ -429,7 +434,7 @@ export class City {
         const mesh = makeInstanced(geoFn(), this.propMat, q.propCap, type === PROP.UMBRELLA);
         mesh.castShadow = (type === PROP.UPOLE || type === PROP.LAMP || type === PROP.WINDSOCK || type === PROP.BUSSTOP || type === PROP.BILLBOARD || type === PROP.LIFEGUARD || type === PROP.TURBINE);
         mesh.receiveShadow = true;
-        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : qq.propRadius), quality: q });
+        f = new NearField(mesh, { radiusFn: (qq) => (type === PROP.BILLBOARD || type === PROP.HSIGN ? Math.min(600, qq.drawDistance) : type === PROP.UPOLE || type === PROP.WIRE ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TURBINE ? Math.min(fullFrontRadius(qq) + 60, qq.drawDistance) : type === PROP.LAMP ? Math.min(420, qq.drawDistance * 0.45) : type === PROP.TREEPIT || type === PROP.METER ? qq.propRadius * 0.6 : qq.propRadius), quality: q });      // (round 30: the small new kinds, nearer only)
         f.geoFn = geoFn;
         f.swap = !small && pbrSwapField(this, type);       // the photographic model of a hydrant, a bin, a bench
         this.fields.push(f);
@@ -697,6 +702,8 @@ export class City {
             for (const type of TREE_TYPES) { const data = ch.treeData[type]; if (data) for (const f of this.treeFields[type]) f.add(key, data); }
         } else if (step === 'props') {
             const refs = ch.colRefs;
+            // (round 30: the fuller streets' pieces (lots.js dress30, marked r30) from Medium up only, like the building kit's)
+            if (this.quality.name === 'low' || this.quality.name === 'verylow') { let w = 0; for (const p of C.props) if (!p.r30) C.props[w++] = p; C.props.length = w; }
             const groups = new Map();
             for (const p of C.props) {
                 const k = p.type * 2 + (p.small ? 1 : 0);

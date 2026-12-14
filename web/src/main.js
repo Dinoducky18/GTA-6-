@@ -21,6 +21,8 @@ import { lookStart } from './assets/lookpack.js';
 import { loadVehicleModels } from './vehicles/vehglb.js';
 import { loadWorldModels } from './world/worldmodels.js';
 import { loadBuildingKit } from './world/kit/pieces.js';
+import { MINI } from './core/edition.js';
+import { registerR30 } from './world/kit/r30.js';
 import { prebuild } from './vehicles/carprebuild.js';
 import { loadPbr } from './world/pbr/pbr.js';
 import { Post } from './world/pbr/post.js';
@@ -99,6 +101,7 @@ async function main() {
     await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
     await loadWorldModels();    // street furniture and trees made in Blender, if the build embedded them (world/worldmodels.js)
+    if (!MINI) registerR30();      // (round 30: the kit's new pieces, numbered after every city's own: world/kit/r30.js)
     await loadBuildingKit();    // the building kit's models (world/kit/pieces.js), if the build embedded them
     // #studio: a bare stage for looking at the vehicles and people (game/studio.js)
     if (/^#studio/.test(window.location.hash)) { runStudio(renderer, canvas); return; }

@@ -1,0 +1,31 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "houston",
+ "quality": "high",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": 300,
+   "z": -805
+  },
+  "oblique": {
+   "x": 271,
+   "z": -816
+  },
+  "side": {
+   "x": 529,
+   "z": -911
+  },
+  "roof": {
+   "x": 264,
+   "z": -805
+  },
+  "street": {
+   "x": 268,
+   "z": -806
+  }
+ },
+ "perf": {},
+ "errors": []
+}
