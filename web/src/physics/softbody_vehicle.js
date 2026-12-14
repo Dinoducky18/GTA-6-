@@ -35,6 +35,7 @@ export function softbodyVehicleLib(core) {
     const TYRE_C = 1.45, TYRE_B = Math.tan(Math.PI / (2 * TYRE_C));   // force curve, peak at normalised slip 1
     const SLIP_PEAK = 0.10, ALPHA_PEAK = 0.14;   // slip ratio and tan(slip angle) at the peak
     const RELAX_X = 0.12, RELAX_Y = 0.35;        // tyre relaxation lengths, metres
+    const TOE_RATE = 1.0;                         // 1/s: how fast a rear tyre's heading follows its wheel's own toe (round 30)
 
     // ------------------------------------------------------------------ body types
     // stations: where the cage has a ring of nodes, as a share of the length from the rear.
@@ -133,14 +134,21 @@ export function softbodyVehicleLib(core) {
         // (round 28) the real car's layout and aids (vehicles/realperf.js): the share of weight on the front
         // wheels, where the engine sits, the limited-slip differential (its bias ratio as the share of torque
         // it can move across), the top speed limit, traction control
-        // (the share on the front is held at 0.48 or more here: with more weight at the back this solver's cars
-        // weave and spin from about 200 km/h on a straight road, a sway of the cage on its tyres that the rigid
-        // model does not have; REPORT-sbs-r28-physics.md, open questions)
+        // (the share on the front is held at 0.48 or more here. Round 28 did so because rear-heavy cars weaved and spun
+        // from about 250 km/h; round 30 found and cured the weave (the rear wheels' self-steer, see forces()), but at
+        // the real split a Corvette or F40 still swings its tail when it lifts off or brakes hard near 300 km/h, more
+        // than its real stability control would allow (ours is capped at a fifth of the grip): REPORT-sbs-r30-physics.md)
         if (S.front) o.front = Math.max(0.48, S.front);
         if (S.layout === 'MR' || S.layout === 'MA') o.engine = 'mid'; else if (S.layout === 'RR') o.engine = 'rear';
         if (S.lsd > 1) o.lsd = +((S.lsd - 1) / (S.lsd + 1)).toFixed(3);
         if (S.vmax) o.vmax = S.vmax;
         if (S.tc === false) o.tc = false;
+        // Round 30: brakes as the rigid model has them (vehicles/car.js): the share on the front wheels follows the
+        // real weight split plus what comes forward as the car slows, and a car without ABS (before 1993, trucks
+        // before 1998) locks its wheels when the pedal asks more than the tyres hold. Every soft-body car had ABS
+        // and 65 % at the front before, so a 1980s car stopped up to 15 % shorter than its road test.
+        if (S.abs === false) o.abs = false;
+        if (S.front) o.brakeFront = Math.max(0.55, Math.min(0.78, S.front + 0.12));
         if (S.curve) o.curve = S.curve;
         if (kind === 'super') Object.assign(o, { engine: 'mid', front: 0.43, lsd: 0.4, rideHz: 2.1, bonnet: null });
         return vehicleParams(type, Object.assign(o, over || {}));
@@ -777,7 +785,7 @@ export function softbodyVehicleLib(core) {
             this.wFz = new Float64Array(nw); this.wSlip = new Float64Array(nw); this.wSpin = new Float64Array(nw); this.wAlpha = new Float64Array(nw); this.wSkid = new Float64Array(nw);
             this.wT = new Float64Array(nw); this.wBrake = new Float64Array(nw); this.wAbs = new Float64Array(nw);
             this.wBurst = new Uint8Array(nw); this.wGround = new Uint8Array(nw); this.wLocked = new Uint8Array(nw);
-            this.wFront = new Uint8Array(nw);
+            this.wFront = new Uint8Array(nw); this.wToe = new Float64Array(nw);
             for (let i = 0; i < nw; i++) {
                 const w = m.wheels[i];
                 this.wA[i] = w.A * 3; this.wB[i] = w.B * 3; this.wU[i] = w.U * 3; this.wLo[i] = w.Lo * 3;
@@ -818,7 +826,7 @@ export function softbodyVehicleLib(core) {
             this.throttleEff = 0;
             this._setRatio();
             this.steerAngle = 0;
-            this.brakeFront = single ? 0.7 : 0.65;
+            this.brakeFront = single ? 0.7 : (p.brakeFront || 0.65);
             // outputs
             this.framePos = new Float64Array(3);
             this.frameQuat = new Float64Array([0, 0, 0, 1]);
@@ -1286,7 +1294,25 @@ export function softbodyVehicleLib(core) {
                         if (defl > 0) {
                             contact = true;
                             // forwards along the ground, and to the left
-                            tx = ey * nz - ez * ny; ty = ez * nx - ex * nz; tz = ex * ny - ey * nx;
+                            // Round 30: a rear tyre takes its heading from the body, plus the wheel's own toe as it
+                            // stands over about a second. The rear hub's toe link is a beam only as stiff as the
+                            // sub-step allows: under the side force of a fast straight the rear wheels steered
+                            // themselves by up to 6 degrees (a real car: well under half a degree), and from about
+                            // 250 km/h that self-steer fed the car's own sway: it weaved, +-0.47 rad/s at 1.7 Hz,
+                            // until it spun (REPORT-sbs-r28-fixes.md 4.15; REPORT-sbs-r30-physics.md). A toe that
+                            // lasts (a wheel bent in a crash) still steers the car after that second; a flutter
+                            // cannot. The front wheels keep their own heading: steering, rack and bent tie rods.
+                            let qx = ex, qy = ey, qz = ez;
+                            if (!this.wFront[w] && !this.meta.single) {
+                                const R = this.R;
+                                const al = ex * R[0] + ey * R[1] + ez * R[2];
+                                if (al > 0.7) {
+                                    const au = ex * R[3] + ey * R[4] + ez * R[5], af = ex * R[6] + ey * R[7] + ez * R[8];
+                                    const toe = this.wToe[w] += (af / al - this.wToe[w]) * h * TOE_RATE;
+                                    qx = al * (R[0] + toe * R[6]) + au * R[3]; qy = al * (R[1] + toe * R[7]) + au * R[4]; qz = al * (R[2] + toe * R[8]) + au * R[5];
+                                }
+                            }
+                            tx = qy * nz - qz * ny; ty = qz * nx - qx * nz; tz = qx * ny - qy * nx;
                             const tl = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz);
                             tx *= tl; ty *= tl; tz *= tl;
                             sx = ny * tz - nz * ty; sy = nz * tx - nx * tz; sz = nx * ty - ny * tx;
@@ -1370,7 +1396,7 @@ export function softbodyVehicleLib(core) {
                 const free = omega + h * (wT[w] - fxl * rad) / iw;
                 let tb = this.wBrake[w];
                 // ABS: let go when the wheel is about to lock, hold on again when it rolls
-                if (tb > 0 && !(this.handbrake && !this.wFront[w])) {
+                if (tb > 0 && p.abs !== false && !(this.handbrake && !this.wFront[w])) {
                     const vl = vx * tx + vy * ty + vz * tz;
                     let ab = this.wAbs[w];
                     if (contact && (vl > 2.5 || vl < -2.5)) {

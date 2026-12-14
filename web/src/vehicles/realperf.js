@@ -110,7 +110,7 @@ export const REAL = {
     chevelle: [6.0, 13.7, 210, 160, 0.45, 2.1, 0.57, 'FR', 'n'],
     impala67: [8.5, 16.4, 190, 175, 0.47, 2.3, 0.56, 'FR', 'n'],
     belair: [9.9, 17.5, 180, 180, 0.48, 2.3, 0.55, 'FR', 'n'],
-    eldorado: [11.0, 18.0, 190, 190, 0.5, 2.4, 0.55, 'FR', 'n'],
+    eldorado: [10.0, 18.0, 190, 190, 0.5, 2.4, 0.55, 'FR', 'n'],
     tbird: [9.5, 17.0, 180, 170, 0.47, 2.0, 0.55, 'FR', 'n'],
     corvette63: [5.9, 14.3, 225, 155, 0.44, 1.7, 0.49, 'FR', 'n'],
     cobra: [4.2, 12.2, 262, 120, 0.53, 1.6, 0.48, 'FR', 'n'],
@@ -172,6 +172,7 @@ export const REAL = {
 // via the 0-60specs.com archive, Edmunds and makers' data; Car and Driver's 70-0 mph braking converted to 60-0 by the
 // square of the speeds, x 0.735). A car not listed keeps the remembered figures.
 export const SOURCE = {
+    eldorado: 'Round 30: 0-60 from published estimates for the 1959 Cadillacs (about 9.0-9.3 s quoted by enthusiast sites, "a shade over 10 s" by Ate Up With Motor); no instrumented test found; the other figures remembered',
     saloon: 'C&D test (0-60specs.com); C&D 70-0 175 ft; weight: Automobile via forum',
     taxi: 'as saloon',
     hatch: 'C&D Autobahn DSG test; VW newsroom (Cd, 250 km/h); C&D 70-0 151 ft',
@@ -225,6 +226,17 @@ export const SOURCE = {
     db5: 'Autocar Sept 1964 road test',
     mini65: 'The Motor 1959 (848 cc) road test',
     vwbus: 'Wikipedia (Cd)',
+};
+
+// (round 30) The real gearbox, where the class's generic one is far from it. Every car of before 1990 otherwise gets
+// a generic four-speed (2.52 / 1.88 / 1.46 / 1.0 or 3.2 / 1.9 / 1.3 / 1.0) geared for its top speed, and a modern car
+// its class's six-speed: a Beetle had a first gear twice as low as that and an engine that stops pulling at about
+// 4,500 rpm (it was given 6,800); the stretched Town Car a four-speed automatic, not a six-speed with a short axle.
+// Ratios from the makers' published specifications; the axle ratios marked (Needs Discussion) were options.
+export const GEARBOX = {
+    beetle: { gears: [3.80, 2.06, 1.26, 0.89], final: 4.125, redline: 5000, src: 'VW Type 1 1500 (1967) four-speed: 3.80 / 2.06 / 1.26 / 0.89, final drive 4.125; 53 hp SAE at 4,200 rpm' },
+    c10: { gears: [2.52, 1.52, 1.0], final: 3.07, redline: 4800, src: 'Turbo Hydra-Matic 350 three-speed: 2.52 / 1.52 / 1.00; 3.07 axle (one of several offered; Needs Discussion); 350 V8 net peak at 4,000 rpm' },
+    limo: { gears: [2.84, 1.55, 1.0, 0.70], final: 3.27, src: 'Ford 4R70W four-speed automatic: 2.84 / 1.55 / 1.00 / 0.70; 3.27 axle of the limousine package (Needs Discussion)' },
 };
 
 // What a body style is like when the table has no line for a car.
@@ -305,7 +317,10 @@ export function physFor(id, P, base) {
     const abs = year >= (heavy ? 1998 : 1993) && !(id === 'f40' || id === 'mclarenf1' || id === 'countach' || id === 'cobra');
     const grip = heavy ? 0.8 : Math.max(0.55, Math.min(1.35, decel * 1.04 / 1.05 / (abs ? 1 : 0.84)));
     // brakes: strong enough to lock the tyres (ABS keeps them at the limit); old drum brakes barely so
-    const brake = (year < 1970 ? 1.0 : 1.2) * decel / 1.05 * 1.15;
+    // (round 30) Drum brakes of before 1970 give the tested stop and no more (they had 15 % in hand, which the rigid
+    // model's test driver used: every pre-1970 car stopped 12-16 % shorter than its road test). They could not lock
+    // the tyres at full pedal before this change either (the front axle needs about 1.24 x the stop's deceleration).
+    const brake = year < 1970 ? decel / 1.05 * 1.02 : 1.2 * decel / 1.05 * 1.15;
     // the class's gearbox, geared so that top speed falls near peak power in the top gear (cars with
     // seven or more ratios reach it a gear or two below: overdrives)
     let gears = (base.gears || [3.3, 2.0, 1.42, 1.07, 0.84, 0.68]).slice();
@@ -329,6 +344,8 @@ export function physFor(id, P, base) {
     const esc = year >= 2010 && !heavy;
     const lsd = ph.drive === 'A' ? (P.style === 'suv' || P.style === 'pickup' || heavy ? 3.5 : 2.5)
         : layout === 'FF' ? (id === 'typer' ? 2.5 : 1) : P.style === 'coupe' || P.style === 'super' ? 2.2 : heavy ? 1.6 : 1;
+    const gb = GEARBOX[id];
+    if (gb) { gears = gb.gears.slice(); final = gb.final; if (gb.redline) redline = gb.redline; }
     const out = {
         power: Math.round(power), torque: Math.round(ph.torque * (year < 1972 ? 0.9 : 1)),
         shift: year < 1985 ? 0.45 : year < 2008 ? 0.3 : 0.2,
