@@ -88,11 +88,13 @@ export class Peds {
 
     target() {
         const h = this.game.hour;
-        const k = h > 7 && h < 21 ? 1 : h > 21 || h < 1 ? 0.6 : 0.25;
+        let k = h > 7 && h < 21 ? 1 : h > 21 || h < 1 ? 0.6 : 0.25;
+        // (round 30, not in Mini: busier pavements at lunchtime and after work, and in the evening on the night-life streets)
+        if (!MINI) { const q = this.game.quality ? this.game.quality.name : 'medium', up = q === 'low' || q === 'verylow' ? 0.25 : 1; k *= 1 + up * ((h > 11.5 && h < 14) ? 0.25 : (h > 16.5 && h < 19.5) ? 0.2 : (h > 19.5 && h < 23) ? 0.12 : 0.08); }
         // many people in the city, some in the suburbs, hardly anyone in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z, 'people') : this.busy + (this.world.busy(P.x, P.z, 'people') - this.busy) * 0.02;
-        return Math.round(this.max * this.game.eff.people * k * this.busy * (this.weatherK ?? 1));      // (fewer in bad weather)
+        return Math.min(this.cap - 8, Math.round(this.max * this.game.eff.people * k * this.busy * (this.weatherK ?? 1)));      // (fewer in bad weather)
     }
 
     spawnAt(e, side, t, dir) {

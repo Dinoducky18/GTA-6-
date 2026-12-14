@@ -1258,8 +1258,22 @@ export function populate(plan, seed, opts = {}) {
             }
             // Parked cars in the parking lanes.
             if (cls.park > 0 && S.park > 0) {
+                // (round 30, sbs-r30-streetlife: fuller kerbs in the busy districts, not in Mini; the same draws of the generator
+                // as before, so nothing else in the street moves:
+                // a hash of the place, not the generator, decides the extra cars: no other draw of the street changes)
+                const hs1 = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+                const more = MINI || S.park < 0.25 ? 0 : Math.min(0.82, S.park * 1.38) - S.park;
                 for (let s = startPad + 9; s < e.len - endPad - 7; s += 6.4) {
-                    if (!rng.chance(S.park)) continue;
+                    if (!rng.chance(S.park)) {
+                        if (!(more > 0)) continue;
+                        const [x, z] = at(s, side * (cls.width / 2 - cls.park / 2 - 0.05)), hh = hs1(x * 0.731 + z * 1.913 + 7.7);
+                        if (hh >= more / (1 - S.park)) continue;
+                        const y = H(x, z);
+                        if (y < 1) continue;
+                        const kinds = S.vans ? ['van', 'pickup', 'saloon', 'suv'] : CAR_KINDS;
+                        C.parked.push({ x, z, y, rot: side > 0 ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz), kind: kinds[Math.floor(hs1(hh * 91.3 + 2.1) * kinds.length) % kinds.length], color: PAINTS[Math.floor(hs1(hh * 37.9 + 5.3) * PAINTS.length) % PAINTS.length] });
+                        continue;
+                    }
                     const [x, z] = at(s, side * (cls.width / 2 - cls.park / 2 - 0.05));
                     const yaw = side > 0 ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
                     parkedCar(x, z, yaw, S.vans ? rng.pick(['van', 'pickup', 'saloon', 'suv', 'boxtruck', 'expressbox']) : undefined);

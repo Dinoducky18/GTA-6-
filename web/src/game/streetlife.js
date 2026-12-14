@@ -46,6 +46,9 @@ import { circleVs } from '../world/collision.js';
 import { UPPER_CLIPS, CLIP_INFO } from './poses.js';
 import { P } from './figure.js';
 import { pickLook } from './humanroster.js';
+import { PROFILES } from '../vehicles/carprofiles.js';
+import { installR30, r30Shapes, isChild, R30_DANGER, MINI_KINDS, StreetBits, bitsShapes, BITS_CAP, setDistricts, SceneSounds } from './streetlife30.js';
+import { PROP } from '../world/lots.js';      // (round 30: more scenes)
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -132,7 +135,9 @@ const ZONE = { downtown: 'centre', midtown: 'centre', beach: 'beach', old: 'old'
 const SHARE = 0.2;               // the share of the pavements long enough that are sites
 const CELL = 220;                // metres: the grid the sites are kept in
 const NEAR = 135, FAR = 195;     // a scene is made within NEAR of the player (and not nearer than 38 m), dropped beyond FAR
-const MAX_BY_Q = { verylow: 1, low: 1, medium: 2, high: 3, ultra: 3 };
+// (round 30: more at once, the city busier; the Mini edition one cheap scene at a time)
+const MAX_BY_Q = MINI ? { verylow: 1, low: 1, medium: 1, high: 1, ultra: 1 } : { verylow: 1, low: 2, medium: 3, high: 4, ultra: 5 };
+const SEEN_NEAR = 100;           // (round 30) a scene starts in the player's view only this far away or more: nothing appears close in sight
 const inHours = (r, h) => r.h.some(([a, b]) => h >= a && h < b);
 
 // ------------------------------------------------------------------ the props (origin on the ground, +z the way it faces)
@@ -193,7 +198,7 @@ const SHAPES = {
     mega() { return merge([cyl(0.04, 0.16, 0xf2f2ee, 0, 0, 0.02, MP, 8, PI / 2), cyl(0.04, 0.26, 0xd82a2a, 0, 0, 0.22, MP, 10, PI / 2, 0, 0, 0.13), box(0.03, 0.12, 0.04, 0x1a1a1c, 0, -0.08, 0, MP)]); },
     boom() { return merge([cyl(0.012, 2.8, 0x1c1c20, 0, 1.4, 0, MP, 5), cyl(0.045, 0.24, 0x4a4a50, 0, 2.86, 0, MP, 8)]); },
 };
-const CAP = { cart: 3, tripodCam: 3, light: 6, chair: 3, amp: 3, hat: 3, bucket: 8, busstop: 3, scaffold: 12, ladder: 3, cone: 14, barrier: 6, arch: 3, suitcase: 4, placard: 30, guitar: 3, phone: 24, mega: 3, boom: 3 };
+const CAP = { cart: 3, tripodCam: 3, light: 6, chair: 3, amp: 3, hat: 3, bucket: 8, busstop: 3, scaffold: 12, ladder: 3, cone: 30, barrier: 10, arch: 3, suitcase: 4, placard: 30, guitar: 3, phone: 24, mega: 3, boom: 3 };
 const HELD = { placard: 1, guitar: 1, phone: 1, mega: 1, boom: 1 };
 
 class SLInst {
@@ -269,7 +274,7 @@ export class StreetLife {
         const d = plan.district(_pt.x, _pt.z), ds = DISTRICTS[d];
         const zone = ds ? ZONE[ds.kind] || 'res' : 'res';
         if (zone === 'farm') return null;
-        return { e, side, t, x: _pt.x, z: _pt.z, ux, uz, nx: -uz * side, nz: ux * side, walk: cls.walk, half: cls.width / 2, len: peds.inset1(e) - peds.inset0(e), zone, seed: 0, cool: 0, scene: null, y: 0 };
+        return { e, side, t, x: _pt.x, z: _pt.z, ux, uz, nx: -uz * side, nz: ux * side, walk: cls.walk, park: cls.park || 0, half: cls.width / 2, len: peds.inset1(e) - peds.inset0(e), zone, seed: 0, cool: 0, scene: null, y: 0 };
     }
     // what a site would show now (null: nothing)
     kindFor(s, hour, rain, salt = 0) {
@@ -278,7 +283,8 @@ export class StreetLife {
         for (let k = 0; k < SL_KINDS.length; k++) {
             const name = SL_KINDS[k], r = RULE[name];
             let v = (r.zones[s.zone] || 0) * (HERE.w[name] ?? 1);
-            if (v > 0 && (!inHours(r, hour) || rain > r.rain || s.walk < r.walk || s.len < r.len)) v = 0;
+            if (v > 0 && (!inHours(r, hour) || rain > r.rain || s.walk < r.walk || s.len < r.len || (r.park && !s.park))) v = 0;
+            if (MINI && !MINI_KINDS.has(name)) v = 0;
             if (name === 'cab' && rain > 0.3) v *= 2;          // (everyone wants a taxi in the rain)
             w[k] = v; total += v;
         }
@@ -294,22 +300,25 @@ export class StreetLife {
     makeProps() {
         const g = this.game, I = g.interiors || (g.world && g.world.interiors), mat = I && I.matProp ? I.matProp : null;
         this.inst = {};
-        if (!mat) return;
+        this.sounds = new SceneSounds(this, MINI);      // (round 30: the scenes' sounds)
+        if (!mat || MINI) return;      // (round 30: Mini's scenes have no props: no meshes, no draw calls)
         this.group = new THREE.Group(); this.group.name = 'streetlife: props';
         g.scene.add(this.group);
-        for (const [k, f] of Object.entries(SHAPES)) this.inst[k] = new SLInst(this.group, f(), mat, CAP[k], `streetlife: ${k}`);
+        for (const [k, f] of Object.entries(SHAPES)) { if (MINI && (HELD[k] || BITS_CAP[k])) continue; this.inst[k] = new SLInst(this.group, f(), mat, CAP[k], `streetlife: ${k}`); }
+        // (round 30) litter, banners and manhole steam (streetlife30.js StreetBits); not in Mini
+        if (!MINI) { setDistricts(DISTRICTS); this.bits = new StreetBits(this, CITY, PROP.LAMP, ZONE); }
     }
     // the things that stand (when the scenes change), then, each frame near a scene, the things held
     putStatics() {
         const I = this.inst;
         if (!I || !I.cart) return;
         const night = this.game.hour < 6.5 || this.game.hour > 19 ? 1 : 0;
-        for (const sc of this.active) for (const q of sc.props) I[q.k].put(q.x, q.y, q.z, q.yaw, q.hex, q.pitch || 0, q.roll || 0, q.lamp ? (q.lamp > 1 ? 1 : night) : 0);
+        for (const sc of this.active) for (const q of sc.props) if (I[q.k]) I[q.k].put(q.x, q.y, q.z, q.yaw, q.hex, q.pitch || 0, q.roll || 0, q.lamp ? (q.lamp > 1 ? 1 : night) : 0);
         for (const k of Object.keys(I)) if (!HELD[k]) I[k].done();
     }
     putHeld() {
         const I = this.inst, people = this.game.people;
-        if (!I || !I.placard || !people) return;
+        if (!I || !I.placard || !people || MINI) return;
         const cam = this.game.camera.position;
         for (const sc of this.active) {
             if ((sc.site.x - cam.x) ** 2 + (sc.site.z - cam.z) ** 2 > 70 * 70) continue;
@@ -325,9 +334,22 @@ export class StreetLife {
                 else if (r.held === 'phone') { fig.handPos('L', _v2); I.phone.put((_v.x + _v2.x) / 2, (_v.y + _v2.y) / 2 + 0.04, (_v.z + _v2.z) / 2, yaw, 0xffffff, 0, r.wide ? PI / 2 : 0, 2); }
                 else if (r.held === 'mega') I.mega.put(_v.x, _v.y + 0.05, _v.z, yaw, 0xffffff, -0.15, 0);
                 else if (r.held === 'boom') I.boom.put(_v.x, _v.y - 0.5, _v.z, yaw, 0xffffff, 0.75, 0);
+                else if (r.held === 'paddle') I.paddle.put(_v.x, _v.y - 0.55, _v.z, yaw + (sin(this.time * 0.35 + r.a) > 0 ? PI : 0), 0xffffff, 0, 0);
+                else if (r.held === 'shovel') { fig.handPos('L', _v2); I.shovel.put((_v.x + _v2.x) / 2, (_v.y + _v2.y) / 2, (_v.z + _v2.z) / 2, yaw, 0xffffff, 0.5 + 0.35 * sin(this.time * 2.2 + r.a), 0); }
             }
         }
-        for (const k of Object.keys(HELD)) I[k].done();
+        // (round 30) bicycles and boards under their riders, and the scene vehicles' flashing lights (to 120 m)
+        for (const sc of this.active) {
+            const d2 = (sc.site.x - cam.x) ** 2 + (sc.site.z - cam.z) ** 2;
+            if (sc.flash && d2 < 120 * 120) for (const f of sc.flash) {
+                const on = Math.floor(this.time * 3.2) % 2;
+                if (f.two) { I.beacon.put(f.x, f.y, f.z, f.yaw, on ? 0xff2a2a : 0x2a5aff, 0, 0, 1); }
+                else I.beacon.put(f.x, f.y, f.z, f.yaw, f.hex, 0, 0, on);
+            }
+            if (sc.kind !== 'ride' || d2 > 90 * 90) continue;
+            for (const p of sc.members) { const r = p.scene; if (!r || !r.ride || p.gone || p.mode !== 'idle') continue; if (r.ride === 'bicycle') I.bicycle.put(p.x, p.y, p.z, p.yaw, r.hex); else I.skateboard.put(p.x, p.y - 0.1, p.z, p.yaw, r.hex); }
+        }
+        for (const k of Object.keys(HELD)) if (I[k]) I[k].done();
     }
 
     // -------------------------------------------------------------- making a scene
@@ -359,9 +381,11 @@ export class StreetLife {
         rec.a = a; rec.b = b; rec.yaw = yaw; rec.sc = sc;
         p.scene = rec;
         sc.members.push(p);
+        // (round 30: a child is never asked to stand in a scene)
+        if (isChild(p)) { this.release(p); sc.members.pop(); return null; }
         return p;
     }
-    rec(up, o) { return Object.assign({ up: up || null, body: null, look: 0, fx: 0, fy: 0, fz: 0, held: null, hex: 0xffffff, wide: 0, deck: 0, role: '', a: 0, b: 0, yaw: 0, sc: null, until: 0, to: null, drop: 0, dv: 0, ups: null }, o || {}); }
+    rec(up, o) { if (up && !UPPER_CLIPS[up]) up = null; return Object.assign({ up: up || null, body: null, look: 0, fx: 0, fy: 0, fz: 0, held: null, hex: 0xffffff, wide: 0, deck: 0, role: '', a: 0, b: 0, yaw: 0, sc: null, until: 0, to: null, drop: 0, dv: 0, ups: null }, o || {}); }
     prop(sc, k, a, b, yaw, hex = 0xffffff, o) {
         const s = sc.site, x = s.x + s.ux * a + s.nx * b, z = s.z + s.uz * a + s.nz * b;
         sc.props.push(Object.assign({ k, x, y: this.game.world.groundAt(x, z, s.y + 2), z, yaw, hex }, o || {}));
@@ -383,6 +407,9 @@ export class StreetLife {
     drop(sc, quiet) {
         for (const p of sc.members) this.release(p);
         sc.members.length = 0; sc.props.length = 0;
+        if (sc.cars || sc.hid) this.dropCars(sc);
+        if (sc.flock) { const A = this.game.animals; if (A && A.groups && A.groups.includes(sc.flock)) A.dropGroup(sc.flock); sc.flock = null; }
+        sc.flash = null;
         if (sc.site.scene === sc) sc.site.scene = null;
         const i = this.active.indexOf(sc); if (i >= 0) this.active.splice(i, 1);
         if (!quiet) { this.stats.ended++; sc.site.cool = this.time + 150 + this.rnd() * 150; }
@@ -395,7 +422,7 @@ export class StreetLife {
         const s = r.sc.site, peds = this.game.peds;
         // (round 23: a site off the street, a city's own pedestrian place such as Las Vegas's Fremont Street, has no pavement
         // to walk on along: whoever leaves its scene stays standing where they are, and goes when the player is far)
-        if (s.offStreet) {
+        if (s.offStreet || r.off) {
             p.scene = undefined; p.wave = 0;
             if (!p.gone && p.mode === 'idle' && !p.cower) { p.idle = 1e7; (this.loiter || (this.loiter = [])).push(p); }
             return;
@@ -415,7 +442,7 @@ export class StreetLife {
         const s = sc.site, list = this.game.peds.list;
         for (let i = 0; i < list.length; i++) {
             const p = list[i];
-            if (p.mode !== 'walk' || p.e !== s.e || p.side !== s.side || p.scene || p.gone || p.mission || p.keeper || p.witness || p.fighting || p.limp || p.dog || p.hurry > 0 || p.fear > 0) continue;
+            if (p.mode !== 'walk' || p.e !== s.e || p.side !== s.side || p.scene || p.gone || p.mission || p.keeper || p.witness || p.fighting || p.limp || p.dog || p.hurry > 0 || p.fear > 0 || isChild(p)) continue;
             const a = (p.x - s.x) * s.ux + (p.z - s.z) * s.uz, b = (p.x - s.x) * s.nx + (p.z - s.z) * s.nz;
             if (a < a0 || a > a1 || b < -s.walk / 2 + 0.3) continue;
             p.mode = 'idle'; p.idle = 1e7; p.cur = 0; p.yaw = this.yawOf(s, faceA - a, faceB - b);
@@ -439,7 +466,7 @@ export class StreetLife {
 
     // -------------------------------------------------------------- every frame
     update(dt, game) {
-        if (!this.on || MINI) return;
+        if (!this.on) return;
         this.time += dt;
         // (someone who stood on a deck comes down to the ground: a drop, not a jump of 2 m in one frame)
         const F = this.falling;
@@ -454,6 +481,9 @@ export class StreetLife {
         for (let i = 0; i < A.length; i++) this.frame(A[i], dt);
         if (A.length && this.inst) { if (this.propsDirty) { this.propsDirty = false; this.putStatics(); } this.putHeld(); }
         else if (this.propsDirty && this.inst) { this.propsDirty = false; this.putStatics(); this.putHeld(); }
+        if (this.bits) this.bits.update(dt);     // (round 30: after the props above, which may empty every mesh)
+        if (this.active.length) this.makeZones(); else if (this.zones) this.zones.length = 0;      // (round 30: for the traffic)
+        if (this.sounds) this.sounds.update(dt);
         this.timer -= dt;
         if (this.timer > 0) return;
         this.timer = 1;
@@ -461,6 +491,7 @@ export class StreetLife {
     }
     // each frame, each scene: whoever is stepping to a new place keeps to their line and stands again when there
     frame(sc, dt) {
+        if (sc.kind === 'ride') this.rideFrame(sc, dt);
         const M = sc.members;
         for (let i = 0; i < M.length; i++) {
             const p = M[i], r = p.scene;
@@ -490,7 +521,7 @@ export class StreetLife {
         }
         for (let i = A.length - 1; i >= 0; i--) {
             const sc = A[i], s = sc.site, d2 = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
-            if (d2 > FAR * FAR) { this.drop(sc, true); s.cool = this.time + 20; continue; }
+            if (d2 > FAR * FAR && (d2 > (FAR + 80) ** 2 || !this.inView(s.x, s.z, 14))) { this.drop(sc, true); s.cool = this.time + 20; continue; }
             this.live(sc, P, d2);
         }
         const max = MAX_BY_Q[game.quality && game.quality.name] ?? 2;
@@ -507,11 +538,12 @@ export class StreetLife {
                 if (s.scene || s.cool > this.time) continue;
                 const d2 = (s.x - P.x) ** 2 + (s.z - P.z) ** 2;
                 if (d2 >= bd || d2 < 38 * 38) continue;
+                if (d2 < SEEN_NEAR * SEEN_NEAR && this.inView(s.x, s.z, 14)) continue;      // (round 30: never appears in sight)
                 const k = this.kindFor(s, hour, rain);
                 if (!k) continue;
                 // (not two of a kind at once)
                 let dup = false;
-                for (let j = 0; j < A.length; j++) if (A[j].kind === k) dup = true;
+                for (let j = 0; j < A.length; j++) if (A[j].kind === k || (A[j].site.e === s.e)) dup = true;
                 if (dup) continue;
                 best = s; bd = d2; bk = k;
             }
@@ -542,6 +574,17 @@ export class StreetLife {
         sc.said = this.time + 14;
         V.ped(p, list, 0.1);
     }
+    // (round 30) is a place (with a margin of r metres) inside the camera's view: from the camera's heading and its field of view
+    inView(x, z, r = 2) {
+        const cam = this.game.camera, cp = cam.position, dx = x - cp.x, dz = z - cp.z, d = Math.hypot(dx, dz);
+        if (d < r + 4) return true;
+        cam.getWorldDirection(_v);
+        const f = Math.hypot(_v.x, _v.z) || 1, c = (dx * _v.x + dz * _v.z) / (d * f);
+        const half = Math.atan(Math.tan((cam.fov || 60) * PI / 360) * (cam.aspect || 1.78)) + Math.asin(Math.min(1, r / d)) + 0.12;
+        return Math.acos(Math.max(-1, Math.min(1, c))) < half;
+    }
+    // (round 30) the game day (the weather's clock when there is one), for what happens on some days only
+    dayNo() { const w = this.game.world && this.game.world.weather && this.game.world.weather.sim; const t = w && typeof w.t === 'number' ? w.t : this.time / 60; return Math.floor(t / 24) + 3; }
     nearPlayer(sc, P, r) { const s = sc.site; return this.game.onFoot !== false && !this.game.vehicle && (s.x - P.x) ** 2 + (s.z - P.z) ** 2 < r * r; }
 
     // -------------------------------------------------------------- for tests and the studio
@@ -563,7 +606,8 @@ export class StreetLife {
         for (let k = 0; k < Math.min(cand.length, 16); k++) for (const side of [1, -1]) {
             const e = cand[k][1], s = this.siteAt(e, side, (peds.inset0(e) + peds.inset1(e)) / 2) || null;
             if (!s) continue;
-            s.seed = this.rnd(); s.zone = s.zone === 'farm' ? 'res' : s.zone;
+            s.seed = this.rnd(); s.zone = s.zone === 'farm' ? 'res' : s.zone; s.forced = true;
+            if (r.park && !s.park) continue;
             const sc = this.start(s, kind);
             if (sc) return sc;
         }
@@ -757,7 +801,7 @@ StreetLife.prototype.watcher = function (sc, a, b, fa, fb, phones = 0.3) {
     const r = this.focus(sc, this.rec(k < phones ? 'slPhoto' : k < phones + 0.3 ? 'slClap' : k < phones + 0.5 ? 'listen' : null, { role: 'watch' }), fa, fb, 1.4);
     if (r.up === 'slPhoto') r.held = 'phone';
     r.until = sc.t + 25 + this.rnd() * 70;
-    return this.member(sc, a, b, this.yawOf(s, fa - a, fb - b), 'ped', r);
+    return this.member(sc, a, b, this.yawOf(s, fa - a, fb - b), R30_DANGER.has(sc.kind) ? 'commuter' : 'ped', r);
 };
 StreetLife.prototype.queuer = function (sc, yaw) {
     const k = sc.qn, a = -1.35 - k * 0.85;
@@ -779,7 +823,7 @@ StreetLife.prototype.deckhand = function (sc, a, b, yaw, role, up) {
 
 // ... and how each lives, once a second (true: it is over)
 const cycleUps = function (sc, every = 9) {
-    for (const p of sc.members) { const r = p.scene; if (r && r.ups && (sc.t + Math.floor(r.a * 3 + 50)) % every === 0) { const u = r.ups[Math.floor(this.rnd() * r.ups.length)]; r.up = u === 'idle' ? null : u; r.held = r.up === 'slPhoto' ? 'phone' : r.held === 'phone' && r.role !== 'photo' ? null : r.held; } }
+    for (const p of sc.members) { const r = p.scene; if (r && r.ups && (sc.t + Math.floor(r.a * 3 + 50)) % every === 0) { const u = r.ups[Math.floor(this.rnd() * r.ups.length)]; r.up = u === 'idle' || (u && !UPPER_CLIPS[u]) ? null : u; r.held = r.up === 'slPhoto' ? 'phone' : r.held === 'phone' && r.role !== 'photo' ? null : r.held; } }
 };
 // watchers go when they have seen enough; passers-by stop
 const churn = function (sc, fa, fb, max, a0, a1, phones) {
@@ -904,8 +948,15 @@ StreetLife.prototype.life = {
 };
 void PH;
 
+// (round 30) the new kinds, their props and rules (streetlife30.js)
+{
+    const X = r30Shapes(THREE, { box, cyl, part, merge });
+    Object.assign(SHAPES, X.S, bitsShapes(THREE, { box, merge })); Object.assign(CAP, X.CAP, BITS_CAP); Object.assign(HELD, X.HELD);
+    installR30(StreetLife.prototype, { RULE, SL_KINDS, FLAVOUR, CITY, cycleUps, churn, PROFILES, circleVs, _hit, pickLook });
+}
+
 export function installStreetLife(game) {
-    if (MINI || game.streetlife) return game.streetlife || null;
+    if (game.streetlife) return game.streetlife;
     const S = game.streetlife = new StreetLife(game);
     // (after the townsfolk have been moved, before the figures are posed)
     const i = game.systems.indexOf(game.peds);

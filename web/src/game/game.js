@@ -398,7 +398,7 @@ export class Game {
         if (!miniOff('banks')) installBanks(this);       // walk-in bank interiors near the banks, used by the crew jobs (world/interiors/banks.js)
         if (!miniOff('skills')) installSkills(this);      // skills that grow with use (skills.js)
         installBody(this);        // (round 30) the body changes with how you live: beard, hair, dirt, muscle, fat (body.js; Mini too)
-        if (!MINI) installStreetLife(this);       // STREET LIFE (round 22): performers, a film shoot, queues, weddings ... by rule (streetlife.js)
+        installStreetLife(this);       // (round 30: in Mini too, one cheap scene at a time) STREET LIFE (round 22): performers, a film shoot, queues, weddings ... by rule (streetlife.js)
         if (!miniOff('sidelife')) installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
         if (!miniOff('crewcall')) installCrewCall(this);    // CREW HEIST CALLS: call people in for a crew heist, its labels (crewcall.js)
