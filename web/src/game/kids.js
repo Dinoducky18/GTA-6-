@@ -62,7 +62,9 @@ export class Kids {
         const P = g.playerPos(), where = g.people && g.people.where ? g.people.where(P.x, P.z) : '';
         let k = PLACE_K[where] ?? 0.6;
         k = Math.min(1.4, k * this.pull(P.x, P.z));
-        return Math.round(this.max * day * k * (1 - rain * 0.7) * (g.eff && g.eff.people !== undefined ? Math.min(1, g.eff.people) : 1));
+        // (a small allowance, Mini's family, is not rounded away: one child where there would be more than a third of one)
+        const v = this.max * day * k * (1 - rain * 0.7) * (g.eff && g.eff.people !== undefined ? Math.min(1, g.eff.people) : 1);
+        return v >= 0.35 ? Math.max(1, Math.round(v)) : 0;
     }
     // a school or a park near: more children (and the younger ones)
     pull(x, z) {
@@ -195,10 +197,10 @@ export class Kids {
         for (let i = this.list.length - 1; i >= 0; i--) {
             const k = this.list[i], g = k.g, p = g.minder;
             const cx = k.x - cam.x, cz = k.z - cam.z, cd2 = cx * cx + cz * cz, cd = Math.sqrt(cd2);
-            const seenNow = cd < 12 || (cx * _l.x + cz * _l.z) > 0.2 * cd;
+            const seenNow = cd < 12 || (cd < 150 && (cx * _l.x + cz * _l.z) > 0.2 * cd);      // (in front of the camera and near enough to be made out)
             const pd2 = (k.x - P.x) ** 2 + (k.z - P.z) ** 2;
             // gone: far away, the adult gone (out of the crowd), or walking off and out of sight, or too many about and unseen
-            if (pd2 > 180 * 180 || (k.mode === 'leave' && (!seenNow || cd > 60) && k.leaveT > 1.5) || (k.mode === 'leave' && k.leaveT > 40) || (surplus > 0 && !seenNow && cd > 40 && i < surplus)) { this.removeAt(i); continue; }
+            if (pd2 > 180 * 180 || (k.mode === 'leave' && (!seenNow || cd > 60) && k.leaveT > 1.5) || (k.mode === 'leave' && k.leaveT > 40) || (surplus > 0 && ((!seenNow && cd > 40) || cd > 70) && i < surplus)) { this.removeAt(i); continue; }
             if (p && p.gone && !g.leaving) { if (!seenNow || cd > 50) { this.removeAt(i); continue; } this.letGo(g); }
             let tx = k.x, tz = k.z, sp = 0;
             const x0 = k.x, z0 = k.z;

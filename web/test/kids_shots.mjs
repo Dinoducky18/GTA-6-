@@ -38,9 +38,9 @@ try {
     await page.evaluate(DRIVE);
     await page.evaluate(() => { window.__D.fixedStep(30); const g = window.__NH; const w = g.world.weather; if (w.set) w.set('clear', true); w.wet = 0; });
     const scenes = [
-        { id: 'street', label: 'a day street (Downtown)', hour: 10.5, find: 'district', district: 'downtown', bands: [[0, 1], [2], [1, 0]] },
-        { id: 'park', label: 'a park', hour: 15.5, find: 'place', place: 'park', bands: [[0], [1, 0, 2], [0, 1]] },
-        { id: 'school', label: 'a school road at home time', hour: 15.2, find: 'place', place: 'school', bands: [[0, 1], [1], [0], [2, 1]] },
+        { id: 'street', label: 'a day street (Downtown)', hour: 10.5, find: 'district', district: 'downtown', bands: [[0, 1], [2], [1, 0]], inner: true },
+        { id: 'park', label: 'a park', hour: 15.5, find: 'place', place: 'park', bands: [[0], [1, 0, 2], [0, 1]], inner: true },
+        { id: 'school', label: 'a school road at home time', hour: 15.2, find: 'place', place: 'school', bands: [[0, 1], [1], [0], [2, 1]], inner: true },
         { id: 'beach', label: 'the beach', hour: 13, find: 'district', district: 'beach', bands: [[0, 2], [1], [0, 0]] },
         { id: 'close', label: 'one family close up (standing, then walking)', hour: 11, find: 'district', district: 'beach', bands: [[0, 1, 2]], close: true },
     ].filter((s) => !only || only.split(',').includes(s.id));
@@ -97,7 +97,8 @@ try {
                 if (gr) made.push(gr.kids.length);
             });
             // (the camera stands at the kerb, off the pavement, a little back, and looks along it at the families coming)
-            const nx = -uz, nz = ux, off = S.close ? 2.2 : 3.2, back = S.close ? 1.5 : 3;
+            // (S.inner: on the pavement's building side instead, clear of cars parked at the kerb)
+            const nx = -uz, nz = ux, off = S.inner ? -1.1 : S.close ? 2.2 : 3.2, back = S.close ? 1.5 : S.inner ? 4 : 3;
             const cx = cam.x - nx * off - ux * back, cz = cam.z - nz * off - uz * back;
             const y = g.world.groundAt(cam.x, cam.z) + (S.close ? 1.3 : 1.65);
             const dx = ux * (S.close ? 6 : 12) + nx * off, dz = uz * (S.close ? 6 : 12) + nz * off;

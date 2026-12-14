@@ -2,7 +2,7 @@
 // child; a child is in none of the lists the game's harm, crime, mission and police systems pick people from; cars and
 // the player cannot run one over (the child dodges or is put aside unhurt) and the traffic brakes for them.
 //
-//   NH_HTML=web/dist/SBS-SandboxSimulator.html timeout 900 node web/test/kids.mjs [--out file.json]
+//   NH_HTML=web/dist/SBS-SandboxSimulator.html timeout 1200 node web/test/kids.mjs [--quality low] [--out file.json]
 //
 // Works on every edition (Full, Light, Mini). Exit code 1 on any failure. What it does, in a real game:
 //   1  places an adult with three children (5-8, 9-12, 13-16) on a pavement in daytime; checks they walk beside the adult
@@ -33,7 +33,7 @@ const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', '
 if (!fs.existsSync(html)) { console.error(`${html} is missing`); process.exit(2); }
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--max-old-space-size=4096'] });
 const context = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
-await context.addInitScript(SEED, seedFor('low', { resScale: 0.5 }));
+await context.addInitScript(SEED, seedFor(arg('quality', 'low'), { resScale: 0.5 }));
 await context.addInitScript(() => { let a = 2029; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
 const page = await context.newPage();
 page.setDefaultNavigationTimeout(600000);
@@ -219,6 +219,23 @@ try {
     await frames(10);
     const f2 = await page.evaluate(() => { const g = window.__NH, k = window.__T.k; return { d: +Math.hypot(k.x - g.player.pos.x, k.z - g.player.pos.z).toFixed(2), nudges: g.kids.counts.playerNudges, mode: g.mode }; });
     check('the player walking into a child: the child steps aside', foot.mode !== 'foot' || f2.d >= 0.55, JSON.stringify(f2));
+    // ---- cost: the children's own work per frame (moving, safety, drawing) with as many as the quality allows, in view
+    const cost = await page.evaluate(() => {
+        const g = window.__NH, K = g.kids, P = g.peds, e = window.__T.e;
+        K.list.slice().forEach(() => K.removeAt(0));
+        for (let i = 0; i < 8 && K.list.length < K.max; i++) { const p = P.spawnAt(e, i % 2 ? -1 : 1, Math.min(e.len - 2, 6 + i * 4), 1); if (!p) break; p.mode = 'walk'; p.speed = 1.1; K.spawnGroup(g, p, { n: Math.min(3, K.max - K.list.length), bands: [0, 1, 2] }); }
+        const q = { x: 0, z: 0 }; P.pave(e, 1, 2, q);
+        g.debugCam = { x: q.x, y: g.world.groundAt(q.x, q.z) + 1.7, z: q.z, yaw: Math.atan2(g.world.plan.nodes[e.b].x - g.world.plan.nodes[e.a].x, g.world.plan.nodes[e.b].z - g.world.plan.nodes[e.a].z), pitch: -0.05 };
+        g.noDraw = false;
+        const T = window.__T.cost = { u: 0, d: 0, n: 0 }, up = K.update, dr = K.draw.bind(K);
+        K.update = (dt, gm) => { const t0 = performance.now(); up(dt, gm); T.u += performance.now() - t0; T.n++; };
+        K.draw = (dt, gm, pp) => { const t0 = performance.now(); dr(dt, gm, pp); T.d += performance.now() - t0; };
+        return K.list.length;
+    });
+    await frames(150);
+    const c = await page.evaluate(() => { const T = window.__T.cost, g = window.__NH; g.noDraw = true; return { kids: g.kids.list.length, updateMs: +(T.u / T.n).toFixed(3), drawMs: +(T.d / T.n).toFixed(3), frames: T.n }; });
+    console.log(`[kids] cost: ${cost} children placed; ${JSON.stringify(c)} (script time per frame)`);
+    out.cost = c;
     // ---- 7: by themselves, in play: children appear with adults by day where children are, and not late at night
     const amb = await page.evaluate(() => {
         const g = window.__NH, K = g.kids, plan = g.world.plan, P = g.peds;
@@ -226,7 +243,12 @@ try {
         // a pavement in a suburb (hills) or at the beach, the player there on foot
         let e = null, bd = 1e18;
         const pl = g.playerPos();
-        for (const x of P.walkEdges) { const A = plan.nodes[x.a], w = g.people.where(A.x, A.z); if (w !== 'hills' && w !== 'beach') continue; const d = (A.x - pl.x) ** 2 + (A.z - pl.z) ** 2; if (d < bd) { bd = d; e = x; } }
+        g.debugCam = null; g.noDraw = true;
+        // (the kind of place with the most children this map has: beach, suburbs, old town, other, downtown)
+        for (const want of ['beach', 'hills', 'old', '', 'downtown']) {
+            for (const x of P.walkEdges) { const A = plan.nodes[x.a], w = g.people.where(A.x, A.z); if (w !== want) continue; const d = (A.x - pl.x) ** 2 + (A.z - pl.z) ** 2; if (d < bd) { bd = d; e = x; } }
+            if (e) break;
+        }
         if (!e) return null;
         const q = { x: 0, z: 0 }; P.pave(e, 1, e.len / 2, q);
         g.player.pos.set(q.x, g.world.groundAt(q.x, q.z) + 1, q.z);
@@ -237,11 +259,11 @@ try {
         const t0 = Date.now();
         await frames(900);
         const day = await page.evaluate(() => { const K = window.__NH.kids; const minders = K.groups.map((x) => x.minder && x.minder.look && x.minder.look.id ? x.minder.look.id.replace(/_\d+$/, '') : '?'); return { kids: K.list.length, groups: K.groups.length, want: K.target(), minders, inPeds: K.list.filter((k) => window.__NH.peds.list.includes(k)).length }; });
-        check(`by day (${amb.where}), children appear by themselves, each beside an adult`, day.kids > 0 && day.groups > 0 && day.inPeds === 0, JSON.stringify(day));
+        check(`by day (${amb.where || 'other'}), children appear by themselves, each beside an adult`, day.kids > 0 && day.groups > 0 && day.inPeds === 0, JSON.stringify(day));
         await page.evaluate(() => { window.__NH.hour = 23.5; });
         await frames(900);
-        const night = await page.evaluate(() => { const K = window.__NH.kids; return { kids: K.list.length, want: K.target() }; });
-        check('late at night, no new children, and those out of sight have gone home', night.want === 0 && night.kids <= Math.max(1, Math.ceil(day.kids / 3)), `${JSON.stringify(night)} (${Math.round((Date.now() - t0) / 1000)} s)`);
+        const night = await page.evaluate(() => { const g = window.__NH, K = g.kids, c = g.camera.position; return { kids: K.list.length, want: K.target(), far: K.list.filter((k) => Math.hypot(k.x - c.x, k.z - c.z) > 70).length, spawned: K.counts.spawned }; });
+        check('late at night, no children wanted, and every child still about is in sight near the camera (they go once out of sight)', night.want === 0 && night.far === 0 && night.kids < day.kids, `${JSON.stringify(night)} (${Math.round((Date.now() - t0) / 1000)} s)`);
         out.ambient = { day, night };
     }
     out.counts = await page.evaluate(() => window.__NH.kids.counts);
