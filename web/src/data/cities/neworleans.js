@@ -80,7 +80,7 @@ export default {
         grounds: { dirt: [116, 100, 80], path: [178, 166, 140], gravel: [154, 148, 136] } },
     // hot and wet: thunder most summer afternoons, a cloudburst that fills the low streets (the city lies below the
     // river), hurricanes late in the summer, mild winters with no snow; fog off the river at dawn
-    weather: { climate: 'humid', rain: 0.8, tmeanYear: 21, tswing: 7, hurricanes: true, cloudburst: true, flood: true, tornado: false, wildfire: false, snow: false, fogs: 1,
+    weather: { climate: 'humid', rain: 0.8, tmeanYear: 21, tswing: 7, hurricanes: true, cloudburst: true, flood: true, tornado: false, wildfire: false, snow: false, fogs: 0.5,
         seasons: { leaf: 0, snow: 0, light: true } },
     // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js): the
     // cathedral's white front washed in light, the dome's rim, the bridge's trusses lit along their tops, the riverboat's

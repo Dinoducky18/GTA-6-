@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { LOOK, headerLength, checkHeader, sha256Hex } from '../src/assets/lookpack_format.js';
+import { LOOK, CONTENT_CITIES, headerLength, checkHeader, sha256Hex } from '../src/assets/lookpack_format.js';
 import { checkPack, mergeIndex } from '../src/assets/lookpack.js';
 import { writeLookPack, verifyLookPack, TIER_SIZES, writeContentPack } from '../tools/lookpack.mjs';
 
@@ -52,7 +52,7 @@ await refused(Buffer.from('hello, not a pack at all'), /not an SBS Look or Conte
 {
     const cfile = path.join(tmp, LOOK.CONTENT_FILE), cr = writeContentPack(cfile);
     const cb = fs.readFileSync(cfile), cc = await checkPack(new Uint8Array(cb));
-    ok(cb.length <= LOOK.CAP && cc.header.kind === 'content' && cc.index.cities.length === 5 && cc.index.people.includes('people.bin'), `Content pack: ${cb.length} bytes, cities ${cc.index.cities.join(', ')}, ${cc.index.people.length} people files`);
+    ok(cb.length <= LOOK.CAP && cc.header.kind === 'content' && cc.index.cities.length === CONTENT_CITIES.length && cc.index.people.includes('people.bin'), `Content pack: ${cb.length} bytes, cities ${cc.index.cities.join(', ')}, ${cc.index.people.length} people files`);
     const cn = headerLength(cb.subarray(0, 12), cb.length), ch = JSON.parse(cb.subarray(12, 12 + cn).toString('utf8'));
     const crebuild = (h2) => { const hb = Buffer.from(JSON.stringify(h2)); const head = Buffer.alloc(12); head.write(LOOK.MAGIC, 0, 'latin1'); head.writeUInt32LE(hb.length, 8); return Buffer.concat([head, hb, cb.subarray(12 + cn)]); };
     { const h2 = structuredClone(ch); h2.index.files[0].path = 'city/../x.bin.gz'; await refused(crebuild(rehash(h2)), /file name refused/, 'Content pack: a path trick'); }

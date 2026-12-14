@@ -77,7 +77,7 @@ export default {
         grounds: { dirt: [96, 88, 70], path: [150, 146, 128], gravel: [132, 134, 128] } },
     // mild and damp: grey drizzle from October to June, fog banks rolling in off the sound in the mornings, a dry and
     // sunny summer; snow a few days in some winters (and the whole city stops); the ground can shake
-    weather: { climate: 'temperate', rain: 0.85, fogs: 1.5, tmeanYear: 11.5, tswing: 7, snow: true, hurricanes: false, tornado: false, quake: true, wildfire: false, flood: false, cloudburst: false,
+    weather: { climate: 'temperate', rain: 0.85, fogs: 0.7, tmeanYear: 11.5, tswing: 7, snow: true, hurricanes: false, tornado: false, quake: true, wildfire: false, flood: false, cloudburst: false,
         seasons: { leaf: 0.6, snow: 3, light: true } },
     // the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
     night: {

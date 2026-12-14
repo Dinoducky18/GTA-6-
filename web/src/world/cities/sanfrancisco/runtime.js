@@ -8,12 +8,17 @@
 //                    cable's pace, a pause at each end (the turntable at the foot of the first line), then back down
 //                    on the other track, tilted with the street. One instanced mesh for every car.
 //                    Drawn only within reach of the camera. The cars are scenery: nothing collides with them.
+//   the bridges     the main cables and the hangers of the two suspension bridges (the towers, piers, railings and
+//                    lamps are fixed scenery, ./landmarks.js; the shape is theirs, bridgeShape): each cable a run of
+//                    straight pieces about 6 m long, each tilted to its own slope so the curve is smooth, the hangers
+//                    from the cable down to the deck's edge. One mesh for both bridges, made once, always drawn.
 // Nothing here makes a new object in a frame: the vectors, the matrix and the line tables are made once.
 import * as THREE from 'three';
 import { CITY } from '../../../core/city.js';
 import { CITY_DEF } from '../../../data/cities/index.js';
 import { toGame } from '../../miami/consts.js';
 import { merge, box, cyl, hintedMaterial } from '../../../core/geom.js';
+import { BRIDGES, bridgeShape } from './landmarks.js';
 
 const HERE = CITY === 'sanfrancisco';
 const PACE = 4.3;              // the cable's speed, m/s (about nine and a half miles an hour)
@@ -175,14 +180,73 @@ class CableCars {
     }
 }
 
+// The cables and hangers of the suspension bridges, in world space: each piece is made along z, pitched to its slope
+// about x and then turned about y to its heading (Euler order 'YXZ').
+function bridgeGeometry(plan) {
+    const P = [], STEEL = [0, 0.45, 0.6, 0];
+    const v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+    const piece = (w, h, len, color, a, b) => {
+        // a box of cross-section w x h from point a to point b (world)
+        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
+        if (l < 0.05) return;
+        const g = box(w, h, l + len, color, 0, 0, 0, STEEL);
+        e.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, 'YXZ');
+        m.compose(v.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), q.setFromEuler(e), one);
+        g.applyMatrix4(m);
+        P.push(g);
+    };
+    for (const o of Object.values(BRIDGES)) {
+        const B = bridgeShape(plan, o);
+        if (!B) continue;
+        const { L, leg, sT, cableY } = B, { total, posAt, dir } = L;
+        const nx = dir.z, nz = -dir.x;                       // the deck's right hand (local +x of the builders)
+        const SEG = 6;
+        for (const side of [-1, 1]) {
+            let prev = null;
+            for (let s = 0; s <= total + 0.01; s += SEG) {
+                const t = Math.min(total, s), p = posAt(t);
+                const cur = { x: p.x + nx * side * leg, y: cableY(t), z: p.z + nz * side * leg };
+                if (prev) piece(0.95, 0.95, 0.25, o.color, prev, cur);
+                prev = cur;
+            }
+            for (let s = o.hang; s < total - 4; s += o.hang) {
+                if (sT.some((t) => Math.abs(t - s) < 6)) continue;
+                const p = posAt(s), cy = cableY(s);
+                if (cy - p.y < 3.4) continue;
+                const x = p.x + nx * side * leg, z = p.z + nz * side * leg;
+                piece(0.3, 0.3, 0, o.color, { x, y: p.y + 0.6, z }, { x, y: cy, z });
+            }
+        }
+    }
+    return P.length ? merge(P) : null;
+}
+
+class BridgeCables {
+    constructor(game) { this.game = game; this.done = false; this.mesh = null; }
+    update() {
+        if (this.done) return;
+        const w = this.game.world;
+        if (!w || !w.plan || !w.scene) return;
+        this.done = true;
+        const g = bridgeGeometry(w.plan);
+        if (!g) return;
+        this.mat = hintedMaterial();
+        this.mesh = new THREE.Mesh(g, this.mat);
+        this.mesh.name = 'bridge cables'; this.mesh.matrixAutoUpdate = false; this.mesh.castShadow = true;
+        w.scene.add(this.mesh);
+    }
+}
+
 export default {
     install(game) {
         if (!HERE) return null;
-        const cars = new CableCars(game);
-        game.sanfrancisco = { cars };
+        const cars = new CableCars(game), cables = new BridgeCables(game);
+        game.sanfrancisco = { cars, cables };
         return {
             perfName: 'sanfrancisco',
-            update(dt) { try { cars.update(dt); } catch (e) { if (!cars.failed) { cars.failed = true; console.warn('San Francisco cable cars:', e && e.message); } cars.mesh = null; } },
+            update(dt) {
+                try { cables.update(); } catch (e) { if (!cables.failed) { cables.failed = true; cables.done = true; console.warn('San Francisco bridge cables:', e && e.message); } }
+                try { cars.update(dt); } catch (e) { if (!cars.failed) { cars.failed = true; console.warn('San Francisco cable cars:', e && e.message); } cars.mesh = null; } },
         };
     },
 };

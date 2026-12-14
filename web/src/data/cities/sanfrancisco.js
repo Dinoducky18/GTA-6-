@@ -95,7 +95,7 @@ export default {
         grounds: { dirt: [126, 112, 92], path: [182, 170, 146], gravel: [154, 150, 142] } },
     // cool all year, the fog banks coming in through the strait from the evening to the late morning (and in a summer
     // breeze); a little rain in winter, no snow, no hurricanes or tornadoes, the ground that moves now and then
-    weather: { climate: 'temperate', rain: 0.5, tmeanYear: 14.5, tswing: 3.5, fogs: 3, hurricanes: false, cloudburst: false, flood: false, tornado: false, wildfire: false, snow: false, quake: true,
+    weather: { climate: 'temperate', rain: 0.5, tmeanYear: 14.5, tswing: 3.5, fogs: 1.4, hurricanes: false, cloudburst: false, flood: false, tornado: false, wildfire: false, snow: false, quake: true,
         seasons: { leaf: 0.3, snow: 0, light: true } },
     // (round 22) the city at night (render/citynight.js; the fields are described in data/cities/newyork.js)
     night: {

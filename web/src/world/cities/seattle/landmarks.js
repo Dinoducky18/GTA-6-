@@ -11,6 +11,8 @@ const scol = {
     turf: 0x3f8a3a, dirt: 0xb08050, black: 0x15171c, foam: 0xdcefff, concrete: 0xb8b4ac,
 };
 const TAU = Math.PI * 2;
+// the needle tower's six legs: [which of the three pairs, which side of the pair]
+const NEEDLE_LEGS = [[0, -1], [0, 1], [1, -1], [1, 1], [2, -1], [2, 1]];
 
 // a long pitched roof over a box: ridge along local x (length L), w across, its eaves at height y, h high
 function ridge(T, lx, lz, L, w, y, h, color) { T.G.gable(...T.at(lx, lz), w, L, y, h, T.yaw + Math.PI / 2, color); }
@@ -26,17 +28,12 @@ export const landmarks = {
         T.round(0, 0, 9, y, 6, FAC.GLASS_TEAL, 6, { name: 'The Needle Tower', tint: 0.95 });
         T.pbox(0, y + 6, 0, 19, 0.6, 19, scol.white);
         T.cyl(0, y + 6.4, 0, 2.4, 146, scol.white, { collide: true });
-        // the three legs: drums of 5.2 m stepping in to the waist at 60 m and out again to the saucer at 140 m
-        const rr = (h) => (h < 60 ? 15 - 11 * (h / 60) : 4 + 6 * ((h - 60) / 80));
-        for (let k = 0; k < 3; k++) {
-            const a = k * TAU / 3 + 0.5;
-            for (let h = 0; h < 140; h += 5) {
-                const r = rr(h + 2.5);
-                T.cyl(Math.cos(a) * r, y + h, Math.sin(a) * r, 1.15, 5.4, scol.needle, { collide: h < 5 });
-            }
-        }
+        // the three pairs of legs: sloped pieces drawn by runtime.js from here (the fixed scenery has only level
+        // pieces); here only their feet, which are what a car or a player bumps into
+        SEA_SITES.NEEDLE = { x: T.X, z: T.Z, y, yaw: T.yaw };
+        for (const [k, f] of NEEDLE_LEGS) { const a = k * TAU / 3 + 0.5 + f * 0.17; T.cyl(Math.cos(a) * 15, y, Math.sin(a) * 15, 1.6, 3, scol.needle, { collide: true }); }
         // the waist ring, where the legs meet
-        T.cyl(0, y + 58, 0, 6.2, 1.4, scol.needle);
+        T.cyl(0, y + 57.5, 0, 6.4, 2.4, scol.needle);
         // the saucer: stepped underside, the glass ring of the restaurant, the deck, the gold roof and its halo
         T.cyl(0, y + 140, 0, 10.5, 2.2, scol.needle);
         T.cyl(0, y + 142, 0, 15, 2.2, scol.needle);

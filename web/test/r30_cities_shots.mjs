@@ -28,6 +28,9 @@ try {
     o = await openCity(CITY, { width: 1280, height: 720 });
     const page = o.page;
     await play(page);
+    // (as atlanta_shots.mjs: the High preset and a long view, so that the haze tied to the draw distance is that of a
+    // real computer's clear day and not the very-low preset this machine without a graphics card picks by itself)
+    await page.evaluate(() => { const g = window.__NH, s = g.settings; s.quality = 'high'; s.drawDistance = 2600; s.dayMinutes = 100000; s.manual = { ...(s.manual || {}), quality: true, drawDistance: true, resScale: true, shadows: true }; g.applySettings(); });
     const views = await page.evaluate(({ pts, lmName }) => {
         const g = window.__NH, w = g.world, plan = w.plan, V = [];
         const look = (name, x, y, z, tx, ty, tz, hour = 13) => V.push({ name, x, y, z, yaw: Math.atan2(tx - x, tz - z), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)), px: tx, pz: tz, hour });
@@ -41,7 +44,15 @@ try {
         street('downtown_street', pts.down);
         { const [x, z] = pts.down; look('downtown_air', x - 300, w.groundAt(x, z) + 190, z + 360, x, 40, z); }
         street('residential', pts.res, 2.0);
-        if (pts.lm) { const [x, z] = pts.lm, gy = w.groundAt(x, z); look('landmark', x - 140, gy + 45, z + 150, x, gy + 30, z); V[V.length - 1].label = lmName; }
+        // (a bridge: from the side of its middle, far enough to see both towers)
+        const deck = (plan.bridgeEdges || []).filter((e) => e.name === 'Red Bridge');
+        if (deck.length && /Red Bridge/.test(lmName)) {
+            const N = plan.nodes, xs = deck.flatMap((e) => [N[e.a].x, N[e.b].x]), zs = deck.flatMap((e) => [N[e.a].z, N[e.b].z]);
+            const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, along = Math.max(...xs) - Math.min(...xs) > Math.max(...zs) - Math.min(...zs);
+            const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+            look('landmark', cx + (along ? -0.15 * span : 0.95 * span), 70, cz + (along ? 0.95 * span : -0.15 * span), cx, 60, cz);
+            V[V.length - 1].label = lmName;
+        } else if (pts.lm) { const [x, z] = pts.lm, gy = w.groundAt(x, z); look('landmark', x - 140, gy + 45, z + 150, x, gy + 30, z); V[V.length - 1].label = lmName; }
         street('night', pts.down, 2.4); V[V.length - 1].hour = 22.2;
         return V;
     }, { pts, lmName: lmDef ? lmDef.name : '' });

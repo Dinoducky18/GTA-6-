@@ -55,21 +55,35 @@ function deckLine(plan, name) {
 // A suspension bridge over the map's deck: two towers on piers in the water at the fractions `towers` of the deck's
 // length, two main cables over them (a curve between the towers, falling to the deck's ends on either side), hangers
 // every `hang` metres, a top rail along both edges and lamps every 40 m.
-function suspension(ctx, o) {
-    const { G } = ctx, plan = G.plan, L = deckLine(plan, o.name);
-    if (!L) throw new Error(`no deck named ${o.name}`);
-    const { total, posAt, dir, hw } = L, yaw = Math.atan2(dir.x, dir.z);
-    const leg = hw + 2.2, rise = o.rise, col = o.color;
+// The shape both the builder below and the runtime (./runtime.js: the main cables and the hangers, drawn as smooth
+// sloped pieces there because the fixed scenery has only level boxes) take from the deck: where the towers stand, how
+// high their tops are, and the cable's height at s along the deck.
+export const BRIDGES = {
+    redbridge: { name: 'Red Bridge', towers: [0.2, 0.8], rise: 104, hang: 15, color: SF.red },
+    bayspan: { name: 'Bay Span', towers: [0.24, 0.76], rise: 88, hang: 13, color: SF.grey },
+};
+export function bridgeShape(plan, o) {
+    const L = deckLine(plan, o.name);
+    if (!L) return null;
+    const { total, posAt } = L;
+    const leg = L.hw + 2.2, rise = o.rise;
     const sT = o.towers.map((f) => f * total);
     const tower = sT.map((s) => posAt(s));
     const top = Math.max(...tower.map((p) => p.y)) + rise;
-    // the cable's height at s along the deck: a curve between the towers, falling towards each end beyond them
+    // a curve between the towers, falling towards each end beyond them
     const cableY = (s) => {
         const d = posAt(s).y;
         if (s >= sT[0] && s <= sT[1]) { const u = (s - sT[0]) / (sT[1] - sT[0]), low = d + 3.2; return low + (top - low) * (2 * u - 1) ** 2; }
         const out = s < sT[0] ? (sT[0] - s) / sT[0] : (s - sT[1]) / (total - sT[1]), end = d + 2.2;
         return top - (top - end) * (1 - (1 - out) * (1 - out) * 0.85 - 0.15 * (1 - out));
     };
+    return { L, leg, sT, tower, top, cableY };
+}
+
+function suspension(ctx, o) {
+    const { G } = ctx, plan = G.plan, B = bridgeShape(plan, o);
+    if (!B) throw new Error(`no deck named ${o.name}`);
+    const { L, leg, tower, top } = B, { total, posAt, dir, hw } = L, yaw = Math.atan2(dir.x, dir.z), col = o.color;
     // ---- the towers
     for (const p of tower) {
         const T = tools({ G, x: p.x, z: p.z, y: p.y, yaw });
@@ -84,20 +98,7 @@ function suspension(ctx, o) {
         const p = posAt(s), T = tools({ G, x: p.x, z: p.z, y: p.y, yaw });
         for (const e of [-1, 1]) { const g = T.H(e * (leg + 1.4), 0); T.pbox(e * (leg + 1.4), Math.min(g, p.y) - 2, 0, 3.6, p.y + 3.6 - Math.min(g, p.y) + 2, 9, SF.concrete, { collide: true }); }
     }
-    // ---- the main cables, in pieces of about 9 m (each a short level box spanning its rise), and the hangers
-    const seg = 9;
-    for (let s = 0; s < total - 0.5; s += seg) {
-        const s1 = Math.min(total, s + seg), y0 = cableY(s), y1 = cableY(s1), p = posAt((s + s1) / 2);
-        const T = tools({ G, x: p.x, z: p.z, y: p.y, yaw });
-        for (const e of [-1, 1]) T.pbox(e * leg, Math.min(y0, y1) - 0.45, 0, 0.9, Math.abs(y1 - y0) + 0.9, s1 - s + 0.3, col);
-    }
-    for (let s = o.hang; s < total - 4; s += o.hang) {
-        if (sT.some((t) => Math.abs(t - s) < 6)) continue;
-        const p = posAt(s), cy = cableY(s);
-        if (cy - p.y < 3.4) continue;
-        const T = tools({ G, x: p.x, z: p.z, y: p.y, yaw });
-        for (const e of [-1, 1]) T.pbox(e * leg, p.y + 1.1, 0, 0.28, cy - p.y - 1.1, 0.28, col);
-    }
+    // (the main cables and the hangers: ./runtime.js)
     // ---- the railings (a coloured top rail on posts, just outside the deck's own barriers) and the lamps
     for (let s = 0; s < total - 0.5; s += 6) {
         const s1 = Math.min(total, s + 6), p = posAt((s + s1) / 2), a = posAt(s), b = posAt(s1);
@@ -134,7 +135,7 @@ export const landmarks = {
     // joined by portals with recessed panels; the main cables over them; hangers; the red railing; lamps
     redbridge(ctx) {
         suspension(ctx, {
-            name: 'Red Bridge', towers: [0.2, 0.8], rise: 104, hang: 15, color: SF.red,
+            ...BRIDGES.redbridge,
             legs(T, d, top, leg) {
                 // three stages, each a little narrower; portals between them (the art-deco steps of the tower)
                 const st = [[3, d + 34, 5.2, 7.4], [d + 34, d + 70, 4.4, 6.6], [d + 70, top, 3.6, 5.8]];
@@ -156,7 +157,7 @@ export const landmarks = {
     // suspension span out to the island
     bayspan(ctx) {
         suspension(ctx, {
-            name: 'Bay Span', towers: [0.24, 0.76], rise: 88, hang: 13, color: SF.grey,
+            ...BRIDGES.bayspan,
             legs(T, d, top, leg) {
                 for (const e of [-1, 1]) {
                     T.pbox(e * leg, 3, 0, 3.6, top - 3, 5.2, SF.grey, { collide: true });

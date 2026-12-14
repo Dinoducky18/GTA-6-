@@ -89,7 +89,7 @@ export default {
     // and blizzards from December to March, fog on the shore in spring. No hurricanes, no tornadoes in the city itself
     weather: { climate: 'temperate', rain: 0.55, tmeanYear: 10.5, tswing: 14, hurricanes: false, snow: true, tornado: false, wildfire: false, flood: false, cloudburst: false,
         windy: true, lakeEffect: true,
-        seasons: { leaf: 1, snow: 12, light: true } },
+        seasons: { leaf: 1, snow: 9, light: true } },
     // the city at night (render/citynight.js; the fields are described in data/cities/newyork.js): the two antennas of
     // the black tower and the white tips of the X-braced one, the clock tower floodlit white, the wheel on the pier in
     // colours, the fountain lit from under its water, the ballpark's lights after a night game
