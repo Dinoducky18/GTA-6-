@@ -7424,6 +7424,16 @@ per-car settings in `web/tools/carglb_cars.mjs`:
 | Separates the wheels | the tyres give the four corners; everything inside each wheel's drum goes with it (`wheel_rr`, `wheel_rl`, `wheel_fr`, `wheel_fl`, each with its origin at its centre) |
 | Mid copy | node `lod1`, windows dark and solid, the cabin behind them removed; far away the game draws its own generated far body (these models fell apart at 700 triangles) |
 
+For batches (round 29, the rest of the catalogue): `web/tools/sketchfab_coverage.mjs` searches Sketchfab for every
+vehicle and rates the candidates (`docs/reports/sketchfab-coverage.md`/`.json`); `web/tools/sketchfab_pipeline.mjs`
+checks the licence, downloads, slims (with a car's rules from `carglb_cars.mjs`, or automatic ones: `carglb_slim.mjs
+--auto`), checks the result against the catalogue's sizes (a model that fails is not installed) and writes the
+credits (`web/assets/cars/credits.json`, `CREDITS.md`):
+
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_coverage.mjs
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --ids saloon,civic --work <scratch>
+    node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --rating good --limit 10 --work <scratch>
+
 In the game (`src/vehicles/carglb.js` `prepareReady`), a game-ready file is placed by its wheels:
 scaled so that its wheelbase is the catalogue's, its axles on the game's axles. The player's car and
 the near traffic draw it with the car's own material (one draw call for the body, one for the glass,

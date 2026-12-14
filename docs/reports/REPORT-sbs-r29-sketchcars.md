@@ -171,7 +171,21 @@ Proved on the pilot: the pipeline re-made the Challenger byte for byte. The auto
 
 ### 12.2 Coverage (summary; the table is `docs/reports/sketchfab-coverage.md`)
 
-COVERAGE_TABLE
+Searched 14 Dec 2026, 188 vehicles: the 174 cars, trucks and buses of the catalogue and the 14 motorbikes. (The parent's "about 199" also counts the boats and aircraft, which are not part of this.)
+
+| # | Rating | Cars, trucks, buses | Motorbikes | All |
+|---|---|---|---|---|
+| 12.2.1 | done (the pilot) | 5 | 0 | 5 |
+| 12.2.2 | good match | 123 | 10 | 133 |
+| 12.2.3 | rough match (another year or generation, a variant, less detail) | 18 | 0 | 18 |
+| 12.2.4 | nothing usable (keeps its code-built body) | 28 | 4 | 32 |
+
+| # | Group | Vehicles |
+|---|---|---|
+| 12.2.5 | Nothing usable: keep the code-built body | eclass, volvo240, policesuv, hummer, econoline, stepvan, ambulance, boxtruck, flatbed, wrecker, garbage, firetruck, dump, mixer, tanker, unimog, bus, schoolbus, coach, routemaster, tractor, swampbuggy, v90, f250, expressbox, tbird, z4, shuttle; motorbikes Triumph Bonneville T120, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R. Mostly the working vehicles (buses, lorries, the fire engine, the ambulance) |
+| 12.2.6 | Rough: a person should choose | police, charger, fiat500, evo, s2000, p911, elise, etype, eldorado, corvette63, transam, xc90, c10, pete379, volvofh, coaster, odyssey, traverse |
+| 12.2.7 | Caveat | The rating reads only the titles. A spot check of 25 "good" ones found 3 wrong (a 3D scan, a film-truck version, a pickup of a car), and the rules were tightened after it; **every "good" model still needs a look at its picture before it is used** (Needs Discussion: who checks) |
+| 12.2.8 | Motorbikes | 10 have good candidates, but the game has **no way yet to put a model file on a motorbike** (the file-model path is for cars); that needs its own work **(Needs Discussion)** |
 
 ### 12.3 Where hundreds of models would go (size plan)
 
@@ -179,10 +193,10 @@ COVERAGE_TABLE
 |---|---|---|---|
 | 12.3.1 | One car, full copy (30,000 triangles), compressed | about 0.48 MB (0.39-0.58) | the five pilot cars |
 | 12.3.2 | One car, Light copy (9,000 triangles), compressed | about 0.18 MB (0.14-0.21) | the same |
-| 12.3.3 | GOOD_N good matches, full copies | GOOD_MB MB | 12.2 x 12.3.1 |
-| 12.3.4 | GOOD_N + ROUGH_N good and rough, full copies | ALL_MB MB | |
+| 12.3.3 | 123 good matches (cars, trucks, buses), full copies | about 59 MB | 12.2 x 12.3.1 |
+| 12.3.4 | 123 + 18 good and rough, full copies | about 68 MB | |
 | 12.3.5 | HD texture pack (desktop) | limit 2,048 MB, about 450 MB today | `desktop/hdpack.js` MAX_TOTAL. **Fits easily: chosen.** A new path `cars/<id>.glb` is needed in the pack's format and the desktop reader (not done this round) |
-| 12.3.6 | The one pack `SBS-Pack.sbspack` (Look + Content, e-mailable) | 21.5 MB of a 22 MB cap | `lookpack_format.js` CAP. **No room** (not even the Light copies: GOOD_LMB MB) |
+| 12.3.6 | The one pack `SBS-Pack.sbspack` (Look + Content, e-mailable) | 21.5 MB of a 22 MB cap | `lookpack_format.js` CAP. **No room** (not even the Light copies: about 22 MB) |
 | 12.3.7 | A third pack | not needed | the HD pack has the room (the owner's rule: a third only if both are full) |
 | 12.3.8 | The single-file HD .exe (395 MB cap) | not used for models | the models stay in the HD pack, outside the .exe |
 | 12.3.9 | Full edition (the browser file) | the five pilot cars embedded (+3.2 MB); more only through the HD pack | each further car embedded would add about 0.64 MB (base64) |

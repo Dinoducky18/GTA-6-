@@ -60,7 +60,7 @@ const norm = (s) => String(s).toLowerCase().replace(/harley-davidson/g, 'harley 
 const GENERIC = new Set(['police', 'pursuit', 'interceptor', 'taxi', 'utility', 'the', 'and', 'class', 'series']);
 const BAD = /\b(lego|toy|rc|kit|pack|collection|set of|interior|wheels?|rims?|engine|chassis|wreck|wrecked|destroyed|burnt|rusty|rust|scrap|cartoon|stylized|stylised|chibi|minecraft|voxel|roblox|papercraft|keychain|hot ?wheels|blueprint|tyres?|tires?|seat|dashboard|steering)\b/;
 // another body or a race car built on it: the shape is not the road car's
-const OTHER = /\b(convertible|cabrio|cabriolet|roadster|spider|spyder|targa|nascar|rally|drift|race ?car|racing|gt3|gt4|dtm|widebody|wide body|liberty walk|lbwk|rocket bunny|custom|tuned|modified|lifted|monster|stance|hoonigan|police|sheriff|cop|taxi|cab)\b/;
+const OTHER = /\b(convertible|cabrio|cabriolet|roadster|spider|spyder|targa|nascar|rally|drift|race ?car|racing|gt3|gt4|dtm|widebody|wide body|liberty walk|lbwk|rocket bunny|custom|tuned|modified|lifted|monster|stance|hoonigan|police|sheriff|cop|taxi|cab|pickup|pick up|ute|van|limousine|limo|hearse|optimus|transformer|scan|scanned|photogrammetry|3d scan|concept|prototype)\b/;
 const LOW = /\b(low ?poly|lowpoly|low-poly|ps1|psx|n64|retro style)\b/;
 function rate(v, r) {
     const name = norm(r.name), words = new Set(name.split(' '));
