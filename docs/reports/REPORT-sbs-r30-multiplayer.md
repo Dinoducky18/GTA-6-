@@ -95,7 +95,7 @@ Written for the owner: tables first, plain words, decimal numbering. Open items 
 | 5.3 | `r30tracker.mjs`: two browsers, room code through a fake tracker in the test | passed: joined in 4.3 s, "same network", the tracker carried 2 notes and could read none |
 | 5.4 | `r30tracker.mjs` live (`NH_LIVE=1`): the **real public trackers** and STUN, Light hosting, Mini joining | **passed**: joined in 5.1 s, the answer came through tracker.openwebtorrent.com; reachable from this machine: tracker.openwebtorrent.com, tracker.webtorrent.dev, tracker.novage.com.ua; not reachable: tracker.btorrent.xyz, tracker.files.fm (refused by this test machine's network, may work elsewhere). Shown as "same network" because both browsers ran on one machine |
 | 5.5 | `r30ai.mjs`: AI code with 6 players (lite build) | passed: 6 joined, 6 of 6 moved, 6 drove (10-14 m/s), a helper gave a ride (26.5 m), quick messages and an emote arrived, same code gave the same line-up, no network used |
-| 5.6 | `r30ai.mjs` on Mini | RESULT_AIMINI |
+| 5.6 | `r30ai.mjs` on Mini | **passed**: the Mini cap of 3 AI players applied (the code asks for 6), 3 of 3 moved and drove, a helper gave a 38.5 m ride, 3 quick messages, a wave and 2 horns arrived, same code same line-up, **no network at all** (an AI session now opens no room until the player asks for one) |
 | 5.7 | `r30room.mjs`: room code through `server/signal.mjs` | passed |
 | 5.8 | `server/signal.test.mjs` | passed |
 | 5.9 | `boot` (Mini, Light), `firstdrive` (Mini, 30 s), `r25crash` (Mini), `reload` (Mini) | RESULT_REG |
