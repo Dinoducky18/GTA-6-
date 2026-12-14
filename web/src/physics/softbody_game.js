@@ -133,7 +133,7 @@ function props(game, car) {
 // A soft car whose key no longer matches is built again (softbodyFrame).
 function tuneKey(car) {
     const s = car.spec;
-    return s.mass + '|' + s.power + '|' + s.torque + '|' + s.grip + '|' + s.brake + '|' + (s.stiff || 1);
+    return s.mass + '|' + s.power + '|' + s.torque + '|' + s.grip + '|' + s.brake + '|' + (s.stiff || 1) + '|' + (s.tqKey || '') + '|' + s.final + '|' + s.gears.length + '|' + s.drag + '|' + s.drive;
 }
 
 // The soft body a car would be built as: the solver's parameters, and a name for them (the kind and its tune).
@@ -386,6 +386,10 @@ function demote(game, car, fresh) {
     car.prevPos.copy(car.pos); car.prevQuat.copy(car.quat);
     if (!fresh) { car._softSaved = out.damage; car._softExtra = st.dmgExtra; car.damage = Math.min(2, out.damageLevel * 1.5 / (car.armour || 1) + st.dmgExtra); }
 }
+
+// (round 30) the car goes back to the rigid model now (the garage lifts it, rolls it and drives it in by hand);
+// once play goes on it is made soft again with its new numbers
+export function softbodyRelease(game, car) { if (game && game.soft && car && car._soft) demote(game, car); }
 
 // Behind the title screen: make the host (and so its worker, from the page's own script)
 // before play begins. Made in the first frame of play it was one long frame (300 ms on a

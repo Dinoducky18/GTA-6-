@@ -68,6 +68,8 @@ export class Garage {
         g.ui.showHud(true);
         g.canvas.focus();
         g.autosaveSoon('garage');
+        // (round 30: the service desk of the drive-in garage: back into its hall, with the car that is on the bay now)
+        if (this.marker && this.marker.workshop) this.marker.workshop.resume(this.car);
     }
 
     update(dt) {
@@ -76,7 +78,8 @@ export class Garage {
         const c = this.car.group.position;
         const cam = this.game.camera;
         cam.up.set(0, 1, 0);
-        cam.position.set(c.x + Math.cos(this.angle) * 7.5, c.y + 2.2, c.z + Math.sin(this.angle) * 7.5);
+        const r = this.marker && this.marker.inBay ? 6.2 : 7.5;      // (inside the garage's hall: nearer, within its walls)
+        cam.position.set(c.x + Math.cos(this.angle) * r, c.y + 2.2, c.z + Math.sin(this.angle) * r);
         cam.lookAt(c.x, c.y + 0.4, c.z);
         this.car.syncVisual(1, dt);
     }
@@ -221,6 +224,7 @@ export class Garage {
             g.carConfig = next;
             g.removeVehicle(car);
             this.car = nc;
+            if (this.marker.inBay) nc.place(s.x, s.y, s.z, s.yaw);
             g.ui.message(`Your ${modelName(next.kind)}`, 2);
         } else if (what === 'ownbike') {
             const name = (g.progress.bikes || [])[Number(val)];
@@ -242,6 +246,7 @@ export class Garage {
             g.carConfig = newCfg;
             g.removeVehicle(old);
             this.car = nc;
+            if (this.marker.inBay) nc.place(s.x, s.y, s.z, s.yaw);
             g.ui.message(`Your new ${modelName(val)}`, 2);
         }
         this.render();

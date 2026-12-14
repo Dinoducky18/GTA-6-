@@ -36,6 +36,7 @@ import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { GUNS, CALIBRES } from '../data/guns.js';
 import { COUNTIES, WORLD } from '../world/plan.js';
 import { DEFAULT_TUNE } from '../vehicles/car.js';
+import { cleanBuild } from '../vehicles/carbuild.js';
 import { saveLook, restoreDamage } from '../vehicles/crumple.js';      // what a crash looks like, kept with the car
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
 // (round 11, the business empire: upgrades, managers, raids, more jobs, the phone app)
@@ -1114,6 +1115,7 @@ function cleanCar(c) {
     if (c.tune && typeof c.tune === 'object') for (const k in DEFAULT_TUNE) r.tune[k] = Math.max(0, Math.min(k === 'super' || k === 'brakes' || k === 'tyres' ? 2 : 3, Math.round(n(c.tune[k], 0))));
     if (c.bought === true) r.bought = true;
     if (c.look && typeof c.look === 'object') r.look = c.look;
+    if (c.build && typeof c.build === 'object') { const b = cleanBuild(c.build); if (b) r.build = b; }      // (round 30: the drive-in garage's build)
     if (c.crash && typeof c.crash === 'object') r.crash = c.crash;
     return r;
 }

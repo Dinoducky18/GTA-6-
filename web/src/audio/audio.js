@@ -374,6 +374,12 @@ export class GameAudio {
         if (this.duckT > 0) this.duckT -= dt; else if (this.duckK > 0.001) this.duckK *= Math.exp(-dt / 0.8); else this.duckK = 0;
         const dk = Math.round((1 - 0.85 * Math.min(1, this.duckK)) * 100) / 100;
         if (dk !== this.duckSet) { this.duckSet = dk; this.veh.gain.setTargetAtTime(dk, this.now(), dk < 0.99 && this.duckT > 0 ? 0.015 : 0.6); }
+        // (round 30: in the drive-in garage the car's engine is heard: rolling in, on the dyno, rolling out)
+        if (game.state === 'workshop' && game.workshop && game.workshop.engineOn && game.vehicle) {
+            this.ambience.quiet(); this.life.quiet(); this.crowd.quiet(); this.radio.quiet();
+            this.vehicle.update(dt, game, game.vehicle);
+            return;
+        }
         if (game.state !== 'playing' && !(game.venues && game.venues.cur)) {      // (a game in a bar or a club: the room goes on sounding)
             this.vehicle.quiet();
             this.ambience.quiet();

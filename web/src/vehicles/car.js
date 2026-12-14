@@ -19,6 +19,7 @@ import { animLod, REACH } from '../core/animlod.js';      // (round 16: animatio
 import { MINI } from '../core/edition.js';
 import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 import { weldOf } from './carpack.js';
+import { buildSpec, tabAt, cleanBuild, voiceFor } from './carbuild.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -72,6 +73,8 @@ export class Car {
         this.name = modelName(kind);
         this.meta = metaOf(kind);       // year, manufacturer, tier, securityLevel (vehiclemeta.js)
         this.tune = { ...DEFAULT_TUNE, ...(opts.tune || {}) };
+        this.build = opts.build ? cleanBuild(opts.build) : null;      // (round 30: the garage's build, carbuild.js)
+        this.look = opts.look || null;
         this.applyTune();
         // ---------- visual
         this.group = new THREE.Group();
@@ -90,7 +93,7 @@ export class Car {
         this.basePos = Float32Array.from(this.bodyGeo.attributes.position.array);
         this.body = new THREE.Mesh(this.bodyGeo, this.material);
         this.body.castShadow = true; this.body.receiveShadow = true;
-        this.cg = this.spec.cgH;
+        this.cg = SPECS[kind].cgH;      // (the body hangs this far under the centre of mass; a garage ride height lengthens the springs instead)
         this.body.position.y = -this.cg;
         { const b = bonnetCamera(kind); this.camSeat = { x: b.x, y: b.y - this.cg, z: b.z }; }
         this.group.add(this.body);
@@ -131,16 +134,32 @@ export class Car {
     }
 
     applyTune() {
-        const S = SPECS[this.kind], t = this.tune;
-        const powerK = 1 + 0.12 * t.engine + 0.15 * t.turbo + 0.13 * t.super;
+        // (round 30) a garage build (vehicles/carbuild.js: an engine from the engine designer, gearbox, suspension,
+        // tyres, aero, weight ...) gives the numbers to start from; the old upgrade stages go on top of them (an
+        // engine of the designer replaces the engine, turbo and supercharger stages)
+        let S = SPECS[this.kind];
+        const t = this.tune;
+        if (this.build) {
+            const r = buildSpec(this.kind, S, this.build, this.look || null);
+            S = r.spec; this.buildInfo = r.info;
+            this.spec = { ...S };
+        } else if (this.buildInfo) { this.buildInfo = null; this.spec = { ...S }; }
+        const eng = this.build && this.build.engine && !this.build.engine.stock;
+        const powerK = eng ? 1 : 1 + 0.12 * t.engine + 0.15 * t.turbo + 0.13 * t.super;
         this.spec.power = S.power * powerK;
-        this.spec.torque = S.torque * (1 + 0.1 * t.engine + 0.18 * t.turbo + 0.15 * t.super);
+        this.spec.torque = S.torque * (eng ? 1 : 1 + 0.1 * t.engine + 0.18 * t.turbo + 0.15 * t.super);
         this.spec.mass = S.mass * (1 + 0.06 * t.armour);
         this.spec.brake = S.brake * (1 + 0.12 * t.brakes);
         this.spec.grip = S.grip * (1 + 0.06 * t.tyres);
-        this.spec.stiff = 1 + 0.15 * t.suspension;
+        this.spec.stiff = (1 + 0.15 * t.suspension) * (S.stiffK || 1);
         this.armour = 1 + 0.6 * t.armour;
         this.turboWhine = t.turbo; this.superWhine = t.super;
+        // (round 30) a designed engine sounds like what it is: its kind, its cylinders or rotors, its turbos and blowers
+        if (eng && this.buildInfo && this.buildInfo.engine) {
+            const snd = this.buildInfo.engine.sound;
+            this.engine = voiceFor(snd, this.build.engine); this.engineCyl = snd.type === 'rotary' ? snd.cyl * 2 : snd.cyl || 0; this._engineByBuild = true;
+            this.turboWhine = Math.min(3, snd.turbos || 0); this.superWhine = Math.min(2, snd.blowers || 0);
+        } else if (this._engineByBuild) { this.engine = undefined; this.engineCyl = 0; this._engineByBuild = false; }
         const m = this.spec.mass;
         this.mass = m;
         this.inertia = new THREE.Vector3(
@@ -151,7 +170,7 @@ export class Car {
         const corner = m / 4;
         const f = (this.kind === 'super' ? 2.0 : this.kind === 'van' || this.kind === 'pickup' ? 1.35 : 1.6) * (this.spec.stiff || 1);
         this.k = corner * (2 * Math.PI * f) ** 2;
-        this.c = 2 * 0.42 * Math.sqrt(this.k * corner);
+        this.c = 2 * (this.spec.damp || 0.42) * Math.sqrt(this.k * corner);
         this.restComp = (m * G / 4) / this.k;
         // (round 28) the weight is not shared evenly between the axles (realperf.js: a front-engined car carries
         // 55 to 64 percent on its front wheels, a 911 38). The centre of mass sits cgZ ahead of the point midway
@@ -169,6 +188,7 @@ export class Car {
         // anti-roll bars: a front-heavy car runs the stiffer bar at the front (it understeers), a rear-engined one at the back
         const arbF = 0.6 * (1 + 0.8 * (fr - 0.5)), arbR = 0.6 * (0.8 - 0.8 * (fr - 0.5));
         this.arb = fa === 0 ? [arbF, arbR] : [arbR, arbF];
+        if (this.spec.arbK) { this.arb[fa] *= this.spec.arbK[0]; this.arb[1 - fa] *= this.spec.arbK[1]; }      // (round 30: the garage's anti-roll bars)
         this.travel = 0.22;
         this.rl = this.spec.cgH - this.spec.wr + this.restComp;
     }
@@ -518,7 +538,9 @@ export class Car {
         this.surface = kind; this.surfRR = sf.rr;
         // (wet grass and mud are worse than dry, wet sand a little firmer)
         if (kind !== 'road') g = kind === 'sand' ? 1 : 1 - wet * 0.35;
-        return g * (off ? sf.gripOff : sf.grip);
+        // (round 30: slicks are poor in the wet; all-terrain tyres keep more grip off the road)
+        if (wet > 0.05 && this.spec.wetK && this.spec.wetK < 1) g *= 1 - wet * (1 - this.spec.wetK);
+        return g * (off || (kind !== 'road' && this.spec.offK > 1) ? sf.gripOff * (this.spec.offK > 1 && !off ? 0.85 : 1) : sf.grip);
     }
 
     updateDrivetrain(dt, vF) {
@@ -562,13 +584,14 @@ export class Car {
             : c === 't' ? (x < 0.18 ? 0.6 : x < 0.32 ? 0.6 + 0.4 * (x - 0.18) / 0.14 : x < 0.75 ? 1 : 1 - (x - 0.75) * 0.9)
             : c === 'd' ? (x < 0.3 ? 0.7 + 0.3 * x / 0.3 : x < 0.6 ? 1 : 1 - (x - 0.6) * 0.9)
             : x < 0.6 ? 0.72 + 0.28 * (x / 0.6) : x < 0.8 ? 1 : 1 - (x - 0.8) * 0.8;
-        const torque = S.torque * curve * throttle * (this.rpm > S.redline ? 0 : 1);
+        // (round 30) an engine of the garage's engine designer brings its own torque curve (vehicles/carbuild.js)
+        const torque = S.torque * (S.tqTab ? tabAt(S.tqTab, x) : curve) * throttle * (this.rpm > S.redline ? 0 : 1);
         let force = torque * ratio * S.final * (S.eta || 0.88) / S.wr;
         // power limit
         // (round 28) an engine makes its full power only near one speed (peak-power rpm, xp of the red line) and
         // less either side of it; an electric motor holds it over its whole range
         let pk = 1;
-        if (c !== 'e') {
+        if (c !== 'e' && !S.tqTab) {
             const xp = clamp(S.power / S.torque * 30 / Math.PI / S.redline * 1.12, 0.6, 0.95), dx = x - xp;
             pk = clamp(1 - (dx < 0 ? 1.6 : 2.5) * dx * dx, 0.55, 1);
         }
