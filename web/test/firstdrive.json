@@ -1,79 +1,79 @@
 {
- "html": "SBS-SandboxSimulator.html",
+ "html": "SBS-SandboxSimulator-lite.html",
  "secs": 60,
  "quality": "low",
  "phases": {
   "first drive": {
-   "frames": 949,
+   "frames": 865,
    "programs": 0,
-   "over50": 14,
-   "over100": 3,
+   "over50": 9,
+   "over100": 1,
    "worst": [
-    142,
-    136,
-    102,
+    125,
     90,
-    88
+    87,
+    85,
+    66
    ],
-   "median": 10,
+   "median": 11,
    "heavy": [
-    "81 ms: vehicle visuals 36, WeatherGame 27, draw 10, People 4, buildings 3",
-    "61 ms: car bodies: skin 26, draw 17, People 13, soft body 12, Range 3",
-    "52 ms: soft body 30, draw 18, audio 8, landmarks and rain 5, vehicle visuals 3",
-    "49 ms: audio 18, People 16, draw 6, hud 4, voices 3",
-    "38 ms: buildings 29, draw 11, People 2, vehicle visuals 1, audio 1",
-    "33 ms: draw 17, car bodies: skin 15, soft body 10, People 6, audio 1"
+    "73 ms: vehicle physics 34, draw 17, car bodies: dents 14, hud 6, soft body 5",
+    "56 ms: hud 16, draw 10, CarFx 6, buildings 6, audio 4",
+    "39 ms: traffic visuals 17, draw 15, People 9, social 4, CarFx 3",
+    "31 ms: vehicle physics 15, draw 13, car bodies: dents 8, audio 2, vehicle visuals 1",
+    "29 ms: landmarks and rain 16, draw 9, People 4, car bodies: skin 4, vehicle visuals 1",
+    "28 ms: draw 10, vehicle visuals 10, audio 4, vehicle physics 4, instances 2"
    ],
-   "over12": "draw x51 (worst 32), People x6 (worst 19), car bodies: skin x4 (worst 26), audio x2 (worst 23), soft body x6 (worst 33), vehicle visuals x1 (worst 36), buildings x2 (worst 66), weather x1 (worst 16), Activities x1 (worst 18), WeatherGame x1 (worst 27), vehicle physics x1 (worst 12), instances x1 (worst 20), Parked x1 (worst 13)",
+   "over12": "draw x31 (worst 35), People x1 (worst 13), car bodies: skin x2 (worst 18), audio x1 (worst 13), hud x1 (worst 16), vehicle physics x3 (worst 34), Traffic x1 (worst 17), traffic visuals x1 (worst 17), ready parked x2 (worst 15), landmarks and rain x2 (worst 18), car bodies: dents x1 (worst 14)",
    "speed": 0,
    "lows": {
-    "n": 949,
-    "avg": 12.65,
-    "low1": 97.57,
-    "low01": 141.5,
-    "fps": 79,
-    "fps1": 10.2,
-    "fps01": 7.1
+    "n": 865,
+    "avg": 13.76,
+    "low1": 74.28,
+    "low01": 125.1,
+    "fps": 72.7,
+    "fps1": 13.5,
+    "fps01": 8
    }
   },
   "warm drive": {
-   "frames": 1111,
+   "frames": 916,
    "programs": 0,
-   "over50": 0,
+   "over50": 1,
    "over100": 0,
    "worst": [
+    69,
+    38,
     36,
-    34,
-    34,
-    25,
-    19
+    22,
+    22
    ],
-   "median": 8,
+   "median": 10,
    "heavy": [
-    "31 ms: People 25, draw 5, audio 3, hud 1, Activities 0",
-    "21 ms: draw 13, city other 8, People 7, audio 1, car bodies: skin 1",
-    "13 ms: People 6, draw 5, audio 4, hud 1, car bodies: skin 1",
-    "12 ms: audio 5, draw 4, People 4, car bodies: skin 0",
-    "11 ms: draw 13, car bodies: skin 4, People 2, hud 1, audio 1",
-    "10 ms: draw 5, People 3, streaming 2, WeatherGame 1, car bodies: skin 1"
+    "58 ms: vehicle physics 48, draw 10, car bodies: skin 4, audio 1, People 1",
+    "32 ms: vehicle visuals 12, signals 10, draw 6, vehicle physics 3, car bodies: skin 1",
+    "21 ms: draw 14, vehicle visuals 8, car bodies: skin 5, reflection probe 2, instances 1",
+    "15 ms: audio 5, draw 4, landmarks and rain 4, Banks 2, vehicle visuals 1",
+    "14 ms: People 9, draw 7, audio 1, hud 1, CarFx 1",
+    "12 ms: vehicle visuals 8, draw 4, People 1, audio 1, ai director 0"
    ],
-   "over12": "draw x3 (worst 13), People x1 (worst 25), audio x1 (worst 21)",
+   "over12": "draw x2 (worst 15), vehicle physics x1 (worst 48)",
    "speed": 0,
    "lows": {
-    "n": 1111,
-    "avg": 8.61,
-    "low1": 22.62,
-    "low01": 36.4,
-    "fps": 116.1,
-    "fps1": 44.2,
-    "fps01": 27.5
+    "n": 916,
+    "avg": 10.19,
+    "low1": 29.44,
+    "low01": 69,
+    "fps": 98.2,
+    "fps1": 34,
+    "fps01": 14.5
    }
   }
  },
  "hd": {
   "hd": null,
   "pack": null,
-  "gpuMB": 469,
-  "textures": 161
+  "gpuMB": 277,
+  "textures": 70
  }
 }
