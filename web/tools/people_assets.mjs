@@ -243,6 +243,32 @@ export async function buildPeople({ WEB, known = new Map(), update = false, chec
         nT++;
     });
     if (missing.length) console.log(`people: ${missing.length} targets not found upstream: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ' ...' : ''}`);
+    // (round 29) children: the upstream child (about 11 years) and baby (1 year) bodies, each stored as ONE difference from the
+    // young adult: the mean over both sexes and the three broad looks of the child (baby) shape, less the same mean of the young
+    // adult shape. Two targets (not the 48 more of two more age rows; a child's body differs little by sex before its teens, and
+    // the oldest band keeps most of the adult's sexed shape). The game lays the difference over an adult of the same weight and
+    // muscle, as a share by age (humanroster.js KID_BANDS, humanpack.js macroTargets). About 0.3 MB.
+    const RACES = ['caucasian', 'asian', 'african'], SEXES = ['female', 'male'], kidUrl = (r, sex, a) => `${MH}/targets/macrodetails/${r}-${sex}-${a}.target`, kidFile = (r, sex, a) => path.join(SRC, 'targets', 'macrodetails', `${r}-${sex}-${a}.target`);
+    const kidPairs = [];
+    for (const sex of SEXES) for (const a of ['child', 'baby']) for (const r of RACES) kidPairs.push([kidUrl(r, sex, a), kidFile(r, sex, a)]);
+    if (!check) fetchMany(kidPairs);
+    const dense = (file, o) => { const t = parseTarget(fs.readFileSync(file, 'utf8')); for (let j = 0; j < t.i.length; j++) for (let c = 0; c < 3; c++) o[t.i[j] * 3 + c] += t.d[j * 3 + c] / 6; return o; };
+    for (const a of ['child', 'baby']) {
+        if (!SEXES.every((sex) => RACES.every((r) => fs.existsSync(kidFile(r, sex, a)) && fs.statSync(kidFile(r, sex, a)).size > 20))) { console.log(`people: no ${a} targets: children are drawn without them`); continue; }
+        const young = new Float32Array(nBase * 3), kid = new Float32Array(nBase * 3);
+        for (const sex of SEXES) for (const r of RACES) { note(kidUrl(r, sex, a), kidFile(r, sex, a)); dense(kidFile(r, sex, a), kid); dense(kidFile(r, sex, 'young'), young); }
+        const ii = [], dd = [];
+        let mx = 1e-9;
+        for (let v = 0; v < nBase; v++) {
+            const dx = kid[v * 3] - young[v * 3], dy = kid[v * 3 + 1] - young[v * 3 + 1], dz = kid[v * 3 + 2] - young[v * 3 + 2];
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 1e-3) continue;
+            ii.push(v); dd.push(dx, dy, dz); mx = Math.max(mx, Math.abs(dx), Math.abs(dy), Math.abs(dz));
+        }
+        const d = new Int16Array(dd.length);
+        for (let i = 0; i < d.length; i++) d[i] = Math.round(dd[i] / mx * 32767);
+        meta.targets[`kid-${a}`] = { i: bin.add(Uint16Array.from(ii)), d: bin.add(d), s: mx / 32767 };
+        nT++;
+    }
 
     // ---- the system assets pack
     const zip = get(PACK, 'makehuman_system_assets_cc0.zip', true);

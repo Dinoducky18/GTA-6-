@@ -414,6 +414,19 @@ export class Traffic {
                 if (ahead - half < OB.gap) { OB.gap = ahead - half; OB.v = 0; OB.what = p; OB.still = false; }
             }
         }
+        // (round 29) children (game/kids.js), at every distance, with more room to each side and further ahead: the car stops for them
+        const K = game.kids;
+        if (K && K.list.length) {
+            const half = 0.2 + a.len / 2;
+            for (let i = 0; i < K.list.length; i++) {
+                const c = K.list[i], dx = c.x - a.x, dz = c.z - a.z;
+                if (dx * dx + dz * dz > 900) continue;
+                const ahead = dx * fx + dz * fz;
+                if (ahead < -0.5 || ahead > range + 4 || Math.abs(-dx * fz + dz * fx) > 2.1) continue;
+                const gap = Math.max(0, ahead - half - 1);
+                if (gap < OB.gap) { OB.gap = gap; OB.v = 0; OB.what = c; OB.still = false; K.counts.braked++; }
+            }
+        }
         return OB;
     }
     probePed(a, fx, fz, range, x, z, obj) {

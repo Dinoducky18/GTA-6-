@@ -101,6 +101,9 @@ export class Blobs {
         // people on foot, the police on foot, the player
         const peds = g.peds && g.peds.list;
         if (peds) for (const p of peds) if (near(p.x, p.z) && !p.down) this.put(p.x, p.y, p.z, 0, 0.95, 0.95);
+        // (round 29: the children, smaller patches: game/kids.js)
+        const kids = g.kids && g.kids.list;
+        if (kids) for (const k of kids) if (near(k.x, k.z)) this.put(k.x, k.y, k.z, 0, 0.62, 0.62);
         const off = g.officers && g.officers.list;
         if (off) for (const p of off) if (near(p.x, p.z) && !p.down) this.put(p.x, p.y, p.z, 0, 0.95, 0.95);
         const pl = g.player;

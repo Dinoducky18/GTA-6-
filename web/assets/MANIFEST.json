@@ -2,8 +2,8 @@
  "profile": "full",
  "note": "Every asset the full build of SBS - Sandbox Simulator embeds. All are CC0 1.0 (public domain) from Poly Haven, ambientCG and the MakeHuman project. \"files\" are the downloads with their SHA-256; \"outputs\" are the converted files that go into the HTML; \"bytesInPage\" is what an asset costs there (base64). \"round\": 10 marks the assets added in round 10 (only in the full build); \"lazy\" models are decoded after the game has started. Written by web/tools/fetch_assets.mjs.",
  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
- "totalOutputBytes": 68636750,
- "totalBytesInPage": 91516232,
+ "totalOutputBytes": 68943533,
+ "totalBytesInPage": 91925276,
  "assets": [
   {
    "id": "asphalt_track",
@@ -13998,6 +13998,66 @@
      "bytes": 17628
     },
     {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/caucasian-female-child.target",
+     "sha256": "17fc408839c0a407bf4efd96d9af7eebcdf20d74698659f3597b0647ed6b147e",
+     "bytes": 446405
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/asian-female-child.target",
+     "sha256": "a4fffea45a475a24a0a7332dac28a07dfd60a9af9eb50b61ed5abd1178197f75",
+     "bytes": 447393
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/african-female-child.target",
+     "sha256": "f88b8f252df8a9a3f35f78e1664983e9a30756bca1e454afce39438296eb7b41",
+     "bytes": 442183
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/caucasian-male-child.target",
+     "sha256": "401b9b0349c88dc7aacb81e71f67daf747fecde0f7fd7f3f6e10fb2ce5586d1e",
+     "bytes": 441028
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/asian-male-child.target",
+     "sha256": "c1b56e9cc549cd7c463f407557d7adceaa217b528c600d34c19df98bc3d6472e",
+     "bytes": 442344
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/african-male-child.target",
+     "sha256": "5b89c85ed7ba9984b5e57a5844b10eb74ab7fcfa79f77a5a3ec697dd860969ed",
+     "bytes": 439005
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/caucasian-female-baby.target",
+     "sha256": "2ae0b8f760a3608b8e628b9af80054592d0fd0ac4b7867f81d8fc86b5a75c170",
+     "bytes": 463014
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/asian-female-baby.target",
+     "sha256": "43c2a05ac425c4084f9dc30687a294cc5b61699d7c075985536f7e9c3b23f78d",
+     "bytes": 463063
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/african-female-baby.target",
+     "sha256": "b1d4b5c76c73107b8f433bba6e224addf9da542287612868a02109d0f5a1c235",
+     "bytes": 463097
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/caucasian-male-baby.target",
+     "sha256": "f970a2e354b70f8438508a884cd40a9b2ea5cbd24fa6b89a99071a30720c7417",
+     "bytes": 463026
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/asian-male-baby.target",
+     "sha256": "296f9dd9c9716a0e43afb9dadfb35e11be0ecc1f15d2efae6e903b0e91bc07a5",
+     "bytes": 463045
+    },
+    {
+     "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/african-male-baby.target",
+     "sha256": "32ce877fa330805971ca636a78aa736bc486b37118e91d2e4bfb9f1ad2cd48a1",
+     "bytes": 463002
+    },
+    {
      "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
      "sha256": "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
      "bytes": 280737770
@@ -14006,13 +14066,13 @@
    "outputs": [
     {
      "file": "assets/people/people.json",
-     "bytes": 103744,
-     "sha256": "665f48fdedec2c7c9995695fee70895d745238d937de5cd084cdc286970b34d5"
+     "bytes": 103999,
+     "sha256": "c614173bb4d22160e543dc692e342724b900ad6cac1cebbf2a28941876c786da"
     },
     {
      "file": "assets/people/people.bin",
-     "bytes": 10472160,
-     "sha256": "b1fe42830d4d9212d2ff2d1f726359478d80c8c3d2441b62411da33d4400e393"
+     "bytes": 10778688,
+     "sha256": "02a1dafb0b084b50a1d464eda0cf27a06882ba36ee0e1699168d693324c16cd3"
     },
     {
      "file": "assets/people/people_male_casualsuit01.webp",
@@ -14245,7 +14305,7 @@
      "sha256": "35788732af16057b662aac4472c983f328e342f44ea0aa32b1b54e639e9a5a97"
     }
    ],
-   "bytesInPage": 16264620
+   "bytesInPage": 16673664
   }
  ]
 }

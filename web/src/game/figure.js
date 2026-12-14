@@ -155,7 +155,8 @@ export function fullLook(look = {}, rnd = Math.random) {
     // (round 23: every look gets the same fields in the same order first, whatever order the caller's object had them in, so
     // that the code reading them every frame (blocks(), solve(), the poses) sees one kind of object and not a dozen: a
     // fraction read from an object of a kind the engine cannot tell in advance is a new number object each time)
-    const l = { skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair, shoes: look.shoes, height: look.height, width: look.width, build: look.build, belly: look.belly, female: look.female, hairStyle: look.hairStyle, sleeves: look.sleeves, shorts: look.shorts, hat: look.hat, gait: look.gait, style: look.style };
+    const l = { skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair, shoes: look.shoes, height: look.height, width: look.width, build: look.build, belly: look.belly, female: look.female, hairStyle: look.hairStyle, sleeves: look.sleeves, shorts: look.shorts, hat: look.hat, gait: look.gait, style: look.style,
+        kidLeg: look.kidLeg ?? 1, kidTrunk: look.kidTrunk ?? 1, kidHead: look.kidHead ?? 1 };      // (round 29: a child's proportions, the block figures)
     for (const k in look) if (!(k in l)) l[k] = look[k];
     l.skin ??= pick(SKINS); l.shirt ??= pick(SHIRTS); l.pants ??= pick(PANTS); l.hair ??= pick(HAIRS); l.shoes ??= pick(SHOES);
     l.height ??= 0.92 + rnd() * 0.16; l.width ??= 0.9 + rnd() * 0.2;
@@ -173,10 +174,12 @@ export function fullLook(look = {}, rnd = Math.random) {
 // the lengths the solver needs, for a figure of blocks
 function blockDims(L) {
     const h = L.height, wS = L.female ? 0.9 : 1, wH = L.female ? 1.1 : 1, v = (x, y, z) => new THREE.Vector3(x, y, z);
-    const d = { hipH: B.hip * h, sp1: v(0, B.spine * h * 0.3, 0), sp2: v(0, B.spine * h * 0.35, 0), sp3: v(0, B.spine * h * 0.35, 0), neck: v(0, B.chest * h, 0), head: v(0, B.neck * h, 0), eye: [v(0.045 * h, 0.14 * h, 0.1 * h), v(-0.045 * h, 0.14 * h, 0.1 * h)], headTop: 0.24 * h, arm: {}, leg: {}, fingers: null };
+    // (round 29) a child: shorter legs and arms, a big head for the height (1 for an adult)
+    const hl = h * L.kidLeg, ht = h * L.kidTrunk, hh = h * L.kidHead;
+    const d = { hipH: B.hip * hl, sp1: v(0, B.spine * ht * 0.3, 0), sp2: v(0, B.spine * ht * 0.35, 0), sp3: v(0, B.spine * ht * 0.35, 0), neck: v(0, B.chest * ht, 0), head: v(0, B.neck * ht, 0), eye: [v(0.045 * hh, 0.14 * hh, 0.1 * hh), v(-0.045 * hh, 0.14 * hh, 0.1 * hh)], headTop: 0.24 * hh, arm: {}, leg: {}, fingers: null };
     for (const t of [1, -1]) {
-        d.arm[t] = { clav: v(t * 0.04 * h, B.shoulderY * h, 0), sh: v(t * (B.shoulder * h * L.width * wS - 0.04 * h), 0, 0), upper: B.upper * h, fore: B.fore * h, palm: 0.045 * h };
-        d.leg[t] = { hip: v(t * B.hipW * h * L.width * wH, 0, 0), thigh: B.thigh * h, shin: B.shin * h, ankle: B.ankle * h, ball: v(0, -0.03 * h, 0.1 * h), toe: v(0, 0, 0.07 * h) };
+        d.arm[t] = { clav: v(t * 0.04 * h, B.shoulderY * ht, 0), sh: v(t * (B.shoulder * h * L.width * wS - 0.04 * h), 0, 0), upper: B.upper * hl, fore: B.fore * hl, palm: 0.045 * h };
+        d.leg[t] = { hip: v(t * B.hipW * h * L.width * wH, 0, 0), thigh: B.thigh * hl, shin: B.shin * hl, ankle: B.ankle * h, ball: v(0, -0.03 * h, 0.1 * h), toe: v(0, 0, 0.07 * h) };
     }
     return d;
 }
@@ -821,10 +824,11 @@ export class Figure {
         const tw = (fem ? 0.34 : 0.38) * h * w, td = 0.2 * h * L.build * L.belly;
         // trunk
         (BQs[n] = f.pelvis.q, BPs[n] = f.pelvis.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.03 * h, N[n * 9 + 2] = 0, N[n * 9 + 3] = (fem ? 0.33 : 0.31) * h * w, N[n * 9 + 4] = 0.2 * h, N[n * 9 + 5] = 0.19 * h * L.build * L.belly, N[n * 9 + 6] = pants, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
-        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.21 * h, N[n * 9 + 2] = 0.005, N[n * 9 + 3] = tw, N[n * 9 + 4] = 0.46 * h, N[n * 9 + 5] = td, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK, N[n * 9 + 8] = g, n++);
-        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.47 * h, N[n * 9 + 2] = 0, N[n * 9 + 3] = 0.1 * h, N[n * 9 + 4] = 0.08 * h, N[n * 9 + 5] = 0.1 * h, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
+        const ht = h * L.kidTrunk, hl = h * L.kidLeg;      // (round 29: a child's trunk and limbs)
+        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.21 * ht, N[n * 9 + 2] = 0.005, N[n * 9 + 3] = tw, N[n * 9 + 4] = 0.46 * ht, N[n * 9 + 5] = td, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK, N[n * 9 + 8] = g, n++);
+        (BQs[n] = f.chest.q, BPs[n] = f.chest.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.47 * ht, N[n * 9 + 2] = 0, N[n * 9 + 3] = 0.1 * h, N[n * 9 + 4] = 0.08 * ht, N[n * 9 + 5] = 0.1 * h, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         // head: skull, hair, face
-        const hq = f.head.q, hp = f.head.p, hs = h;
+        const hq = f.head.q, hp = f.head.p, hs = h * L.kidHead;
         (BQs[n] = hq, BPs[n] = hp, N[n * 9 + 0] = 0, N[n * 9 + 1] = 0.12 * hs, N[n * 9 + 2] = 0.01 * hs, N[n * 9 + 3] = 0.19 * hs, N[n * 9 + 4] = 0.235 * hs, N[n * 9 + 5] = 0.21 * hs, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         if (L.hairStyle !== 2) {
             const hc = L.hairStyle >= 3 ? L.hat : L.hair;
@@ -837,16 +841,16 @@ export class Figure {
         const aw = 0.092 * h * L.build, fw = 0.078 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const ua = k ? f.uaR : f.uaL, fa = k ? f.faR : f.faL, hd = k ? f.hR : f.hL;
-            (BQs[n] = ua.q, BPs[n] = ua.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.upper * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = aw, N[n * 9 + 4] = B.upper * h + 0.04, N[n * 9 + 5] = aw, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK6, N[n * 9 + 8] = g, n++);
-            (BQs[n] = fa.q, BPs[n] = fa.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.fore * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = fw, N[n * 9 + 4] = B.fore * h + 0.03, N[n * 9 + 5] = fw, N[n * 9 + 6] = L.sleeves ? shirt : skin, N[n * 9 + 7] = L.sleeves ? 0 : WET, N[n * 9 + 8] = g, n++);
+            (BQs[n] = ua.q, BPs[n] = ua.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.upper * hl * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = aw, N[n * 9 + 4] = B.upper * hl + 0.04, N[n * 9 + 5] = aw, N[n * 9 + 6] = shirt, N[n * 9 + 7] = SOAK6, N[n * 9 + 8] = g, n++);
+            (BQs[n] = fa.q, BPs[n] = fa.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.fore * hl * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = fw, N[n * 9 + 4] = B.fore * hl + 0.03, N[n * 9 + 5] = fw, N[n * 9 + 6] = L.sleeves ? shirt : skin, N[n * 9 + 7] = L.sleeves ? 0 : WET, N[n * 9 + 8] = g, n++);
             if (this.detail > 0) (BQs[n] = hd.q, BPs[n] = hd.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -0.045 * h, N[n * 9 + 2] = 0.005, N[n * 9 + 3] = 0.045 * h, N[n * 9 + 4] = 0.1 * h, N[n * 9 + 5] = 0.085 * h, N[n * 9 + 6] = skin, N[n * 9 + 7] = WET, N[n * 9 + 8] = g, n++);
         }
         // legs
         const lw = 0.125 * h * L.build, sw = 0.1 * h * L.build;
         for (let k = 0; k < 2; k++) {
             const th = k ? f.thR : f.thL, sh = k ? f.shR : f.shL, ft = k ? f.ftR : f.ftL;
-            (BQs[n] = th.q, BPs[n] = th.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.thigh * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = lw, N[n * 9 + 4] = B.thigh * h + 0.05, N[n * 9 + 5] = lw, N[n * 9 + 6] = pants, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
-            (BQs[n] = sh.q, BPs[n] = sh.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.shin * h * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = sw, N[n * 9 + 4] = B.shin * h + 0.03, N[n * 9 + 5] = sw, N[n * 9 + 6] = L.shorts ? skin : pants, N[n * 9 + 7] = L.shorts ? WET : 0, N[n * 9 + 8] = g, n++);
+            (BQs[n] = th.q, BPs[n] = th.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.thigh * hl * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = lw, N[n * 9 + 4] = B.thigh * hl + 0.05, N[n * 9 + 5] = lw, N[n * 9 + 6] = pants, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
+            (BQs[n] = sh.q, BPs[n] = sh.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -B.shin * hl * 0.5, N[n * 9 + 2] = 0, N[n * 9 + 3] = sw, N[n * 9 + 4] = B.shin * hl + 0.03, N[n * 9 + 5] = sw, N[n * 9 + 6] = L.shorts ? skin : pants, N[n * 9 + 7] = L.shorts ? WET : 0, N[n * 9 + 8] = g, n++);
             (BQs[n] = ft.q, BPs[n] = ft.p, N[n * 9 + 0] = 0, N[n * 9 + 1] = -0.025 * h, N[n * 9 + 2] = 0.055 * h, N[n * 9 + 3] = 0.095 * h, N[n * 9 + 4] = 0.07 * h, N[n * 9 + 5] = 0.25 * h, N[n * 9 + 6] = L.shoes, N[n * 9 + 7] = 0, N[n * 9 + 8] = g, n++);
         }
         this._bkn = n; this._bkL = L; this._bkH = L.height; this._bkG = g; this._bkD = this.detail;
@@ -864,7 +868,7 @@ export class Figure {
             pl.boxN(BQs[i], BPs[i], N, o);
         }
         // the face: brows and mouth move every frame
-        const h = L.height, skin = L.skin, hq = this.f.head.q, hp = this.f.head.p, hs = h, a = this.pose;
+        const h = L.height, skin = L.skin, hq = this.f.head.q, hp = this.f.head.p, hs = h * L.kidHead, a = this.pose;
         if (this.detail > 0) {
             const brow = a[P.BROW], mouth = Math.max(0, a[P.MOUTH]);
             for (let s = 1; s >= -1; s -= 2) {

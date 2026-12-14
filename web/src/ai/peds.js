@@ -120,6 +120,8 @@ export class Peds {
             social: undefined, streamer: undefined, filming: undefined, hitBy: undefined, death: undefined, nhStep: undefined, faceYaw: undefined, slow: undefined, pose: undefined, wx: undefined, nhPanner: undefined, nhKey: undefined, nhEngine: undefined,
             // (round 22) what they do in a scene of street life (game/streetlife.js)
             scene: undefined,
+            // (round 29) the children this person is minding (game/kids.js): never a child, always an adult of the crowd
+            kids: undefined,
         };
         this.pave(e, side, t, p);
         p.y = this.world.groundAt(p.x, p.z, this.plan.lowIdx !== undefined ? this.plan.edgeHeight(e, Math.max(0, Math.min(1, t / e.len))) + 1.5 : 50);      // (round 22, a city: the pavement of this street, not a deck that passes over it)
@@ -171,9 +173,10 @@ export class Peds {
         const dx = p.x - fx, dz = p.z - fz;
         const l = Math.hypot(dx, dz) || 1;
         // (someone who has been shot limps away)
-        const sp = p.limp ? 2.2 : 5.5;
+        // (round 29: someone minding children goes at a calm trot, so the children keep up: game/kids.js)
+        const sp = p.limp ? 2.2 : p.kids ? 2.8 : 5.5;
         p.vx = dx / l * sp; p.vz = dz / l * sp;
-        p.wave = !p.limp && Math.random() < 0.5 ? 1 : 0;
+        p.wave = !p.limp && !p.kids && Math.random() < 0.5 ? 1 : 0;
     }
 
     // A bullet. A hit in the head, or enough of them, kills: the person falls and stays
@@ -412,7 +415,7 @@ export class Peds {
             p.phase += p.limp ? dt * (5 + 3.5 * Math.sin(p.phase)) : dt * 11;
             this.collide(p);
             this.ground(p);
-            p.cur = p.limp ? 1.6 : 5.5;
+            p.cur = p.limp ? 1.6 : p.kids ? 2.8 : 5.5;
             // (round 20: not back to the pavement while the car that was dodged is still near: he keeps away a little longer)
             if (p.timer <= 0) { if (p.hot === this.tick && !p.limp) p.timer = 0.6; else { p.mode = 'return'; p.re = null; p.wave = 0; p.hurry = AI.peds.calm; } }
             return;
