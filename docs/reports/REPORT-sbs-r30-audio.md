@@ -13,7 +13,7 @@ Branch `sbs-r30-audio`, made from `main` at 2769eee (round 28b). No pull request
 | 1.5 | World ambience, reverb zones | **Already in the game, checked, not changed:** city hum, distant sirens, birds by day, insects and frogs at night, waves, rain on the ground and on a car roof, wind by speed, reverb for open street / suburb / tall-building canyon / under a bridge / tunnel / parking garage / rooms by size, distance and buildings dulling far sounds. Footsteps by surface and the crowd's murmur also already existed |
 | 1.6 | Mixer, voice cap, Mini | **Fixed a real Mini problem.** Mini forces the quality "very low", which the sound system did not know, so it silently used the **High** budget (28 voices, 4 of them with costly 3-D "HRTF" panning, 6 passing-car voices, 32 voices built). Mini now has its own budget: **10 voices, no HRTF, 40 short sounds at once, 2 passing-car voices**, and only those are built. Mini's sound is **not slower** (7.3) |
 | 1.7 | A bug found and fixed on the way | The new grass sound's random "clumps" were first wired so that they leaked a low rumble (about −35 dBFS) even with the car standing still. The test caught it; fixed before commit (8.1) |
-| 1.8 | Samples to listen to | **29 short WAV clips** in `web/test/shots/r30audio/` (5.0) |
+| 1.8 | Samples to listen to | **25 short WAV clips** in `web/test/shots/r30audio/` (5.0) |
 | 1.9 | Tests | Round 30 sound test **passed** on Lite and on Mini; boot, firstdrive, r25crash: see 6.0 |
 | 1.10 | Not done / limits | Nobody has listened yet: everything was measured, not heard (9.0) |
 
@@ -42,7 +42,7 @@ Branch `sbs-r30-audio`, made from `main` at 2769eee (round 28b). No pull request
 | 3.5 | Knock and crash sounds | `web/src/audio/oneshots.js` | Five material voices for knocks; a crash's crumple rises in pitch with energy; snapping trim and clips grow with the square of the energy |
 | 3.6 | Shop sound | `web/src/audio/stores.js` (new), `web/src/audio/audio.js`, `web/src/world/interiors/interiors.js` | The interiors now tell the sound what the room is and which building; nothing is built until the first shop is entered (about 20 sound nodes) |
 | 3.7 | Mini voice budget | `web/src/audio/spatial.js`, `web/src/audio/ambience.js` | Tiers `verylow` (12 voices) and `mini` (10); Mini always uses `mini` and builds only those |
-| 3.8 | Test scenes | `web/src/audio/r30_scenes.js` (new), `web/src/ui/soundtest.js` | 29 scripted scenes for the sound test |
+| 3.8 | Test scenes | `web/src/audio/r30_scenes.js` (new), `web/src/ui/soundtest.js` | 25 scripted scenes for the sound test |
 | 3.9 | The test | `web/test/r30audio.mjs` (new) | Renders the scenes, measures them, saves the clips and `report.md` |
 
 ## 4.0 Shop profiles
