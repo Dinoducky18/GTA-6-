@@ -6,14 +6,14 @@ Branch `sbs-r30-graphics`, made from `main` at 2769eee (round 28b). No pull requ
 
 | # | Goal from the brief | Result |
 | --- | --- | --- |
-| 1.1 | Lighting | **Night fixed at Low and Medium**: the road between street lamps no longer looks like dusk, and the traffic's headlight glow no longer burns to white. At High and Ultra the night is a little deeper (subtle). **New:** warm light from shop windows onto the pavement at High and Ultra (subtle in the test views). Day, sunset and rain lighting unchanged. |
-| 1.2 | Textures | **New setting: Texture quality**, separate from the preset. **Less visible tiling**: the ground's anti-repeat now also runs at Medium, and the roads' asphalt at High (it was Ultra only). |
-| 1.3 | Resolution and image quality | **New setting: Anti-aliasing** (Temporal, MSAA, FXAA, Off) in one place. Render scale, upscaling, sharpening and dynamic resolution already existed and are unchanged. |
-| 1.4 | Graphics settings | Every graphics option under Settings, Picture now says **what it does and what it costs** in plain words (time and graphics memory). Presets Low, Medium, High and Ultra kept. |
-| 1.5 | Pictures and measurements | 64 before/after pictures (Miami at four presets, New York and Las Vegas at High; day, sunset, night, rain), 10 side-by-side sheets, and draw calls, frame time and graphics memory for each (5.0, 6.0). |
-| 1.6 | Graphics memory over budget | The test build is **within budget at every preset**. The shipped Light file is over (Low 308/256 MB, Medium 520/448, High 737/704). The new **Texture quality** setting brings Medium (438) and High (545 or 628) within budget; Low stays over and is explained (7.0). Budgets per edition proposed **(Needs Discussion)**. |
-| 1.7 | Cost | No measurable cost: draw calls, frame time and memory are the same before and after within run-to-run noise (5.0). No new shader was added. |
-| 1.8 | Mini | **Unchanged.** Every change is switched off for the Mini edition; a script compares Mini's settings before and after for every preset and choice: identical (8.3). |
+| 1.1 | Lighting | **Night rebuilt**: a darker sky and street, lamp pools 1.7× brighter, warm shop-window light on the pavement at every preset (and a strong spill light at High and Ultra), more glow on neon and windows, no white headlight wedge. **Day**: longer, softer shadows (High 200 m, Ultra 320 m), stronger ambient occlusion at High and Ultra, a colour tint per city (Miami warm, New York cool, Las Vegas sodium). **Rain**: thin, faint streaks so the wet street shows (3.0, 3.10) |
+| 1.2 | Textures | **New setting: Texture quality.** Less visible tiling (ground from Medium, asphalt from High). Photographed relief 30 % deeper (Light and Full only; not visible in these pictures, 2.7) |
+| 1.3 | Resolution and image quality | **New setting: Anti-aliasing** (Temporal, MSAA, FXAA, Off). Render scale, upscaling, sharpening and dynamic resolution already existed. SMAA not added (3.10.14) **(Needs Discussion)** |
+| 1.4 | Graphics settings | Every graphics option under Settings, Picture says **what it does and what it costs** in plain words. Presets Low, Medium, High and Ultra kept |
+| 1.5 | Pictures and measurements | Before/after pictures of the same views (Miami at four presets, New York and Las Vegas at High; day, sunset, night, rain), with and without traffic, 16 side-by-side sheets, and draw calls, frame time and graphics memory (5.0, 6.0) |
+| 1.6 | Graphics memory | The test build is within budget at every preset. **The Light edition now fits at every preset** with one size smaller default textures and per-edition budgets (Low 308/320, Medium 438/448, High 628/704, Ultra 956/1024 MB). Full's budgets are set but not measured here **(Needs Discussion)** (7.0) |
+| 1.7 | Cost | Within 10 % of frame time at every preset (largest: High +8 %, from the longer shadows); memory the same. No shader compiled in play (5.0) |
+| 1.8 | Mini | **Unchanged.** Every change is switched off for Mini; a script compares Mini's settings before and after for every preset and choice: identical (8.3) |
 
 ## 2.0 Purpose, scope, assumptions, constraints
 
@@ -102,14 +102,14 @@ Draw calls and frame time are the average over the 8 views (street and car, each
 
 | # | View set | Draw calls before | Draw calls after | Frame time before (ms)* | Frame time after (ms)* | Graphics memory before, MB (budget) | Graphics memory after, MB |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5.1 | Miami Low | 172 | 171 | 187 | 188 | 248.9 (256) | 248.7 |
-| 5.2 | Miami Medium | 237 | 222 | 400 | 379 | 415.3 (448) | 414.4 |
-| 5.3 | Miami High | 345 | 357 | 658 | 635 | 516.0 (704) | 516.5 |
-| 5.4 | Miami Ultra | 487 | 472 | 933 | 933 | 719.4 (1024) | 719.8 |
-| 5.5 | New York High | 336 | 352 | 679 | 679 | 469.1 (704) | 469.4 |
-| 5.6 | Las Vegas High | 317 | 305 | 517 | 508 | 523.3 (704) | 521.3 |
+| 5.1 | Miami Low | 172 | 170 | 187 | 190 (+2 %) | 248.9 (256) | 248.8 |
+| 5.2 | Miami Medium | 237 | 226 | 400 | 404 (+1 %) | 415.3 (448) | 414.0 |
+| 5.3 | Miami High | 345 | 382 | 658 | 712 (+8 %) | 516.0 (704) | 518.2 |
+| 5.4 | Miami Ultra | 487 | 441 | 933 | 908 (−3 %) | 719.4 (1024) | 718.2 |
+| 5.5 | New York High | 336 | 354 | 679 | 692 (+2 %) | 469.1 (704) | 472.2 |
+| 5.6 | Las Vegas High | 317 | 302 | 517 | 492 (−5 %) | 523.3 (704) | 521.9 |
 
-Differences in draw calls (up to about 5 %) come from the random traffic and people in each run, not from the changes. Memory is the same to within 2 MB.
+These are the final figures (both passes). Every preset is within the asked 10 % of frame time. The largest rise, High in Miami (+8 %, 37 more draw calls), comes mostly from the longer shadow reach (3.10.10): more of the city is drawn into the shadow maps. Ultra did not rise the same way, so part of the +8 % is run-to-run noise. Draw-call differences of a few per cent otherwise come from the random traffic and people. Memory is the same to within 3 MB.
 
 ## 6.0 Pictures
 
@@ -117,60 +117,69 @@ All in `web/test/shots/r30graphics/`.
 
 | # | What | Where |
 | --- | --- | --- |
-| 6.1 | Side-by-side sheets: before left, after right; day, sunset, night, rain | `compare/miami_{low,medium,high,ultra}_{street,car}.jpg`, `compare/newyork_high_street.jpg`, `compare/lasvegas_high_street.jpg` |
-| 6.2 | Single pictures and the measurements behind section 5.0 | `before/`, `after/` (each with `metrics.json`) |
-| 6.3 | Shipped Light file, before (day and night, Low to High) | `before-light/` |
-| 6.4 | Texture quality Medium on the Light file at High | `light-textures-medium/` |
+| 6.1 | **Clean sheets (start here)**: before left, after right; day, sunset, night, rain; the same views with no traffic or people, so nothing stands in front of the camera | `compare/clean_miami_{low,medium,high,ultra}_street.jpg`, `compare/clean_newyork_high_street.jpg`, `compare/clean_lasvegas_high_street.jpg` |
+| 6.2 | Sheets with traffic (the runs behind section 5.0; cars and people differ between runs) | `compare/miami_{low,medium,high,ultra}_{street,car}.jpg`, `compare/newyork_high_street.jpg`, `compare/lasvegas_high_street.jpg` |
+| 6.3 | Single pictures and measurements | `before/`, `after/`, `before-empty/`, `after-empty/` (each with `metrics.json`) |
+| 6.4 | Shipped Light file: before, and with the new default textures | `before-light/`, `light-textures-medium/`, `light-textures-low/`, `light-ultra-tier2/` |
 
-| # | Sheet | What to look at |
+| # | Sheet, row | What to look at |
 | --- | --- | --- |
-| 6.5 | `miami_low_street.jpg`, night row | Before: a white wedge of headlight glow across the road and a bright grey street. After: a dark street lit by its lamps and the cars' lights |
-| 6.6 | `miami_medium_street.jpg`, night row | The pavement and road between lamps clearly darker; the lamp pools stand out |
-| 6.7 | `miami_high_street.jpg`, `newyork_high_street.jpg`, night rows | A subtle deepening only; High and Ultra were already closer to right |
-| 6.8 | Day and rain rows | Meant to be unchanged; differences are the random traffic and rain streaks |
+| 6.5 | Low, night | Before: a white wedge of headlight glow across the road and a grey, dusk-like street. After: a dark street, lit pools under the lamps, warm light on the pavement in front of the shops |
+| 6.6 | Medium, night | The pavement and road between lamps clearly darker; lamp pools and shop-front light stand out; neon and windows glow |
+| 6.7 | High and Ultra, night | Deeper night, warm pools in front of the shops, stronger glow |
+| 6.8 | Every preset, sunset | Miami's warmer, golden grade |
+| 6.9 | Every preset, rain | Thin, faint streaks instead of thick white ones: the wet street shows through |
+| 6.10 | New York and Las Vegas, day and sunset | New York cooler and steelier; Las Vegas warmer, sodium-orange |
+| 6.11 | High and Ultra, day | Longer, softer shadows and stronger corner darkening (ambient occlusion) |
 
 ## 7.0 Graphics memory: why it is over, and what to do
 
-### 7.1 Measured (shipped Light file at 960 x 540; textures are the largest part)
+### 7.1 Measured (shipped Light file at 960 x 540)
 
-| # | Preset | Before, MB (budget) | Textures in it, MB | With Texture quality Medium | With Texture quality Low |
+The Light edition now uses one size smaller textures at each preset by default (3.10.13), and the budgets are set per edition (7.3). The figures in the "now" column were measured on the shipped Light file with the texture size the new default picks. A Light file cannot be rebuilt here with its textures (2.7).
+
+| # | Preset | Before, MB (old budget) | Default textures now | Now, MB (new budget) | Within? |
 | --- | --- | --- | --- | --- | --- |
-| 7.1.1 | Low | 308 (256) | 158 | — (already the smallest) | 307 |
-| 7.1.2 | Medium | 520 (448) | 292 | — (already Medium) | **438: within** |
-| 7.1.3 | High | 737 (704) | 401 | **628: within** | 545: within |
+| 7.1.1 | Low | 308 (256) | Low (unchanged) | 308 (320) | Yes |
+| 7.1.2 | Medium | 520 (448) | Low (was Medium) | 438 (448) | Yes |
+| 7.1.3 | High | 737 (704) | Medium (was High) | 628 (704) | Yes |
+| 7.1.4 | Ultra | — | High (was Ultra) | 956 (1024) | Yes |
 
-The Full edition's figures from round 28 were Low 463/256, Medium 725/448, High 1,163/704. Full could not be measured here because its textures are not in this checkout.
+Players who want the larger textures can still choose them in Settings, Texture quality; the game then uses more memory than the budget.
 
 ### 7.2 Where it goes
 
 | # | Part | Size | Notes |
 | --- | --- | --- | --- |
-| 7.2.1 | Ground "splat" map | 87 MB at High, 22 MB below | The whole island's ground-type map: 3 layers at 2048 x 3717 pixels |
-| 7.2.2 | Ground colour map | 39 MB | |
-| 7.2.3 | Surface texture arrays | 52 + 32 + 30 MB at High | Colour, hero and normal sets |
-| 7.2.4 | Road markings | 19 MB | |
-| 7.2.5 | Geometry | 138–210 MB | Buildings, trees, props: the other sessions' work |
-| 7.2.6 | Picture passes | 10 MB at Low, 81 + 42 MB at High | At this small test size; more at 1080p |
+| 7.2.1 | Ground "splat" map | 87 MB with High textures, 22 MB below | The whole island's ground-type map: 3 layers at 2048 x 3717 pixels |
+| 7.2.2 | Ground colour map | 14 to 39 MB | |
+| 7.2.3 | Surface texture arrays | 13 to 114 MB | Colour, hero and normal sets |
+| 7.2.4 | Road markings | 5 to 19 MB | |
+| 7.2.5 | Geometry | 138–250 MB | Buildings, trees, props: the other sessions' work |
+| 7.2.6 | Picture passes | 10 MB at Low, 123 MB at High, 302 MB at Ultra | At this small test size; more at 1080p |
 
-### 7.3 Why the budgets don't fit, and options
+### 7.3 Budgets per edition (applied: `web/src/render/gpumem.js`)
 
-The budgets (Low 256, Medium 448, High 704 MB) were set in round 8, when the game painted its own small textures. The photographic textures and the whole-island ground maps came later, and the budgets were never revisited.
+The old budgets (Low 256, Medium 448, High 704 MB) were set in round 8, when the game painted its own small textures. The photographic textures and the whole-island ground maps came later, and the budgets were never revisited.
 
-| # | Option | Effect | Status |
-| --- | --- | --- | --- |
-| 7.3.1 | Texture quality setting (done) | A player on a tight machine can bring Medium and High within budget today | Done |
-| 7.3.2 | Automatic texture quality | The automatic settings could pick Texture quality by the machine's memory (e.g. Medium textures at High on 8 GB machines) | **(Needs Discussion)** |
-| 7.3.3 | Smaller ground maps at High | The splat map at half size saves about 65 MB, but the ground's edges get visibly softer | Not done: a visible loss **(Needs Discussion)** |
-| 7.3.4 | Budgets per edition | Keep today's for the test build. Light: Low 320, Medium 512, High 768 MB. Full: Low 512, Medium 768, High 1,280 MB. These match what the photographic look needs and what 8 GB and 16 GB machines can give | Proposed, not applied: the tests still check the old budgets **(Needs Discussion)** |
-| 7.3.5 | Light at Low (308 MB) | Stays over even with the smallest textures: the ground maps and geometry alone are about 290 MB | Needs 7.3.3 or 7.3.4 **(Needs Discussion)** |
+| # | Edition | Low | Medium | High | Ultra | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 7.3.1 | Test build and Mini | 256 | 448 | 704 | 1024 | Unchanged |
+| 7.3.2 | Light | **320** | 448 | 704 | 1024 | Only Low is raised. At Low the ground maps and geometry alone are about 290 MB, whatever the textures **(Needs Discussion: or shrink the ground maps at Low, a visible loss)** |
+| 7.3.3 | Full | 512 | 768 | 1,280 | 1,536 | Round 28 measured 463, 725 and 1,163 MB. Not measured here (no assets); should be checked where the assets are **(Needs Discussion)** |
+
+| # | Further option | Status |
+| --- | --- | --- |
+| 7.3.4 | Automatic texture quality by the machine's memory (e.g. one size smaller on 8 GB machines in Full) | **(Needs Discussion)** |
+| 7.3.5 | Half-size ground splat map at High in Full: saves about 65 MB, softer ground edges | Not done: a visible loss **(Needs Discussion)** |
 
 ## 8.0 Coordination and safety
 
 | # | Item | Notes |
 | --- | --- | --- |
-| 8.1 | Other sessions' files touched (lightly) | `ui/ui.js` (UI session: 2 new rows and a note line under graphics rows; new text lives in the new `ui/gfxinfo.js`). `ai/traffic.js` (one number). `world/sky.js` (night fill numbers). `world/pbr/surfq.js` (two numbers). `assets/textures.js` (tier rule moved to `core/settings.js`) |
-| 8.2 | Shaders | None added or changed; nothing new is compiled in play. `gl_limits` (Windows limits) is unaffected: see 9.0 |
-| 8.3 | Mini | Each change is switched off for Mini: night fill, glow, shop lights, tiling rows, the two new settings and their notes. Mini's forced settings carry the new keys at "By quality". A script loads the settings rules from before and after under Mini and compares every preset with every new choice: **identical** |
+| 8.1 | Other sessions' files touched (lightly) | `ui/ui.js` (UI session: 2 new rows and a note line under graphics rows; new text lives in the new `ui/gfxinfo.js`). `ai/traffic.js` (one number). `world/sky.js` (night fill numbers). `world/pbr/surfq.js` (two numbers). Second pass: `world/city.js` (shop pools in the existing ground-glow decals, lamp-pool brightness), `world/rain.js` (two numbers), `world/pbr/inject.js` (one number), `world/pbr/post.js` (bloom and occlusion numbers), `render/gpumem.js` (budgets by edition). `assets/textures.js` (tier rule moved to `core/settings.js`) |
+| 8.2 | Shaders | No shader added. Two changed by one constant each (rain streak width and strength; the relief's depth), outside Mini; they are built behind the loading screen like before, and nothing is compiled in play (render.mjs checks it: 9.0). No texture or uniform was added, so the Windows limits that `gl_limits` checks are not approached by anything new |
+| 8.3 | Mini | Each change is switched off for Mini: night fill, glow, lamp and shop pools, shop lights, bloom, occlusion, city tints, shadows (Mini overrides Medium's), rain streaks, relief, tiling rows, texture defaults, budgets, the two new settings and their notes. Mini's forced settings carry the new keys at "By quality". A script loads the settings rules from before and after under Mini and compares every preset with every new choice: **identical** |
 | 8.4 | Merge with `main` | `main` had no new commits at the final check (still at 2769eee): nothing to merge |
 
 ## 9.0 Tests

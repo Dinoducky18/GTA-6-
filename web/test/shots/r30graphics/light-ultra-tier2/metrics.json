@@ -1,0 +1,42 @@
+{
+ "html": "play-Light.html",
+ "miami_ultra": {
+  "views": {
+   "street_day": {
+    "calls": 711,
+    "triangles": 1709073,
+    "ms": 1683.3,
+    "passes": [
+     "shadows",
+     "probes",
+     "scene",
+     "refraction",
+     "half",
+     "ssao",
+     "motion",
+     "ssr",
+     "volumetric",
+     "bloom",
+     "exposure",
+     "composite",
+     "taa",
+     "fxaa"
+    ]
+   }
+  },
+  "mem": {
+   "totalMB": 955.6,
+   "budgetMB": 1024,
+   "categoriesMB": {
+    "textures": 401.2,
+    "vertex buffers": 249.2,
+    "render targets": 171.1,
+    "render buffers (depth, multisample)": 131.1,
+    "index buffers": 3
+   }
+  },
+  "size": "739x416 of 960x540",
+  "programs": 170,
+  "errors": []
+ }
+}

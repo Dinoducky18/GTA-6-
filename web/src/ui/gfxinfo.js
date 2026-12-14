@@ -51,7 +51,7 @@ export const GFX_INFO = {
     aniso: { what: 'Texture filtering at a slant: keeps roads, pavements and walls sharp when you look along them.',
         cost: 'Very low on a graphics card, low on integrated graphics (about 0.3 ms at 16x).' },
     textures: { what: 'The size of the surface textures (roads, walls, ground, cars). Higher is sharper up close. Applies after a restart.',
-        cost: 'Little time, but graphics memory. Measured in the Light edition at the High preset: Low 209 MB of textures, Medium 292 MB, High 401 MB (Ultra more; the Full edition more again).' },
+        cost: 'Little time, but graphics memory. Measured in the Light edition at the High preset: Low 209 MB of textures, Medium 292 MB, High 401 MB (Ultra more; the Full edition more again). By quality, the Light edition uses one size smaller than its preset to fit 8 GB machines.' },
     drawDistance: { what: 'How far the world is drawn in full; beyond it, a lighter far view of the land and the skyline.',
         cost: 'Medium: more buildings, trees and props drawn (and more draw calls) the further it reaches.' },
     traffic: { what: 'How many cars drive round you.', cost: 'Low on the graphics chip; more on the processor.' },
