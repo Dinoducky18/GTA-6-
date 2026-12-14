@@ -186,12 +186,13 @@ The old budgets (Low 256, Medium 448, High 704 MB) were set in round 8, when the
 
 | # | Test | Build | Result |
 | --- | --- | --- | --- |
-| 9.1 | boot | Test build, Light, Mini | **Passed** on all three (title screen in 17–20 s) |
-| 9.2 | firstdrive | Light | **Passed** (both drives completed, no error) |
-| 9.3 | r25crash | Light | **Passed** (three crashes; the first 2.6 ms) |
+| 9.1 | boot | Test build, Light, Mini | **Passed** on all three, final code (title screen in 18–21 s) |
+| 9.2 | firstdrive | Light | **Passed** (final code: both drives completed, median 8 and 7 ms, **0 new shader programs** while driving) |
+| 9.3 | r25crash | Light | **Passed** (three crashes; the first 2.5 ms) |
 | 9.4 | gl_limits (High, and Ultra brief) | Light | **Failed, the same as before**: "the normal maps were not read". This checkout has no photographic textures, so a Light build has no normal maps to read. The unchanged build fails identically. Every shader that was counted stayed within the Windows limits, and this round adds no shader. Must be run where the assets are **(Needs Discussion)** |
 | 9.5 | render.mjs (Low, Medium, High, Ultra; no pictures) | Test build | Memory within budget at every preset; no shader built in play; passes switch off and on without allocating; no console errors. **Two checks fail now and then, before and after alike** (9.7) |
-| 9.6 | r30graphics (before and after) | Test build, Light | Both ran without page errors |
+| 9.6 | r30graphics (before and after, with and without traffic) | Test build, Light | All runs without page or console errors |
+| 9.6a | render.mjs on the final code | Test build | Low's resolution check failed with exactly the unchanged build's numbers (171 → 184); High and Ultra's tour-memory check failed by 3–6 MB, as the unchanged build's did on its runs. Every other check passed at every preset |
 | 9.7 | Why render.mjs's two checks fail | | "Resolution scale changed: drawn smaller" and "memory back at its baseline after a tour" failed at different presets on different runs of both the unchanged and the changed build. One example: the changed build passed both at Medium on a second run. The cause is the frame floor: on this software renderer it cuts the resolution in steps while the test measures. A probe of both builds at High showed the same floor step (16), the same 70 % resolution and the same frame times. The test should switch the frame floor off **(Needs Discussion)** |
 
 ## 10.0 Open questions
