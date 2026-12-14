@@ -173,7 +173,7 @@ try {
         }
         const S = all.sort((a, b) => a - b);
         const rows = Object.values(result.perf);
-        result.perf.all = { median: +S[S.length >> 1].toFixed(1), p90: +S[Math.floor(S.length * 0.9)].toFixed(1), worst: +S[S.length - 1].toFixed(1), frames: S.length,
+        result.perf.all = { mean: +(S.reduce((x, y) => x + y, 0) / S.length).toFixed(1), median: +S[S.length >> 1].toFixed(1), p90: +S[Math.floor(S.length * 0.9)].toFixed(1), worst: +S[S.length - 1].toFixed(1), frames: S.length,
             calls: Math.round(rows.reduce((a, r) => a + r.calls, 0) / rows.length), tris: Math.round(rows.reduce((a, r) => a + r.tris, 0) / rows.length) };
         result.info = await page.evaluate(() => {
             const g = window.__NH, i = g.renderer.info, m = g.gpuMem && g.gpuMem.report ? g.gpuMem.report() : null;
