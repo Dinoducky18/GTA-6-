@@ -8,7 +8,7 @@
 // texture, only within a radius of the camera (small things near, billboards far). An overlay item is the street
 // prop itself, so a newspaper box knocked over takes its front pages with it.
 //
-// Mini: the panels only (newspapers, posters, billboards, price boards, vending machines), no litter or cups.
+// Not in Mini (world/world.js): there the labels are in stores and cars only.
 
 import * as THREE from 'three';
 import { merge, hintedMaterial } from '../../core/geom.js';
@@ -17,10 +17,13 @@ import { PROP } from '../lots.js';
 import { ROAD_BY_ID } from '../plan.js';
 import { Rng } from '../../core/rng.js';
 import { MINI } from '../../core/edition.js';
-import { brandTexture, PRODUCTS as P, BILLBOARDS, BUSADS } from './atlas.js';
+import { brandTexture, PRODUCTS as P } from './atlas.js';
 import * as K from './kit.js';
 
 const GLOW = [0, 0.5, 0, 0.55];
+// (each kind seen is one draw call: six billboards and four bus-stop posters in turn, not all the texture holds)
+const BILLBOARDS = ['bb_coke', 'bb_mcd', 'bb_doritos', 'bb_redbull', 'bb_cfa', 'bb_lottery'];
+const BUSADS = ['bs_sprite', 'bs_dunkin', 'bs_coke', 'bs_lays'];
 const glowPanel = (id, w, h, x, y, z, ry = 0, d = 0.01) => { const g = K.panel(id, w, h, x, y, z, ry, d)[0]; const a = g.attributes.aMat.array; for (let i = 0; i < a.length; i += 4) a[i + 3] = GLOW[3]; return g; };
 
 // ------------------------------------------------------------------ the kinds: [geometry parts(), radius (m), mini?]

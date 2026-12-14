@@ -72,7 +72,8 @@ export class World {
         this.content.forgetGrounds();
         this.stream = this.city.stream;
         // (round 30, details) the brands in the street: front pages, posters, billboards, litter, price boards (world/brands/street.js)
-        try { this.brands = new StreetBrands(this.city, this.plan, this.scene); } catch (e) { console.warn('street brands:', e && e.message); this.brands = null; }
+        // (not in Mini: every kind of thing in the street is a draw call, and Mini keeps to its frame budget; Mini has the labels in stores and cars)
+        try { this.brands = MINI ? null : new StreetBrands(this.city, this.plan, this.scene); } catch (e) { console.warn('street brands:', e && e.message); this.brands = null; }
         mark('city');
         await yieldFrame();
         this.sky = new Sky(this.scene, this.quality);
