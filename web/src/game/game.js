@@ -46,6 +46,7 @@ import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
 import { BodyShop } from './bodyshop.js';
 import { Workshop } from './workshop.js';
+import { SPECS } from '../vehicles/carmodels.js';      // (a save's car kind is checked against the catalogue: startGame)
 import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild, prewake } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';

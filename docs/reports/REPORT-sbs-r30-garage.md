@@ -6,8 +6,8 @@ Report for the owner. Plain language first; the technical detail is in the table
 
 | # | What you asked for | What is in the game now | Status |
 |---|---|---|---|
-| 1.1 | No customising outside a shop | Every customising screen opens only inside a garage hall. The kerb rings of the 5 tuning garages and 15 body shops now only open a garage door. | Done |
-| 1.2 | Open the door, drive in | A garage front with a roller door stands at each of those 20 places. Drive up: the door rolls up (animated, rattle and motor sound). Drive in: the car rolls onto the bay, the door comes down behind it. Reverse out to leave. | Done |
+| 1.1 | No customising outside a shop | Every customising screen opens only inside a garage hall. The kerb rings of every tuning garage and body shop (20 places on the main map) now only open a garage door. | Done |
+| 1.2 | Open the door, drive in | A garage front with a roller door stands at each of those places. Drive up: the door rolls up (animated, rattle and motor sound). Drive in: the car rolls onto the bay, the door comes down behind it. Reverse out to leave. | Done |
 | 1.3 | Lift, mechanics, underbody work | A two-post lift takes the car up 1.75 m for suspension, brakes, wheels and exhaust. Three mechanics (Rosa, Dev, Malik) walk to the car and work at it. | Done |
 | 1.4 | Customise "to the wildest extent", real physics | Engine, forced induction, gearbox and every gear ratio, final drive, differential, driven wheels, springs, dampers, ride height, camber, toe, anti-roll bars, brakes, ABS, tyre compound, width and sidewall, wheel size and material, weight reduction, splitter, diffuser, canards, wing, exhaust, cooling, nitrous, ECU. Paint, finishes, wraps, liveries, kits, tint, lights, interior and plate are in the body shop screen, opened from inside the hall. Every part changes mass, power, grip, drag or downforce in the real car physics. | Done |
 | 1.5 | Dyno and test drive | Rolling road with turning drums, live power and torque chart; a two-minute unpaid test drive on the street. | Done |
@@ -16,7 +16,8 @@ Report for the owner. Plain language first; the technical detail is in the table
 | 1.8 | Tune it, alone or with a team | Auto-tuner for 5 goals; alone (free, 6 game hours) or with 1-3 mechanics (paid, faster, better). | Done |
 | 1.9 | 3D engine model | Generated from the design: block or rotor housings, heads, plenum, turbos, superchargers, piping, intercooler, manifolds, belt drive. On an engine stand and in the car's bay with the bonnet up. | Done |
 | 1.10 | Save and share | Designs saved by name, fitted to any car, shared as a short code (about 50 characters). | Done |
-| 1.11 | Online language-model mode | Not built, as asked. **(Needs Discussion)**, section 11.0. | Not started |
+| 1.11 | Online language-model mode (owner addition) | A pluggable client that talks to ONE endpoint of a small proxy server the owner would host (the key stays on the server). Off by default: no endpoint set, no network calls. If off, offline, slower than 5 s or a bad answer: the offline answer stands, no error shown. The model only proposes a design; the game computes every number. Proxy script in `server/engine-designer/` (not deployed). Section 8.6. | Built, off |
+| 1.12 | Preloaded requests (owner addition) | 10,000 pre-answered prompts (varied wording, typos, slang, vague and extreme requests) made at build time with the game's own parser and physics; fuzzy matching on any computer; the 1,000-prompt core is in every edition (Mini too). Section 8.5. | Done (pack delivery: 11.8) |
 
 ## 2.0 Purpose
 
@@ -31,7 +32,7 @@ Report for the owner. Plain language first; the technical detail is in the table
 | # | In scope | Out of scope |
 |---|---|---|
 | 3.1 | Drive-in garage at all tuning garages and body shops (20 places) | New garage buildings in the city's own building system (the garage front is a separate object; section 10.0) |
-| 3.2 | Engine designer, performance model, auto-tuner, share codes | Online chatbot (no network calls, no keys) |
+| 3.2 | Engine designer, performance model, auto-tuner, share codes, preloaded requests, online-designer client and proxy script | Hosting the proxy, any API key, turning online mode on |
 | 3.3 | Lite, Full, Light and Mini editions | New engine sound recordings (the existing synthesised engine voices are reused; two voices added) |
 | 3.4 | Saves, stored cars in property garages | Multiplayer sharing (codes are copied by hand) |
 
@@ -58,16 +59,16 @@ Report for the owner. Plain language first; the technical detail is in the table
 
 | Step | What happens | Picture |
 |---|---|---|
-| 6.1 | Drive near a tuning garage or body shop: the roller door rolls up | `web/test/shots/r30garage/01-garage-door-open.png` |
-| 6.2 | Drive through the door: the car rolls into the hall (hold W) | `02-rolling-in.png` |
-| 6.3 | The car stops on the bay, the door comes down, the screen opens | `03-on-the-bay-door-down.png` |
-| 6.4 | Type an engine, press Design: it appears on the engine stand | `04-engine-designer-on-the-stand.png` |
-| 6.5 | The same engine sits in the car with the bonnet up | `05-engine-in-the-bay-bonnet-up.png` |
-| 6.6 | The team tunes it (or the laptop alone) | `06-team-tuning.png`, `07-tuned-before-after.png` |
-| 6.7 | Suspension, brakes, wheels: the car goes up on the lift | `08-on-the-lift-suspension.png` |
-| 6.8 | Gearbox, drive, aero, weight | `09-gearbox-and-drive.png` |
-| 6.9 | Dyno run with live chart | `10-dyno-running.png`, `11-dyno-chart.png` |
-| 6.10 | Buy, then reverse out of the door: back on the street | `12-back-on-the-street.png` |
+| 6.1 | Drive near a tuning garage or body shop: the roller door rolls up | `web/test/shots/r30garage/01-garage-door-open.jpg` |
+| 6.2 | Drive through the door: the car rolls into the hall (hold W) | `02-rolling-in.jpg` |
+| 6.3 | The car stops on the bay, the door comes down, the screen opens | `03-on-the-bay-door-down.jpg` |
+| 6.4 | Type an engine, press Design: it appears on the engine stand | `04-engine-designer-on-the-stand.jpg` |
+| 6.5 | The same engine sits in the car with the bonnet up | `05-engine-in-the-bay-bonnet-up.jpg` |
+| 6.6 | The team tunes it (or the laptop alone) | `06-team-tuning.jpg`, `07-tuned-before-after.jpg` |
+| 6.7 | Suspension, brakes, wheels: the car goes up on the lift | `08-on-the-lift-suspension.jpg` |
+| 6.8 | Gearbox, drive, aero, weight | `09-gearbox-and-drive.jpg` |
+| 6.9 | Dyno run with live chart | `10-dyno-running.jpg`, `11-dyno-chart.jpg` |
+| 6.10 | Buy, then reverse out of the door: back on the street | `12-back-on-the-street.jpg` |
 
 ## 7.0 Customising paths: audit (part A.1)
 
@@ -128,6 +129,28 @@ Report for the owner. Plain language first; the technical detail is in the table
 | 8.4.4 Same, best fuel use | 230-250 g/kWh (typical) | 237 g/kWh | in range |
 | 8.4.5 Stock Corvette mpg | EPA 15 town / 27 highway | 17 / 26 | close |
 | 8.4.6 Stock Civic mpg | EPA 31 / 38 | 32 / 39 | close |
+
+### 8.5 Preloaded requests (offline library)
+
+| # | Item | Result |
+|---|---|---|
+| 8.5.1 | How they are made | `node web/tools/enginelib.mjs build`: templates of layouts, sizes, induction, fuel, power, extras and vague requests, said in many ways (filler words, word orders, slang such as "snails", "blower", "ponies", "oil burner"), with typos (swapped, dropped, doubled, wrong-key letters) and shouting; each clean request is designed by the game's own parser and physics and given a plain-language explanation. No online calls. |
+| 8.5.2 | At run time | Typos and slang are put right against the library's vocabulary; a request the parser cannot read alone (vague) takes the closest entry; a close match (score 0.85 or more) is taken as what was meant, with the player's own words and numbers put first so they win. |
+| 8.5.3 | Size | 462 KB per 10,000 prompts (gzip). 10,000 = 0.46 MB; 100,000 = 4.2 MB. The core set in every edition: 1,000 prompts, 308 KB of script (Mini grew from 14.30 to 14.61 MB). |
+| 8.5.4 | Match quality (held-out set: 1,000-2,000 prompts made with another seed and twice the typos; "as meant" = same layout, cylinders, fuel, turbos, superchargers, size within 10 %) | Parser alone 47 %; with the 1,000 core 72-73 %; with 10,000: 78 %; with 100,000: 78 % |
+| 8.5.5 | Lookup time (this computer) | 1,000: 0.4 ms average; 10,000: 1.1 ms average, 6 ms worst; 100,000: 10 ms average, 88 ms worst |
+| 8.5.6 | Decision | 10,000 is the full library: 100,000 did not read prompts any better and was ten times slower. |
+| 8.5.7 | Where the full library goes | Written to `web/dist/SBS-Engine-Library.sbsengines` (gzip). Putting it inside the Content or HD pack needs a change to the pack format owned by the packs' rounds: **(Needs Discussion)** (11.8). The game can take it in through `workshop.setLibrary(data)`. |
+
+### 8.6 Online designer (off until the owner sets it up)
+
+| # | Rule |
+|---|---|
+| 8.6.1 | Settings `engineDesignerOnline` (false) and `engineDesignerEndpoint` (empty): with these as shipped the game makes no network call (checked by the test). |
+| 8.6.2 | When set: the offline answer appears at once; the prompt is also sent to the endpoint; an answer within 5 s that is a clean design replaces it, with its explanation. |
+| 8.6.3 | The answer's shape is `server/engine-designer/schema.json`; it is cleaned twice (server and game); power, speed, mpg and reliability always come from the game's physics. |
+| 8.6.4 | The proxy (`server/engine-designer/server.mjs`, Node built-ins only) holds the key in its environment, limits requests per address, gives up after 4.5 s. Not deployed. |
+| 8.6.5 | The desktop app's security policy must allow that one host (`desktop/main.js`, connect-src), added when it is configured. |
 
 ## 9.0 Full worked example: "10-rotor engine with 2 superchargers and 4 turbos"
 
@@ -216,25 +239,38 @@ What this shows, in plain words:
 
 | # | Question |
 |---|---|
-| 11.1 | **(Needs Discussion)** Online language-model mode for freer prompts. Would need: internet (often blocked on school networks), an API key and a running cost per prompt, a privacy notice, and a change to the page's security rules. The offline designer would stay as the fallback. Not built. |
+| 11.1 | **(Needs Discussion)** Online designer: hosting the proxy (where, who runs it, HTTPS), the cost per prompt and a monthly budget, school networks that block it (the offline designer stays the main path), a privacy notice and opt-in (young players), and the settings screen to switch it on (there is none yet; only the settings values). |
 | 11.2 | **(Needs Discussion)** Dealer and phone delivery paint choice (7.4, 7.5): keep as "factory order", or move to the garage? |
 | 11.3 | **(Needs Discussion)** The garage front stands about 5 m back from the kerb; where a building stands closer, the front is partly inside its wall. A proper doorway in the city's buildings would be a bigger job. |
 | 11.4 | **(Needs Discussion)** The body shop still has its own look-only ride height and wheel size; the garage's ride height and wheel size change the physics. Merge them? |
 | 11.5 | **(Needs Discussion)** Prices of engines and parts, and the team's cost ($2,400-$4,200), are first guesses. |
 | 11.6 | **(Needs Discussion)** Reliability is shown but an engine does not yet break down when driven hard at low reliability. |
+| 11.8 | **(Needs Discussion)** The full 10,000-prompt library in the Content / HD pack: the pack format (`assets/lookpack_format.js`) only allows city and people files; adding an "engines" entry is a small change for the packs' owners. |
+| 11.9 | A bug already on `main` was fixed: "Continue" from a save failed (`SPECS is not defined` in `game.js`); `reload.mjs` caught it. |
 | 11.7 | **(Needs Discussion)** The physics branch (`sbs-r30-physics`) was not on `main` when this round finished; when it lands, the performance test (9.2 checks) will show whether the quick model still matches. |
 
 ## 12.0 Tests
 
 | Test | Result |
 |---|---|
-| `enginebuilder.test.mjs` (new, node): 18 prompts, 6.2 V8 vs real, mpg falls with power, quick model vs real physics (9 cars and builds, top speed within 6 %, 0-100 within 25 %), gearing and wing effects, tuner alone and with team, share codes | (see 12.1) |
+| `enginebuilder.test.mjs` (new, node): 18 prompts, 6.2 V8 vs real, mpg falls with power, quick model vs real physics (9 cars and builds, top speed within 6 %, 0-100 within 25 %), gearing and wing effects, tuner alone and with team, share codes, messy prompts through the library, online designer off / on / bad answer / timeout | (see 12.1) |
+| `web/tools/enginelib.mjs eval` (new): library size, held-out match quality, lookup time | section 8.5 |
+| `server/engine-designer/server.mjs --selftest` | passed |
 | `garage.mjs` (new, browser play-through with pictures) | (see 12.1) |
 | boot, firstdrive, r25crash, reload, realperf.test, carbody.test | (see 12.1) |
 
 ### 12.1 Results
 
-RESULTS_PLACEHOLDER
+| Test | Lite | Mini | Notes |
+|---|---|---|---|
+| 12.1.1 enginebuilder.test (node) | all checks passed | (same code) | |
+| 12.1.2 garage.mjs play-through | all 13 checks passed (20 garages) | all 13 checks passed (8 garages) | no page errors, no network requests |
+| 12.1.3 boot | passed | passed | |
+| 12.1.4 firstdrive | passed (exit 0) | | |
+| 12.1.5 r25crash | passed (exit 0) | | |
+| 12.1.6 reload | passed after the `SPECS` fix (11.9) | | failed before the fix, as on `main` |
+| 12.1.7 realperf.test | 121 of 125 cars within bounds | | same as before this round |
+| 12.1.8 carbody.test | all checks pass | | |
 
 ## 13.0 Files
 
@@ -244,6 +280,8 @@ RESULTS_PLACEHOLDER
 | `web/src/vehicles/carbuild.js` | Parts, build -> car numbers, performance model, mpg, auto-tuner, prices |
 | `web/src/vehicles/enginemesh.js` | 3D engine model generator |
 | `web/src/game/workshop.js` | Garage fronts, door, hall, lift, team, dyno, test drive, screens |
+| `web/src/vehicles/enginelib.js`, `web/src/data/enginelib_core.js`, `web/tools/enginelib.mjs` | Preloaded requests: matcher, core set, generator and evaluation |
+| `web/src/vehicles/onlinedesigner.js`, `server/engine-designer/` | Online designer client (off) and the proxy script, schema, README |
 | `web/src/vehicles/car.js`, `physics/softbody_*.js` | Read the build: torque curve, damping, anti-roll bars, wet and off-road tyres, engine sound |
 | `web/src/audio/dsp.js`, `audio/vehicle.js`, `audio/audio.js` | Rotary and radial voices; cylinder count and exhaust loudness from the design; engine heard in the hall |
 | `game/garage.js`, `bodyshop.js`, `activities.js`, `hdact/customs.js`, `property.js`, `game.js` | Kerb rings open the door; screens open from the hall; nitrous shot; stored cars keep builds |

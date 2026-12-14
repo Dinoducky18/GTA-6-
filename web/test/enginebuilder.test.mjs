@@ -11,6 +11,7 @@
 //    rigid car physics (car.js) driven on a flat road, stock and with designed engines.
 // 5. the auto-tuner improves what it was asked for, and a team does at least as well as the tuner alone.
 // 6. share codes come back as the same design; bad codes are refused.
+// 7. the preloaded requests read messy prompts; the online designer is off unless set up, and falls back quietly.
 // Exit code 1 if anything fails. Plain node, no browser.
 
 import path from 'node:path';
@@ -175,6 +176,37 @@ console.log('\n6. Share codes');
     check(ED.decodeDesign(code.slice(0, -1) + (code.endsWith('a') ? 'b' : 'a')) === null && ED.decodeDesign('hello') === null, 'a mistyped code is refused');
     const b = CB.cleanBuild({ engine: d, trans: 'dct7', weight: ['spare', 'nonsense'], ride: 99, compound: '<script>' });
     check(b && b.ride === 15 && b.weight.length === 1 && b.compound === 'stock' && b.trans === 'dct7', 'a build from a save is cleaned (out-of-range numbers clamped, unknown parts dropped)');
+}
+
+// ------------------------------------------------------------------ 7. the preloaded requests and the online designer
+console.log('\n7. Preloaded requests (the core library every edition carries) and the online designer');
+{
+    const LIB = await import(src('vehicles/enginelib.js'));
+    const { ENGINE_LIBRARY_CORE } = await import(src('data/enginelib_core.js'));
+    const L = LIB.makeLibrary(ENGINE_LIBRARY_CORE);
+    const cases = [
+        ['10 roter engin with 2 superchargrs and 4 turbs', (d) => d.layout === 'rotary' && d.cyl === 10 && d.turbos === 4 && d.blowers === 2],
+        ['TWIN TURBO 6.2 V8 PLS', (d) => d.cyl === 8 && d.turbos === 2 && Math.abs(d.disp - 6.2) < 0.01],
+        ['make it go brrr', (d) => ED.computeEngine(d).hp > 300],
+        ['something cheap to run', (d) => ED.computeEngine(d).hp < 250],
+        ['gimme a straight 6 oil burner with snails 600 ponies', (d) => d.layout === 'inline' && d.cyl === 6 && d.fuel === 'diesel' && d.turbos >= 1],
+    ];
+    for (const [p, ok] of cases) { const t = performance.now(); const r = LIB.understand(p, L); const ms = performance.now() - t; check(ok(r.design), `"${p}" -> ${ED.computeEngine(r.design).name} (${ms.toFixed(1)} ms${r.fromLibrary ? `, like "${r.fromLibrary.canon}"` : ''})`); }
+    const OD = await import(src('vehicles/onlinedesigner.js'));
+    let calls = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => { calls++; return { ok: true, text: async () => JSON.stringify({ schema: 1, design: { layout: 'rotary', cyl: 4, disp: 2.6, fuel: 'e85', turbos: 2, turboSize: 'medium', boost: 1.2, intercooler: true }, explanation: 'A four-rotor on E85.', notes: [] }) }; };
+    const off = await OD.askOnline('4 rotor e85', {}, {});
+    check(off === null && calls === 0, 'online designer off by default: no network call at all');
+    const on = await OD.askOnline('4 rotor e85', {}, { engineDesignerOnline: true, engineDesignerEndpoint: 'https://example.invalid/design' });
+    check(on && on.design.layout === 'rotary' && on.design.cyl === 4 && calls === 1, 'set up: its design is taken (and the game works out the numbers itself)');
+    globalThis.fetch = async () => ({ ok: true, text: async () => '{"schema":1,"design":"not a design"}' });
+    check(await OD.askOnline('x', {}, { engineDesignerOnline: true, engineDesignerEndpoint: 'https://example.invalid/design' }) === null, 'an answer that is not a clean design is ignored (the offline one stands)');
+    globalThis.fetch = (u, o) => new Promise((res, rej) => { o.signal.addEventListener('abort', () => rej(new Error('aborted'))); });
+    const t0 = performance.now();
+    const slow = await OD.askOnline('x', {}, { engineDesignerOnline: true, engineDesignerEndpoint: 'https://example.invalid/design', engineDesignerTimeoutMs: 1000 });
+    check(slow === null && performance.now() - t0 < 1500, 'a server that does not answer in time is given up quietly');
+    globalThis.fetch = realFetch;
 }
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nall checks passed');

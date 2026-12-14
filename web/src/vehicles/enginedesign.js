@@ -87,6 +87,8 @@ export function parsePrompt(text, ctx = {}) {
     let s = ' ' + raw.toLowerCase().replace(/[“”"']/g, '').replace(/[,;!?()]/g, ' ').replace(/\s+/g, ' ') + ' ';
     // (hyphens between a number and a word are spaces: "10-rotor", "twin-turbo", "v-8")
     s = s.replace(/(\w)-(\w)/g, '$1 $2');
+    // ("twin screw" names a kind of supercharger, not two of them; a brand of centrifugal one is a supercharger)
+    s = s.replace(/\btwin screw\b/g, 'twinscrew').replace(/\b(procharger|vortech|paxton)s?\b/g, 'centrifugal supercharger');
     const d = blankDesign(), notes = [], got = [];
     const has = (re) => re.test(s);
     const find = (re) => { const m = s.match(re); return m; };
@@ -114,8 +116,8 @@ export function parsePrompt(text, ctx = {}) {
         else if (has(/\b(rotary|wankel|rotor)\b/)) { layout = 'rotary'; count = NaN; }
         else if ((m = find(/\b([vw]) ?(\d{1,2})\b/))) { layout = m[1] === 'w' ? 'W' : 'V'; count = +m[2]; }
         else if ((m = find(/\b([ih]) ?(\d{1,2})\b/))) { layout = m[1] === 'h' ? 'flat' : 'inline'; count = +m[2]; }
-        else if ((m = find(new RegExp(`\\b(inline|straight|flat|boxer|radial) ?${NUM}\\b`)))) { layout = /flat|boxer/.test(m[1]) ? 'flat' : m[1] === 'radial' ? 'radial' : 'inline'; count = numOf(m[2]); }
         else if ((m = find(new RegExp(`\\b${NUM} ?(cylinder|cyl|pot|banger)s?\\b`)))) { count = numOf(m[1]); }
+        else if ((m = find(new RegExp(`\\b(inline|straight|flat|boxer|radial) ?(\\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve|sixteen)\\b`)))) { layout = /flat|boxer/.test(m[1]) ? 'flat' : m[1] === 'radial' ? 'radial' : 'inline'; count = numOf(m[2]); }
         if (!layout) {
             if (has(/\b(inline|straight)\b/)) layout = 'inline';
             else if (has(/\b(flat|boxer)\b/)) layout = 'flat';
@@ -152,12 +154,14 @@ export function parsePrompt(text, ctx = {}) {
     if (layout !== 'electric') {
         let m;
         const T = '(turbo|turbos|turbocharger|turbochargers|turbocharged|turbo charged|turbo charger|turbo chargers|snail|snails)';
-        if ((m = find(new RegExp(`\\b${NUM} ?(big |small |large |huge |giant |massive |tiny |little |medium |ball bearing |twin scroll |)${T}\\b`)))) nT = numOf(m[1]);
+        // (a number right after a layout word is its cylinders: "flat 8 turbo" is one turbo)
+        const NOTLAY = '(?<!\\b(?:flat|boxer|inline|straight|radial|cylinder|[vwih]) ?)';
+        if ((m = find(new RegExp(`\\b${NOTLAY}${NUM} ?(big |small |large |huge |giant |massive |tiny |little |medium |ball bearing |twin scroll |)${T}\\b`)))) nT = numOf(m[1]);
         else if (has(/\b(biturbo|bi turbo|twin turbocharged|twinturbo)\b/)) nT = 2;
         else if (has(/\b(quad turbo|quadturbo)\b/)) nT = 4;
         else if (has(new RegExp(`\\b${T}\\b`))) nT = 1;
         const B = '(supercharger|superchargers|supercharged|super charger|super chargers|super charged|blower|blowers|blown)';
-        if ((m = find(new RegExp(`\\b${NUM} ?(roots |twin screw |screw |centrifugal |big |small |)${B}\\b`)))) nS = numOf(m[1]);
+        if ((m = find(new RegExp(`\\b${NOTLAY}${NUM} ?(roots |twinscrew |screw |centrifugal |big |small |)${B}\\b`)))) nS = numOf(m[1]);
         else if (has(new RegExp(`\\b${B}\\b`))) nS = 1;
         if (has(/\btwin ?charg|compound\b/)) { if (!nT) nT = 1; if (!nS) nS = 1; }
         if (has(/\b(na|n a|naturally aspirated|natural aspiration|no turbo|atmo)\b/)) { nT = 0; nS = 0; d.na = true; got.push('naturally aspirated'); }
@@ -166,7 +170,7 @@ export function parsePrompt(text, ctx = {}) {
         else if (has(/\b(big|large) (turbo|turbos)/)) d.turboSize = 'large';
         if (has(/\bsequential\b/)) d.sequential = true;
         if (has(/\bcentrifugal\b|\bprocharger|\bvortech/)) d.blowerType = 'centrifugal';
-        else if (has(/\b(twin screw|screw|whipple|lysholm)\b/)) d.blowerType = 'screw';
+        else if (has(/\b(twinscrew|screw|whipple|lysholm)\b/)) d.blowerType = 'screw';
         else if (has(/\b(roots|blower|blown)\b/)) d.blowerType = 'roots';
         if (has(/\bno intercooler|without (an )?intercooler\b/)) d.intercooler = false;
         if (nT > LIMITS.turbos) { notes.push(`${nT} turbos will not fit on any car: built with ${LIMITS.turbos}, the most the garage can plumb in.`); nT = LIMITS.turbos; }

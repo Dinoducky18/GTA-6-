@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SBS engine designer: the online designer's answer",
+  "type": "object",
+  "required": ["schema", "design", "explanation"],
+  "properties": {
+    "schema": { "const": 1 },
+    "explanation": { "type": "string", "maxLength": 800 },
+    "notes": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 240 } },
+    "design": {
+      "type": "object",
+      "required": ["layout"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 48 },
+        "layout": { "enum": ["inline", "V", "flat", "W", "rotary", "radial", "single", "electric"] },
+        "cyl": { "type": "integer", "minimum": 1, "maximum": 24, "description": "cylinders, or rotors for a rotary (at most 12)" },
+        "disp": { "type": "number", "minimum": 0.05, "maximum": 30, "description": "litres (a rotary: 0.654 per rotor as Mazda counts)" },
+        "fuel": { "enum": ["petrol", "race", "e85", "methanol", "diesel", "electric"] },
+        "turbos": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "turboSize": { "enum": ["small", "medium", "large", "huge"] },
+        "sequential": { "type": "boolean" },
+        "blowers": { "type": "integer", "minimum": 0, "maximum": 4, "description": "superchargers" },
+        "blowerType": { "enum": ["roots", "screw", "centrifugal"] },
+        "intercooler": { "type": "boolean" },
+        "boost": { "type": "number", "minimum": 0, "maximum": 4.5, "description": "bar above the atmosphere" },
+        "redline": { "type": "integer", "minimum": 0, "maximum": 20000, "description": "0: the safe limit for the stroke" },
+        "cam": { "type": "number", "minimum": 0, "maximum": 1, "description": "0 low-end torque ... 1 top-end power" },
+        "timing": { "type": "number", "minimum": -1, "maximum": 1 },
+        "lambda": { "type": "number", "minimum": 0.7, "maximum": 2, "description": "mixture: 0.88 rich for power, 1.0 for economy; diesel 1.2 to 1.6" },
+        "nitrous": { "type": "integer", "minimum": 0, "maximum": 500, "description": "shot in hp" },
+        "motors": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "motorKW": { "type": "number", "minimum": 0, "maximum": 800 },
+        "battery": { "type": "number", "minimum": 0, "maximum": 250, "description": "kWh" },
+        "hybrid": { "type": "boolean" },
+        "cooling": { "enum": ["water", "air"] },
+        "valves": { "enum": [2, 4] },
+        "block": { "enum": ["alloy", "iron", "billet"] }
+      }
+    }
+  }
+}

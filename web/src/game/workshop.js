@@ -27,6 +27,9 @@ import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { parsePrompt, computeEngine, encodeDesign, decodeDesign, cleanDesign, nameOf, LAYOUTS, FUELS, TURBO, BLOWER, stockDesign } from '../vehicles/enginedesign.js';
 import { PARTS, WEIGHT, AERO, TUNE_GOALS, blankBuild, cleanBuild, buildSpec, performance, makeTuner, tuneCost, tuneHours, enginePrice, stockEngine } from '../vehicles/carbuild.js';
 import { buildEngineMesh } from '../vehicles/enginemesh.js';
+import { makeLibrary, understand } from '../vehicles/enginelib.js';
+import { ENGINE_LIBRARY_CORE } from '../data/enginelib_core.js';
+import { askOnline } from '../vehicles/onlinedesigner.js';
 import { setPartOpen } from '../vehicles/carparts.js';
 import { softbodyRelease } from '../physics/softbody_game.js';
 
@@ -838,9 +841,28 @@ export class Workshop {
         if (final) setTimeout(() => this.render(), 150);
     }
 
+    // the preloaded requests (enginelib.js): the core set every edition carries; a fuller set can be handed in (setLibrary)
+    library() { return this.lib || (this.lib = makeLibrary(ENGINE_LIBRARY_CORE)); }
+    setLibrary(data) { try { this.lib = makeLibrary(data); return true; } catch (e) { return false; } }
+
     design(text) {
-        const S = this.state;
-        const r = parsePrompt(text, { kind: S.car.kind, spec: SPECS[S.car.kind] });
+        const S = this.state, g = this.game;
+        const ctx = { kind: S.car.kind, spec: SPECS[S.car.kind] };
+        // offline at once: the parser, helped by the library (typos, slang, vague requests)
+        let r;
+        try { r = understand(text, this.library(), ctx); } catch (e) { r = parsePrompt(text, ctx); }
+        if (r.corrected) r.understood = [...r.understood, `read as "${r.corrected}"`];
+        this.applyDesign(r.design, r.notes, r.understood);
+        // online, if the owner has set it up: a better reading of free wording; the numbers are still the game's own
+        const ask = this.asked = (this.asked || 0) + 1;
+        const car = { kind: S.car.kind, hp: Math.round(S.car.spec.power / 745.7), kg: Math.round(S.car.spec.mass), drive: S.car.spec.drive };
+        askOnline(text, car, g.settings).then((o) => {
+            if (!o || ask !== this.asked || this.state !== S) return;
+            this.applyDesign(o.design, [o.explanation, ...o.notes].filter(Boolean), [...(r.understood || []), 'online designer']);
+        }, () => { /* the offline answer stands */ });
+    }
+    applyDesign(design, notes, understood) {
+        const r = { design, notes, understood };
         this.setDesign(r.design, r.notes, r.understood);
         // fitted at once, as a try-on
         this.draft.engine = { ...r.design, stock: false };
