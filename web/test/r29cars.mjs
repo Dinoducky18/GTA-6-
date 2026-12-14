@@ -1,5 +1,5 @@
 // Round 29: pictures of the five cars whose bodies come from CC-BY models (web/assets/cars, web/tools/carglb_slim.mjs):
-// in the studio from the front and rear three-quarters and the side, by day, dented at the front left corner, and at night with the lamps on (brake
+// in the studio from the front and rear three-quarters and the side, by day, with the left front door and the bonnet open, dented at the front left corner, and at night with the lamps on (brake
 // lamps lit); then in the city, the five parked along the road by the player. Run once on a build without the
 // models (the generated bodies: --tag old) and once with them (--tag new) for side-by-side pictures. No pass or fail
 // on the look; exit 1 on a page error or a console error.
@@ -50,6 +50,11 @@ if (!only || only === 'studio') {
         await shot(`${id}_rear34`);
         await page.evaluate(([d, h]) => window.__NH_STUDIO.view(d * 1.05, h * 0.75, 0.05, 0, h * 0.45, 0, 30), [d, H]);
         await shot(`${id}_side`);
+        // the left front door and the bonnet open (round 29: the model's own panels on the generated hinges), then shut
+        await page.evaluate(() => { const S = window.__NH_STUDIO; S.open('doorFL', 1); S.open('bonnet', 1); });
+        await page.evaluate(([d, h]) => window.__NH_STUDIO.view(d * 0.62, h * 1.25, d * 0.78, 0, h * 0.42, 0, 30), [d, H]);
+        await shot(`${id}_open`);
+        await page.evaluate(() => { const S = window.__NH_STUDIO; S.open('doorFL', 0); S.open('bonnet', 0); });
         // a blow to the front left corner (the cheap crash model's dent: on a body from a model file, carglb.js dentGlb)
         await page.evaluate(([L, H]) => {
             const c = window.__NH_STUDIO.__car, V = c.pos.constructor;

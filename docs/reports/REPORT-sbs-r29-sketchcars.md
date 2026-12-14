@@ -14,7 +14,7 @@ Branch `sbs-r29-sketchcars` (from `main` 2769eee). Pictures: `web/test/shots/r29
 | 1.6 | Editions | Full and HD: full detail. Light: a lighter copy (9,000 triangles). Mini: unchanged (keeps the generated bodies). |
 | 1.7 | File growth | Full +3.21 MB, HD +3.21 MB (same car data), Light +1.18 MB, Mini +0.01 MB (see 6.0) |
 | 1.8 | Tests | See 7.0 |
-| 1.9 | What no longer works on these five cars | Opening doors/bonnet/boot, panels falling off, breaking windows and lamps, body-shop kits and wraps, the round-28 generated interiors/engine bays/clutter (see 5.0) **(Needs Discussion)** |
+| 1.9 | What no longer works on these five cars | Nothing major after part A (13.0): doors, bonnet and boot open, panels come off, windows and lamps break, kits and wraps apply, the generated cabin/engine is kept where the model lacks one. Kits fit only approximately (13.7) |
 
 ## 2.0 Purpose
 
@@ -54,9 +54,9 @@ Replace the game-generated bodies of five American performance cars with real, f
 | 5.5 | Window tint and the game's glass | Yes | **Yes** (tint follows; windows do not crack or break) |
 | 5.6 | Dirt and wear on the paint | Yes | **Yes** (same shader) |
 | 5.7 | Dents in a crash | Soft-body crumple, or the cheap dent | **Yes**: with the soft-body crash model on, the model's body and glass follow the solver's cage like the generated body did (added this round); with it off, the cheap dent bends the model through a coarse cage (`dentGlb`). Panels do not come off (5.8). Scratched paint shows as before. |
-| 5.8 | Doors, bonnet, boot open; panels fall off | Yes | **No**: the model is one piece **(Needs Discussion)** |
-| 5.9 | Lamps and windows break | Yes | **No** |
-| 5.10 | Body shop kits, wraps, liveries, number-plate text | Yes | **No** (paint colour only) **(Needs Discussion)** |
+| 5.8 | Doors, bonnet, boot open; panels fall off | Yes | **Yes** since part A (13.1, 13.2) |
+| 5.9 | Lamps and windows break | Yes | **Yes** since part A (13.3, 13.4) |
+| 5.10 | Body shop kits, wraps, liveries | Yes | **Yes** since part A (13.6, 13.7; kits approximate) |
 | 5.11 | Interior | Round 28 interiors, engine bays, clutter | The model's own interior where it has one (Camaro, Mustang, Corvette, police car: seats, dashboard; Corvette also its engine under the rear glass). The **Challenger model has almost no interior** (the cabin is nearly empty through the windows). The moving steering wheel and dials of the generated car are not shown. **(Needs Discussion)** |
 | 5.12 | Far-away traffic | Generated far body | Generated far body (unchanged) |
 
@@ -123,11 +123,11 @@ Sizes measured on the slimmed models, compared with the game's catalogue (which 
 | 9.2 | Assumption | "Left" in the game is +x with the nose to +z (checked against the game's wheel order). |
 | 9.3 | Constraint | No GPU here: all pictures are from software drawing; frame-time effects could not be measured on real graphics hardware. The car itself costs 6 draw calls (the generated one about as many or more) and about 32,000 triangles drawn in the studio for the whole scene. |
 | 9.4 | Constraint | No new packages; nothing from the downloads is run; the security policy (CSP) is unchanged. The model files are unpacked with the browser's built-in gzip (DecompressionStream); a browser without it simply keeps the generated bodies. |
-| 9.5 | Open question | Keep the model bodies even though doors no longer open and the round-28 interiors/engine bays of these four cars are hidden? Option: show the models only for traffic and keep the generated body for the player's own car. **(Needs Discussion)** |
+| 9.5 | Open question | (Answered by part A: doors open, the generated cabin/engine are kept where wanted.) Which cars should keep the generated cabin instead of the model's own? Now: the Challenger only. **(Needs Discussion)** |
 | 9.6 | Open question | Police car: the model is the older 2006–2010 shape. Keep it, or find a 2015+ Charger Pursuit model? **(Needs Discussion)** |
 | 9.7 | Open question | Challenger: the model has an empty cabin. Keep, or look for another model? **(Needs Discussion)** |
 | 9.8 | Open question | The Light edition would be about 24.7 MB, close to the 25 MB e-mail limit. Accept, or leave the models out of Light? **(Needs Discussion)** |
-| 9.9 | Open question | Body-shop kits and wraps do not apply to these five. Acceptable? **(Needs Discussion)** |
+| 9.9 | Open question | Body-shop kits are made for the generated shapes and fit the models only approximately. Acceptable? **(Needs Discussion)** |
 | 9.10 | Open question | Mini: left unchanged. The Light copies (9,000 triangles, +1.2 MB) could be added later if the Mini session finds room. **(Needs Discussion)** |
 
 ## 10.0 Pictures (`web/test/shots/r29cars/`)
@@ -185,7 +185,7 @@ Searched 14 Dec 2026, 188 vehicles: the 174 cars, trucks and buses of the catalo
 | 12.2.5 | Nothing usable: keep the code-built body | eclass, volvo240, policesuv, hummer, econoline, stepvan, ambulance, boxtruck, flatbed, wrecker, garbage, firetruck, dump, mixer, tanker, unimog, bus, schoolbus, coach, routemaster, tractor, swampbuggy, v90, f250, expressbox, tbird, z4, shuttle; motorbikes Triumph Bonneville T120, BMW R 1250 GS, KTM 450 EXC-F, Honda CRF450R. Mostly the working vehicles (buses, lorries, the fire engine, the ambulance) |
 | 12.2.6 | Rough: a person should choose | police, charger, fiat500, evo, s2000, p911, elise, etype, eldorado, corvette63, transam, xc90, c10, pete379, volvofh, coaster, odyssey, traverse |
 | 12.2.7 | Caveat | The rating reads only the titles. A spot check of 25 "good" ones found 3 wrong (a 3D scan, a film-truck version, a pickup of a car), and the rules were tightened after it; **every "good" model still needs a look at its picture before it is used** (Needs Discussion: who checks) |
-| 12.2.8 | Motorbikes | 10 have good candidates, but the game has **no way yet to put a model file on a motorbike** (the file-model path is for cars); that needs its own work **(Needs Discussion)** |
+| 12.2.8 | Motorbikes | 10 have good candidates; the motorbike path is ready since part A (13.11) |
 
 ### 12.3 Where hundreds of models would go (size plan)
 
@@ -195,10 +195,36 @@ Searched 14 Dec 2026, 188 vehicles: the 174 cars, trucks and buses of the catalo
 | 12.3.2 | One car, Light copy (9,000 triangles), compressed | about 0.18 MB (0.14-0.21) | the same |
 | 12.3.3 | 123 good matches (cars, trucks, buses), full copies | about 59 MB | 12.2 x 12.3.1 |
 | 12.3.4 | 123 + 18 good and rough, full copies | about 68 MB | |
-| 12.3.5 | HD texture pack (desktop) | limit 2,048 MB, about 450 MB today | `desktop/hdpack.js` MAX_TOTAL. **Fits easily: chosen.** A new path `cars/<id>.glb` is needed in the pack's format and the desktop reader (not done this round) |
+| 12.3.5 | HD texture pack (desktop) | limit 2,048 MB, about 450 MB today | `desktop/hdpack.js` MAX_TOTAL. **Fits easily: chosen.** The path `cars/<id>.glb` is in the format and the desktop reader since part A (13.10) |
 | 12.3.6 | The one pack `SBS-Pack.sbspack` (Look + Content, e-mailable) | 21.5 MB of a 22 MB cap | `lookpack_format.js` CAP. **No room** (not even the Light copies: about 22 MB) |
 | 12.3.7 | A third pack | not needed | the HD pack has the room (the owner's rule: a third only if both are full) |
 | 12.3.8 | The single-file HD .exe (395 MB cap) | not used for models | the models stay in the HD pack, outside the .exe |
 | 12.3.9 | Full edition (the browser file) | the five pilot cars embedded (+3.2 MB); more only through the HD pack | each further car embedded would add about 0.64 MB (base64) |
 | 12.3.10 | Light edition | the five pilot cars, Light copies (+1.2 MB, about 24.7 MB with its packs) | about 1 MB of room left under 25 MB: at most 3-4 more of the commonest traffic cars **(Needs Discussion)** |
 | 12.3.11 | Mini edition | code-built bodies (owner's decision) | |
+
+## 13.0 Part A: what the model cars had lost, put back
+
+| # | Feature | Now | How |
+|---|---|---|---|
+| 13.1 | Doors, bonnet, boot open and shut | **Yes** (all five) | The tool cuts the model's own panels out (`part_<name>` in the file): a whole piece of the model that lies in a generated panel's box goes to that panel, else each triangle whose middle lies in it (bonnet and boot: only what faces up). The game hangs them on the generated panels' hinges, so every door animation, getting in and out, and the latch logic work as before. The lids got a dark underside (seen when open) |
+| 13.2 | Panels coming off; doors and lids popping open in a crash | **Yes** | The generated panels' logic runs on the model's pieces (`dentParts`): they dent, pop, swing and fall off as before |
+| 13.3 | Windows crack and break | **Yes** | Each window triangle of the model belongs to the nearest generated pane; a crack shows the game's crack picture, a broken pane goes |
+| 13.4 | Lamps break | **Yes** | Each lamp-coded vertex belongs to the nearest generated lamp; a broken lamp goes dark |
+| 13.5 | Soft-body crumple | **Yes** (body, glass and the panels) | All follow the solver's cage |
+| 13.6 | Body-shop wraps and liveries | **Yes** | They are drawn by the car's own shader, which the models now wear |
+| 13.7 | Body-shop kits (spoilers, splitters, skirts, scoops) | **Yes, approximately** | They hang on the model's panels; they were made for the generated body's shape, so on these models they may stand a little off the surface **(Needs Discussion)** |
+| 13.8 | Round-28 interior, engine bay, clutter | **Where wanted** (`graft` in `carglb_cars.mjs`) | The generated cabin (seats, dashboard, console, moving steering wheel and needles, clutter) and engine bay are kept inside the model: Challenger cabin and engine; Camaro, Mustang, police Charger engine (their own cabins are kept); Corvette none (its own engine and cabin) |
+| 13.9 | A visible driver | **Yes** | The seats of the generated car are used (same size of car) |
+| 13.10 | HD pack | **Yes** | New file kind `cars/<id>.glb` (version 2 packs): the desktop app checks it (a glTF file, size, SHA-256), installs it and serves it; the build puts every car not listed in `web/assets/cars/embed.json` into the pack (`--hd-pack-file`); the game reads them once the pack is accepted. Tested here: write, check, install and serve on the desktop side (a pack of two cars). **Not tested here: the game reading a pack** (the HD edition cannot be built in this checkout) **(Needs Discussion)** |
+| 13.11 | Motorbikes | **Yes (path ready)** | File `bike_<name>.glb` (`bikemodel.js bikeId`), made by the same tool (two wheels) and pipeline (`--ids "bike:<name>"`, `--rating good --bikes`); in the game the model takes the generated bike's place, its wheels turn and steer on the bike's own. Tested with a synthetic test bike made by a script (the download key stopped working, 13.12) |
+| 13.12 | Sketchfab key | **Stopped working** during this part | `/v3/me` and downloads answer 401 again; the parent is told. No real bike could be fetched; the batch sessions are blocked until it is fixed **(Needs Discussion)** |
+
+### 13.13 Tests after part A
+
+| # | Test | Result |
+|---|---|---|
+| 13.13.1 | boot, r25crash | pass |
+| 13.13.2 | softbody_game | **pass 2 of 3 runs**: one run stopped 5.8 m short of the wall ("did not reach the wall", damage as usual); the two reruns reached it (2.6 and 2.9 m). The model's panels are drawn only, they do not touch the physics; the cause is not found **(Needs Discussion)** |
+| 13.13.3 | firstdrive | pass: first drive median 6 ms, 1 % low 61 ms, 0 new shader programs; warm drive median 6 ms, worst 25 ms |
+| 13.13.4 | carbody all, carglb (10 files), realperf | pass, pass, unchanged (121 of 125) |

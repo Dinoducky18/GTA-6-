@@ -341,7 +341,7 @@ export class GuideScreen {
                     const hr = el('tr'); for (const h of ['In the game', 'Model', 'By', 'Licence']) hr.appendChild(el('th', '', h)); t.appendChild(hr);
                     for (const c of cars) {
                         const P = PROFILES[c.id], tr = el('tr');
-                        tr.appendChild(el('td', '', P ? `${P.make} ${P.model}` : c.id));
+                        tr.appendChild(el('td', '', P ? `${P.make} ${P.model}` : c.bike || c.id));
                         const m = el('td'); m.appendChild(el('div', '', c.title)); if (c.url) m.appendChild(el('div', 'gurl', c.url)); tr.appendChild(m);
                         tr.appendChild(el('td', '', c.author));
                         tr.appendChild(el('td', '', c.licence || 'CC BY 4.0'));

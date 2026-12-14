@@ -279,6 +279,13 @@ export function bindSoftCage(car, h, count = Infinity) {
                 add(o, base);
                 list[list.length - 1].glb = true;
             });
+            // its panels (carglb.js hangPieces): in the body frame already, on their panels (a loose one keeps its shape)
+            for (const p of Object.values(car.parts || {})) for (const piece of [p.glbBody, p.glbGlass]) {
+                if (!piece) continue;
+                if (!piece.geometry.userData.own) { piece.geometry = piece.geometry.clone(); piece.geometry.userData.own = true; }
+                add(piece, Float32Array.from(piece.geometry.attributes.position.array), p);
+                list[list.length - 1].glb = true;
+            }
         }
         sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint16Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
     }
@@ -519,7 +526,7 @@ export function applySoftState(car, dt = 1 / 60) {
         }
         liftPanel(car, p);       // (a panel that hangs or lies in the road is lifted out of it: groundfit.js)
         p.softMoved = true; p.latched = true; p.target = 0; p.angle = 0;
-        p.pivot.visible = !car.glb;      // (round 29: not over a body from a model file, whose panels do not come off)
+        p.pivot.visible = true;
     }
     if (!h.wheels || !car.wheelMeshes) return;
     const WS = 14;

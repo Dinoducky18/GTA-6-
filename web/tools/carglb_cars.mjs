@@ -4,6 +4,8 @@
 //
 //   nose:  which way the source's nose points (+z, -z, +x, -x), y up
 //   xScale: the width put right where the model is wider or narrower than the real car
+//   graft: what of the generated car the game keeps inside the model where the model has none or a poor one:
+//          'cabin' (seats, dashboard, the moving wheel and needles, the clutter), 'engine' (the bay under the bonnet)
 //   rules: the first that fits a triangle says what it is (carglb_slim.mjs classify()):
 //          m: material name, n: node path, where([x, y, z] in metres, nose +z, left +x),
 //          as: 'drop' | 'paint' | 'glass' | 'tyre' | 'wheel' | 'body' | a lamp code (K below),
@@ -19,7 +21,7 @@ export const CARS = {
     muscle: {
         title: '2019 Chevrolet Camaro ZL1', author: 'ddiaz-design', uid: '9b5681a56be3415282ac985153f04ad8',
         url: 'https://sketchfab.com/3d-models/2019-chevrolet-camaro-zl1-9b5681a56be3415282ac985153f04ad8', licence: 'CC BY 4.0',
-        nose: '+z', rules: [
+        graft: ['engine'], nose: '+z', rules: [
             { m: /tyres/, as: 'tyre' },
             { n: /Ext_Wheel|wheel_lib/, as: 'wheel' },
             { m: /carpaint/, as: 'paint' },
@@ -37,7 +39,7 @@ export const CARS = {
         url: 'https://sketchfab.com/3d-models/mustang-gt-2018-dd4365565b6b4e0ea6c06a1ca4113e3e', licence: 'CC BY 4.0',
         // the model is 9-10 % wider than the real car (2.27 m over the mirrors, the real one 2.08 m; its track
         // 1.78 m, the real one about 1.62 m): narrowed to the real width
-        nose: '-z', xScale: 0.9, rules: [
+        graft: ['engine'], nose: '-z', xScale: 0.9, rules: [
             { m: /^material_15$/, as: 'tyre' },
             { m: /^Weels$/, as: 'wheel' },
             { n: /Caliper/, as: 'body', keepWheel: false, col: [0.45, 0.06, 0.01] },
@@ -54,7 +56,7 @@ export const CARS = {
     challenger: {
         title: '( FREE ) Dodge Challenger SRT', author: 'Lambo_SC04', uid: '38a1fd572beb433fa2d26d8c1070c8fa',
         url: 'https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa', licence: 'CC BY 4.0',
-        nose: '+z', rules: [
+        graft: ['cabin', 'engine'], nose: '+z', rules: [
             { m: /^Tire$/, as: 'tyre' },
             { m: /^RIMS_BLACK$/, as: 'wheel' },
             { m: /^Carosserie$/, as: 'paint' },
@@ -85,7 +87,7 @@ export const CARS = {
     policecharger: {
         title: 'Dodge Charger Police Interceptor', author: 'David_Holiday', uid: '97566fccb6734c27a9cb8b655314d470',
         url: 'https://sketchfab.com/3d-models/dodge-charger-police-interceptor-97566fccb6734c27a9cb8b655314d470', licence: 'CC BY 4.0',
-        nose: '+z', rules: [
+        graft: ['engine'], nose: '+z', rules: [
             { m: /^material_2_0$/, where: ([x, y]) => y < 0.76 && Math.abs(x) > 0.55, as: 'tyre' },
             { m: /^material_(17_7|18_5|19_6|14_1)_|^material_(24|26|32)_/, as: 'drop' },
             { m: /^material_22_|^material_16_8$/, as: K.SIREN_R, col: [0.6, 0.02, 0.02] },

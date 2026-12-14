@@ -4,6 +4,7 @@
 //   node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --rating good [--limit 10] [--from 0]
 //   node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --half 1|2 [--from n --limit n]   (the batches)
 //   node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --credits     (CREDITS.md from credits/ only)
+//   motorbikes: --ids "bike:Kawasaki Ninja H2" or --rating good --bikes (files bike_<id>.glb, bikemodel.js bikeId)
 //        [--work <scratch folder>] [--dest web/assets/cars] [--dry] [--keep]
 //
 // For each vehicle (its candidate from docs/reports/sketchfab-coverage.json, made by sketchfab_coverage.mjs, or --uid):
@@ -34,6 +35,16 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i
 const flag = (n) => args.includes('--' + n);
 const { PROFILES } = await import(pathToFileURL(path.join(web, 'src', 'vehicles', 'carprofiles.js')).href);
 const { CARS } = await import(pathToFileURL(path.join(here, 'carglb_cars.mjs')).href);
+const { BIKE_LIST, bikeSpec, bikeId } = await import(pathToFileURL(path.join(web, 'src', 'vehicles', 'bikemodel.js')).href);
+// (round 29) motorbikes: the coverage table's bike:<name> rows; their files are bike_<id> (bikemodel.js bikeId)
+const fileId = (rowId) => (rowId.startsWith('bike:') ? bikeId(rowId.slice(5)) : rowId);
+const specOf = (rowId) => {
+    if (!rowId.startsWith('bike:')) return PROFILES[rowId];
+    const name = rowId.slice(5);
+    if (!BIKE_LIST[name]) return null;
+    const S = bikeSpec(name);
+    return { bike: name, wb: S.wb, wr: (S.rF + S.rR) / 2, H: S.headH + 0.12, W: 0.8 };
+};
 const work = path.resolve(opt('work', path.join(os.tmpdir(), 'sbs-pipeline')));
 const dest = path.resolve(opt('dest', path.join(web, 'assets', 'cars')));
 fs.mkdirSync(work, { recursive: true });
@@ -50,9 +61,9 @@ const coverage = fs.existsSync(coverageFile) ? JSON.parse(fs.readFileSync(covera
 let jobs = [];
 if (opt('ids')) {
     for (const id of opt('ids').split(',')) {
-        const row = coverage.find((r) => r.id === id);
+        const row = coverage.find((r) => r.id === id || fileId(r.id) === id);
         const uid = opt('uid') || (CARS[id] && CARS[id].uid) || (row && row.candidates[0] && row.candidates[0].uid);
-        jobs.push({ id, uid });
+        jobs.push({ id: row ? row.id : id, uid });
     }
 } else if (opt('half')) {
     // the batches: the good and rough cars, trucks and buses not done yet, in the coverage table's order, split in two
@@ -63,7 +74,7 @@ if (opt('ids')) {
     jobs = jobs.slice(from, from + limit);
     console.log(`[pipeline] half ${h}: ${jobs.length} vehicles (${jobs[0] && jobs[0].id} .. ${jobs.length && jobs[jobs.length - 1].id})`);
 } else if (opt('rating')) {
-    jobs = coverage.filter((r) => r.rating === opt('rating') && !r.id.startsWith('bike:') && r.candidates.length).map((r) => ({ id: r.id, uid: r.candidates[0].uid }));
+    jobs = coverage.filter((r) => r.rating === opt('rating') && (flag('bikes') ? r.id.startsWith('bike:') : !r.id.startsWith('bike:')) && r.candidates.length).map((r) => ({ id: r.id, uid: r.candidates[0].uid }));
     const from = +opt('from', 0), limit = +opt('limit', jobs.length);
     jobs = jobs.slice(from, from + limit);
 } else if (!flag('credits')) { console.error('give --ids a,b, --half 1|2, --rating good|rough or --credits'); process.exit(2); }
@@ -74,11 +85,11 @@ const creditDir = path.join(dest, 'credits');
 const readCredits = () => { const all = {}; if (fs.existsSync(creditDir)) for (const f of fs.readdirSync(creditDir).sort()) if (f.endsWith('.json')) all[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(creditDir, f), 'utf8')); return all; };
 const credits = {};
 const report = [];
-for (const { id, uid } of jobs) {
-    const P = PROFILES[id], line = { id, uid, steps: [] };
+for (const { id: rowId, uid } of jobs) {
+    const id = fileId(rowId), P = specOf(rowId), line = { id, uid, steps: [] };
     report.push(line);
     const fail = (why) => { line.result = 'skipped'; line.why = why; console.log(`[pipeline] ${id}: skipped (${why})`); };
-    if (!P) { fail('not in the catalogue (motorbikes are not done by this pipeline yet)'); continue; }
+    if (!P) { fail('not in the catalogue'); continue; }
     if (!uid) { fail('no candidate'); continue; }
     // 1. licence
     const m = curlJson(`https://api.sketchfab.com/v3/models/${uid}`).body;
@@ -121,8 +132,8 @@ for (const { id, uid } of jobs) {
     const bad = [];
     if (Math.abs(full.wheelbase / P.wb - 1) > 0.03) bad.push(`wheelbase ${full.wheelbase} m, catalogue ${P.wb}`);
     if (Math.abs(full.tyreR / P.wr - 1) > 0.15) bad.push(`tyre radius ${full.tyreR} m, catalogue ${P.wr}`);
-    if (Math.abs(full.size[1] / P.H - 1) > 0.08) bad.push(`height ${full.size[1]} m, catalogue ${P.H}`);
-    if (full.size[0] > P.W * 1.2) bad.push(`width ${full.size[0]} m over the mirrors, body ${P.W} m`);
+    if (!P.bike && Math.abs(full.size[1] / P.H - 1) > 0.08) bad.push(`height ${full.size[1]} m, catalogue ${P.H}`);
+    if (!P.bike && full.size[0] > P.W * 1.2) bad.push(`width ${full.size[0]} m over the mirrors, body ${P.W} m`);
     if (full.tris.full > 34000 || full.tris.mid > 6500) bad.push('over the triangle budget');
     if (!full.lamps || !full.lamps.includes(1) || !full.lamps.includes(2)) bad.push(`lamps found: ${(full.lamps || []).join(' ')} (head 1 and tail 2 needed)`);
     if (P.police && !(full.lamps.includes(3) && full.lamps.includes(4))) bad.push('no red and blue police lamps');
