@@ -72,6 +72,7 @@ try {
                     const A = plan.nodes[e.a], B = plan.nodes[e.b], L = peds.inset1(e) - peds.inset0(e);
                     if (L < 30 || e.cls > 1) continue;
                     const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, d = (mx - P.x) ** 2 + (mz - P.z) ** 2;
+                    if (d < 90 * 90) continue;      // (away from the player's own car at the start)
                     if (d < bd) { bd = d; best = { x: mx, z: mz }; }
                 }
                 return best;
