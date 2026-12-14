@@ -11,6 +11,10 @@ import * as THREE from 'three';
 import { box, cyl, merge } from '../../core/geom.js';
 import { makeInstanced } from '../nearfield.js';
 import { PBR } from '../pbr/pbr.js';
+import { MINI } from '../../core/edition.js';
+import { interiorMaterial } from './material.js';
+import { BRANDED, EXTRA } from '../brands/stock.js';
+import { WHITE_UV } from '../brands/atlas.js';
 
 // Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
 // that model has arrived (world/pbr/stream.js). The model is scaled to the kind's footprint
@@ -194,6 +198,14 @@ export const PROPS = {
         [0.28, 0.16, 0.3, 0.8, 1.1, 0, DARK], [0.24, 0.13, 0.01, 0.8, 1.2, -0.14, 0x8fe0a8, 'e'], [2.8, 0.8, 0.3, 0, 1.15, -0.32, CREAM], ...[-1.1, -0.4, 0.3, 1.0].map((x, j) => [0.5, 0.5, 0.2, x, 1.2, -0.3, [W, 0xf6e0a0, 0xd8eaf8, 0xf4d0d8][j]])] },
 };
 
+// (round 30, details) the stocked fittings and the new stands (world/brands/stock.js), and what lies about on kitchen
+// counters, desks and coffee tables: a kind with `stock` is drawn with the brand texture (its own material)
+Object.assign(PROPS, BRANDED);
+PROPS.counter2 = { ...PROPS.counter };
+for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[k], stock: f };
+let BRAND_MAT = null;
+const brandMat = () => BRAND_MAT || (BRAND_MAT = interiorMaterial(true, true));
+
 const MAT_HINT = { p: [1, 0.7, 0, 0], e: [0, 0.5, 0, 1], m: [0, 0.35, 0.7, 0], n: [1, 0.5, 0, 1] };      // n: neon, glows in the instance's colour
 
 function buildGeo(def) {
@@ -206,8 +218,13 @@ function buildGeo(def) {
         const [r, h, col, x, y, z, side] = c;
         P.push(cyl(r, h, col, x, y, z, [0, 0.6, 0.1, 0], 10, 0, 0, side ? Math.PI / 2 : 0));
     }
+    if (def.stock) {
+        // plain parts look at the brand texture's white cell; the products bring their own labels
+        for (const g of P) { const uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { uv[i] = WHITE_UV[0]; uv[i + 1] = WHITE_UV[1]; } }
+        P.push(...def.stock(MINI));
+    }
     const g = merge(P);
-    g.deleteAttribute('uv');
+    if (!def.stock) g.deleteAttribute('uv');
     return g;
 }
 
@@ -241,9 +258,9 @@ export class PropPools {
             GEO.set(type, geo);
             this.budget -= performance.now() - t0;
         }
-        const big = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp';
+        const big = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp' || type.startsWith('gondola_') || type.startsWith('cooler_') || type.startsWith('shelf_');
         const cap = big ? this.cap : Math.max(24, Math.round(this.cap * 0.4));
-        const mesh = makeInstanced(mdl ? geo.clone() : geo, mdl ? mdl.material : this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
+        const mesh = makeInstanced(mdl ? geo.clone() : geo, mdl ? mdl.material : def.stock ? brandMat() : this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
         mesh.frustumCulled = false;
         mesh.name = `interior:${type}${mdl ? ':model' : ''}`;
         this.scene.add(mesh);

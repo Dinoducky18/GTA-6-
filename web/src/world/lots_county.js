@@ -296,6 +296,12 @@ export function countyGenerators(G) {
         const px = wx(F, -F.L / 2 + 2.5, 1.8), pz = wz(F, -F.L / 2 + 2.5, 1.8), pg = H(px, pz);
         cyl(px, pg, pz, 0.18, 8.5, 0x5a5e62, { kind: 3 });
         sign(px, pg + 7.4, pz, yawAlong(F), 4.4, 1.6, nm);
+        // (round 30, details) for the street brands (world/brands/street.js): the price board on this pole, a topper at each pump island's end
+        {
+            const vyaw = Math.atan2(F.vx, F.vz), pumps = [];
+            for (const su of [-0.5, 0.5]) for (const sv of [-1, 1]) { const u = su * (ca - 6) + 0.95, x = wx(F, u, cv + sv * 2.6), z = wz(F, u, cv + sv * 2.6); pumps.push({ x, y: g, z, rot: vyaw }); }
+            (G.C.brandSpots || (G.C.brandSpots = [])).push({ kind: 'fuel', brand: String(fuel).toLowerCase(), x: wx(F, 0, cv), z: wz(F, 0, cv), pole: { x: px, y: pg, z: pz, rot: yawAlong(F) }, pumps });
+        }
         if (rng.chance(0.6)) parkedCar(wx(F, ca / 4, cv - 1.0), wz(F, ca / 4, cv - 1.0), yawAlong(F), undefined);
         (G.C.landmarks.petrol || (G.C.landmarks.petrol = [])).push({ x: wx(F, 0, cv), z: wz(F, 0, cv) });
     }

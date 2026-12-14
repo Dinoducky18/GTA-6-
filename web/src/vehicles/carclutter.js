@@ -9,34 +9,57 @@
 //   clutterGeometry(model, variant)   the merged pieces of one variation (null when the cabin has no seats)
 //   CLUTTER_VARIANTS                  how many variations a model has
 
-import * as THREE from 'three';
-import { merge, box, cyl, part } from '../core/geom.js';
-import { PLASTIC, GLOSSBLK, CHROME, CLOTH, RUBBER } from './carkit.js';
+import { merge } from '../core/geom.js';
+import { PLASTIC, GLOSSBLK } from './carkit.js';
+import * as K from '../world/brands/kit.js';
+import { PRODUCTS as P } from '../world/brands/atlas.js';
 
-export const CLUTTER_VARIANTS = 6;
+export const CLUTTER_VARIANTS = 8;
 const cache = new Map();
-const FOIL = [0, 0.28, 0.75, 0], CAN = [0, 0.25, 0.85, 0], PAPER = [0, 0.85, 0, 0];
+const PAPER = [0, 0.85, 0, 0];
 const rnd = (seed) => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s % 100000) / 100000; }; };
 
-// the pieces, each standing on y = 0 at its own origin
+// the pieces, each standing on y = 0 at its own origin. (round 30, details) Real brands on them (world/brands): crisp
+// packets of Doritos or Lay's, cans of Coca-Cola or Pepsi, Starbucks and Dunkin' cups, McDonald's and Taco Bell bags
+// and cups, a receipt, a parking ticket, a phone charger, an air freshener. Plain parts look at the brand texture's
+// white cell, so the whole lot is one geometry with one material (carparts.js brandCarMaterial).
+const pick1 = (r, list) => list[Math.floor(r() * list.length)];
 const ITEMS = {
-    can: (r, x, y, z, ry, lie) => { const c = [0xc81e1e, 0x1e4fc8, 0xd8dade, 0x18a040, 0xe0a020][Math.floor(r() * 5)]; return lie ? [cyl(0.033, 0.122, c, x, y + 0.033, z, CAN, 10, Math.PI / 2, ry, 0)] : [cyl(0.033, 0.122, c, x, y + 0.061, z, CAN, 10), cyl(0.028, 0.004, 0xb8bcc0, x, y + 0.124, z, CHROME, 10)]; },
+    can: (r, x, y, z, ry, lie) => (lie ? K.canDown(pick1(r, [...P.soda, ...P.energy]), x, y, z, ry) : K.can(pick1(r, [...P.soda, ...P.energy]), x, y, z, ry, r() < 0.2)),
     bottle: (r, x, y, z, ry, lie) => {
-        const c = [0x2f6fb0, 0x6a2a14, 0xcfd8dc, 0x2a8a40][Math.floor(r() * 4)];
-        if (lie) return [cyl(0.034, 0.2, c, x, y + 0.034, z, GLOSSBLK, 10, Math.PI / 2, ry, 0), cyl(0.015, 0.05, 0xe8e8e8, x + Math.sin(ry) * 0.12, y + 0.034, z + Math.cos(ry) * 0.12, PLASTIC, 8, Math.PI / 2, ry, 0)];
-        return [cyl(0.034, 0.17, c, x, y + 0.085, z, GLOSSBLK, 10), cyl(0.016, 0.06, c, x, y + 0.2, z, GLOSSBLK, 8, 0, 0, 0, 0.012), cyl(0.014, 0.018, 0xe8e8e8, x, y + 0.235, z, PLASTIC, 8)];
+        const id = pick1(r, [...P.water, 'coke', 'sprite', 'pepsi', 'mtndew']);
+        if (lie) return [K.lcyl(0.034, 0.2, id, x, y + 0.034, z, { ry, rx: Math.PI / 2, mat: GLOSSBLK, capCol: 0xe8e8e8 })];
+        return K.bottle(id, x, y, z, ry, 0.85);
     },
-    coffee: (r, x, y, z) => [cyl(0.03, 0.14, r() < 0.5 ? 0xf2f0ea : 0x6a4a30, x, y + 0.07, z, PAPER, 12, 0, 0, 0, 0.042), cyl(0.044, 0.016, 0x141416, x, y + 0.148, z, PLASTIC, 12), box(0.09, 0.03, 0.004, 0x2a6a3a, x, y + 0.08, z + 0.04, PAPER)],
-    chips: (r, x, y, z, ry) => { const c = [0xe8c020, 0xc81e1e, 0x2050c8, 0x18a040, 0xe86a10][Math.floor(r() * 5)]; return [part(new THREE.SphereGeometry(1, 10, 6), c, x, y + 0.025, z, 0, ry, (r() - 0.5) * 0.3, FOIL, 0.1, 0.028, 0.15), box(0.2, 0.006, 0.02, c, x - Math.sin(ry) * 0.14, y + 0.02, z - Math.cos(ry) * 0.14, FOIL, 0, ry, 0)]; },
-    phone: (r, x, y, z, ry) => [box(0.075, 0.008, 0.155, 0x0c0c0e, x, y + 0.004, z, GLOSSBLK, 0, ry, 0), box(0.068, 0.001, 0.145, 0x1a2a3a, x, y + 0.0085, z, GLOSSBLK, 0, ry, 0)],
-    papers: (r, x, y, z, ry) => [box(0.21, 0.003, 0.297, 0xf4f4f0, x, y + 0.0015, z, PAPER, 0, ry, 0), box(0.21, 0.003, 0.297, 0xeeeef6, x + 0.03, y + 0.0045, z + 0.02, PAPER, 0, ry + 0.25, 0)],
-    shades: (r, x, y, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return [box(0.05, 0.035, 0.008, 0x0a0a0c, x + c * 0.03, y + 0.018, z - s * 0.03, GLOSSBLK, 0, ry, 0), box(0.05, 0.035, 0.008, 0x0a0a0c, x - c * 0.03, y + 0.018, z + s * 0.03, GLOSSBLK, 0, ry, 0), box(0.012, 0.006, 0.006, 0x0a0a0c, x, y + 0.028, z, PLASTIC, 0, ry, 0)]; },
-    bag: (r, x, y, z, ry) => [box(0.18, 0.24, 0.11, 0xa07a4a, x, y + 0.12, z, PAPER, 0, ry, (r() - 0.5) * 0.2), box(0.18, 0.03, 0.11, 0x8a6a40, x, y + 0.245, z, PAPER, 0.4, ry, 0)],
-    wrapper: (r, x, y, z, ry) => [box(0.12, 0.004, 0.09, r() < 0.5 ? 0xe8e8e0 : 0xd0a020, x, y + 0.002, z, FOIL, 0, ry, 0.08)],
+    coffee: (r, x, y, z, ry) => K.cup(pick1(r, P.cups), x, y, z, ry),
+    ffcup: (r, x, y, z, ry) => K.sodaCup(pick1(r, P.ffcups), x, y, z, ry, 0.85),
+    chips: (r, x, y, z, ry) => K.flatBag(pick1(r, P.chips), x, y, z, ry, 0.75),
+    phone: (r, x, y, z, ry) => [K.pbox(0.075, 0.008, 0.155, 0x0c0c0e, x, y + 0.004, z, GLOSSBLK, 0, ry, 0), K.pbox(0.068, 0.001, 0.145, 0x1a2a3a, x, y + 0.0085, z, GLOSSBLK, 0, ry, 0)],
+    papers: (r, x, y, z, ry) => [...K.sheet(pick1(r, ['rx_receipt', 'ticket', ...P.papers]), r() < 0.5 ? 0.07 : 0.2, r() < 0.5 ? 0.14 : 0.28, x, y, z, ry), K.pbox(0.21, 0.003, 0.297, 0xf4f4f0, x + 0.03, y + 0.0045, z + 0.02, PAPER, 0, ry + 0.25, 0)],
+    receipt: (r, x, y, z, ry) => K.sheet('rx_receipt', 0.07, 0.14, x, y, z, ry),
+    ticket: (r, x, y, z, ry) => K.sheet('ticket', 0.08, 0.16, x, y, z, ry),
+    shades: (r, x, y, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return [K.pbox(0.05, 0.035, 0.008, 0x0a0a0c, x + c * 0.03, y + 0.018, z - s * 0.03, GLOSSBLK, 0, ry, 0), K.pbox(0.05, 0.035, 0.008, 0x0a0a0c, x - c * 0.03, y + 0.018, z + s * 0.03, GLOSSBLK, 0, ry, 0), K.pbox(0.012, 0.006, 0.006, 0x0a0a0c, x, y + 0.028, z, PLASTIC, 0, ry, 0)]; },
+    bag: (r, x, y, z, ry) => K.ffBag(pick1(r, P.ffbags), x, y, z, ry + (r() - 0.5) * 0.3, 0.85),
+    wrapper: (r, x, y, z, ry) => K.flatBar(pick1(r, P.candy), x, y, z, ry),
+    // a phone charger: the plug in the dash socket's place, the white cable in loops
+    charger: (r, x, y, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry), out = [K.pbox(0.025, 0.018, 0.04, 0xf2f2f2, x, y + 0.009, z, PLASTIC, 0, ry, 0)]; for (let i = 0; i < 6; i++) { const a = i * 1.05, px = x + Math.cos(a) * 0.06 * c, pz = z + Math.sin(a) * 0.06; out.push(K.pbox(0.06, 0.005, 0.005, 0xf2f2f2, px + s * 0.02, y + 0.003, pz, PLASTIC, 0, ry + a, 0)); } return out; },
+    // an air freshener lying on the dash (or the seat)
+    freshener: (r, x, y, z, ry) => [K.lbox(0.06, 0.09, 0.003, 'freshener', x, y, z, { ry, lie: true, mat: PAPER })],
 };
-const ON_SEAT = ['chips', 'phone', 'papers', 'bag', 'can', 'wrapper', 'chips'];
-const ON_FLOOR = ['can', 'bottle', 'chips', 'wrapper', 'papers', 'bag', 'bottle'];
-const IN_CUP = ['coffee', 'can', 'bottle', 'coffee'];
+// what lies about, by the kind of car and its owner
+const KINDS = {
+    any: { seat: ['chips', 'phone', 'papers', 'bag', 'can', 'wrapper', 'chips', 'ffcup', 'receipt'], floor: ['can', 'bottle', 'chips', 'wrapper', 'papers', 'bag', 'bottle', 'ffcup', 'receipt'], cup: ['coffee', 'can', 'bottle', 'coffee', 'ffcup'], dash: ['shades', 'papers', 'phone', 'ticket', 'freshener', 'charger', 'receipt'] },
+    work: { seat: ['bag', 'papers', 'ffcup', 'chips', 'receipt', 'bag'], floor: ['ffcup', 'can', 'bag', 'bottle', 'papers', 'wrapper'], cup: ['coffee', 'coffee', 'ffcup', 'can'], dash: ['papers', 'receipt', 'ticket', 'charger', 'freshener'] },
+    posh: { seat: ['phone', 'shades', 'papers', 'bag', 'coffee'], floor: ['bottle', 'papers', 'receipt'], cup: ['coffee', 'coffee', 'bottle'], dash: ['shades', 'phone', 'charger'] },
+    family: { seat: ['chips', 'bag', 'wrapper', 'ffcup', 'chips', 'phone', 'can'], floor: ['wrapper', 'chips', 'can', 'bottle', 'ffcup', 'bag', 'papers'], cup: ['ffcup', 'bottle', 'coffee', 'can'], dash: ['papers', 'charger', 'freshener', 'shades', 'ticket'] },
+};
+function kindOf(model) {
+    const P = model.profile || {}, t = P.tier || '', st = P.style || P.cls || '';
+    if (P.trim === 'work' || t === 'Commercial' || st === 'pickup' || st === 'van' || st === 'truck') return KINDS.work;
+    if (t === 'Luxury' || t === 'Supercar') return KINDS.posh;
+    if (st === 'suv' || st === 'mpv' || st === 'wagon') return KINDS.family;
+    return KINDS.any;
+}
 
 export function clutterGeometry(model, variant) {
     const key = model.id + ':' + variant;
@@ -44,23 +67,22 @@ export function clutterGeometry(model, variant) {
     const pts = model.points || {}, seats = pts.seats || [];
     if (seats.length < 2 || !model.profile || model.profile.style === 'bus') { cache.set(key, null); return null; }
     const r = rnd(0x9e3779b1 ^ (variant * 7919 + model.id.length * 131 + model.id.charCodeAt(0)));
-    const g = [];
+    const g = [], KD = kindOf(model), ON_SEAT = KD.seat, ON_FLOOR = KD.floor, IN_CUP = KD.cup;
     const pick = (list) => list[Math.floor(r() * list.length)];
     const put = (name, x, y, z, lie = false) => g.push(...ITEMS[name](r, x, y, z, (r() - 0.5) * 2.4, lie));
     const drv = seats[0], pas = seats[1], floorY = (pts.sillY ?? drv.y - 0.3) + 0.012;
     const seatTop = drv.y + 0.002, jitter = () => (r() - 0.5) * 0.12;
-    const n = 2 + Math.floor(r() * 5);         // two to six things
+    const n = 3 + Math.floor(r() * 5);         // three to seven things
     const slots = ['seat', 'pfloor', 'cup', 'cup2', 'rear', 'rfloor', 'dfloor', 'dash'].sort(() => r() - 0.5).slice(0, n);
     for (const s of slots) {
         if (s === 'seat') put(pick(ON_SEAT), pas.x + jitter(), seatTop, pas.z + jitter());
         else if (s === 'pfloor') put(pick(ON_FLOOR), pas.x + jitter(), floorY, pas.z + 0.5 + jitter() * 0.8, true);
-        else if (s === 'dfloor') put(pick(['wrapper', 'papers', 'can']), drv.x + 0.12, floorY, drv.z + 0.45, true);
+        else if (s === 'dfloor') put(pick(['wrapper', 'papers', 'can', 'receipt', 'ffcup']), drv.x + 0.12, floorY, drv.z + 0.45, true);
         else if ((s === 'cup' || s === 'cup2') && pts.cups) { const c = pts.cups[s === 'cup' ? 0 : 1]; put(pick(IN_CUP), c.x, c.y - 0.05, c.z); }
         else if ((s === 'rear' || s === 'rfloor') && seats.length > 2) { const q = seats[2 + Math.floor(r() * (seats.length - 2))]; put(s === 'rear' ? pick(ON_SEAT) : pick(ON_FLOOR), q.x * r() + jitter(), s === 'rear' ? q.y : floorY, q.z + (s === 'rear' ? 0 : 0.45), s !== 'rear'); }
-        else if (s === 'dash' && pts.dashTop) put(pick(['shades', 'papers', 'phone']), pts.dashTop.x * (r() - 0.5), pts.dashTop.y, pts.dashTop.z);
+        else if (s === 'dash' && pts.dashTop) put(pick(KD.dash), pts.dashTop.x * (r() - 0.5), pts.dashTop.y, pts.dashTop.z);
     }
     const geo = g.length ? merge(g) : null;
     cache.set(key, geo);
     return geo;
 }
-void CLOTH; void RUBBER;

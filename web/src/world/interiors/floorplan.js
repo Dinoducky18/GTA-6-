@@ -203,7 +203,7 @@ const R = {
     },
     kitchen(F, r) {
         const side = F.rng.int(0, 3);
-        const row = F.row(r, ['fridge', 'counter', 'stove', 'sink', 'counter'], side, { fridge: { use: 'fridge' }, counter: { use: 'cupboard' } });
+        const row = F.row(r, ['fridge', 'counter', 'stove', 'sink', 'counter2'], side, { fridge: { use: 'fridge' }, counter: { use: 'cupboard' }, counter2: { use: 'cupboard' } });
         if (!row.length) { F.wall(r, 'fridge', { use: 'fridge', clear: 0.7 }); F.wall(r, 'sink', { clear: 0.6 }); F.wall(r, 'stove', { clear: 0.6 }); }
         const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
         const tb = F.at('table', cx, cz, 0, { room: r }) || F.at('round', cx, cz, 0, { room: r });
@@ -241,7 +241,7 @@ const R = {
         }
         for (let i = 0; i < 3; i++) if (F.opt(0.7)) F.wall(r, 'cabinet', { use: 'cabinet', clear: 0.6 });
         if (F.opt(0.7)) F.wall(r, 'plant');
-        if (F.opt(0.5)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        if (F.opt(0.5)) F.wall(r, 'vend_coke', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     meeting(F, r) {
@@ -272,7 +272,7 @@ const R = {
         const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
         const tb = F.at('round', cx, cz, 0, { room: r });
         if (tb) for (const [dx, dz, rot] of [[0, 0.72, Math.PI], [0, -0.72, 0]]) F.at('chair', tb.x + dx, tb.z + dz, rot, { room: r, use: 'sit', tint: 0x4a4e58, pad: -0.3 });
-        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.wall(r, 'vend_pepsi', { use: 'vending', clear: 0.7 });
         F.lamp(r);
     },
     archive(F, r) {
@@ -297,7 +297,7 @@ const R = {
         }
         for (let i = 0; i < 4 + rows; i++) if (F.opt(0.9)) F.wall(r, 'shelf', { tint: F.tint(), clear: 0.6 });
         F.wall(r, 'drinks', { use: 'drinks', clear: 0.8 });
-        if (F.opt(0.6)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        if (F.opt(0.6)) F.wall(r, 'vend_coke', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     store(F, r, o = {}) {
@@ -414,14 +414,14 @@ const R = {
         if (rc) { rc.use = 'rent'; F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'keeper'); }
         for (let i = 0; i < 3; i++) { const s = F.wall(r, i ? 'armchair' : 'sofa', { tint: 0x7a3b32, use: 'sit', clear: 1.0 }); if (s && i === 0 && F.rng.next() < 0.6) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.47); }
         for (let i = 0; i < 3; i++) if (F.opt(0.9)) F.wall(r, 'plant');
-        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.wall(r, 'vend_pepsi', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     reception(F, r) {
         const rc = F.wall(r, 'reception', { tint: 0xe8eef0, gap: 1.1, clear: 1.3 });
         if (rc) { rc.use = 'heal'; F.person(rc.x - Math.sin(rc.rot) * 0.75, rc.z - Math.cos(rc.rot) * 0.75, rc.rot, 'stand', 'keeper', undefined, { look: { shirt: 0xe8f0f0, pants: 0x9ab8c0 } }); }
         for (let i = 0; i < 5; i++) { const c = F.wall(r, 'chair', { tint: 0x2f7a8a, use: 'sit', clear: 0.5 }); if (c && i % 3 === 0) F.person(c.x, c.z, c.rot, 'sit', 'guest', F.y + 0.46); }
-        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.wall(r, 'vend_pepsi', { use: 'vending', clear: 0.7 });
         if (F.opt(0.8)) F.wall(r, 'plant');
         F.lamp(r, 'striplamp');
     },
@@ -689,7 +689,7 @@ const V = {
         if (dk) { dk.use = 'gymdesk'; F.person(dk.x - Math.sin(dk.rot) * 0.75, dk.z - Math.cos(dk.rot) * 0.75, dk.rot, 'stand', 'keeper', undefined, { look: { shirt: 0xe0b030, pants: 0x23262b, shorts: true } }); }
         F.wall(r, 'dumbbells', { clear: 0.8 });
         for (let i = 0; i < 2; i++) F.wall(r, 'locker', { use: 'cabinet', clear: 0.6 });
-        F.wall(r, 'vending', { use: 'vending', tint: 0x2f5f9a, clear: 0.7 });
+        F.wall(r, 'vend_pepsi', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     vbowl(F, r, B) {
@@ -713,7 +713,7 @@ const V = {
         const cnt = F.wall(r, 'shopcounter', { tint: 0x7a3b32, gap: 1.0, clear: 1.2 });
         if (cnt) counterTill(F, cnt, 'buy', 'keeper');
         for (let i = 0; i < 3; i++) F.wall(r, 'neon', { tint: NEONS[i], ghost: true, force: true, gap: 0.0, solid: false });
-        F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.wall(r, 'vend_coke', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     varcade(F, r, B) {
@@ -748,7 +748,7 @@ const V = {
         const s = F.wall(r, 'sofa', { tint: 0x7a0e12, use: 'sit', clear: 0.8 });
         if (s && F.rng.next() < 0.7) F.person(s.x, s.z, s.rot, 'sit', 'guest', F.y + 0.47);
         for (let i = 0; i < 2; i++) F.wall(r, 'plant');
-        F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+        F.wall(r, 'vend_coke', { use: 'vending', clear: 0.7 });
         F.lamp(r, 'striplamp');
     },
     vhall(F, r, B) {
@@ -790,15 +790,22 @@ function fitShop(F, r, o, kind) {
         counterTill(F, cnt, o.buy || 'buy', 'keeper');
         // a candy rack and a magazine rack beside the till, facing the customers
         const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
-        for (const sd of [1, -1]) if (F.at(sd > 0 ? 'candy' : 'magrack', cnt.x + fz * 1.65 * sd + fx * 0.9, cnt.z - fx * 1.65 * sd + fz * 0.9, cnt.rot, { room: r, tint: brand })) break;
+        for (const sd of [1, -1]) if (F.at(sd > 0 ? 'candy_b' : 'magrack_b', cnt.x + fz * 1.65 * sd + fx * 0.9, cnt.z - fx * 1.65 * sd + fz * 0.9, cnt.rot, { room: r, tint: brand })) break;
+        // (round 30) a rack of crisps on clips at the other end of the counter, the lottery stand beside it
+        if (!tech) F.at('chiprack', cnt.x - fz * 1.6 + fx * 0.75, cnt.z + fx * 1.6 + fz * 0.75, cnt.rot, { room: r });
+        if (kind === 'convenience' || kind === 'pharmacy') F.at('lottostand', cnt.x - fz * 2.2 + fx * 0.75, cnt.z + fx * 2.2 + fz * 0.75, cnt.rot, { room: r });
     }
     // the back wall: lit fridges (the drinks), a whole row in a convenience store or a grocer's
     const nCool = tech ? 1 : pharm ? 2 : groc ? 4 : 3;
+    // (round 30) each fridge stocked by brand: Coca-Cola's, Pepsi's, energy drinks, water, beer, dairy
+    const COOL = pharm ? ['cooler_water', 'cooler_coke'] : groc ? ['cooler_dairy', 'cooler_coke', 'cooler_pepsi', 'cooler_water'] : ['cooler_coke', 'cooler_pepsi', 'cooler_energy', 'cooler_beer', 'cooler_water'];
+    const c0 = F.rng.int(0, COOL.length);
     const coolers = [];
-    for (let k = 0; k < nCool; k++) coolers.push('cooler');
+    for (let k = 0; k < nCool; k++) coolers.push(COOL[(c0 + k) % COOL.length]);
+    const cuse = {}; for (const c of COOL) cuse[c] = { use: 'drinks', tint: brand };
     for (const side of [0, 2, 1, 3]) {
         if (cnt && cnt.side === side) continue;
-        const got = F.row(r, coolers, side, { cooler: { use: 'drinks', tint: brand } });
+        const got = F.row(r, coolers, side, cuse);
         if (got.length) break;
     }
     if (pharm) F.wall(r, 'rxcounter', { tint: brand, clear: 1.0 });
@@ -806,26 +813,33 @@ function fitShop(F, r, o, kind) {
     // the floor: aisles of shelving (display tables in an electronics shop), end caps with a sign at the row ends
     const w = r.x1 - r.x0, d = r.z1 - r.z0, alongX = w >= d;
     const rows = Math.floor(((alongX ? d : w) - 2.6) / (tech ? 2.4 : 2.6)), per = Math.floor(((alongX ? w : d) - 3.0) / (tech ? 2.6 : 2.5));
+    // (round 30) the aisles by what the store sells: crisps, candy, cereal, drinks, groceries, the pharmacy's
+    const AISLES = pharm ? ['gondola_pharmacy', 'gondola_candy', 'gondola_pharmacy', 'gondola_snacks', 'gondola_grocery'] : groc ? ['gondola_grocery', 'gondola_cereal', 'gondola_chips', 'gondola_drinks', 'gondola_snacks', 'gondola_candy']
+        : ['gondola_chips', 'gondola_candy', 'gondola_snacks', 'gondola_drinks', 'gondola_cereal', 'gondola_grocery'];
+    const a0 = F.rng.int(0, AISLES.length), ENDS = ['endcap_chips', 'endcap_soda', 'endcap_candy', 'endcap_cereal'];
     for (let j = 0; j < rows; j++) {
         for (let i = 0; i < per; i++) {
             if (!F.opt(0.95)) continue;
             const u = (alongX ? r.x0 : r.z0) + 1.5 + (i + 0.5) * ((alongX ? w : d) - 3.0) / per, v = (alongX ? r.z0 : r.x0) + 1.3 + (j + 0.5) * ((alongX ? d : w) - 2.6) / rows;
-            F.at(tech && (i + j) % 3 ? 'techtable' : 'gondola', alongX ? u : v, alongX ? v : u, alongX ? 0 : HALF, { room: r, tint: F.tint() });
+            F.at(tech && (i + j) % 3 ? 'techtable' : AISLES[(j * per + i + a0) % AISLES.length], alongX ? u : v, alongX ? v : u, alongX ? 0 : HALF, { room: r, tint: F.tint() });
         }
         if (!tech && per > 0 && F.opt(0.8)) {
             const v = (alongX ? r.z0 : r.x0) + 1.3 + (j + 0.5) * ((alongX ? d : w) - 2.6) / rows, u = (alongX ? r.x0 : r.z0) + 1.5 - 0.1;
             const u2 = (alongX ? r.x0 : r.z0) + 1.5 + ((alongX ? w : d) - 3.0) + 0.1;
-            F.at('endcap', alongX ? u - 0.3 : v, alongX ? v : u - 0.3, alongX ? -HALF : Math.PI, { room: r, tint: brand });
-            if (F.opt(0.6)) F.at('endcap', alongX ? u2 + 0.3 : v, alongX ? v : u2 + 0.3, alongX ? HALF : 0, { room: r, tint: F.tint() });
+            F.at(ENDS[(j + a0) % ENDS.length], alongX ? u - 0.3 : v, alongX ? v : u - 0.3, alongX ? -HALF : Math.PI, { room: r, tint: brand });
+            if (F.opt(0.6)) F.at(ENDS[(j + a0 + 2) % ENDS.length], alongX ? u2 + 0.3 : v, alongX ? v : u2 + 0.3, alongX ? HALF : 0, { room: r, tint: F.tint() });
         }
     }
-    if (kind === 'convenience') { F.wall(r, 'coffeebar', { tint: brand, clear: 0.9 }); if (F.opt(0.8)) F.wall(r, 'freezer', { use: 'drinks', clear: 0.8 }); }
+    if (kind === 'convenience') { F.wall(r, 'coffeestation', { tint: brand, clear: 0.9 }); if (F.opt(0.8)) F.wall(r, 'freezer', { use: 'drinks', clear: 0.8 }); if (F.opt(0.7)) F.wall(r, 'icechest', { use: 'drinks', clear: 0.8 }); }
     if (groc && F.opt(0.8)) F.wall(r, 'freezer', { use: 'drinks', clear: 0.8 });
-    for (let i = 0; i < (tech ? 2 : 3); i++) if (F.opt(0.9)) F.wall(r, 'shelf', { tint: F.tint(), clear: 0.6 });
-    if (!tech && F.opt(0.7)) F.wall(r, 'magrack', { clear: 0.6 });
-    if (F.opt(0.6)) F.wall(r, 'vending', { use: 'vending', tint: 0xb0362c, clear: 0.7 });
+    const SH = pharm ? ['shelf_pharmacy', 'shelf_household'] : groc ? ['shelf_grocery', 'shelf_household', 'shelf_snacks'] : ['shelf_snacks', 'shelf_household', 'shelf_grocery'];
+    for (let i = 0; i < (tech ? 2 : 3); i++) if (F.opt(0.9)) F.wall(r, tech ? 'shelf' : SH[(i + a0) % SH.length], { tint: F.tint(), clear: 0.6 });
+    if (!tech && F.opt(0.7)) F.wall(r, 'magrack_b', { clear: 0.6 });
+    if (!tech && F.opt(0.6)) F.wall(r, 'newsstand', { clear: 0.5 });
+    for (let i = 0; i < (tech ? 1 : 2); i++) if (F.opt(0.6)) F.wall(r, ['vend_coke', 'vend_pepsi', 'vend_snack'][(i + a0) % 3], { use: 'vending', clear: 0.7 });
     F.wall(r, 'baskets', { clear: 0.3 });
-    for (let i = 0; i < 3; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: i === 0 ? brand : F.tint(), clear: 0.1, gap: 0.0, ghost: true });
+    if (F.opt(0.8)) F.wall(r, ['posters_a', 'posters_b', 'posters_c'][a0 % 3], { clear: 0.1, gap: 0.0, ghost: true });
+    for (let i = 0; i < 2; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: i === 0 ? brand : F.tint(), clear: 0.1, gap: 0.0, ghost: true });
     F.lamp(r, 'striplamp');
 }
 

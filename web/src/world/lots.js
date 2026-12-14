@@ -1257,7 +1257,7 @@ export function populate(plan, seed, opts = {}) {
                     if (!rng.chance(S.park)) continue;
                     const [x, z] = at(s, side * (cls.width / 2 - cls.park / 2 - 0.05));
                     const yaw = side > 0 ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
-                    parkedCar(x, z, yaw, S.vans ? rng.pick(['van', 'pickup', 'saloon', 'suv']) : undefined);
+                    parkedCar(x, z, yaw, S.vans ? rng.pick(['van', 'pickup', 'saloon', 'suv', 'boxtruck', 'expressbox']) : undefined);
                 }
             }
             // A causeway over the river has a low wall on either side.

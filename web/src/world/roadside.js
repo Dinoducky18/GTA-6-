@@ -19,7 +19,7 @@ const POLES = { suburb: 0.8, villas: 0.55, village: 0.75, town: 0.7, farm: 0.65,
 const OPEN = new Set(['suburb', 'villas', 'village', 'town', 'farm', 'ridge', 'forest', 'woods', 'airfield', 'golf', 'quarry', 'key', 'glades', 'industry', 'foundry']);
 const COUNTRY = new Set(['farm', 'ridge', 'forest', 'woods', 'airfield', 'quarry']);
 const LEAFY = new Set(['suburb', 'villas', 'key', 'keytown', 'village', 'marina']);
-const LORRIES = ['semi', 'semi', 'tanker', 'flatbed', 'pete379'];
+const LORRIES = ['semi', 'semi', 'tanker', 'flatbed', 'pete379', 'boxtruck'];      // (round 30: a box truck in a brand's livery now and then)
 
 // the wire span ending at each street's pole, and each street's pole, by street id (the latest built; a region built
 // again replaces its entries, so these hold at most one entry per street of the map)
