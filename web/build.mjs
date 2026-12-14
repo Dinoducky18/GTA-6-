@@ -236,10 +236,15 @@ function carModels() {
     if (process.argv.includes('--mini') || process.argv.includes('--no-car-models')) return { js: '', count: 0, bytes: 0 };
     const dir = process.argv.includes('--light') ? path.join(base, 'light') : base;
     if (!fs.existsSync(dir)) return { js: '', count: 0, bytes: 0 };
+    // (round 29) only the cars listed in web/assets/cars/embed.json go in the page (the rest, made in batches by
+    // web/tools/sketchfab_pipeline.mjs, ship in the HD pack: cars/<id>.glb); no list: every file
+    const listFile = path.join(base, 'embed.json');
+    const embed = fs.existsSync(listFile) ? new Set(JSON.parse(fs.readFileSync(listFile, 'utf8'))) : null;
     const out = {};
     let bytes = 0;
     for (const f of fs.readdirSync(dir).sort()) {
         if (!f.toLowerCase().endsWith('.glb')) continue;
+        if (embed && !embed.has(f.slice(0, -4).replace(/\.rev$/, ''))) continue;
         const gz = zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 });
         out[f.slice(0, -4)] = 'gz:' + gz.toString('base64');
         bytes += gz.length;

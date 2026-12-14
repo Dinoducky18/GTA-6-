@@ -7428,7 +7428,7 @@ For batches (round 29, the rest of the catalogue): `web/tools/sketchfab_coverage
 vehicle and rates the candidates (`docs/reports/sketchfab-coverage.md`/`.json`); `web/tools/sketchfab_pipeline.mjs`
 checks the licence, downloads, slims (with a car's rules from `carglb_cars.mjs`, or automatic ones: `carglb_slim.mjs
 --auto`), checks the result against the catalogue's sizes (a model that fails is not installed) and writes the
-credits (`web/assets/cars/credits.json`, `CREDITS.md`):
+credits (one file a car, `web/assets/cars/credits/<id>.json`, and `CREDITS.md` made from them):
 
     node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_coverage.mjs
     node --import ./web/test/lib/three-node.mjs web/tools/sketchfab_pipeline.mjs --ids saloon,civic --work <scratch>

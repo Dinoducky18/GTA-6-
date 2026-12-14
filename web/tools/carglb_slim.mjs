@@ -748,5 +748,6 @@ const report = {
     track: +((wheels[1].c[0] - wheels[0].c[0] + wheels[3].c[0] - wheels[2].c[0]) / 2).toFixed(3), tyreR: +(wheels.reduce((s, w) => s + w.r, 0) / 4).toFixed(3),
     tris: { body: triCount(body), glass: triCount(glass), wheels: wheelMeshes.map(triCount), full: triCount(body) + triCount(glass) + wheelMeshes.reduce((s, m) => s + triCount(m), 0), mid: triCount(mid) },
     source: { tris: groups.reduce((s, G) => s + G.pos.length / 9, 0) },
+    lamps: [...new Set(Array.from({ length: body.mat.length / 4 }, (_, i) => Math.round(body.mat[i * 4 + 3]) % 32))].sort((a, b) => a - b),
 };
 console.log(JSON.stringify(report));

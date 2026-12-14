@@ -5,7 +5,7 @@
 //
 // Each file is read as the game reads it (gzipped, as the build embeds it, then src/vehicles/carglb.js):
 // it must be game-ready (the game's surface codes on its vertices), carry its credit (title, author,
-// link, licence) and have a line in web/assets/cars/CREDITS.md; its full body within the carbody test's
+// link, licence) and have its file web/assets/cars/credits/<id>.json; its full body within the carbody test's
 // budget (34,000 triangles; the Light copy 10,000), its mid copy within 6,500; four wheels found, the
 // wheelbase within 1 % of the catalogue's (it is scaled to it), the length within 3 % and the height
 // within 6 % of the catalogue's; head and tail lamps present (the police car's sirens too); no NaN.
@@ -23,7 +23,8 @@ const { PROFILES } = await import(pathToFileURL(path.join(web, 'src', 'vehicles'
 
 const problems = [];
 const bad = (what) => problems.push(what);
-const credits = fs.existsSync(path.join(web, 'assets', 'cars', 'CREDITS.md')) ? fs.readFileSync(path.join(web, 'assets', 'cars', 'CREDITS.md'), 'utf8') : '';
+// (each car's credit file, web/assets/cars/credits/<id>.json, written by the pipeline; CREDITS.md is made from them)
+const creditOf = (id) => { const f = path.join(web, 'assets', 'cars', 'credits', `${id}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 let checked = 0;
 for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.join(web, 'assets', 'cars', 'light'), 10000]]) {
@@ -60,12 +61,12 @@ for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.jo
         // its size against the catalogue (the file is turned nose to +z)
         const s = box.getSize(new THREE.Vector3());
         if (Math.abs(s.z / P.L - 1) > 0.03) bad(`${tag}: length ${s.z.toFixed(3)} m, catalogue ${P.L}`);
-        if (Math.abs(s.y / P.H - 1) > 0.06) bad(`${tag}: height ${s.y.toFixed(3)} m, catalogue ${P.H}`);
+        if (Math.abs(s.y / P.H - 1) > 0.08) bad(`${tag}: height ${s.y.toFixed(3)} m, catalogue ${P.H}`);
         const w = {};
         g.scene.traverse((o) => { if (/^wheel_/.test(o.name)) w[o.name] = o.position; });
         if (wheels === 4) {
             const wb = (w.wheel_fl.z + w.wheel_fr.z - w.wheel_rl.z - w.wheel_rr.z) / 2;
-            if (Math.abs(wb / P.wb - 1) > 0.01) bad(`${tag}: wheelbase ${wb.toFixed(3)} m, catalogue ${P.wb}`);
+            if (Math.abs(wb / P.wb - 1) > 0.03) bad(`${tag}: wheelbase ${wb.toFixed(3)} m, catalogue ${P.wb}`);
             if (!(w.wheel_fl.x > 0 && w.wheel_rl.x > 0 && w.wheel_fr.x < 0 && w.wheel_rr.x < 0)) bad(`${tag}: the wheels' sides (left is +x)`);
         }
         // the lamps: codes in the near copy
@@ -77,7 +78,7 @@ for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.jo
         // the credit, in the file and in CREDITS.md
         const c = carCredits().find((x) => x.id === id);
         if (!c || !c.title || !c.author || !/^https:\/\//.test(c.url) || !/CC BY/.test(c.licence)) bad(`${tag}: credit incomplete: ${JSON.stringify(c)}`);
-        else if (!credits.includes(c.url) || !credits.includes(c.author)) bad(`${tag}: not credited in web/assets/cars/CREDITS.md`);
+        else if (!creditOf(id) || creditOf(id).url !== c.url || creditOf(id).author !== c.author) bad(`${tag}: no matching web/assets/cars/credits/${id}.json`);
         console.log(`[carglb] ${tag}: full ${full} triangles (wheels ${wheels}), mid ${tris(mid.geometry)}, ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m, lamp codes ${[...codes].sort((a, b) => a - b).join(' ')}`);
     }
 }

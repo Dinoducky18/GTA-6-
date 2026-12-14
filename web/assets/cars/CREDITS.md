@@ -22,4 +22,4 @@ wheels separated; a simpler copy added for the middle distance. The authors do n
 
 The same credits are shown in the game: Guide (title screen or pause menu), last page, "Credits: car models".
 Each `.glb` also carries its credit in its own data (`asset.copyright` and `extras`). The licence of each was
-checked through the Sketchfab API on the date in `credits.json` (downloadable, licence "by" or "cc0").
+checked through the Sketchfab API on the date in `credits/<id>.json` (downloadable, licence "by" or "cc0").
