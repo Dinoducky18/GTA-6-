@@ -575,15 +575,24 @@ export function installR30(proto, K) {
     L.beach = function (sc) { return sc.members.length === 0; };
 
     // ------------------------------------------------------------- cyclists and skateboarders
+    // (cyclists ride in the road with the traffic, at its kerb edge: beside the parked cars where there is a parking
+    // lane; skateboarders keep to the pavement, either way)
     B.ride = function (sc, s) {
-        const n = 1 + Math.floor(this.rnd() * 2), dir = this.rnd() < 0.5 ? 1 : -1;
+        const n = 1 + Math.floor(this.rnd() * 2), bike = this.rnd() < (CITY === 'losangeles' || CITY === 'miami' ? 0.5 : 0.65);
+        const dir = bike ? (s.side > 0 ? 1 : -1) : this.rnd() < 0.5 ? 1 : -1;
+        const w = this.game.world;
         for (let k = 0; k < n; k++) {
-            const bike = this.rnd() < (CITY === 'losangeles' || CITY === 'miami' ? 0.5 : 0.65);
-            const a = -dir * (s.len / 2 - 1.5) - dir * k * 3, b = -s.walk / 2 + 0.65 + (k % 2) * 0.5;
+            const a = -dir * (s.len / 2 - 1.5) - dir * k * 4;
             const r = this.rec(null, { role: 'ride', body: bike ? 'ride' : 'idleHips', ride: bike ? 'bicycle' : 'skateboard', hex: [0xd83a2a, 0x2a6ad8, 0xf2c230, 0x2a2a2e, 0x3a8a3a][Math.floor(this.rnd() * 5)] });
-            const p = this.member(sc, a, b, this.yawOf(s, dir, 0), bike ? 'ped' : 'teen', r);
+            let p;
+            if (bike) {
+                const b = -s.walk / 2 - (s.park ? s.park + 0.75 : 0.7);
+                const x = s.x + s.ux * a + s.nx * b, z = s.z + s.uz * a + s.nz * b;
+                p = this.memberAt(sc, x, w.groundAt(x, z, s.y + 2), z, this.yawOf(s, dir, 0), 'ped', r);
+                if (p) r.road = 1;
+            } else p = this.member(sc, a, -s.walk / 2 + 0.65 + (k % 2) * 0.5, this.yawOf(s, dir, 0), 'teen', r);
             if (!p) continue;
-            r.v = (bike ? 4.2 : 3.0) + this.rnd() * 0.8; r.dir = dir; r.moving = 1;
+            r.v = (bike ? 5.0 : 3.0) + this.rnd() * 0.8; r.dir = dir; r.moving = 1;
         }
         sc.main = sc.members[0] || null;
         return !!sc.main;
@@ -591,7 +600,15 @@ export function installR30(proto, K) {
     L.ride = function (sc) {
         // (each has reached the end of the pavement: they turn the corner and are gone)
         const s = sc.site;
-        for (const p of sc.members.slice()) { const r = p.scene; if (r && r.done) { sc.members.splice(sc.members.indexOf(p), 1); p.scene = undefined; if (this.inView && !this.inView(p.x, p.z, 1)) { const k = this.game.peds.list.indexOf(p); if (k >= 0) this.game.peds.remove(k); } else this.release(p); } }
+        for (const p of sc.members.slice()) {
+            const r = p.scene;
+            if (!r || !r.done) continue;
+            // (at the end of the block: gone round the corner when out of sight; a cyclist in sight waits there, a foot down,
+            // as at the lights; a skater steps off and walks on)
+            const seen = this.inView(p.x, p.z, 1);
+            if (!seen) { sc.members.splice(sc.members.indexOf(p), 1); p.scene = undefined; const k = this.game.peds.list.indexOf(p); if (k >= 0) this.game.peds.remove(k); }
+            else if (!r.road) { sc.members.splice(sc.members.indexOf(p), 1); this.release(p); }
+        }
         void s;
         return sc.members.length === 0;
     };
@@ -600,10 +617,10 @@ export function installR30(proto, K) {
         const s = sc.site, P = this.game.playerPos();
         for (const p of sc.members) {
             const r = p.scene;
-            if (!r || !r.ride || r.done || p.mode !== 'idle') continue;
+            if (!r || !r.ride || p.mode !== 'idle' || (r.done && !(r.cv > 0.05))) continue;
             const ax = s.ux * r.dir, az = s.uz * r.dir;
             const dpx = P.x - p.x, dpz = P.z - p.z, ahead = dpx * ax + dpz * az, side = Math.abs(dpx * az - dpz * ax);
-            const want = ahead > 0 && ahead < 5 && side < 1.2 ? 0 : r.v;
+            const want = r.done || (ahead > 0 && ahead < 5 && side < 1.2) ? 0 : r.v;
             r.cv = (r.cv ?? r.v) + (want - (r.cv ?? r.v)) * Math.min(1, dt * 2.5);
             p.x += ax * r.cv * dt; p.z += az * r.cv * dt; p.yaw = Math.atan2(ax, az);
             p.y = this.game.world.groundAt(p.x, p.z, p.y + 1) + (r.ride === 'skateboard' ? 0.1 : 0);
@@ -611,6 +628,32 @@ export function installR30(proto, K) {
             r.a = along; p.gx = p.x; p.gz = p.z;
             if (along * r.dir > s.len / 2 - 0.5) r.done = 1;
         }
+    };
+
+    // ------------------------------------------------------------- what the traffic slows for (ai/traffic.js reads game.streetlife.zones)
+    // x, z: the middle of the zone (or p: someone moving); half: half its length along the road; v: the speed past it
+    // (m/s); shift: how far over (to the left of the travel, away from the kerb) a car moves to pass it
+    proto.makeZones = function () {
+        const Z = this.zones || (this.zones = []);
+        Z.length = 0;
+        for (const sc of this.active) {
+            const s = sc.site, k = sc.kind;
+            if (k === 'roadworks') {
+                const lb = laneB(s), dir = s.side > 0 ? 1 : -1;
+                Z.push({ x: s.x + s.nx * lb, z: s.z + s.nz * lb, half: 9, v: 6, shift: 0.8 });
+                // (by the flagger: slower still while the paddle shows STOP)
+                for (const p of sc.members) if (p.scene && p.scene.role === 'flag') Z.push({ x: s.x + s.ux * -dir * 6.4 + s.nx * lb, z: s.z + s.uz * -dir * 6.4 + s.nz * lb, half: 3, v: sin(this.time * 0.35 + p.scene.a) > 0 ? 2.2 : 4.5, shift: 0.8 });
+            } else if (k === 'stop' || k === 'medic' || k === 'tow') {
+                const lb = laneB(s);
+                Z.push({ x: s.x + s.nx * lb, z: s.z + s.nz * lb, half: 8, v: k === 'tow' ? 7 : 5.5, shift: 0.9 });
+            } else if (k === 'garbage' || k === 'site' || k === 'delivery' || k === 'foodtruck') {
+                const lb = laneB(s);
+                Z.push({ x: s.x + s.nx * lb, z: s.z + s.nz * lb, half: 5, v: k === 'garbage' ? 6 : 9, shift: 0.5 });
+            } else if (k === 'ride') {
+                for (const p of sc.members) if (p.scene && p.scene.road) Z.push({ p, half: 1.5, v: Math.max(2, (p.scene.cv ?? p.scene.v) + 0.5), shift: 1.0, bike: 1 });
+            }
+        }
+        return Z;
     };
 
     // ------------------------------------------------------------- helpers for places beyond the pavement
@@ -756,3 +799,81 @@ export class StreetBits {
 }
 let K_DISTRICTS = null;
 export function setDistricts(D) { K_DISTRICTS = D; }
+
+// ------------------------------------------------------------------ the scenes' sounds
+// Short procedural sounds of the audio system's own spatial pool (a voice for each, placed, with distance, air and the
+// buildings in the way; the same place's sounds share one voice; past the pool's ceiling they are dropped), made with
+// its tone, noise-burst and voice-syllable pieces: nothing new is loaded, no lasting source is kept.
+//   vendor, cart queue  the seller calls out now and then          market   chatter, the odd call
+//   food truck          the generator's hum                        café     a murmur, cups
+//   road works          a jackhammer in bursts, a digger reversing (its beeps)
+//   building site       hammering                                 bin round  the reversing beeps, the lift's whine, bins
+//   club                the bass from inside, through the wall    birds     pigeons coo, gulls call
+// Within 70 m of the listener, looked at twice a second. Mini: the voice budget of the pool (10) is kept: a scene
+// sound only while fewer than 8 voices are busy, and one at a time.
+const laneB = (s) => -(s.walk / 2 + 1.25);
+const VW = { ah: [780, 1200, 2600], oh: [520, 900, 2500], ae: [700, 1700, 2600], ee: [400, 2200, 2950], coo: [320, 640, 2400] };
+export class SceneSounds {
+    constructor(S, mini) { this.S = S; this.game = S.game; this.mini = mini; this.t = 0; this.stats = { played: 0, skipped: 0 }; }
+    update(dt) {
+        const g = this.game, A = g.audio;
+        if (!A || !A.ok || !A.space || !A.life || g.state !== 'playing') return;
+        if ((this.t -= dt) > 0) return;
+        this.t = 0.5;
+        const L = A.space.L, now = A.now(), r = () => A.rnd();
+        let budget = this.mini ? 1 : 4;
+        if (this.mini) { const c = A.space.census ? A.space.census() : null; if (c && c.shots + c.emitters >= 8) { this.stats.skipped++; return; } }
+        for (const sc of this.S.active) {
+            if (budget <= 0) break;
+            const s = sc.site, d2 = (s.x - L.x) ** 2 + (s.z - L.z) ** 2;
+            if (d2 > 70 * 70) continue;
+            const st = sc.snd || (sc.snd = { t: r() * 3, beep: 0, ham: 0 });
+            st.t += 0.5;
+            const y = s.y + 1.4, at = (a, b) => [s.x + s.ux * a + s.nx * b, s.z + s.uz * a + s.nz * b];
+            const shot = (kind, lv, a = 0, b = 0) => { const [x, z] = at(a, b); const d = A.space.shot(x, y, z, kind, lv); if (d) { budget--; this.stats.played++; } return d; };
+            const k = sc.kind;
+            if ((k === 'vendor' || k === 'queue') && st.t > 7 + (sc.callGap || (sc.callGap = r() * 6))) {
+                st.t = 0; sc.callGap = r() * 6;
+                const p = sc.main; const d = p && A.space.shot(p.x, p.y + 1.6, p.z, 'voice', 0.8);
+                if (d) { budget--; this.stats.played++; const f0 = 120 + 90 * ((p.slot || 0) * 0.618 % 1); A.life.syllable(now + 0.02, f0 * 1.45, 0.32, VW.oh, 0.32, 1.12, d, 6); A.life.syllable(now + 0.4, f0 * 1.3, 0.48, VW.ah, 0.3, 0.95, d, 6); }
+            } else if (k === 'foodtruck') {
+                const d = shot('small', 0.5, 0, laneB(s));
+                if (d) { A.burst(0.09, 140, 0.6, 'lowpass', 1, d, now); A.tone(58, 0.045, 0.55, 'sawtooth', 0, d, now); A.tone(116, 0.02, 0.5, 'triangle', 0, d, now); }
+            } else if (k === 'roadworks') {
+                // a jackhammer for four seconds in eight; the digger reverses now and then
+                const on = (st.t % 8) < 4;
+                if (on) { const d = shot('impact', 0.7, 0, laneB(s)); if (d) for (let i = 0; i < 9; i++) { A.burst(0.22, 1700, 0.03, 'bandpass', 1.3, d, now + i * 0.055); A.burst(0.25, 150, 0.045, 'lowpass', 0.8, d, now + i * 0.055); } }
+                if ((st.t % 22) > 15) { const dir = s.side > 0 ? 1 : -1, d = shot('small', 0.6, -dir * 4.2, laneB(s)); if (d) A.tone(1150, 0.07, 0.24, 'square', 0, d, now); }
+            } else if (k === 'site') {
+                if (r() < 0.55) { const d = shot('impact', 0.4, -1, s.walk / 2 - 0.5); if (d) for (let i = 0; i < 2; i++) { A.tone(2300 + 400 * r(), 0.05, 0.1, 'triangle', 0.85, d, now + i * 0.24); A.burst(0.12, 600, 0.05, 'bandpass', 1, d, now + i * 0.24); } }
+            } else if (k === 'garbage') {
+                const ph = st.t % 14;
+                if (ph < 3) { const d = shot('small', 0.6, 0, laneB(s)); if (d) A.tone(1150, 0.07, 0.24, 'square', 0, d, now); }
+                else if (ph < 3.6) { const d = shot('small', 0.6, 0, laneB(s)); if (d) A.tone(220, 0.05, 2.2, 'sawtooth', 1.7, d, now); }
+                else if (ph > 9 && ph < 9.6) { const d = shot('impact', 0.5, 0, laneB(s)); if (d) { A.burst(0.3, 220, 0.25, 'lowpass', 1, d, now); A.burst(0.15, 900, 0.12, 'bandpass', 2, d, now + 0.2); } }
+            } else if (k === 'market' || k === 'cafe') {
+                const n = k === 'market' ? 2 : 1;
+                for (let i = 0; i < n; i++) {
+                    const a = (r() - 0.5) * (k === 'market' ? 14 : 8), d = shot('voice', 0.25, a, 0.3);
+                    if (!d) continue;
+                    const f0 = r() < 0.5 ? 125 + 30 * r() : 205 + 40 * r(), v = [VW.ah, VW.oh, VW.ae, VW.ee];
+                    let t = now + r() * 0.2;
+                    for (let q = 0; q < 2 + Math.floor(r() * 3); q++) { A.life.syllable(t, f0 * (0.95 + 0.2 * r()), 0.12 + 0.1 * r(), v[Math.floor(r() * 4)], 0.09, 0.9 + 0.25 * r(), d, 5); t += 0.16 + 0.1 * r(); }
+                }
+                if (k === 'cafe' && r() < 0.2) { const d = shot('small', 0.3, (r() - 0.5) * 6, 1); if (d) A.tone(3300 + 500 * r(), 0.03, 0.09, 'sine', 1, d, now); }
+                if (k === 'market' && r() < 0.08 && sc.main) { const p = sc.main, d = A.space.shot(p.x, p.y + 1.6, p.z, 'voice', 0.6); if (d) { budget--; A.life.syllable(now, 170, 0.4, VW.oh, 0.28, 1.15, d, 6); A.life.syllable(now + 0.45, 150, 0.5, VW.ah, 0.26, 0.9, d, 6); } }
+            } else if (k === 'club') {
+                // the bass through the wall: a kick on each beat (120 a minute) and a low note under it
+                const d = shot('small', 0.7, 1.6, s.walk / 2);
+                if (d) { A.tone(56, 0.32, 0.2, 'sine', 0.55, d, now); A.tone(56, 0.32, 0.2, 'sine', 0.55, d, now + 0.25); A.tone(41 + 14 * (Math.floor(st.t / 2) % 2), 0.07, 0.48, 'triangle', 0, d, now); }
+            }
+            // the birds by the scene
+            const F = sc.flock;
+            if (F && F.members && F.members.length && budget > 0 && r() < 0.18) {
+                const m = F.members[Math.floor(r() * F.members.length)];
+                if (m && F.sp && F.sp.key === 'gull') { A.animal('gull', m.x, (m.y || s.y) + 0.3, m.z); budget--; }
+                else if (m) { const d = A.space.shot(m.x, (m.y || s.y) + 0.2, m.z, 'animal', 0.35); if (d) { budget--; A.life.syllable(now, 330 + 40 * r(), 0.42, VW.coo, 0.11, 0.86, d, 14); A.life.syllable(now + 0.5, 300, 0.32, VW.coo, 0.08, 0.8, d, 14); } }
+            }
+        }
+    }
+}

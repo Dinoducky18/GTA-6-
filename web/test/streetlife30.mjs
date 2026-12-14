@@ -10,6 +10,9 @@
 //            no child in any scene; when the scene goes, its vehicles go and the parked cars it hid come back
 //   view     a scene never starts in the player's sight nearer than 100 m
 //   mix      every city's rules give a varied mix through the day (counts of what the sites would show at 9, 13, 18, 23 h)
+//   traffic  real traffic passing road works, a police stop and an ambulance slows to the zone's speed and moves over
+//            (away from the kerb); the zones are there for the traffic while the scenes are
+//   sound    the scenes near the listener make sounds through the audio system's pool (road works, club, market)
 //   shots    1280x720 JPEG pictures of each new kind in web/test/shots/r30streetlife/kind_<city>_<kind>.jpg
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -24,7 +27,7 @@ if (!fs.existsSync(html)) { console.error(`${html} is missing: run node web/buil
 const city = process.env.NH_CITY || '';
 const shotDir = path.resolve(here, 'shots', 'r30streetlife');
 fs.mkdirSync(shotDir, { recursive: true });
-const ALL = ['kinds', 'view', 'mix', 'shots'];
+const ALL = ['kinds', 'view', 'mix', 'traffic', 'sound', 'shots'];
 const parts = process.argv.slice(2).filter((a) => ALL.includes(a));
 const run = (p) => (!parts.length && p !== 'shots') || parts.includes(p);
 const KINDS = (process.env.NH_KINDS || 'vendor,foodtruck,roadworks,site,delivery,garbage,stop,medic,tow,cafe,market,club,beach,ride').split(',');
@@ -99,13 +102,13 @@ try {
                 if (!sc) return null;
                 window.__sc = sc;
                 const s = sc.site, d = S.debug().find((q) => q.kind === kind);
-                let inWall = 0, onRoad = 0, child = 0;
-                for (const m of sc.members) { if (S.inWall(m) && !(m.scene && (m.scene.body === 'down' || m.scene.off))) inWall++; const nr = g.world.plan.nearestRoad(m.x, m.z, 40); if (nr && nr.dist < s.half - 0.05) onRoad++; if (m.child || m.kid || (m.look && (m.look.child || m.look.kid))) child++; }
+                let inWall = 0, onRoad = 0, child = 0, cyc = 0, cycOk = 0;
+                for (const m of sc.members) { if (S.inWall(m) && !(m.scene && (m.scene.body === 'down' || m.scene.off))) inWall++; const nr = g.world.plan.nearestRoad(m.x, m.z, 40); if (nr && nr.dist < s.half - 0.05 && !(m.scene && m.scene.road)) onRoad++; if (m.scene && m.scene.road) { cyc++; const dirOk = m.scene.dir === (s.side > 0 ? 1 : -1); if (nr && nr.dist < s.half - 0.1 && nr.dist > s.half - (s.park || 0) - 2.2 && dirOk) cycOk++; } if (m.child || m.kid || (m.look && (m.look.child || m.look.kid))) child++; }
                 const lanes = s.half - (s.park || 0);       // (from the road's middle to the parking lane's inner edge)
                 let inLanes = 0, carsInPark = 0;
                 for (const q of sc.props) { const nr = g.world.plan.nearestRoad(q.x, q.z, 40); if (nr && nr.dist < lanes - 0.3 && q.k !== 'beacon') inLanes++; }
                 for (const c of sc.cars || []) { const nr = g.world.plan.nearestRoad(c.x, c.z, 40); if (nr && nr.dist > lanes - 0.4 && nr.dist < s.half + 0.2) carsInPark++; }
-                return { n: d.n, props: d.props, cars: (sc.cars || []).length, carsInPark, hid: (sc.hid || []).length, minKerb: Math.min(...d.members.map((m) => m.kerb), 99), inWall, onRoad, inLanes, child, roles: d.members.map((m) => m.role).join(','),
+                return { cyc, cycOk, n: d.n, props: d.props, cars: (sc.cars || []).length, carsInPark, hid: (sc.hid || []).length, minKerb: Math.min(...d.members.map((m) => m.kerb), 99), inWall, onRoad, inLanes, child, roles: d.members.map((m) => m.role).join(','),
                     x: s.x, z: s.z, nx: s.nx, nz: s.nz, ux: s.ux, uz: s.uz, walk: s.walk, loose: kind === 'ride' || kind === 'beach' };
             }, { kind, p });
             if (!check(!!r, `${kind}: a scene is made`)) continue;
@@ -117,6 +120,7 @@ try {
             check(r.carsInPark === r.cars, `${kind}: its vehicles stand in the parking lane (${r.carsInPark} of ${r.cars})`);
             check(r.inWall === 0, `${kind}: nobody stands inside a wall (${r.inWall})`);
             check(r.child === 0, `${kind}: no child in the scene (${r.child})`);
+            if (r.cyc) check(r.cycOk === r.cyc, `${kind}: cyclists ride in the road at its kerb edge, with the traffic (${r.cycOk} of ${r.cyc})`);
             await frames(40);
             const later = await ev((kind) => { const d = window.__NH.streetlife.debug().find((q) => q.kind === kind); return d ? { n: d.n, modes: d.members.map((m) => m.mode).join(',') } : null; }, kind);
             check(!!later && later.n >= 1, `${kind}: still there after 40 frames (${later ? `${later.n}: ${later.modes}` : 'gone'})`);
@@ -162,6 +166,50 @@ try {
         const seen = await ev(() => window.__seen);
         log(`  started: ${seen.map((q) => `${q.kind}@${q.d}m${q.inView ? ' (in view)' : ''}`).join(', ') || 'none'}`);
         check(seen.every((q) => !q.inView || q.d >= 99), `no scene starts in sight nearer than 100 m (${seen.filter((q) => q.inView && q.d < 99).length} did)`);
+    }
+
+    if (run('traffic')) {
+        log('traffic');
+        for (const kind of ['roadworks', 'stop', 'medic']) {
+            await ev(({ p, h }) => { window.__sl.reset(h); window.__sl.put(p.x + 14, p.z + 3); window.__NH.settings.traffic = 1.6; }, { p: spot, h: 11 });
+            await frames(3);
+            const ok = await ev(({ kind, p }) => {
+                const g = window.__NH, S = g.streetlife;
+                let sc = null; for (let k = 0; k < 6 && !sc; k++) sc = S.force(kind, p.x + k * 7, p.z - k * 5);
+                if (!sc) return null;
+                window.__sc = sc; window.__tz = { n: 0, maxOver: -9, side: 0, sideN: 0, zones: 0 };
+                // (each frame: the cars beside the zone, on its side of the road)
+                const T = window.__tz, f = g.frame.bind(g);
+                window.__tf = window.__tf || f;
+                g.frame = (st) => { const r = window.__tf(st); const Z = S.zones || []; T.zones = Math.max(T.zones, Z.length); for (const zn of Z) { if (zn.p) continue; for (const a of g.traffic.agents) { if (a.tier >= 2) continue; const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), dx = zn.x - a.x, dz = zn.z - a.z, ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx; if (Math.abs(ahead) > zn.half || right < 0.6 || right > 6.5) continue; T.n++; T.maxOver = Math.max(T.maxOver, a.v - zn.v); T.side += a.side || 0; T.sideN++; } } return r; };
+                // (the player out of the road, away to the side: the cars are not held up by them)
+                const s = sc.site; window.__sl.put(s.x + s.nx * 30, s.z + s.nz * 30);
+                return true;
+            }, { kind, p: spot });
+            if (!check(!!ok, `${kind}: made for the traffic test`)) continue;
+            await frames(900);
+            const T = await ev(() => { const g = window.__NH; g.frame = window.__tf; return window.__tz; });
+            check(T.zones >= 1, `${kind}: the traffic has a zone to slow for (${T.zones})`);
+            if (T.n) {
+                check(T.maxOver <= 1.5, `${kind}: cars passing go no faster than the zone's speed (+1.5 m/s at most: ${T.maxOver.toFixed(1)} over, ${T.n} car-frames)`);
+                check(T.side / T.sideN < -0.25, `${kind}: cars passing move over, away from the kerb (${(T.side / T.sideN).toFixed(2)} m on average)`);
+            } else log(`  ${kind}: no traffic went past in 900 frames (not judged)`);
+        }
+    }
+
+    if (run('sound')) {
+        log('sound');
+        const A = await ev(() => { const a = window.__NH.audio; return !!(a && a.ok); });
+        if (!A) log('  the audio is off in this browser (not judged)');
+        else for (const [kind, h] of [['roadworks', 11], ['club', 23], ['market', 10]]) {
+            await ev(({ p, h }) => { window.__sl.reset(h); window.__sl.put(p.x + 14, p.z + 3); }, { p: spot, h });
+            await frames(3);
+            const ok = await ev(({ kind, p }) => { const g = window.__NH, S = g.streetlife; let sc = null; for (let k = 0; k < 6 && !sc; k++) sc = S.force(kind, p.x + k * 7, p.z - k * 5); if (!sc) return false; const s = sc.site; window.__sl.put(s.x - s.nx * 6, s.z - s.nz * 6); window.__p0 = S.sounds.stats.played; return true; }, { kind, p: spot });
+            if (!check(ok, `${kind}: made for the sound test`)) continue;
+            await frames(400);
+            const n = await ev(() => window.__NH.streetlife.sounds.stats.played - window.__p0);
+            check(n >= 2, `${kind}: its sounds play near it (${n})`);
+        }
     }
 
     if (run('mix')) {

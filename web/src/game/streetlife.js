@@ -47,7 +47,7 @@ import { UPPER_CLIPS, CLIP_INFO } from './poses.js';
 import { P } from './figure.js';
 import { pickLook } from './humanroster.js';
 import { PROFILES } from '../vehicles/carprofiles.js';
-import { installR30, r30Shapes, isChild, R30_DANGER, MINI_KINDS, StreetBits, bitsShapes, BITS_CAP, setDistricts } from './streetlife30.js';
+import { installR30, r30Shapes, isChild, R30_DANGER, MINI_KINDS, StreetBits, bitsShapes, BITS_CAP, setDistricts, SceneSounds } from './streetlife30.js';
 import { PROP } from '../world/lots.js';      // (round 30: more scenes)
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI;
@@ -300,6 +300,7 @@ export class StreetLife {
     makeProps() {
         const g = this.game, I = g.interiors || (g.world && g.world.interiors), mat = I && I.matProp ? I.matProp : null;
         this.inst = {};
+        this.sounds = new SceneSounds(this, MINI);      // (round 30: the scenes' sounds)
         if (!mat || MINI) return;      // (round 30: Mini's scenes have no props: no meshes, no draw calls)
         this.group = new THREE.Group(); this.group.name = 'streetlife: props';
         g.scene.add(this.group);
@@ -481,6 +482,8 @@ export class StreetLife {
         if (A.length && this.inst) { if (this.propsDirty) { this.propsDirty = false; this.putStatics(); } this.putHeld(); }
         else if (this.propsDirty && this.inst) { this.propsDirty = false; this.putStatics(); this.putHeld(); }
         if (this.bits) this.bits.update(dt);     // (round 30: after the props above, which may empty every mesh)
+        if (this.active.length) this.makeZones(); else if (this.zones) this.zones.length = 0;      // (round 30: for the traffic)
+        if (this.sounds) this.sounds.update(dt);
         this.timer -= dt;
         if (this.timer > 0) return;
         this.timer = 1;

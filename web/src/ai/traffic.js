@@ -508,6 +508,21 @@ export class Traffic {
         // (round 20) a siren behind: slower, and to the kerb
         if (a.sirenT > 0) { vmax *= TT.sirenSlow; a.sideTo = TT.sirenShift; }
         else if (a.sideT <= 0) a.sideTo = 0;
+        // (round 30, sbs-r30-streetlife) past road works, a flagger, an ambulance or a police stop at the kerb, a cyclist:
+        // slower, and over to the left of the lane to give them room (game.streetlife.zones, made each frame)
+        const SZ = game.streetlife && game.streetlife.zones;
+        if (SZ && SZ.length && a.tier < 2 && !(a.sirenT > 0)) {
+            const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+            for (let i = 0; i < SZ.length; i++) {
+                const zn = SZ[i], zx = zn.p ? zn.p.x : zn.x, zz = zn.p ? zn.p.z : zn.z, dx = zx - a.x, dz = zz - a.z;
+                const ahead = dx * fx + dz * fz, right = -dx * fz + dz * fx;
+                // (on this car's side of the road, the kerb side of it, from 35 m before to just past its end)
+                if (ahead < -zn.half - a.len / 2 || ahead > zn.half + 35 || right < (zn.bike ? -0.2 : 0.6) || right > (zn.bike ? 2.6 : 6.5)) continue;
+                const near = ahead - zn.half;
+                vmax = Math.min(vmax, near < 0 ? zn.v : Math.sqrt(zn.v * zn.v + 2 * 2.5 * near));
+                a.sideTo = Math.min(a.sideTo || 0, -zn.shift);
+            }
+        }
         const ob = this.probe(a, game);
         const obGap = ob.gap, obV = ob.v, obWhat = ob.what, obStill = ob.still;
         const gap = Math.min(obGap, gapStop);
