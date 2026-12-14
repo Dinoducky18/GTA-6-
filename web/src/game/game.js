@@ -73,6 +73,8 @@ import { installJobs } from './jobs.js';
 import { installEverglades } from './everglades/index.js';
 import { installAirSea } from './airsea/index.js';      // sbs-hd-vehicles: helicopters, planes and boats in play (not in Mini)     // the swamp in play: airboats, wading, its animals and things to do
 import { installSkills } from './skills.js';         // skills that grow with use (skills.js)
+import { SPECS } from '../vehicles/carmodels.js';      // (round 30: the save's car is checked against the models: it was used here without being imported)
+import { installBody } from './body.js';             // (round 30) the body: beard, hair, dirt, muscle, fat, fitness ... (body.js)
 import { installStreetLife } from './streetlife.js';   // (round 22) scenes of ordinary life on the pavements (streetlife.js)
 import { installSideLife } from './sidelife.js';     // beach, street life, odd jobs, off-road park, raceway (sidelife.js)
 import { installHeat } from './heat.js';   // SBS r12 POLICE HEAT: heat per county, investigations, warrants (heat.js)
@@ -390,6 +392,7 @@ export class Game {
         if (!miniOff('four')) installFour(this);        // "The Four": bank jobs with all four characters and the AI crew (crew4/)
         if (!miniOff('banks')) installBanks(this);       // walk-in bank interiors near the banks, used by the crew jobs (world/interiors/banks.js)
         if (!miniOff('skills')) installSkills(this);      // skills that grow with use (skills.js)
+        installBody(this);        // (round 30) the body changes with how you live: beard, hair, dirt, muscle, fat (body.js; Mini too)
         if (!MINI) installStreetLife(this);       // STREET LIFE (round 22): performers, a film shoot, queues, weddings ... by rule (streetlife.js)
         if (!miniOff('sidelife')) installSideLife(this);    // more things to do: the beach, street life, odd jobs, off-road park, raceway (sidelife.js)
         if (!miniOff('slowmo')) installSlowMo(this);      // SLOW-MOTION MOMENTS: big moments slow the world (slowmo.js)
@@ -643,6 +646,7 @@ export class Game {
         if (this.property) this.property.load(save ? save.property : null);      // (a save without it: nothing owned)
         if (this.venues) this.venues.load(save ? save.venues : null);
         if (this.skills) this.skills.load(save ? save.skills : null);          // (a save without it: nothing earned yet)
+        if (this.body) this.body.load(save ? save.body : null);              // (a save without it: everyone as they began)
         if (this.sidelife) this.sidelife.load(save ? save.sidelife : null);
         if (save && Array.isArray(save.characters)) {
             save.characters.forEach((c, i) => { if (!this.loadouts[i]) this.loadouts[i] = new Loadout(); this.loadouts[i].load(c); });
@@ -1099,6 +1103,7 @@ export class Game {
         if (this.property) more.property = this.property.serialize();
         if (this.venues) more.venues = this.venues.serialize();
         if (this.skills) more.skills = this.skills.serialize();
+        if (this.body) more.body = this.body.serialize();
         if (this.sidelife) more.sidelife = this.sidelife.serialize();
         // (the player's own waypoint; an objective's is set again by whatever set it)
         const wp = this.nav && this.nav.waypoint;

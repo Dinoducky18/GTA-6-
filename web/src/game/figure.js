@@ -874,6 +874,7 @@ export class Figure {
                 pl.box(_q2, hp, s * 0.045 * hs, (0.168 + brow * 0.014) * hs, 0.118 * hs, 0.05 * hs, 0.012 * hs, 0.012, L.hairStyle === 2 ? 0x2a1a10 : L.hair, 0, g);
             }
             pl.box(hq, hp, 0, 0.105 * hs, 0.125 * hs, 0.028 * hs, 0.045 * hs, 0.03 * hs, skin, wet, g);
+            if (L.stubble > 0.1) pl.box(hq, hp, 0, 0.03 * hs, 0.012 * hs, 0.194 * hs, 0.058 * hs, 0.214 * hs, L.stubbleC, wet, g);      // (round 30: the player's stubble without the style system, the Mini edition: game/body.js)
             pl.box(hq, hp, 0, (0.058 - mouth * 0.012) * hs, 0.117 * hs, (0.07 - mouth * 0.02) * hs, (0.012 + mouth * 0.04) * hs, 0.01, mouth > 0.3 ? 0x3a1010 : 0x7a3a34, 0, g);
         }
     }
