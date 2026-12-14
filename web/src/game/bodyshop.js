@@ -348,8 +348,8 @@ export class BodyShop {
         for (const s of this.shops) {
             if (Math.hypot(P.x - s.x, P.z - s.z) > s.r + 1 || Math.abs(P.y - s.y) > 6) continue;
             if (g.mode === 'drive' && g.vehicle && g.vehicle.type === 'car') {
-                g.ui.hint(`E: ${s.name} (paint, body kits, wraps, gun bench)`);
-                if (g.input.consume('start')) this.open(s, 'car');
+                // (round 30) a car is customised only inside: the garage's door (game/workshop.js) opens as it comes near
+                if (!s.workshop) { g.ui.hint(`E: ${s.name} (paint, body kits, wraps, gun bench)`); if (g.input.consume('start')) this.open(s, 'car'); }
             } else if (g.mode === 'foot') {
                 g.ui.hint(`E: ${s.name} gun bench (bring a car for paint and body kits)`);
                 if (g.input.consume('start')) this.open(s, 'guns');
@@ -429,7 +429,9 @@ export class BodyShop {
         if (mode === 'car') {
             const car = this.car = g.vehicle;
             car.vel.set(0, 0, 0); car.angVel.set(0, 0, 0);
-            car.place(shop.x, g.world.groundAt(shop.x, shop.z), shop.z, shop.yaw);
+            // (round 30: opened from inside the drive-in garage, the car stays on its bay)
+            if (shop.inBay) car.place(shop.x, shop.y, shop.z, shop.yaw);
+            else car.place(shop.x, g.world.groundAt(shop.x, shop.z), shop.z, shop.yaw);
             const cfg = g.ownCar === car ? g.carConfig : null;
             const paint = car.material.userData.uPaint.value.getHex();
             this.base = { paint, finish: car.material.userData.finish || 'metallic', look: cleanLook(car.look) || cleanLook(LOOK0) };
@@ -460,7 +462,9 @@ export class BodyShop {
         g.canvas.focus(); g.input.clearButtons();
         g.weapons.refresh();
         g.autosaveSoon('shop');
+        const car = this.car;
         this.car = null;
+        if (this.shop && this.shop.workshop) { const w = this.shop.workshop; this.shop = null; if (car) car.applyTune(); w.resume(); }      // (back into the garage's hall)
     }
     // Esc: out of the plate box first, then out of the shop
     back() { if (document.activeElement && document.activeElement.id === 'bsplate') { document.activeElement.blur(); return; } this.close(); }

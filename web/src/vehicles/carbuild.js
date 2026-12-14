@@ -404,6 +404,16 @@ export function fuelUse(S, design, ctx = {}) {
     return { mpgCity: mpg(lC), mpgHwy: mpg(lH), mpg: mpg(lC * 0.55 + lH * 0.45), lp100: r1(lC * 0.55 + lH * 0.45), lp100City: r1(lC), lp100Hwy: r1(lH) };
 }
 
+// The engine sound's voice (audio/dsp.js ENGINES) for a designed engine.
+export function voiceFor(sound, d) {
+    if (!sound) return null;
+    const t = sound.type;
+    if (t === 'diesel') return (sound.cyl || 4) >= 6 ? 'dieselhd' : 'diesel4';
+    if (t === 'inline4') return sound.turbos ? 'i4sport' : 'i4';
+    if (t === 'v8') return d && d.cam > 0.7 ? 'v8flat' : 'v8';
+    return { rotary: 'rotary', flat4: 'boxer4', flat6: 'boxer6', inline3: 'i3', inline5: 'i4sport', inline6: 'i6', v6: 'v6', v10: 'v10', v12: 'v12', w16: 'v12', radial: 'radial', single: 'i3', electric: 'electric' }[t] || 'v8';
+}
+
 // ------------------------------------------------------------------ the auto-tuner
 // ctx: { kind, base, build, look }. Tries settings one at a time (step()), keeps the best for the goal.
 // opts.team: 0 alone (the player's laptop and the car's ECU), 1-3 mechanics (more tries, a dyno calibration

@@ -387,6 +387,10 @@ function demote(game, car, fresh) {
     if (!fresh) { car._softSaved = out.damage; car._softExtra = st.dmgExtra; car.damage = Math.min(2, out.damageLevel * 1.5 / (car.armour || 1) + st.dmgExtra); }
 }
 
+// (round 30) the car goes back to the rigid model now (the garage lifts it, rolls it and drives it in by hand);
+// once play goes on it is made soft again with its new numbers
+export function softbodyRelease(game, car) { if (game && game.soft && car && car._soft) demote(game, car); }
+
 // Behind the title screen: make the host (and so its worker, from the page's own script)
 // before play begins. Made in the first frame of play it was one long frame (300 ms on a
 // laptop: the worker's source is put together from the modules' text, then parsed).

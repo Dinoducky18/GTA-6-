@@ -179,6 +179,9 @@ export class VehicleSound {
                 if (!jet) {
                     const base = ENGINES[engineOf(v)];
                     this.cfg = { ...base, idle: (v.spec && v.spec.idle) || base.idle, redline: (v.spec && v.spec.redline) || base.redline };
+                    // (round 30: an engine of the garage's designer: its own number of cylinders or rotors, and a louder exhaust)
+                    if (v.engineCyl > 0 && v.engineCyl !== base.cyl && !base.ev) { const n = Math.min(32, v.engineCyl); this.cfg.cyl = n; this.cfg.fire = Array.from({ length: n }, (_, i) => i / n); if (base.bank) this.cfg.bank = Array.from({ length: n }, (_, i) => i % 2); }
+                    if (v.spec && v.spec.loud > 1) { this.cfg.gain = base.gain * Math.min(1.6, 0.75 + 0.25 * v.spec.loud); this.cfg.pops = base.pops * (v.spec.crackle ? 2.5 : 1.4); if (base.lp) this.cfg.lp = [base.lp[0] * 1.2, base.lp[1] * 1.25]; }
                     this.engine.setType(this.cfg);
                 }
                 this.ignWant = jet ? 0 : Math.abs(v.speed || 0) > 2 ? 2 : 1;

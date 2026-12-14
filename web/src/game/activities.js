@@ -574,13 +574,14 @@ export class Activities {
                 else if (game.mode !== 'foot') game.ui.hint(inM.hintDrive || '');
             } else if (inM && game.mode === 'drive') {
                 const best = inM.race ? ` (best ${game.progress.races[inM.race.id] ? fmt(game.progress.races[inM.race.id]) : 'none'})` : '';
-                const txt = inM.hintDrive ? inM.hintDrive + best : inM.type === 'race' ? `E: race "${inM.race.name}"${best}` : inM.type === 'taxi' ? 'E: start a taxi shift' : inM.type === 'garage' ? `E: ${inM.name} (tuning)` : '';
+                const txt = inM.hintDrive ? inM.hintDrive + best : inM.type === 'race' ? `E: race "${inM.race.name}"${best}` : inM.type === 'taxi' ? 'E: start a taxi shift' : inM.type === 'garage' ? (inM.workshop ? '' : `E: ${inM.name} (tuning)`) : '';
                 if (txt) game.ui.hint(txt);
                 if (game.input.consume('start')) {
                     if (inM.onStart) inM.onStart();
                     else if (inM.type === 'race') this.startRace(inM.race);
                     else if (inM.type === 'taxi') this.startTaxi();
-                    else if (inM.type === 'garage' && game.garage) game.garage.open(inM);
+                    // (round 30) a car is customised only inside: drive in through the garage's door (game/workshop.js)
+                    else if (inM.type === 'garage' && game.garage && !inM.workshop) game.garage.open(inM);
                 }
             } else if (inM && game.mode === 'foot' && (inM.type === 'race' || inM.type === 'taxi' || inM.type === 'garage')) {
                 game.ui.hint('Bring a car here');

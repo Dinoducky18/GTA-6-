@@ -45,6 +45,7 @@ import { Weapons } from './weapons.js';
 import { Loadout } from './loadout.js';
 import { GunShop } from './gunshop.js';
 import { BodyShop } from './bodyshop.js';
+import { Workshop } from './workshop.js';
 import { prewarmCars } from '../vehicles/carinst.js';
 import { prebuild, prewake } from '../vehicles/carprebuild.js';
 import { Range } from './range.js';
@@ -245,7 +246,7 @@ export class Game {
         // (the title screen's first click lets the menu theme play: browsers start sound only after one)
         window.addEventListener('pointerdown', () => { if (this.state === 'title' && this.audio.ctx && this.audio.ctx.state !== 'running') this.audio.resume(); });
         // (a shop or panel over the game counts: what was bought there is saved too)
-        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop', 'photo'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
+        window.addEventListener('beforeunload', () => { if (['playing', 'paused', 'modal', 'gunshop', 'garage', 'bodyshop', 'workshop', 'photo'].includes(this.state) && this.settings.autosave !== 0) this.save('auto', true); });
         this.autosave = 0;
         this.canvas.addEventListener('mousedown', () => { if (this.state === 'playing') this.audio.resume(); });
         // A click on a button that closed a screen (Leave the shop, Leave the garage, Continue
@@ -323,6 +324,7 @@ export class Game {
         // drawn beyond the old reach of the camera (world/farcull.js)
         if (this.world.farCull) { this.world.farCull.watch(this.activities.group); this.world.farCull.watchList(() => this.vehicles); }
         this.bodyshop = new BodyShop(this);         // body shops: paint, kits, wraps, gun finishes (it adds itself to the systems)
+        this.workshop = new Workshop(this);         // (round 30) the drive-in garages: every customising is done inside (it adds itself to the systems)
         const city = this.world.city, net = this.net;
         this.systems.push(
             { perfName: 'signals', update: (dt) => { net.update(dt); city.updateTrafficLights((t) => net.light(net.nodes[t.node], t.arm), this.camera.position); } },
@@ -1108,7 +1110,7 @@ export class Game {
     // character. Nothing is saved while "Autosave" is Off in the settings.
     autosaveSoon(reason = 'event') {
         if (this.settings.autosave === 0) return false;
-        if (this.state === 'garage' || this.state === 'gunshop' || this.state === 'bodyshop' || this.state === 'modal') { this.save('auto', true); return this.saveOk; }
+        if (this.state === 'garage' || this.state === 'gunshop' || this.state === 'bodyshop' || this.state === 'workshop' || this.state === 'modal') { this.save('auto', true); return this.saveOk; }
         this.wantSave = reason;
         return true;
     }
@@ -1283,6 +1285,8 @@ export class Game {
             if (input.consume('pause')) this.gunshop.close();
         } else if (this.state === 'bodyshop') {
             if (input.consume('pause')) this.bodyshop.back();
+        } else if (this.state === 'workshop') {
+            /* (Esc is read by the garage's frame: workshop.js) */
         } else if (this.state === 'modal') {
             // a window over the running game: a panel of the buildings (game/panel.js) or a screen
             // some other system opened (a shop of crime/record.js): Esc closes it
@@ -1325,13 +1329,14 @@ export class Game {
         else if (this.state === 'gunshop') this.gunshop.update(dt);
         else if (this.state === 'modal' && this.modal && this.modal.update) this.updateModal(dt);
         else if (this.state === 'bodyshop') this.bodyshop.tick(dt);
+        else if (this.state === 'workshop' && this.workshop) this.workshop.frame(dt);
         // (soft cars' bodies follow their cages a few thousand vertices a frame: vehicles/cage.js)
         // (round 20: timed in three parts, so that a long frame names which of them it was)
         { const ct = P.now(); pumpCrumples(this.vehicle, this.vehicles); const c1 = P.lap('car bodies: crumple', ct); const did = flushDents(1, this.vehicle); const c2 = P.lap('car bodies: dents', c1); if (!did || c2 - ct < 1.5 || (this.stats.frames & 1)) flushSoftCages(this.vehicle); P.lap('car bodies: skin', c2); }
         // (round 20: where the player is, for the roads after a fast travel: world/city.js anchor)
         if (this.world.city) this.world.city.anchor = this.mode === 'drive' && this.vehicle && this.vehicle.pos ? this.vehicle.pos : this.player && this.player.pos ? this.player.pos : null;
         if (CITYMAP) this.world.tubeAt = this.playerPos();      // (round 22: for the tunnels under a river, world.js)
-        this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
+        this.world.update(playing ? dt * slow : this.state === 'title' || this.state === 'garage' || this.state === 'gunshop' || this.state === 'switch' || this.state === 'bodyshop' || this.state === 'workshop' || (this.state === 'modal' && this.modal && this.modal.update) ? dt : 0, this.camera.position, this.hour, this.quality);
         pt = P.now();
         if (playing) this.updateHud(dt);
         pt = P.lap('hud', pt);

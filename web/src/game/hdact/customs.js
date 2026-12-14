@@ -206,7 +206,8 @@ export class Customs {
     begin(v) {
         this.nosOn = true; this.boostCar = v;
         this.p0 = v.spec.power; this.q0 = v.spec.torque;
-        v.spec.power = this.p0 * NOS.power; v.spec.torque = this.q0 * NOS.power;
+        const k = v.nosK > 1 ? v.nosK : NOS.power;      // (round 30: the garage's nitrous jets set the shot)
+        v.spec.power = this.p0 * k; v.spec.torque = this.q0 * k;
         this.hub.st.nosUses++;
     }
     stop() {

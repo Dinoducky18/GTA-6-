@@ -19,7 +19,7 @@ import { animLod, REACH } from '../core/animlod.js';      // (round 16: animatio
 import { MINI } from '../core/edition.js';
 import { fitGround, newFit, PROBE_NX, PROBE_NZ } from './groundfit.js';
 import { weldOf } from './carpack.js';
-import { buildSpec, tabAt, cleanBuild } from './carbuild.js';
+import { buildSpec, tabAt, cleanBuild, voiceFor } from './carbuild.js';
 
 const G = 9.81;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
@@ -154,6 +154,12 @@ export class Car {
         this.spec.stiff = (1 + 0.15 * t.suspension) * (S.stiffK || 1);
         this.armour = 1 + 0.6 * t.armour;
         this.turboWhine = t.turbo; this.superWhine = t.super;
+        // (round 30) a designed engine sounds like what it is: its kind, its cylinders or rotors, its turbos and blowers
+        if (eng && this.buildInfo && this.buildInfo.engine) {
+            const snd = this.buildInfo.engine.sound;
+            this.engine = voiceFor(snd, this.build.engine); this.engineCyl = snd.type === 'rotary' ? snd.cyl * 2 : snd.cyl || 0; this._engineByBuild = true;
+            this.turboWhine = Math.min(3, snd.turbos || 0); this.superWhine = Math.min(2, snd.blowers || 0);
+        } else if (this._engineByBuild) { this.engine = undefined; this.engineCyl = 0; this._engineByBuild = false; }
         const m = this.spec.mass;
         this.mass = m;
         this.inertia = new THREE.Vector3(
