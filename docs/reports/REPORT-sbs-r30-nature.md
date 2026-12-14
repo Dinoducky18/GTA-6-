@@ -10,6 +10,7 @@ Branch `sbs-r30-nature`, built on main. Written for the owner: plain words, tabl
 | 1.2 | Pavements and kerbs | Mottled slabs with soft stains, chewing gum, fallen leaves (fewer in Las Vegas and Los Angeles); grime along the foot of the kerb and chipped paint on its face. |
 | 1.3 | Plants | New ground cover near the camera: weeds in the gutter and in the joint at the back of the pavement, tufts at the foot of walls, grass and flowering clumps round the trees and on park ground, low shrub beds along residential front yards, grass on country verges. Las Vegas gets dry grass, agave-like rosettes and round desert scrub instead; Los Angeles paler grass and some rosettes. Everything sways in the wind by its size. The trees already had palms, live oaks, pines, cypress and cactus per city (round 21); this round makes a big tree sway slower and further and a young one quicker and less. |
 | 1.4 | Water | Rings round boats (a bow wave of foam when they move) and round the piles of the pier; a second, thin line of foam where the waves run up the sand; the wet sand just above the sea is darker with a sheen; the sea's colour follows the hour (paler and greener in the low sun, deep navy at night, greyer under cloud). The existing shore foam and depth colour are kept. |
+| 1.5a | More detail (the owner's "jam-packed" request, added during the round) | Lane arrows before junctions (a left-turn arrow in an avenue's inner lane), bicycle symbols along some streets, BUS ONLY on some avenues, a diamond on some highways, fallen-leaf clusters under street and park trees, street-name signs on posts at most junctions (the same names the satnav uses), speed-limit signs (mph from the road's limit) at the start of many blocks, now and then a line of roadwork cones at the kerb, and more weeds (gutters, pavement backs and slab joints) and leaves on the pavements. New file `world/streetdetail.js`; five more draw calls at most. |
 | 1.5 | Small life | Sheets of paper on the pavements that lift and tumble in gusts and settle again; flags (an original design) on poles at some city corners, hanging in calm air and streaming out in a wind; the park fountain in Miami now has a jet and falling water. Pigeons and gulls that take off when you come near were already in the game (`world/animals/`) and are unchanged. |
 | 1.6 | Mini | Untouched by design: its ground, trees, terrain and water shaders are the same text as before and none of the new plants, litter, flags or fountain are made. Its frame time is in 6.3. |
 | 1.7 | Speed (this test machine, software drawing) | Light: median the same (250 → 250 ms), 90 % frame +3.7 %. Full without the pack: median +7 % (233 → 250 ms, one step of the 16.7 ms frame clock), 90 % frame +3.7 %. Mini: the same (33.3 / 50 / 66.7 ms before and after). See 6.0. |
@@ -84,8 +85,10 @@ Branch `sbs-r30-nature`, built on main. Written for the owner: plain words, tabl
 
 | Edition | Before (main) | After (this branch) | Change of median | Draw calls, average of the 15 views, before → after | Triangles, average, before → after |
 |---|---|---|---|---|---|
-| Light | 250 / 450 / 583 | 250 / 467 / 633 | 0 % | 265 → 272 | 812,829 → 816,632 |
-| Full (no pack) | 233 / 450 / 617 | 250 / 467 / 650 | +7 % (one step) | 247 → 262 | 715,404 → 783,403 |
+| Light | 250 / 450 / 583 | 250 / 467 / 650 | 0 % | 265 → 261 | 812,829 → 757,329 |
+| Full (no pack) | 233 / 450 / 617 | 250 / 467 / 633 | +7 % (one step) | 247 → 268 | 715,404 → 767,278 |
+
+("After" is the final code, with the denser street detail of 1.5a. The run before that addition gave Light 250 / 467 / 633 and Full 250 / 467 / 650: the addition did not move the figures.)
 
 | # | Reading |
 |---|---------|
@@ -97,8 +100,8 @@ Branch `sbs-r30-nature`, built on main. Written for the owner: plain words, tabl
 
 | # | Item | Amount |
 |---|------|--------|
-| 6.2.1 | Draw calls in the camera's view | up to 8: tufts, flowering tufts, shrubs, rosettes, litter, poles, flags, fountain (each only when something of it is in the ring); the poles also cast a shadow (one more per shadow cascade) |
-| 6.2.2 | Plants drawn at High, Miami start | about 520 tufts, 80 flowering tufts, 30 shrubs, 2 flags (caps: 3,600 / 700 / 700 / 500 rosettes / 48 flags) |
+| 6.2.1 | Draw calls in the camera's view | up to 13: the street detail's markings, sign posts, name blades, speed panels and cones (5), and up to 8 of nature: tufts, flowering tufts, shrubs, rosettes, litter, poles, flags, fountain (each only when something of it is in the ring); the poles also cast a shadow (one more per shadow cascade) |
+| 6.2.2 | Drawn at High, Miami start | about 720 tufts, 90 flowering tufts, 30 shrubs, 2 flags, 17 markings, 6 sign posts with 12 name blades, 3 cones. Las Vegas: 440 tufts, 110 scrub, 130 rosettes, 11 speed signs. (Caps: 3,600 tufts, 700 flowers, 700 shrubs, 500 rosettes, 48 flags, 700 markings, 300 posts, 400 blades, 200 panels, 240 cones.) |
 | 6.2.3 | Triangles | a tuft or flower 6, a shrub 10, a rosette 39, a flag 96: about 10,000 at the Miami start |
 | 6.2.4 | Memory | plant records about 2.2 MB for the 60,000 plants of the live chunks (9 numbers each); instance buffers about 0.4 MB; the plant atlas 1024 × 256 with mipmaps about 1.4 MB; the flag 0.2 MB |
 | 6.2.5 | Shader work | the ground shader does about 12 more texture reads per pixel of road or pavement (cheap ones, on a 256 px noise texture); the water up to eight ring terms within 260 m |
@@ -133,10 +136,10 @@ All in `web/test/shots/r30nature/`. Names: `<edition>_<city>_<view>_<day|night|r
 
 | # | Test | Result |
 |---|------|--------|
-| 8.1 | boot: Light, Mini, Full | passed (title screen in 23.3 s, 18.5 s, 23.2 s) |
+| 8.1 | boot: Light, Mini, Full | passed (title screen in 23.3 s, 18.5 s, 23.2 s); again on the final build: Light 23.0 s, Full 22.8 s |
 | 8.2 | firstdrive, 40 s (Light) | first drive: median 9 ms, 8 frames over 50 ms, 2 over 100 ms, 0 new shader programs; warm drive: median 6 ms, none over 50 ms, worst 30 ms, 0 new shader programs. (Written to a scratch file; the committed `firstdrive.json` was left as it was.) |
 | 8.3 | r25crash (Light) | ran: first crash 2.9 ms, then 0.5 and 0.6 ms |
-| 8.4 | weather (Light) | all checks passed (rain: road wetness 0 → 1, puddles 1, tyre grip 1 → 0.78) |
+| 8.4 | weather (Light) | all checks passed on the first build (rain: road wetness 0 → 1, puddles 1, tyre grip 1 → 0.78). On the final build one run reported "12 problem(s)" (the lines naming them were not kept); a second run of the same file passed every check. Intermittent, cause not known. **(Needs Discussion, 9.9)** |
 | 8.5 | gl_limits (Light, Mini) | Reports FAILED for one reason only: "the normal maps were not read: the game did not start at the quality asked for" (the photographic pack is not here). **Main's own Light build fails the same way** (run here too). The Windows limits hold: 162 shaders (main 157), at most 8 textures in one (Windows allows 16), 166 uniform vectors at most (1,024), and with 3 extra varying rows each, 0 of 162 failed to link. |
 | 8.6 | `r30nature.mjs`, all runs | no page errors and no shader errors in any edition or city |
 | 8.7 | `r30probe.mjs` (start-up check) | Light, Full, Mini and Full in Las Vegas reach the title screen. It caught two mistakes of this round before the long runs: a shader edit that was not valid JavaScript, and a water-shader text match that failed in Light because the Light build takes out indentation. Both fixed. |
@@ -152,4 +155,6 @@ All in `web/test/shots/r30nature/`. Names: `<edition>_<city>_<view>_<day|night|r
 | 9.5 | The photographic (pack) road material keeps its own wear and did not get this round's patches, tracks and rain rings; it could not be seen here (the pack cannot be downloaded). Should the two be brought together? **(Needs Discussion)** |
 | 9.6 | The flag is an original design (a navy field, a yellow sun, two light-blue waves). Should cities fly a flag of their own, or should some corners fly a national flag? **(Needs Discussion)** |
 | 9.7 | Litter is moved by the wind only; passing cars do not yet blow it about. **(Needs Discussion)** |
+| 9.9 | The weather test failed once with 12 problems on the final build and passed on the next run of the same file. If it fails again, its problem lines should be kept and looked at. **(Needs Discussion)** |
+| 9.10 | Planters and more trees, which the owner's request also names, are placed with the plots in `lots.js` (the buildings session); street signs and cones here have no collision. Should those sessions take over planters and trees, and add colliders for the signs? **(Needs Discussion)** |
 | 9.8 | The test's "wide" view in Miami lands inside a tower; its camera rule should look for open sky first. **(Needs Discussion)** |
