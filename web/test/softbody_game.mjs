@@ -94,6 +94,7 @@ try {
     // a crash: put the car in front of the nearest building and send it in
     const hit = await page.evaluate(() => {
         const g = window.__NH, v = g.vehicle, cols = g.world.colliders;
+        if (!v) return null;
         // a big plain box with nothing on the 9 m in front of one of its faces
         const big = cols.list.filter((c) => c.type === 0 && !c.breakable && !c.parked && c.alive && c.y1 - c.y0 > 4 && c.hx > 5 && c.hz > 5)
             .sort((a, b) => Math.hypot(a.x - v.pos.x, a.z - v.pos.z) - Math.hypot(b.x - v.pos.x, b.z - v.pos.z)).slice(0, 80);
@@ -121,22 +122,29 @@ try {
         }
         return null;
     });
-    if (!hit) problems.push('no building found to crash into');
+    if (!hit) problems.push(await page.evaluate(() => !window.__NH.vehicle) ? 'the player is no longer in a car before the crash' : 'no building found to crash into');
     else {
         // the place and its surroundings reach the worker first (a few frames here), then the push
         await waitFrames(6);
         await page.waitForFunction(() => window.__NH.soft.host.pending === 0, null, { timeout: 60000 }).catch(() => {});
         await page.evaluate((hit) => { const g = window.__NH; g.soft.host.kick(g.vehicle._soft.handle, [-hit.dx * 16, 0, -hit.dz * 16]); }, hit);
-        for (let k = 0; k < 14; k++) {
-            await waitFrames(5);
-            if (process.env.NH_TRACE) { const q = await st(); console.log(`  ${k * 5} frames: ${((q.x - hit.fx) * hit.dx + (q.z - hit.fz) * hit.dz).toFixed(2)} m from the wall, ${(q.speed * 3.6).toFixed(0)} km/h, damage ${q.damage.toFixed(2)}`); }
+        // (round 30: "reached the wall" is judged by the closest the car's centre came, not where it ended up: after
+        // the hit it rolls back by one to four metres (it rebounds at up to a fifth of its speed, on main too: REPORT-sbs-r30-physics.md),
+        // and one run in five ended 3.5-6.8 m out against the 3.5 m limit having plainly hit the wall)
+        // (sampled every frame for the first 15, where the hit is: the car can be back out at 12 km/h within 5 frames)
+        let closest = Infinity;
+        for (let k = 0; k < 29; k++) {
+            await waitFrames(k < 15 ? 1 : 5);
+            const q = await st(), gq = (q.x - hit.fx) * hit.dx + (q.z - hit.fz) * hit.dz;
+            if (gq < closest) closest = gq;
+            if (process.env.NH_TRACE) console.log(`  ${k < 15 ? k + 1 : 15 + (k - 14) * 5} frames: ${gq.toFixed(2)} m from the wall, ${(q.speed * 3.6).toFixed(0)} km/h, damage ${q.damage.toFixed(2)}`);
         }
         s = await st();
         const gap = (s.x - hit.fx) * hit.dx + (s.z - hit.fz) * hit.dz;       // the car's centre, measured out from the wall
-        console.log(`driven into a building at 58 km/h: now ${(s.speed * 3.6).toFixed(0)} km/h, its centre ${gap.toFixed(2)} m from the wall, game damage ${s.damage.toFixed(2)} (of 1.5), ${s.broken} beams broken`);
+        console.log(`driven into a building at 58 km/h: now ${(s.speed * 3.6).toFixed(0)} km/h, its centre ${gap.toFixed(2)} m from the wall (closest ${closest.toFixed(2)} m), game damage ${s.damage.toFixed(2)} (of 1.5), ${s.broken} beams broken`);
         if (!(s.damage > 0.15)) problems.push('the crash did not damage the car');
-        if (gap < 0.5) problems.push('the car went into the wall');
-        if (gap > 3.5) problems.push('the car did not reach the wall');
+        if (gap < 0.5 || closest < 0.5) problems.push('the car went into the wall');
+        if (closest > 3.5) problems.push('the car did not reach the wall');
         await page.keyboard.press('KeyC');
         await waitFrames(4);
         await shot('game_2_after_crash.png');
