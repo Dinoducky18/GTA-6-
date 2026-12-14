@@ -13,7 +13,8 @@
 // Placing: by rule per chunk (the same listeners as world/decals.js and world/nature.js), a fixed seed per chunk.
 // Drawing: one instanced mesh each for the markings, the posts, the name blades, the speed panels and the cones (five
 // draws at most), refilled when the camera has moved 4 m, only within the ring by quality. The posts and cones are
-// solid colliders (city.colliders), made and removed with their chunk.
+// breakable props (city.colliders, game.onProp, game/debris.js): a cone is knocked flying, a post stops a slow car
+// and falls over when hit faster; the record comes back when its loose copy is cleared away.
 
 import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD, DISTRICTS, HIGHWAYS } from './plan.js';
@@ -114,7 +115,7 @@ export class StreetDetail {
         this.marks = instanced('street markings', mg, this.markMat, 700, true);
         this.marks.renderOrder = 3;
         // the posts: a grey pole 2.9 m (with a cap), the name blades on top, the speed panel on its own post
-        const pole = new THREE.CylinderGeometry(0.035, 0.04, 2.9, 6); pole.translate(0, 1.45, 0);
+        const pole = poleGeoShared();
         this.posts = instanced('street sign posts', pole, new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.5, metalness: 0.6 }), 300, false);
         this.posts.castShadow = true;
         const blade = backFace(new THREE.BoxGeometry(1.05, 0.2, 0.02), true);
@@ -126,13 +127,23 @@ export class StreetDetail {
         const panel = backFace(new THREE.BoxGeometry(0.6, 0.75, 0.02), false);
         this.panels = instanced('speed signs', panel, atlasMaterial(speedAtlas(), { roughness: 0.45, metalness: 0.1 }), 200, true);
         // cones: a cone on a square foot, orange with a white band (vertex colours)
-        this.cones = instanced('traffic cones', coneGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 }), 240, false);
+        this.cones = instanced('traffic cones', coneGeoShared(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 }), 240, false);
         this.cones.castShadow = true;
         scene.add(this.marks, this.posts, this.blades, this.panels, this.cones);
         this.last = new THREE.Vector3(1e9, 0, 1e9); this.dirty = true; this.drawn = {};
+        this.field = { mesh: null, hide: () => { this.dirty = true; }, show: () => { this.dirty = true; } };
         this.listener = { add: (ch) => this.addChunk(ch), remove: (ch) => this.removeChunk(ch) };
         if (city && city.listeners) city.listeners.push(this.listener);
         if (city && city.live) for (const ch of city.live.values()) this.addChunk(ch);
+    }
+
+    // A post or a cone as a prop record for the game's prop-break path (game.onProp, game/debris.js): its place, its
+    // shape for the loose copy (geoFn), its material, its physics, and a "field" whose hide and show only ask for a
+    // refill (the instanced meshes are refilled from the records, which skip a broken one). The record is the array the
+    // meshes read too ([x, y, z, turn]).
+    prop(kind, x, y, z, rot) {
+        const a = [x, y, z, rot];
+        return Object.assign(a, { x, y, z, rot, type: kind, geoFn: kind === 'cone' ? coneGeoShared : poleGeoShared, mat: kind === 'cone' ? this.cones.material : this.posts.material, phys: PHYS[kind], field: this.field, index: 0, broken: false, col: null });
     }
 
     nameOf(e) {
@@ -206,14 +217,14 @@ export class StreetDetail {
             if (city && e.len > 45 && hash2(e.id | 0, 10, 3134) < 0.45) for (const sg of [1, -1]) {
                 const s = sg > 0 ? 9 : e.len - 9, o = sg * (half + 0.55);
                 const [x, y, z] = at(s, o, 0.15);
-                rec.post.push([x, y, z, 0]);
-                rec.panel.push([x, y + 2.35, z, (sg > 0 ? yaw : yaw + Math.PI) + Math.PI, mphCell(cls.limit)]);
+                const post = this.prop('post', x, y, z, 0); rec.post.push(post);
+                rec.panel.push([x, y + 2.35, z, (sg > 0 ? yaw : yaw + Math.PI) + Math.PI, mphCell(cls.limit), post]);
             }
             // roadworks: a line of cones along the kerb, now and then, not where a car is parked
             if (city && hash2(e.id | 0, 11, 3135) < 0.06) {
                 const sg = rng.sign(), s0 = rng.float(10, Math.max(11, e.len - 25)), o = sg * (half - 0.6);
                 const [x0, , z0] = at(s0 + 5, o);
-                if (!carNear(x0, z0, 7)) for (let k = 0; k < 5; k++) { const [x, y, z] = at(s0 + k * 2.6, o - sg * (k === 0 || k === 4 ? 0 : 0.35), 0.03); rec.cone.push([x, y, z, rng.float(0, 6.28)]); }
+                if (!carNear(x0, z0, 7)) for (let k = 0; k < 5; k++) { const [x, y, z] = at(s0 + k * 2.6, o - sg * (k === 0 || k === 4 ? 0 : 0.35), 0.03); rec.cone.push(this.prop('cone', x, y, z, rng.float(0, 6.28))); }
             }
         }
         // street-name signs at most junctions: one corner, a blade along each of the two streets
@@ -231,9 +242,9 @@ export class StreetDetail {
             const y = (n.y ?? plan.heightAt(cx, cz)) + 0.18;
             const name0 = this.nameOf(E[0]), name1 = this.nameOf(e1);
             if (!name0 && !name1) continue;
-            rec.post.push([cx, y, cz, 0]);
-            if (name0) rec.blade.push([cx, y + 2.98, cz, Math.atan2(d0[0], d0[1]) + Math.PI / 2, name0]);
-            if (name1 && name1 !== name0) rec.blade.push([cx, y + 2.76, cz, Math.atan2(d1[0], d1[1]) + Math.PI / 2, name1]);
+            const post = this.prop('post', cx, y, cz, 0); rec.post.push(post);
+            if (name0) rec.blade.push([cx, y + 2.98, cz, Math.atan2(d0[0], d0[1]) + Math.PI / 2, name0, post]);
+            if (name1 && name1 !== name0) rec.blade.push([cx, y + 2.76, cz, Math.atan2(d1[0], d1[1]) + Math.PI / 2, name1, post]);
             void c0;
         }
         // leaves fallen under the street trees and the park's (not in a desert)
@@ -242,13 +253,11 @@ export class StreetDetail {
             const m = rng.int(1, 3);
             for (let k = 0; k < m; k++) { const a = rng.float(0, 6.28), r = rng.float(0.3, 2.4); mark(t.x + Math.cos(a) * r, plan.heightAt(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r) + 0.05, t.z + Math.sin(a) * r, rng.float(0, 6.28), rng.float(1.2, 2.4), rng.float(1.2, 2.4), M_CELL.leaves); }
         }
-        // colliders: the posts and the cones are solid (a breakable collider needs a prop record and its physics, which
-        // these do not have: game.onProp and vehicles/car.js), removed again with the chunk
+        // colliders: breakable, as the city's props are (world/city.js): a car below the break speed is stopped, above
+        // it game.onProp hides the record and game/debris.js sends a loose copy tumbling (a cone flies, a post falls);
+        // the debris puts the record back when it is cleared away. Removed again with the chunk.
         const cols = [], C = this.city && this.city.colliders;
-        if (C) {
-            for (const p of rec.post) cols.push(C.addCircle(p[0], p[2], 0.08, p[1], p[1] + 3, {}));
-            for (const c of rec.cone) cols.push(C.addCircle(c[0], c[2], 0.2, c[1], c[1] + 0.7, {}));
-        }
+        if (C) for (const p of rec.post.concat(rec.cone)) { p.col = C.addCircle(p.x, p.z, p.phys.r, p.y, p.y + p.phys.h, { breakable: true, prop: p, phys: p.phys }); cols.push(p.col); }
         const x0 = ch.x0, z0 = ch.z0;
         this.chunks.set(ch.key, { cx: ch.cx ?? (x0 + 100), cz: ch.cz ?? (z0 + 100), rad: ch.rad || 150, rec, cols });
         this.dirty = true;
@@ -273,6 +282,7 @@ export class StreetDetail {
                 if ((c.cx - cam.x) ** 2 + (c.cz - cam.z) ** 2 > (ring + c.rad) ** 2) continue;
                 for (const it of c.rec[kind]) {
                     if (n >= cap) break;
+                    if (it.broken || (it[5] && it[5].broken)) continue;
                     if ((it[0] - cam.x) ** 2 + (it[2] - cam.z) ** 2 > R2) continue;
                     write(n, it); n++;
                 }
@@ -290,7 +300,7 @@ export class StreetDetail {
         };
         const cell = (mesh, n, a, b, w, h) => { const C = mesh.geometry.attributes.aCell.array; C[n * 4] = a; C[n * 4 + 1] = b; C[n * 4 + 2] = w; C[n * 4 + 3] = h; };
         fill(this.marks, 'mark', R[0], (n, it) => { mat(this.marks, n, it[0], it[1], it[2], it[3], it[4], 1, it[5]); cell(this.marks, n, (it[6] % 4) / 4, it[6] < 4 ? 0.5 : 0, 0.25, 0.5); });
-        fill(this.posts, 'post', R[1], (n, it) => mat(this.posts, n, it[0], it[1], it[2], 0));
+        fill(this.posts, 'post', R[1], (n, it) => mat(this.posts, n, it[0], it[1], it[2], 0));      // (fill skips a broken record)
         fill(this.blades, 'blade', R[1], (n, it) => { mat(this.blades, n, it[0], it[1], it[2], it[3]); const c = this.nameCell(it[4]); cell(this.blades, n, c[0], c[1], c[2], c[3]); });
         fill(this.panels, 'panel', R[1], (n, it) => { mat(this.panels, n, it[0], it[1], it[2], it[3]); cell(this.panels, n, it[4] / 6, 0, 1 / 6, 1); });
         fill(this.cones, 'cone', R[0], (n, it) => mat(this.cones, n, it[0], it[1], it[2], it[3]));
@@ -299,6 +309,14 @@ export class StreetDetail {
     stats() { let placed = 0; for (const c of this.chunks.values()) for (const k in c.rec) placed += c.rec[k].length; return { ...this.drawn, placed, chunks: this.chunks.size }; }
 }
 
+// the physics of a knocked post or cone (the same fields as world/props.js PROP_PHYS): a cone is light and flies off at
+// any speed with little loss to the car; a post stops a slow car and gives way (falls over) above about 6 m/s head-on
+// (vehicles/car.js breaks a prop when the speed into it is over 0.6 x breakSpeed or the car's speed over breakSpeed)
+const PHYS = { cone: { r: 0.2, h: 0.7, breakSpeed: 0.2, mass: 3 }, post: { r: 0.08, h: 3, breakSpeed: 10, mass: 60 } };
+// one geometry each, made once (game/debris.js caches the loose copies' geometry by these functions)
+let _pole = null, _cone = null;
+function poleGeoShared() { if (!_pole) { _pole = new THREE.CylinderGeometry(0.035, 0.04, 2.9, 6); _pole.translate(0, 1.45, 0); } return _pole; }
+function coneGeoShared() { return _cone || (_cone = coneGeo()); }
 // a traffic cone: an orange cone with a white band on a dark square foot, 0.7 m tall (non-indexed, vertex colours)
 function coneGeo() {
     const parts = [];

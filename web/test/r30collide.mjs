@@ -1,7 +1,10 @@
-// (round 30, nature) The street detail's posts and cones are solid: the player's car is set 10 m before the nearest
-// sign post and the nearest traffic cone, rolling at them (9 m/s at the post along the road; 6 m/s at the cone, across from the middle of the road), and after 2.5 s it must not have gone through.
+// (round 30, nature) The street detail's posts and cones are breakable props: the nearest placed ones must have a
+// breakable collider with a prop record; then the player's car is rolled at a post and a cone made the same way in a
+// clear lane. At 4 m/s the post must stop the car and stay up;
+// at 14 m/s it must give way (fall, the car goes on); a cone at 9 m/s must be knocked away with the car keeping at
+// least three quarters of its speed.
 //   NH_HTML=<file> timeout 1500 node web/test/r30collide.mjs
-// Prints, for each, the collider found there and how far past the target the car's centre got (negative: before it).
+// Prints, for each run, the collider found there, whether the prop broke, and how far past it the car's centre got.
 // Exit 1 on a failure or a page error.
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -27,7 +30,7 @@ try {
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 400000 });
     await page.evaluate(() => { const g = window.__NH; if (g.police) g.police.wanted = 0; });
     await page.waitForTimeout(3000);
-    const targets = await page.evaluate(() => {
+    const targets = await page.evaluate(() => {      // (the nearest placed post and cone: reported, with their colliders)
         const g = window.__NH, s = g.world.city.street, P = g.playerPos(), out = {};
         if (!s) return null;
         for (const [kind, key] of [['post', 'post'], ['cone', 'cone']]) {
@@ -38,32 +41,47 @@ try {
         return out;
     });
     if (!targets) throw new Error('no street detail in this build');
-    for (const kind of ['post', 'cone']) {
-        const t = targets[kind];
-        if (!t) { log(`${kind}: none placed in the live chunks: not tested`); continue; }
-        const r = await page.evaluate(async (t) => {
-            const g = window.__NH, w = g.world, plan = w.plan;
+    for (const k of ['post', 'cone']) if (targets[k]) {
+        const c = await page.evaluate((t) => window.__NH.world.colliders.query(t.x, t.z, 0.5).filter((c) => c.alive !== false && Math.hypot(c.x - t.x, c.z - t.z) < 0.05).map((c) => ({ r: c.r, h: +(c.y1 - c.y0).toFixed(2), breakable: !!c.breakable, prop: !!c.prop })), targets[k]);
+        log(`placed ${k} nearest the start: colliders ${JSON.stringify(c)}`);
+        if (!c.length || !c[0].breakable || !c[0].prop) code = 1;
+    }
+    // (kind, speed m/s, what must happen) - the post twice: slowly (it stops the car and stands), then fast (it falls).
+    // Each run gets a fresh post or cone made the way world/streetdetail.js makes them (its prop record and the same
+    // breakable collider), set in the middle of the right-hand lane of the nearest road, 30 m along, so nothing else
+    // on the street is in the way.
+    const RUNS = [['post', 4, 'stops'], ['post', 14, 'breaks'], ['cone', 9, 'flies']];
+    for (const [kind, speed, want] of RUNS) {
+        const r = await page.evaluate(async ([kind, speed]) => {
+            const g = window.__NH, w = g.world, plan = w.plan, S = w.city.street, P = g.playerPos();
             if (g.mode !== 'drive' || !g.vehicle) return { err: 'not in a car' };
-            const found = w.colliders.query(t.x, t.z, 0.5).filter((c) => c.alive !== false && Math.hypot(c.x - t.x, c.z - t.z) < 0.05).map((c) => ({ r: c.r, h: +(c.y1 - c.y0).toFixed(2), breakable: !!c.breakable }));
-            // approach along the nearest road's direction, from whichever side is on the road
-            const nr = plan.nearestRoad(t.x, t.z, 60), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z);
-            let dx = (B.x - A.x) / L, dz = (B.z - A.z) / L;
-            // (a cone stands at the kerb: drive at it from the middle of the road, across the lane, so the car does not
-            // start against the kerb or a parked car)
-            if (t.kind === 'cone') { const q = Math.hypot(nr.x - t.x, nr.z - t.z) || 1; dx = (t.x - nr.x) / q; dz = (t.z - nr.z) / q; }
-            const back = t.kind === 'cone' ? Math.max(4.5, Math.hypot(nr.x - t.x, nr.z - t.z)) : 10, v = g.vehicle, x0 = t.x - dx * back, z0 = t.z - dz * back;
+            if (g.traffic && g.traffic.agents) for (const a of g.traffic.agents) if (a.pos && Math.hypot(a.pos.x - P.x, a.pos.z - P.z) < 120) { if (a.vel) a.vel.set(0, 0, 0); }
+            const nr = plan.nearestRoad(P.x, P.z, 200), e = nr.edge, A = plan.nodes[e.a], B = plan.nodes[e.b], L = Math.hypot(B.x - A.x, B.z - A.z);
+            const dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, rx = -dz, rz = dx;
+            const sAt = Math.min(L - 8, Math.max(14, 30)), o = 1.7;
+            const tx = A.x + dx * sAt + rx * o, tz = A.z + dz * sAt + rz * o, ty = plan.edgeHeight(e, sAt / L) + 0.03;
+            const p = S.prop(kind, tx, ty, tz, 0);
+            p.col = w.colliders.addCircle(p.x, p.z, p.phys.r, p.y, p.y + p.phys.h, { breakable: true, prop: p, phys: p.phys });
+            const ch = S.chunks.values().next().value; ch.rec[kind].push(p); ch.cols.push(p.col); S.dirty = true;
+            const v = g.vehicle, back = 11, x0 = tx - dx * back, z0 = tz - dz * back;
             v.place(x0, w.groundAt(x0, z0), z0, Math.atan2(dx, dz));
-            v.vel.set(dx * (t.kind === 'cone' ? 6 : 9), 0, dz * (t.kind === 'cone' ? 6 : 9));
-            const t0 = performance.now(); let min = 1e9;
-            await new Promise((res) => { const f = () => { const s = (v.pos.x - t.x) * dx + (v.pos.z - t.z) * dz; min = Math.min(min, Math.hypot(v.pos.x - t.x, v.pos.z - t.z)); if (performance.now() - t0 > 6000) return res(); requestAnimationFrame(f); }; f(); });
-            const past = (v.pos.x - t.x) * dx + (v.pos.z - t.z) * dz, side = Math.abs(-(v.pos.x - t.x) * dz + (v.pos.z - t.z) * dx);
-            return { found, past: +past.toFixed(2), side: +side.toFixed(2), speed: +v.speed.toFixed(2), closest: +min.toFixed(2) };
-        }, t);
+            v.vel.set(dx * speed, 0, dz * speed);
+            const debris0 = g.debris ? g.debris.items.length : -1;
+            const t0 = performance.now(); let before = null, after = null;
+            await new Promise((res) => { const f = () => { const s = (v.pos.x - tx) * dx + (v.pos.z - tz) * dz, sp = Math.hypot(v.vel.x, v.vel.z); if (before === null && s > -4.5) before = sp; if (after === null && s > 1.5) after = sp; if (performance.now() - t0 > 5000) return res(); requestAnimationFrame(f); }; f(); });
+            const past = (v.pos.x - tx) * dx + (v.pos.z - tz) * dz;
+            // (the run's post or cone taken away again, so the next run has the lane to itself)
+            if (!p.broken) { p.broken = true; w.colliders.removeList([p.col]); S.dirty = true; }
+            else p.gone = true;
+            return { past: +past.toFixed(2), before: before === null ? null : +before.toFixed(2), after: after === null ? null : +after.toFixed(2), broken: !!(p.gone), debris: g.debris ? g.debris.items.length - debris0 : -1 };
+        }, [kind, speed]);
         if (r.err) { log(`${kind}: ${r.err}`); code = 1; continue; }
-        // went through: the car's centre more than a metre past the target while it stayed within 1.2 m of the line
-        const through = r.past > 1 && r.side < 1.2;
-        log(`${kind} at ${t.x.toFixed(1)}, ${t.z.toFixed(1)}: colliders ${JSON.stringify(r.found)}; car centre ${r.past} m past it, ${r.side} m to the side, speed now ${r.speed} m/s -> ${!r.found.length ? 'FAILED (no collider)' : through ? 'FAILED (drove through)' : 'stopped / deflected: passed'}`);
-        if (!r.found.length || through) code = 1;
+        let ok;
+        if (want === 'stops') ok = !r.broken && r.past < 1;
+        else if (want === 'breaks') ok = r.broken && r.past > 1 && r.debris >= 1;
+        else ok = r.broken && r.debris >= 1 && r.after !== null && r.before !== null && r.after >= r.before * 0.85;
+        log(`${kind} at ${speed} m/s (should ${want}): broken ${r.broken}, loose pieces ${r.debris}, car centre ${r.past} m past it, speed 4.5 m before it ${r.before ?? '-'} m/s, 1.5 m past it ${r.after ?? '-'} m/s -> ${ok ? 'passed' : 'FAILED'}`);
+        if (!ok) code = 1;
     }
 } catch (e) { log(String(e.stack || e.message).split('\n').slice(0, 3).join(' ')); code = 1; }
 if (errors.length) { log(`page errors: ${errors.slice(0, 4).join(' | ')}`); code = 1; }
