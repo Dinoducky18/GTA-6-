@@ -12,8 +12,8 @@
 //
 // Placing: by rule per chunk (the same listeners as world/decals.js and world/nature.js), a fixed seed per chunk.
 // Drawing: one instanced mesh each for the markings, the posts, the name blades, the speed panels and the cones (five
-// draws at most), refilled when the camera has moved 4 m, only within the ring by quality. Signs and cones have no
-// collision (a car or a person passes through them) - see the round's report.
+// draws at most), refilled when the camera has moved 4 m, only within the ring by quality. The posts and cones are
+// solid colliders (city.colliders), made and removed with their chunk.
 
 import * as THREE from 'three';
 import { ROAD_BY_ID, ROAD, DISTRICTS, HIGHWAYS } from './plan.js';
@@ -242,11 +242,23 @@ export class StreetDetail {
             const m = rng.int(1, 3);
             for (let k = 0; k < m; k++) { const a = rng.float(0, 6.28), r = rng.float(0.3, 2.4); mark(t.x + Math.cos(a) * r, plan.heightAt(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r) + 0.05, t.z + Math.sin(a) * r, rng.float(0, 6.28), rng.float(1.2, 2.4), rng.float(1.2, 2.4), M_CELL.leaves); }
         }
+        // colliders: the posts and the cones are solid (a breakable collider needs a prop record and its physics, which
+        // these do not have: game.onProp and vehicles/car.js), removed again with the chunk
+        const cols = [], C = this.city && this.city.colliders;
+        if (C) {
+            for (const p of rec.post) cols.push(C.addCircle(p[0], p[2], 0.08, p[1], p[1] + 3, {}));
+            for (const c of rec.cone) cols.push(C.addCircle(c[0], c[2], 0.2, c[1], c[1] + 0.7, {}));
+        }
         const x0 = ch.x0, z0 = ch.z0;
-        this.chunks.set(ch.key, { cx: ch.cx ?? (x0 + 100), cz: ch.cz ?? (z0 + 100), rad: ch.rad || 150, rec });
+        this.chunks.set(ch.key, { cx: ch.cx ?? (x0 + 100), cz: ch.cz ?? (z0 + 100), rad: ch.rad || 150, rec, cols });
         this.dirty = true;
     }
-    removeChunk(ch) { if (ch && this.chunks.delete(ch.key)) this.dirty = true; }
+    removeChunk(ch) {
+        const c = ch && this.chunks.get(ch.key);
+        if (!c) return;
+        if (c.cols && c.cols.length && this.city && this.city.colliders) this.city.colliders.removeList(c.cols);
+        this.chunks.delete(ch.key); this.dirty = true;
+    }
 
     // ------------------------------------------------------------ every frame
     update(cam) {
