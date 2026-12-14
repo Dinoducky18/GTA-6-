@@ -425,8 +425,11 @@ export class Input {
     pollGamepad(s) {
         let pads = [];
         try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { pads = []; }
+        // (round 30 fix) a real game pad ('standard' layout) first; other devices Windows reports as pads (wheels, tablets'
+        // motion sensors, drawing tablets, virtual pads) only when no standard pad is there
         let gp = null;
-        for (const p of pads) if (p && p.connected) { gp = p; break; }
+        for (const p of pads) if (p && p.connected && p.mapping === 'standard') { gp = p; break; }
+        if (!gp) for (const p of pads) if (p && p.connected) { gp = p; break; }
         this.gp = gp;
         if (this.settings && this.bindKey_ !== JSON.stringify(this.settings.padBinds || {}) + JSON.stringify(this.settings.keyBinds || {})) this.applyBinds();
         const R = this.padRaw;
@@ -435,12 +438,18 @@ export class Input {
         this.photoFrame(s, null);
         if (!gp) { R.buttons.fill(0); R.axes.fill(0); return; }
         if (gp.id !== R.id) { R.id = gp.id; this.padId = gp.id; }
+        // (round 30 fix: "the car reverses and the camera looks back with nothing pressed") a button or stick counts only once
+        // it has been seen at rest since this pad appeared: a device that reports a button held or a stick pushed all the
+        // time (its rest is not 0, or a non-standard layout puts a stuck input on LT or L3) is ignored there, not driven by
+        const restKey = gp.id + '|' + gp.index;
+        if (!this.padRest || this.padRest.key !== restKey) this.padRest = { key: restKey, b: new Uint8Array(32), a: new Uint8Array(16) };
+        const rest = this.padRest;
         this.layout = this.detectLayout(gp.id);
         const set = this.settings || {};
         const dz = Number.isFinite(set.deadzone) ? set.deadzone : 0.15, look = Number.isFinite(set.padLook) ? set.padLook : 1, inv = set.padInvert ? -1 : 1;
-        const ax = (i) => { const v = gp.axes[i] || 0; return Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz); };
+        const ax = (i) => { const v = gp.axes[i] || 0; if (Math.abs(v) < dz) { rest.a[i] = 1; return 0; } return rest.a[i] ? (v - Math.sign(v) * dz) / (1 - dz) : 0; };
         const perm = this.padPerm;
-        const raw = (i) => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? (b.pressed ? Math.max(b.value, 0.5) : b.value) : b) : 0; };
+        const raw = (i) => { const b = gp.buttons[i], v = b ? (typeof b === 'object' ? (b.pressed ? Math.max(b.value, 0.5) : b.value) : b) : 0; if (v < 0.1) { rest.b[i] = 1; return 0; } return rest.b[i] ? v : 0; };
         // the game's button i, wherever the player has put it (the triggers are never moved)
         const bt = (i) => raw(perm[i] ?? i);
         for (let i = 0; i < 17; i++) R.buttons[i] = bt(i);

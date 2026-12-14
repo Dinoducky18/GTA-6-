@@ -109,7 +109,8 @@ try {
     // ---------------------------------------------------------------- 3. the gamepad
     st = await ev(() => {
         const g = window.__NH, P = window.__pad;
-        P.connected = true; P.axes[1] = -1; P.buttons[7] = { pressed: true, value: 1 };
+        // (round 30: a pad's input counts once it has been seen at rest, so the pad is connected at rest for a frame first)
+        P.connected = true; window.__run(1); P.axes[1] = -1; P.buttons[7] = { pressed: true, value: 1 };
         const s0 = window.__st();
         window.__run(90);
         const s1 = window.__st();
