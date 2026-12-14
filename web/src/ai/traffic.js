@@ -149,7 +149,8 @@ export class Traffic {
         const h = this.game.hour;
         // (round 30, not in Mini: the rush hours heavier, a lunchtime bump; low quality a little less so)
         const peak = MINI ? 1.2 : this.game.quality && this.game.quality.name === 'low' ? 1.28 : 1.38;
-        const rush = (h > 7 && h < 9.5) || (h > 16.5 && h < 19) ? peak : !MINI && h > 12 && h < 14 ? 1.1 : h > 23 || h < 5 ? 0.45 : 1;
+        const lowQ = this.game.quality && (this.game.quality.name === 'low' || this.game.quality.name === 'verylow');
+        const rush = (h > 7 && h < 9.5) || (h > 16.5 && h < 19) ? peak : !MINI && !lowQ && h > 12 && h < 14 ? 1.1 : h > 23 || h < 5 ? 0.45 : 1;
         // busy in the city, moderate in the suburbs, sparse in the country
         const P = this.game.playerPos();
         this.busy = this.busy === undefined ? this.world.busy(P.x, P.z) : this.busy + (this.world.busy(P.x, P.z) - this.busy) * 0.02;
