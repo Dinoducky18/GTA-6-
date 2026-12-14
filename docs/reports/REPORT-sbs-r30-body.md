@@ -12,7 +12,7 @@ eat, how fat you get, etc."
 | 1.2 | Causes over game time at gentle rates, all in one table | Done: `RATES` at the top of `body.js` (see 7.0) |
 | 1.3 | What shows on the player's figure, without sudden jumps | Done: stubble thickens smoothly; beard and haircut stages; grime on skin and clothes; sweat and wet clothes; tan; body shape (see 5.3). Tan lines and visible injuries not done `(Needs Discussion)` |
 | 1.4 | What it changes in play (lightly) | Done: sprint length, swimming speed, jump height, melee strength, aim when tired, people reacting to a smell (see 5.4) |
-| 1.5 | The phone's Health app in plain words | Done (picture: `web/test/shots/r30body/lite_health_app.jpg`) |
+| 1.5 | The phone's Health app in plain words | Done (picture: `web/test/shots/r30body/full_health_app.jpg`) |
 | 1.6 | Places: home bathroom (shower, sink and mirror to shave), barber, gym, food everywhere, bed | Done (see 5.5) |
 | 1.7 | Cost: a cheap update; shape changed rarely; the Mini edition not slower | Done: 1,000 updates take about 1 ms here (see 8.0) |
 | 1.8 | A test that fast-forwards game days, and old saves | Done: `web/test/r30body.mjs`, 12 checks |
@@ -42,7 +42,7 @@ eat, how fat you get, etc."
 
 | # | Constraint | Effect |
 | --- | --- | --- |
-| 4.1 | No graphics card here (software drawing) | Pictures are of the lite build (block figures) and, where it could run, the full build with the people pack |
+| 4.1 | No graphics card here (software drawing) | Pictures of three builds: lite (block figures), full with the people pack (fetched here from the CC0 MakeHuman sources; skinned figures) and Mini |
 | 4.2 | The Mini edition must not get slower (another session tunes it for 30 fps on Dell Latitude 3190 laptops) | Mini uses the same rules; its figure gets only a re-plan of its blocks when a value moves enough to see, and one extra block for stubble |
 | 4.3 | No new npm packages, no change to security or CSP | None added |
 | 4.4 | Other sessions own the people models and renderer | Changes there are a few marked lines (search for `round 30`) |
@@ -180,27 +180,27 @@ Measured with the test (7 game days): four Big Mac meals a day, 0.42 → 0.89 bo
 
 | # | Check | Result |
 | --- | --- | --- |
-| 10.1.1 | install, beard, hair, dirt, muscle, fat, play, smell, places, save (and an old save), app, cost | RESULT_R30 |
+| 10.1.1 | install, beard, hair, dirt, muscle, fat, play, smell, places, save (and an old save), app, cost | 12 of 12 passed on the lite build, on the full build with the people pack (skinned figures), and on the Mini edition |
 
 ### 10.2 Regression
 
 | # | Test | Result |
 | --- | --- | --- |
 | 10.2.1 | boot (lite) | passed |
-| 10.2.2 | reload (save and load) | RESULT_RELOAD |
-| 10.2.3 | firstdrive | RESULT_FIRSTDRIVE |
-| 10.2.4 | r25crash | RESULT_CRASH |
-| 10.2.5 | people_hd / faces (full build with the people pack) | RESULT_PEOPLE |
-| 10.2.6 | boot (Mini) | RESULT_MINI |
+| 10.2.2 | reload (save and load) | passed |
+| 10.2.3 | firstdrive | passed |
+| 10.2.4 | r25crash | passed |
+| 10.2.5 | people_hd / faces (full build with the people pack) | one check fails in each, the same one: "the shared detail and fabrics at 1024 px" (0 × 0). It needs the People HD files (`web/assets/peoplehd/`, made by `web/tools/people_hd.py`), which are not in this container; nothing this round touches. Every other check passed `(Needs Discussion: re-run where People HD is built)` |
+| 10.2.6 | boot (Mini) | passed |
 
 ## 11.0 Pictures (`web/test/shots/r30body/`)
 
 | # | What | Files |
 | --- | --- | --- |
-| 11.1 | Clean shaven, stubble (2 days), short beard (8 days), full beard (16 days) | `lite_beard_0_cleanshaven.jpg` … `lite_beard_3_full.jpg` PICS_FULL_BEARD |
-| 11.2 | Clean, dirty (3 days and a sprint) | `lite_dirt_0_clean.jpg`, `lite_dirt_1_dirty.jpg` PICS_FULL_DIRT |
-| 11.3 | Thin, average, muscular, heavy | `lite_shape_thin.jpg`, `lite_shape_average.jpg`, `lite_shape_muscular.jpg`, `lite_shape_heavy.jpg` PICS_FULL_SHAPE |
-| 11.4 | The Health app | `lite_health_app.jpg` |
+| 11.1 | Clean shaven, stubble (2 days), short beard (8 days), full beard (16 days) | `lite_beard_0_cleanshaven.jpg` … `lite_beard_3_full.jpg`; the same with the people pack: `full_beard_*.jpg`; Mini: `mini_beard_*.jpg` |
+| 11.2 | Clean, dirty (3 days and a sprint) | `lite_dirt_0_clean.jpg`, `lite_dirt_1_dirty.jpg`; `full_dirt_*.jpg`, `mini_dirt_*.jpg` |
+| 11.3 | Thin, average, muscular, heavy | `lite_shape_thin.jpg`, `lite_shape_average.jpg`, `lite_shape_muscular.jpg`, `lite_shape_heavy.jpg`; `full_shape_*.jpg`, `mini_shape_*.jpg` |
+| 11.4 | The Health app | `lite_health_app.jpg`, `full_health_app.jpg`, `mini_health_app.jpg` |
 
 ## 12.0 Open questions
 
@@ -213,3 +213,12 @@ Measured with the test (7 game days): four Big Mac meals a day, 0.42 → 0.89 bo
 | 12.5 | Should a sprint meter appear on the HUD? That belongs to the UI session; today only a hint line shows when you are out of breath. `(Needs Discussion)` |
 | 12.6 | Are the speeds right? With 12-minute days a full beard takes about 2.8 hours of play and three days without a wash makes you "Dirty". All are in one table and easy to change. `(Needs Discussion)` |
 | 12.7 | Skin dirt on the skinned people is a darker, browner tint all over (adding a blotchy pattern needs a new value in the shader that the renderer owns); clothes do get blotchy grime. `(Needs Discussion)` |
+
+## 13.0 Notes for the other sessions
+
+| # | Note |
+| --- | --- |
+| 13.1 | `game/humans.js` (people models, renderer): `writeBones` multiplies a figure's bone turn by `f.bodyScale` (3 × 3 per bone) when it is set: only the player's figure has it. The cloth instances' last value (`aP.w`, was always 0) now carries `f.bodyDirt`, and `CLOTH_ALBEDO` darkens the clothes by it. Both are marked `round 30`. |
+| 13.2 | `game/figure.js`: one stubble block in the plain blocks figure (Mini), drawn only when `look.stubble` > 0.1 (only the player's). |
+| 13.3 | `world/interiors/floorplan.js`: the bath and basin in homes and hotel rooms now carry `use: 'bath'` and `use: 'basin'`; no furniture added or moved. |
+| 13.4 | `game/game.js` was missing `import { SPECS } from '../vehicles/carmodels.js'` (used when loading a save with a car since round 28); added. |
