@@ -55,6 +55,7 @@ Branch `sbs-r30-integration`, on top of `main` 2769eee. All 18 finished branches
 | 3.3 | `web/src/game/stores.js` | The bag's own size (`BAG_MAX`, 8 in Mini) instead of 12 | With 12, a Mini player with 8 things could pay for food that then did not fit in the bag |
 | 3.4 | `web/src/assets/lookpack_format.js`, `web/tools/lookpack.mjs`, `web/build.mjs` | The pack size limit stays 22,000,000 bytes, in one place: `LOOK.CAP`. The build's messages now read it (they had 22,000,000 typed in). `LOOK_MIN` becomes 5.5 MB again by itself when `LOOK.CAP` is 24 MB or more (at 22 MB there are only about 4.4 MB of room for the looks) | The owner has not approved a larger pack: raising it is now a one-line change **(Needs Discussion)**: 22 → 30 MB (or 24 MB, REPORT-sbs-r30-cities 6.3.7) |
 | 3.5 | `web/assets/cars/CREDITS.md` | Rebuilt from the 38 credit files | |
+| 3.7 | `web/test/smoke.mjs` | The getting-in check reads the animation's own log as well | 4.4.1: the game was right, the check read too late on a slow page |
 | 3.6 | `web/test/r30multiplayer.mjs` | The auto-pilot lets go of the brake before the ride-along step; the host's car starts at rest | Its earlier "stop" still held the brake, and a held brake at a standstill is reverse: the car backed away from the joiner (or into a wall) before the ride began. The same failure happens on `sbs-r30-multiplayer` alone (4.3). No check was removed or loosened |
 
 ## 4.0 Tests
@@ -88,7 +89,7 @@ Software drawing (no graphics card), one browser at a time, every run under `tim
 | 4.1.21 | city_boot seattle | lite | pass | (new city) | no |
 | 4.1.22 | missions | lite | **6 of 6** | 4 of 6 (save, story fail) | fixed (the `SPECS` import) |
 | 4.1.23 | mini.mjs | Mini | 8 failures | 8 failures, the same | no (4.2) |
-| 4.1.24 | smoke | lite | stops (600 s limit) | stops early | see 4.4 |
+| 4.1.24 | smoke | lite | the getting-in check fixed (test timing); still stops: knock-out on the blind drive or the 600 s limit | stops early (the same knock-out) | no (4.4) |
 | 4.1.25 | realperf.test | node | 125 of 125 | | no |
 | 4.1.26 | realperf.test soft | node | 120 of 125 (the five misses in physics 12.2) | | no |
 | 4.1.27 | carbody.test all | node | all checks pass | | no |
@@ -112,7 +113,13 @@ The same 8 checks fail on both builds, with the same details, except one number:
 
 ### 4.4 smoke
 
-`main` stops at an early step with a page error (`Cannot read properties of null (reading 'vel')`). The merged build passes that step and goes further, then reports "F beside your car did not start the getting-in animation" and runs into the 600 s limit. That check is never reached on `main`, so it cannot be compared. The nine problems both builds list before that point are the same (quality steps, resolution, mouse capture: UI report 8.5 says they belong to the weapons and graphics sessions). **(Needs Discussion)**: the getting-in check, now that smoke gets that far.
+| # | Item | Detail |
+|---|------|--------|
+| 4.4.1 | "F beside your car did not start the getting-in animation" | **Test timing, not a game bug.** In the failing run the animation's own log reads `enter`, `enter:done` (own car, door shut, no wanted level): F started the animation and it was over when the test looked, two frames later. A copy of smoke's steps (out with F, walk, eyes camera, F beside the car) starts the animation every time; no prompt (shopping, body, streetlife, garage) takes the key. Fixed in the test: it passes when the animation is going or its log gained `enter` after the press. An instant entry writes no `enter`, so the check still catches one |
+| 4.4.2 | Runs after the fix | 3: one reached the getting-in step and passed it, then ran into the 600 s limit; one stopped at `main`'s knock-out (4.4.3); one at the sound test ("element is not visible", UI 8.5) |
+| 4.4.3 | `main`'s stop ("reading 'vel'") | Found: the blind 3.5 s drive at about 100 km/h sometimes crashes hard enough to knock the player out (`Weapons.knockOut` gets the player out of the car), so there is no car at the "stop" step. On `main` as well **(Needs Discussion)**: drive the smoke car on the auto-pilot, or with damage to the player off |
+| 4.4.4 | The checks before it | The same nine problems on both builds (quality steps, resolution, mouse capture: UI 8.5 gives them to the weapons and graphics sessions) |
+| 4.4.5 | After the fix: firstdrive, boot (Light) | firstdrive passed (first drive median 7 ms, 0 new shader programs; warm median 6 ms, worst 26 ms); boot Light passed (title in 24.7 s) |
 
 ## 5.0 File sizes
 
@@ -146,7 +153,7 @@ All marked **(Needs Discussion)** unless the branch says otherwise. Numbers refe
 
 | # | Branch | Item |
 |---|--------|------|
-| 7.1 | integration | Pack limit 22 → 30 MB (3.4); Light over 25 MB (5.4); Mini +1.45 MB (5.5); `play/` not rebuilt (5.6); `chiprack` as a shelf (3.2); smoke's getting-in check (4.4); gl_limits and people_hd on the asset machine (4.1.31) |
+| 7.1 | integration | Pack limit 22 → 30 MB (3.4); Light over 25 MB (5.4); Mini +1.45 MB (5.5); `play/` not rebuilt (5.6); `chiprack` as a shelf (3.2); smoke's knock-out on the blind drive and its 600 s limit (4.4); gl_limits and people_hd on the asset machine (4.1.31) |
 | 7.2 | physics | 12.1 the 48 % front-weight floor and stability control; 12.2 five 0-60 misses; 12.3 Eldorado; 12.4 C10 and limousine ratios; 12.5 pedestrian riding the bonnet; 12.6 M3 roll; 12.7 supercar cornering; 12.8 crash rebound too high; 12.9 softbody_game flaky on slow machines |
 | 7.3 | audio | 9.1 nobody has listened; 9.2 limiter with automatic gearboxes; 9.3 which shops chime; 9.4 pedestrians' footsteps; 9.5 guard-rail crash sounds; 9.6 5 MB of WAV clips in the repository |
 | 7.4 | ui | 8.1 where Weather, Flying, My Music sit; 8.2 phone, garage, shops redesign; 8.3 screenshots on preset cards; 8.4 four notifications at 720p; 8.5 smoke's 34 old failures |
