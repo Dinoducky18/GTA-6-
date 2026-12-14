@@ -1,0 +1,111 @@
+{
+ "html": "Light.html",
+ "edition": "light",
+ "city": "miami",
+ "quality": "medium",
+ "tag": "after",
+ "views": {},
+ "perf": {
+  "facade_day": {
+   "median": 166.7,
+   "p90": 183.3,
+   "worst": 200,
+   "calls": 191,
+   "tris": 505980
+  },
+  "oblique_day": {
+   "median": 150,
+   "p90": 166.7,
+   "worst": 183.3,
+   "calls": 169,
+   "tris": 437594
+  },
+  "side_day": {
+   "median": 150,
+   "p90": 166.7,
+   "worst": 166.7,
+   "calls": 135,
+   "tris": 391152
+  },
+  "roof_day": {
+   "median": 183.4,
+   "p90": 200,
+   "worst": 200.1,
+   "calls": 214,
+   "tris": 662642
+  },
+  "street_day": {
+   "median": 183.4,
+   "p90": 200,
+   "worst": 216.7,
+   "calls": 238,
+   "tris": 621686
+  },
+  "facade_night": {
+   "median": 133.3,
+   "p90": 133.4,
+   "worst": 166.6,
+   "calls": 167,
+   "tris": 428631
+  },
+  "oblique_night": {
+   "median": 133.3,
+   "p90": 133.4,
+   "worst": 149.9,
+   "calls": 155,
+   "tris": 423709
+  },
+  "side_night": {
+   "median": 116.7,
+   "p90": 133.4,
+   "worst": 133.4,
+   "calls": 121,
+   "tris": 364591
+  },
+  "roof_night": {
+   "median": 150.1,
+   "p90": 166.7,
+   "worst": 166.7,
+   "calls": 181,
+   "tris": 577639
+  },
+  "street_night": {
+   "median": 166.6,
+   "p90": 166.7,
+   "worst": 183.4,
+   "calls": 205,
+   "tris": 527211
+  },
+  "all": {
+   "median": 150,
+   "p90": 183.4,
+   "worst": 216.7,
+   "frames": 400,
+   "calls": 178,
+   "tris": 494084
+  }
+ },
+ "info": {
+  "quality": "medium",
+  "fpsCap": 0,
+  "programs": 158,
+  "textures": 154,
+  "geometries": 1033,
+  "gpuMB": 419.4,
+  "kit": {
+   "on": true,
+   "units": 89,
+   "l0": 11,
+   "pieces": 11048,
+   "tris": 61324,
+   "used": 61324,
+   "cap": 96600,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.46,
+   "planMax": 2.2,
+   "placeMax": 1.2
+  }
+ },
+ "errors": []
+}

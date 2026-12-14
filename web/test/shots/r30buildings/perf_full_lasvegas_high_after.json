@@ -1,0 +1,31 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "lasvegas",
+ "quality": "high",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": -446,
+   "z": 354
+  },
+  "oblique": {
+   "x": -465,
+   "z": 343
+  },
+  "side": {
+   "x": -478,
+   "z": 309
+  },
+  "roof": {
+   "x": -482,
+   "z": 360
+  },
+  "street": {
+   "x": -453,
+   "z": 370
+  }
+ },
+ "perf": {},
+ "errors": []
+}

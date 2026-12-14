@@ -1,0 +1,132 @@
+{
+ "html": "Mini.html",
+ "edition": "mini",
+ "city": "miami",
+ "quality": "mini",
+ "tag": "before",
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
+  },
+  "oblique": {
+   "x": 37,
+   "z": 449
+  },
+  "side": {
+   "x": 21,
+   "z": 549
+  },
+  "roof": {
+   "x": -16,
+   "z": 466
+  },
+  "street": {
+   "x": 40,
+   "z": 426
+  }
+ },
+ "perf": {
+  "facade_day": {
+   "median": 33.4,
+   "p90": 50.1,
+   "worst": 50.1,
+   "calls": 93,
+   "tris": 236476
+  },
+  "oblique_day": {
+   "median": 33.4,
+   "p90": 50,
+   "worst": 50,
+   "calls": 85,
+   "tris": 204416
+  },
+  "side_day": {
+   "median": 49.9,
+   "p90": 50.1,
+   "worst": 50.1,
+   "calls": 86,
+   "tris": 237708
+  },
+  "roof_day": {
+   "median": 50,
+   "p90": 66.7,
+   "worst": 66.7,
+   "calls": 111,
+   "tris": 303422
+  },
+  "street_day": {
+   "median": 50,
+   "p90": 50.1,
+   "worst": 66.7,
+   "calls": 110,
+   "tris": 272670
+  },
+  "facade_night": {
+   "median": 33.4,
+   "p90": 49.9,
+   "worst": 50.1,
+   "calls": 59,
+   "tris": 149050
+  },
+  "oblique_night": {
+   "median": 33.3,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 72,
+   "tris": 179970
+  },
+  "side_night": {
+   "median": 33.3,
+   "p90": 33.4,
+   "worst": 33.4,
+   "calls": 56,
+   "tris": 151132
+  },
+  "roof_night": {
+   "median": 50,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 80,
+   "tris": 219252
+  },
+  "street_night": {
+   "median": 33.4,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 85,
+   "tris": 201278
+  },
+  "all": {
+   "median": 33.4,
+   "p90": 50,
+   "worst": 66.7,
+   "frames": 400,
+   "calls": 84,
+   "tris": 215537
+  }
+ },
+ "info": {
+  "quality": "medium",
+  "fpsCap": 0,
+  "programs": 118,
+  "textures": 54,
+  "geometries": 624,
+  "gpuMB": 149.3,
+  "kit": {
+   "on": true,
+   "units": 139,
+   "l0": 15,
+   "pieces": 539,
+   "tris": 15472,
+   "used": 15472,
+   "cap": 79350,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.07,
+   "planMax": 2.4,
+   "placeMax": 0.6
+  }
+ },
+ "errors": []
+}

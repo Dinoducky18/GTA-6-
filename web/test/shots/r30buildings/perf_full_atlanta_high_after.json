@@ -1,0 +1,31 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "atlanta",
+ "quality": "high",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": -622,
+   "z": 3353
+  },
+  "oblique": {
+   "x": -586,
+   "z": 3364
+  },
+  "side": {
+   "x": -496,
+   "z": 3378
+  },
+  "roof": {
+   "x": -654,
+   "z": 3434
+  },
+  "street": {
+   "x": -626,
+   "z": 3364
+  }
+ },
+ "perf": {},
+ "errors": []
+}

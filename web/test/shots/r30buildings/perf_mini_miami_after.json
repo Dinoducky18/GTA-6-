@@ -1,0 +1,132 @@
+{
+ "html": "Mini.html",
+ "edition": "mini",
+ "city": "miami",
+ "quality": "mini",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
+  },
+  "oblique": {
+   "x": 37,
+   "z": 449
+  },
+  "side": {
+   "x": 21,
+   "z": 549
+  },
+  "roof": {
+   "x": -16,
+   "z": 466
+  },
+  "street": {
+   "x": 40,
+   "z": 426
+  }
+ },
+ "perf": {
+  "facade_day": {
+   "median": 33.3,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 93,
+   "tris": 236462
+  },
+  "oblique_day": {
+   "median": 33.3,
+   "p90": 49.9,
+   "worst": 50,
+   "calls": 83,
+   "tris": 200808
+  },
+  "side_day": {
+   "median": 33.4,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 86,
+   "tris": 237802
+  },
+  "roof_day": {
+   "median": 50,
+   "p90": 50.1,
+   "worst": 66.7,
+   "calls": 112,
+   "tris": 301260
+  },
+  "street_day": {
+   "median": 49.9,
+   "p90": 50,
+   "worst": 50.1,
+   "calls": 111,
+   "tris": 273866
+  },
+  "facade_night": {
+   "median": 33.3,
+   "p90": 33.4,
+   "worst": 33.4,
+   "calls": 59,
+   "tris": 150250
+  },
+  "oblique_night": {
+   "median": 33.3,
+   "p90": 33.4,
+   "worst": 49.9,
+   "calls": 72,
+   "tris": 180738
+  },
+  "side_night": {
+   "median": 33.3,
+   "p90": 33.4,
+   "worst": 33.4,
+   "calls": 56,
+   "tris": 152092
+  },
+  "roof_night": {
+   "median": 50,
+   "p90": 50.1,
+   "worst": 50.1,
+   "calls": 82,
+   "tris": 220120
+  },
+  "street_night": {
+   "median": 33.4,
+   "p90": 50.1,
+   "worst": 50.1,
+   "calls": 87,
+   "tris": 202920
+  },
+  "all": {
+   "median": 33.4,
+   "p90": 50,
+   "worst": 66.7,
+   "frames": 400,
+   "calls": 84,
+   "tris": 215632
+  }
+ },
+ "info": {
+  "quality": "medium",
+  "fpsCap": 0,
+  "programs": 118,
+  "textures": 54,
+  "geometries": 624,
+  "gpuMB": 149.1,
+  "kit": {
+   "on": true,
+   "units": 138,
+   "l0": 15,
+   "pieces": 538,
+   "tris": 15470,
+   "used": 15470,
+   "cap": 79350,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.07,
+   "planMax": 1.2,
+   "placeMax": 0.6
+  }
+ },
+ "errors": []
+}

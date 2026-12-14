@@ -1,0 +1,31 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "losangeles",
+ "quality": "high",
+ "tag": "before",
+ "views": {
+  "facade": {
+   "x": -3636,
+   "z": -1409
+  },
+  "oblique": {
+   "x": -3647,
+   "z": -1381
+  },
+  "side": {
+   "x": -3830,
+   "z": -937
+  },
+  "roof": {
+   "x": -3704,
+   "z": -1373
+  },
+  "street": {
+   "x": -3622,
+   "z": -1413
+  }
+ },
+ "perf": {},
+ "errors": []
+}

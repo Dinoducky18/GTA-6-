@@ -1,0 +1,31 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "newyork",
+ "quality": "high",
+ "tag": "before",
+ "views": {
+  "facade": {
+   "x": 479,
+   "z": -2615
+  },
+  "oblique": {
+   "x": 475,
+   "z": -2630
+  },
+  "side": {
+   "x": 523,
+   "z": -2662
+  },
+  "roof": {
+   "x": 457,
+   "z": -2607
+  },
+  "street": {
+   "x": 471,
+   "z": -2618
+  }
+ },
+ "perf": {},
+ "errors": []
+}

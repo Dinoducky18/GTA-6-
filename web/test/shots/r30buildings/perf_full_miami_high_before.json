@@ -1,0 +1,132 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "miami",
+ "quality": "high",
+ "tag": "before",
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
+  },
+  "oblique": {
+   "x": 37,
+   "z": 449
+  },
+  "side": {
+   "x": 21,
+   "z": 549
+  },
+  "roof": {
+   "x": -16,
+   "z": 466
+  },
+  "street": {
+   "x": 40,
+   "z": 426
+  }
+ },
+ "perf": {
+  "facade_day": {
+   "median": 283.3,
+   "p90": 316.7,
+   "worst": 333.3,
+   "calls": 210,
+   "tris": 544738
+  },
+  "oblique_day": {
+   "median": 250,
+   "p90": 266.7,
+   "worst": 283.4,
+   "calls": 205,
+   "tris": 546562
+  },
+  "side_day": {
+   "median": 233.3,
+   "p90": 250,
+   "worst": 266.6,
+   "calls": 183,
+   "tris": 527670
+  },
+  "roof_day": {
+   "median": 283.3,
+   "p90": 316.7,
+   "worst": 333.3,
+   "calls": 273,
+   "tris": 813186
+  },
+  "street_day": {
+   "median": 300,
+   "p90": 316.7,
+   "worst": 316.8,
+   "calls": 285,
+   "tris": 959548
+  },
+  "facade_night": {
+   "median": 266.7,
+   "p90": 283.4,
+   "worst": 300,
+   "calls": 230,
+   "tris": 678220
+  },
+  "oblique_night": {
+   "median": 250,
+   "p90": 266.7,
+   "worst": 283.4,
+   "calls": 241,
+   "tris": 624750
+  },
+  "side_night": {
+   "median": 233.3,
+   "p90": 249.9,
+   "worst": 300.1,
+   "calls": 183,
+   "tris": 439284
+  },
+  "roof_night": {
+   "median": 283.3,
+   "p90": 300,
+   "worst": 300,
+   "calls": 282,
+   "tris": 827600
+  },
+  "street_night": {
+   "median": 300,
+   "p90": 316.7,
+   "worst": 316.8,
+   "calls": 297,
+   "tris": 943359
+  },
+  "all": {
+   "median": 266.7,
+   "p90": 300.1,
+   "worst": 333.3,
+   "frames": 400,
+   "calls": 239,
+   "tris": 690492
+  }
+ },
+ "info": {
+  "quality": "high",
+  "fpsCap": 0,
+  "programs": 160,
+  "textures": 190,
+  "geometries": 1145,
+  "gpuMB": 519.7,
+  "kit": {
+   "on": true,
+   "units": 267,
+   "l0": 37,
+   "pieces": 1049,
+   "tris": 30246,
+   "used": 30246,
+   "cap": 125350,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.37,
+   "planMax": 1.6,
+   "placeMax": 0.8
+  }
+ },
+ "errors": []
+}

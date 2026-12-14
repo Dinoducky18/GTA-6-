@@ -1,0 +1,132 @@
+{
+ "html": "Full.html",
+ "edition": "full",
+ "city": "miami",
+ "quality": "high",
+ "tag": "after",
+ "views": {
+  "facade": {
+   "x": 48,
+   "z": 430
+  },
+  "oblique": {
+   "x": 37,
+   "z": 449
+  },
+  "side": {
+   "x": 21,
+   "z": 549
+  },
+  "roof": {
+   "x": -16,
+   "z": 466
+  },
+  "street": {
+   "x": 40,
+   "z": 426
+  }
+ },
+ "perf": {
+  "facade_day": {
+   "median": 300,
+   "p90": 366.6,
+   "worst": 383.4,
+   "calls": 206,
+   "tris": 570682
+  },
+  "oblique_day": {
+   "median": 266.6,
+   "p90": 283.3,
+   "worst": 300,
+   "calls": 206,
+   "tris": 575114
+  },
+  "side_day": {
+   "median": 266.6,
+   "p90": 283.4,
+   "worst": 300,
+   "calls": 203,
+   "tris": 698136
+  },
+  "roof_day": {
+   "median": 316.7,
+   "p90": 350,
+   "worst": 366.7,
+   "calls": 303,
+   "tris": 990642
+  },
+  "street_day": {
+   "median": 333.3,
+   "p90": 366.7,
+   "worst": 383.3,
+   "calls": 296,
+   "tris": 1005475
+  },
+  "facade_night": {
+   "median": 299.9,
+   "p90": 333.3,
+   "worst": 333.4,
+   "calls": 205,
+   "tris": 603412
+  },
+  "oblique_night": {
+   "median": 250.1,
+   "p90": 283.3,
+   "worst": 316.7,
+   "calls": 238,
+   "tris": 703658
+  },
+  "side_night": {
+   "median": 250.1,
+   "p90": 283.4,
+   "worst": 316.6,
+   "calls": 183,
+   "tris": 618656
+  },
+  "roof_night": {
+   "median": 300,
+   "p90": 333.3,
+   "worst": 333.4,
+   "calls": 296,
+   "tris": 924328
+  },
+  "street_night": {
+   "median": 316.6,
+   "p90": 333.3,
+   "worst": 350,
+   "calls": 280,
+   "tris": 832456
+  },
+  "all": {
+   "median": 283.4,
+   "p90": 333.3,
+   "worst": 383.4,
+   "frames": 400,
+   "calls": 242,
+   "tris": 752256
+  }
+ },
+ "info": {
+  "quality": "high",
+  "fpsCap": 0,
+  "programs": 160,
+  "textures": 199,
+  "geometries": 1152,
+  "gpuMB": 523.7,
+  "kit": {
+   "on": true,
+   "units": 152,
+   "l0": 19,
+   "pieces": 17281,
+   "tris": 126326,
+   "used": 126326,
+   "cap": 154100,
+   "queue": 0,
+   "ms": 0,
+   "maxMs": 0.65,
+   "planMax": 3.9,
+   "placeMax": 1.2
+  }
+ },
+ "errors": []
+}
