@@ -297,7 +297,8 @@ export class People {
         if (game.kids) game.kids.draw(dt, game, this);      // (round 29: the children, game/kids.js)
         for (const a of this.actors) {
             if (a.skip) continue;
-            if (a.update) a.update(dt, a);
+            // (round 30: an update that returns true has posed and drawn its figure itself, or hidden it: multiplayer.js)
+            if (a.update && a.update(dt, a) === true) continue;
             if (!this.actors.has(a)) continue;
             if (a.rag) { this.ragStep(a, a.fig, dt); a.fig.draw(); continue; }
             a.anim.update(dt);

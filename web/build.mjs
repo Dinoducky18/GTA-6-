@@ -34,6 +34,8 @@
 //                                 and occlusion + roughness, plus the world expanse's map data (the new land round each
 //                                 city, web/tools/expanse.config.mjs); at most 395,000,000 bytes (--hd-pack-max N),
 //                                 --hd-pack-legacy for the round 22-25 pack, --no-expanse without the map data.
+//   node web/build.mjs ... --signal-url https://<address>   (round 30) the multiplayer room server's address
+//                                 (server/cloudflare/README.md); without it the game never contacts a server
 //   node web/build.mjs --size full | standard | small | large
 //                                 the same game with other sets of assets (profiles in
 //                                 web/tools/assets.config.mjs; full is the default since round 10:
@@ -661,7 +663,12 @@ async function main() {
     const cities = cityBlocks(edition === 'full' || edition === 'hd' || edition === 'lite');
     // (round 22: the version the support report shows: the build's date and a short hash of the game's code)
     const version = `${stamp}.${crypto.createHash('sha256').update(cars.js + veh.js + world.js + js).digest('hex').slice(0, 8)}`;
-    const code = `window.__NH_BUILD=${JSON.stringify(version)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_VOICES=${fs.existsSync(path.join(WEB, 'assets', 'voices', 'nv.json')) && !process.argv.includes('--no-voices') ? 1 : 0};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
+    // (round 30) --signal-url https://...: the multiplayer room server (server/cloudflare/ or server/signal.mjs); without
+    // it (the default) the game never contacts one (src/net/signal.js)
+    const si2 = process.argv.indexOf('--signal-url');
+    const signalUrl = si2 > 0 && /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9._~/-]*)?$/i.test(process.argv[si2 + 1] || '') ? process.argv[si2 + 1] : '';
+    if (si2 > 0 && !signalUrl) console.warn('warning: --signal-url needs an https:// address: left out');
+    const code = `${signalUrl ? `window.__NH_SIGNAL=${JSON.stringify(signalUrl)};` : ''}window.__NH_BUILD=${JSON.stringify(version)};window.__NH_EDITION=${JSON.stringify(edition)};window.__NH_VOICES=${fs.existsSync(path.join(WEB, 'assets', 'voices', 'nv.json')) && !process.argv.includes('--no-voices') ? 1 : 0};window.__NH_CITIES=${JSON.stringify(cities.ids)};\n` + cars.js + veh.js + world.js + js;
     html = html.replace('/*__GAME__*/', () => safeForScriptTag(mini ? code.replace(/[^\x00-\xff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : code));
     if (html.includes('/*__')) throw new Error('index.html: placeholder left unreplaced');
     // (the Mini edition is built like the lite one: no assets, no people pack)

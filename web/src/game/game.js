@@ -112,10 +112,10 @@ import { installCities } from './cities.js';
 import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
 import { installReport } from './report.js';
 import { installSavePort } from './saveport.js';
+import { installMultiplayer } from './multiplayer.js';     // (round 30) playing together: the Multiplayer screen, friends, riding along (multiplayer.js, net/)
 import { CITYMAP, CITY_DEF } from '../data/cities/index.js';
 import { propMaterial } from '../audio/materials.js';      // (round 30, sound: what a knocked-over prop is made of)
 import { animLod } from '../core/animlod.js';        // ROUND 16: animation level of detail by distance    // sbs-mini: the systems the Mini edition leaves out (core/edition.js)
-import { SPECS } from '../vehicles/carmodels.js';      // (round 30: a saved car's kind was checked against SPECS without this import, so loading such a save threw)
 
 const WAKE_WANT = { whole: false, urgent: true };
 const FIXED = 1 / 120;
@@ -431,6 +431,7 @@ export class Game {
                 row('Minimal HUD', toggle('minimalHud'), 'Hides the minimap, the compass and the extras: money, health and the weapon stay.');
             });
             this.halfRate = true; this.halfSys = [this.peds].filter(Boolean); for (const h of this.halfSys) h._lagDt = 0; }      // (r15 polish: the traffic every frame - cars moved 15 times a second at 30 fps and juddered; people walk slowly enough)
+        installMultiplayer(this);  // (round 30) multiplayer in every edition: nothing runs until Host or Join (multiplayer.js, net/)
         installPadUi(this);       // ROUND 12 CONTROLLER: button prompts, the Controller settings, vibration, aim assist (ui/padui.js)
         this.applyLevel();
     }
