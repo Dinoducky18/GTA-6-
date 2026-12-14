@@ -247,6 +247,15 @@ async function main() {
             [FuseV1Options.OnlyLoadAppFromAsar]: true,
             [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
         });
+        // (round 30) --locales en-US,en-GB,...: keep only these Chromium language files (the browser's own menus and
+        // dialogs; the game's text is its own). Chromium falls back to en-US for any other language. Saves about 8 MB in the installer.
+        const keepLoc = opt('--locales', '');
+        if (keepLoc) {
+            const keep = new Set(keepLoc.split(',').map((x) => x.trim() + '.pak').concat('en-US.pak')), dir = path.join(finalDir, 'locales');
+            let gone = 0;
+            if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.endsWith('.pak') && !keep.has(f)) { gone += fs.statSync(path.join(dir, f)).size; fs.rmSync(path.join(dir, f)); }
+            log(`${platform}: kept the ${[...keep].join(', ')} language files, removed ${mb(gone)} of others`);
+        }
         fs.writeFileSync(path.join(finalDir, 'READ ME FIRST.txt'), readme(platform).replace(/\n/g, platform === 'win32' ? '\r\n' : '\n'));
         log(`${platform}: ${finalDir}`);
         let zip = null;
