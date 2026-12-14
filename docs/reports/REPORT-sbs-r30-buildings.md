@@ -123,7 +123,13 @@ All in `web/test/shots/r30buildings/`. Single pictures: `<edition>_<city>_<quali
 
 | # | Test | Result |
 |---|------|--------|
-__TESTS__
+| 8.1 | boot (lite, Light, Mini) | passed (Light: title screen in 20.8 s) |
+| 8.2 | firstdrive, 40 s (lite) | passed. First drive: median 5 ms, 4 frames over 50 ms, worst 119 ms, 0 new shader programs. Warm drive: median 5 ms, none over 50 ms, worst 34 ms. (The committed `firstdrive.json` was left as it was.) |
+| 8.3 | r25crash, High (lite, Light) | passed (lite: crash steps 4.4, 0.9, 0.7 ms) |
+| 8.4 | gl_limits (lite, Light, Mini) | Reports FAILED on all three for one reason only: "the normal maps were not read" (no photo pack here). **Main's own Light build fails the same way** (checked in this round), so this is not new. The Windows limits hold: 157 shaders (Mini 118), at most 8 textures in one (limit 16), at most 194 uniform vectors (limit 1,024; was 166: the +28 is the new per-style window table; Mini stays at 166), 0 programs failed to link with 3 extra varying rows. |
+| 8.5 | stores (lite) | all checks passed; no shader compiled by the stores (138 → 138); no page errors |
+| 8.6 | `r30buildings.mjs`, 26 runs before and after (Light High/Medium/Low, Full in six cities, Mini) | all ran, no page errors |
+| 8.7 | Kit rules in node (all 28 styles, two cities) | no invalid positions; piece counts as expected |
 
 ## 9.0 Open questions
 
