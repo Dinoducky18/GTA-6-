@@ -15,6 +15,14 @@
 
 import * as THREE from 'three';
 import { PBR_UNIFORMS, XLIGHTS_MAX } from './pbr.glsl.js';
+import { MINI } from '../core/edition.js';
+
+// (round 30, sbs-r30-graphics) light from the shop windows at night, Light and Full at High and up (the level's budget 8 or
+// more): the shop signs over every shopfront (lots.js signs; the Miami quarter's names over the doors, miami/build.js
+// msigns look 0) stand for a lit shop window below them, which throws a warm, wide pool onto the pavement in front.
+// They take slots of the same fixed list (nothing is compiled), counted as a little further away than they are so the
+// neon and the headlights keep first call.
+const SHOP_MIN = 8, SHOP_R = 45, SHOP_K = 2.4;
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 
@@ -86,6 +94,29 @@ export class ExtraLights {
                     C[o + 4] = c[0] * I; C[o + 5] = c[1] * I; C[o + 6] = c[2] * I; C[o + 7] = -2;
                     C[o + 8] = 0; C[o + 9] = -1; C[o + 10] = 0; C[o + 11] = 1; C[o + 12] = 1;
                     D[n] = d2; n++;
+                }
+            }
+        }
+        // (round 30) shop windows: a wide warm spot from below each shop sign, out across the pavement
+        if (!MINI && this.max >= SHOP_MIN && city && city.sil && night > 0.3) {
+            const R2s = SHOP_R * SHOP_R, I = SHOP_K * night;
+            for (const ch of city.sil.values()) {
+                if ((ch.cx - cam.x) ** 2 + (ch.cz - cam.z) ** 2 > (SHOP_R + (ch.rad || 100)) ** 2) continue;
+                for (let pass = 0; pass < 2; pass++) {
+                    const Ss = pass ? ch.msigns : ch.signs;
+                    if (!Ss) continue;
+                    for (let i = 0; i < Ss.length && n < 160; i++) {
+                        const s = Ss[i];
+                        if (pass && s.look !== 0) continue;
+                        const d2 = (s.x - cam.x) ** 2 + (s.z - cam.z) ** 2;
+                        if (d2 > R2s) continue;
+                        const ox = Math.sin(s.rot), oz = Math.cos(s.rot), o = n * 13;
+                        C[o] = s.x + ox * 0.6; C[o + 1] = s.y - 1.6; C[o + 2] = s.z + oz * 0.6; C[o + 3] = 9;
+                        C[o + 4] = 1.0 * I; C[o + 5] = 0.8 * I; C[o + 6] = 0.58 * I; C[o + 7] = Math.cos(1.3);
+                        _d.set(ox, -0.75, oz).normalize();
+                        C[o + 8] = _d.x; C[o + 9] = _d.y; C[o + 10] = _d.z; C[o + 11] = Math.cos(0.55); C[o + 12] = 1;
+                        D[n] = d2 * 1.5; n++;
+                    }
                 }
             }
         }

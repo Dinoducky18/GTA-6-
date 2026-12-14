@@ -133,6 +133,25 @@ export function outputDpr(settings, w, h, dpr, dprCap) {
     if (!o) return Math.min(dpr, dprCap);
     return Math.max(0.5, Math.min(dpr, Math.sqrt(o / Math.max(1, w * h))));
 }
+// (round 30, sbs-r30-graphics) Settings, Picture: anti-aliasing and texture quality.
+//   taa   temporal anti-aliasing: every pixel drawn, edges rebuilt from several jittered frames (the steadiest on wires,
+//         railings and far edges; a little softer in fast motion)
+//   msaa  four samples per pixel on the scene's edges, then FXAA on what is left (shader edges, leaves): sharp and
+//         stable, but four times the scene target's memory
+//   fxaa  one cheap pass over the finished picture: smooth edges, some shimmer on thin lines in motion
+//   off   nothing: the sharpest and the most jagged
+export const AA_MODES = ['auto', 'taa', 'msaa', 'fxaa', 'off'];
+// texture quality: the tier of the photographic textures (assets/textures.js TEXTURE_TIERS) and the painted ones' size
+export const TEX_TIER_OF = { low: 0, medium: 1, high: 2, ultra: 3 };
+const TEX_SIZE_OF_TIER = [256, 512, 512, 1024];
+const LEVEL_TEX_TIER = { verylow: 0, low: 0, medium: 1, high: 2, ultra: 3, hd: 3 };
+// (assets/textures.js textureTier() is this: a tier set by the tests or the device first, then the choice, then the level's)
+export function texTierOf(settings) {
+    const t = settings && settings.textureTier;
+    if (Number.isInteger(t) && t >= 0 && t <= 3) return t;
+    if (!MINI_ED && settings && TEX_TIER_OF[settings.textures] !== undefined) return TEX_TIER_OF[settings.textures];
+    return LEVEL_TEX_TIER[settings && settings.quality] ?? 2;
+}
 if (!HD_EDITION) delete PASSES.hd;// (round 15, "Potato": no lamp lights (each light the shader adds costs every pixel), two marker beams, a tiny probe)
 if (typeof window !== 'undefined' && window.__NH_EDITION === 'mini') Object.assign(PASSES.verylow, { lampLights: 0, beams: 2, envSize: 32, renderScale: 1, potato: true });
 // (round 26) Mini Modern: what gives the most look for each millisecond on a weak chip. Kept: one sun shadow cascade (60 m,
@@ -244,6 +263,9 @@ export const DEFAULTS = {
     // ---- round 25 (sbs-r25-render)
     outputRes: 'auto',     // the canvas's size: 'auto' (the level's pixel ratio cap) | '1080' | '1440' (OUTPUT_PX)
     preset: '',            // a one-click preset that is on: '' | 'laptop1440' (its trims: LAPTOP_TRIM); a change of quality by hand clears it
+    // ---- round 30 (sbs-r30-graphics)
+    antiAliasing: 'auto',  // edge smoothing: 'auto' (the level's) | 'taa' (temporal, every pixel) | 'msaa' (4 samples + FXAA) | 'fxaa' | 'off' (AA_MODES)
+    textures: 'auto',      // texture quality: 'auto' (the level's) | 'low' | 'medium' | 'high' | 'ultra' (TEX_TIER_OF); applies after a restart
 };
 
 // Storage keys. The game was called Neon Harbor before it was SBS - Sandbox Simulator:
@@ -370,6 +392,7 @@ export const MINI_FORCED = { quality: 'verylow', resScale: 0.5, shadows: false, 
     ssao: 'off', bloom: 'off', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     // (round 19: none of the new look; the Mini edition stays as it was)
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'off', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.5,
+    antiAliasing: 'auto', textures: 'auto',      // (round 30: the new choices stay at the level's own in Mini)
     disasters: 'off', hurricanes: 'off',
     // (round 15: one weather, no blood, no music or radio, no spoken voices (subtitles stay), lettering instead of logos)
     weather: 'clear', blood: false, music: 0, voices: 0, logos: false };
@@ -379,6 +402,7 @@ export const MINI_FORCED_MODERN = { quality: 'medium', resScale: 0.85, shadows: 
     traffic: 0.4, people: 0.4, effects: 'reduced',
     ssao: 'off', bloom: 'on', fxaa: 'off', reflections: 'env', upscaling: 'off', motionFx: false, motionBlur: 'off', lensDrops: false, grain: false, crashDetail: 'simple', softBody: false,
     supersample: 1, ssr: 'off', shafts: 'off', localProbes: 'off', xLights: 'auto', softShadows: 'off', colorPreset: 'natural', aniso: 'auto', sharpness: 0.55,
+    antiAliasing: 'auto', textures: 'auto',
     disasters: 'off', hurricanes: 'off', weather: 'auto', blood: false, music: 0, voices: 0, logos: false };
 export function miniSettings(out) {
     Object.assign(out, MINI_MODERN_ON ? MINI_FORCED_MODERN : MINI_FORCED);
@@ -441,6 +465,19 @@ export function qualityOf(settings) {
     fx.msaa = q.antialias ? (fx.msaa || 4) : 0;
     // (round 25) the laptop preset's trims, while it is on and the level is the one it set
     if (settings.preset === 'laptop1440' && LAPTOP_TRIM[settings.quality]) { Object.assign(fx, LAPTOP_TRIM[settings.quality]); fx.laptop = true; }
+    // (round 30) the anti-aliasing choice (AA_MODES): one switch over the three techniques the pipeline has. Not in Mini.
+    if (!MINI_ED) {
+        const aa = settings.antiAliasing;
+        if (aa === 'taa') { if (!(fx.taa > 0)) fx.taa = UPSCALE_SHARE.native; fx.fxaa = true; fx.msaa = 0; if (fx.taa >= 1) fx.taaHQ = true; }
+        else if (aa === 'msaa') { fx.taa = 0; fx.potato = false; fx.fxaa = true; fx.msaa = 4; }
+        else if (aa === 'fxaa') { fx.taa = 0; fx.fxaa = true; fx.msaa = 0; }
+        else if (aa === 'off') { fx.taa = 0; fx.fxaa = false; fx.msaa = 0; }
+        fx.aaMode = AA_MODES.includes(aa) && aa !== 'auto' ? aa : (fx.taa > 0 ? 'taa' : fx.msaa > 0 ? 'msaa' : fx.fxaa ? 'fxaa' : 'off');
+        // (round 30) texture quality by hand: the painted textures' size in a build without photographs (lite)
+        const tt = TEX_TIER_OF[settings.textures];
+        if (tt !== undefined) q.textureSize = TEX_SIZE_OF_TIER[tt];
+    }
+    q.texTier = texTierOf(settings);
     // (settings.fx: single entries by hand, e.g. { shadowSize: [512, 512, 512] }; the tests use it)
     if (settings.fx && typeof settings.fx === 'object') Object.assign(fx, settings.fx);
     if (!q.shadows) fx.cascades = 0; else if (!fx.cascades) fx.cascades = 1;
