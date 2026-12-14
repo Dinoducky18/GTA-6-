@@ -166,7 +166,7 @@ All in `web/test/shots/r30streetlife/` (test build, software drawing, so the peo
 | 10.3.11 | Houston | 13:00 | 76 → 94 | 40 → 44 | 77 → 112 | dog,protest → ride,busstop,cafe |
 | 10.3.12 | Houston | 22:00 | 52 → 57 | 40 → 40 | 77 → 112 | dog,protest → busstop |
 
-The Las Vegas spot (the longest avenue near the start) is not a district where scenes are planned, so neither build shows one there; the busier pavement and kerbs still show. **(Needs Discussion: a picture on the Strip itself)**
+At the Las Vegas spot (the longest avenue near the start) no scene started in either build during the 25 s run; the cause was not looked into. The busier pavement and kerbs still show. **(Needs Discussion: a picture on the Strip itself, and a check of why no scene started there)**
 
 
 ## 11.0 Files
