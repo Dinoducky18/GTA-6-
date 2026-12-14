@@ -1,0 +1,26 @@
+# SBS multiplayer: the free internet option (server/cloudflare/README.md). Not deployed.
+name = "sbs-signal"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+# Rooms and the usage meter are Durable Objects. The free plan allows only the SQLite-backed kind, hence
+# new_sqlite_classes below (not new_classes).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Meter"]
+
+[vars]
+# "on" stops everything at once (the game then falls back to STUN, the same Wi-Fi, and AI players)
+KILL_SWITCH = "off"
+# the relay (TURN): off unless the owner decides otherwise. Its key id and API token are set as SECRETS in the
+# dashboard (TURN_KEY_ID, TURN_KEY_API_TOKEN), never in this file and never in the game.
+TURN_ENABLED = "off"
+TURN_TTL = "3600"

@@ -25,15 +25,19 @@ import { PROTO, QUICK, EMOTES, MAX_PLAYERS, cleanNick, r2, r3 } from '../net/pro
 import { Car } from '../vehicles/car.js';
 import { SPECS } from '../vehicles/carmodels.js';
 import { saveSettings } from '../core/settings.js';
-import { CITY } from '../core/city.js';
+import { CITY, cityCarried, chooseCity } from '../core/city.js';
+import { AiCrew, parseAiCode, makeAiCode, MINI_MAX } from './aiplayers.js';
+import { signalBase, relayServers, hostRoom, joinRoom } from '../net/signal.js';
 import { bodyMatrix } from './carseq.js';
 import { MINI26_DAYNIGHT } from '../core/mini26.js';
 
 const MINI = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
 const HZ = MINI ? 10 : 15;
-// The STUN servers "Internet connection help" uses, shown on the screen so the player sees exactly what is contacted
-// (design 6.4; which ones is an open question for the owner).
-export const STUN_SERVERS = ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
+// The STUN servers "Internet connection help" uses, shown on the screen so the player sees exactly what is contacted.
+// (owner's decision, round 30: on by default, used only once Host or Join is pressed, with a setting to turn it off;
+// several free public servers so that one going away does not stop it working: the browser asks them all)
+export const STUN_SERVERS = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
+export const stunOn = (s) => s.mpStun !== false;
 const RIDE_REACH = 4.2;         // metres from a friend's car to ride in it
 const SEATS = 3;                // passengers per car
 
@@ -61,6 +65,7 @@ const CSS = `
 .mptag { position: absolute; left: 0; top: 0; transform: translate(-9999px, 0); pointer-events: none; white-space: nowrap; font: 700 0.85rem/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; text-align: center; z-index: 5; }
 .mptag .say { display: block; font-weight: 600; font-size: 0.8rem; color: #ffc837; }
 .mptag.lost { opacity: 0.55; }
+.mptag .ai, #mp .mplist .ai { font: 800 0.62rem/1 system-ui, sans-serif; background: rgba(255,255,255,0.85); color: #051a53; border-radius: 0.25rem; padding: 0.1rem 0.25rem; margin-left: 0.3rem; vertical-align: middle; }
 #mpquick { position: absolute; right: 1rem; bottom: 30%; background: rgba(5,26,83,0.86); border: 1px solid #00abeb; border-radius: 0.6rem; padding: 0.6rem 0.85rem; color: #fff; font: 0.85rem/1.45 system-ui, sans-serif; z-index: 6; }
 #mpquick b { color: #ffc837; display: inline-block; min-width: 1.4rem; }
 #mpquick h4 { margin: 0 0 0.3rem; color: #00abeb; font-size: 0.9rem; }
@@ -124,6 +129,15 @@ export class Multiplayer {
             const foot = rig.foot.bind(rig);
             rig.foot = (p, dt, input, aim) => { const R = this.ride && this.remotes.get(this.ride.id); return R && R.car ? rig.vehicle(R.car, dt, input) : foot(p, dt, input, aim); };
         }
+        // (an AI code for another city reloads the page in that city: the code is picked up when the game starts)
+        const startGame = game.startGame.bind(game);
+        game.startGame = (...a) => {
+            const r = startGame(...a);
+            let code = null;
+            try { code = sessionStorage.getItem('sbs.aicode'); sessionStorage.removeItem('sbs.aicode'); } catch (e) { code = null; }
+            if (code) setTimeout(() => this.loadAi(code), 0);
+            return r;
+        };
         // back to the title screen, or the page closed: out of the session (the others are told at once)
         const toTitle = game.toTitle.bind(game);
         game.toTitle = (...a) => { if (this.active) this.leave(); return toTitle(...a); };
@@ -180,11 +194,11 @@ export class Multiplayer {
             box.appendChild(r1);
             box.appendChild(el('p', 'small', 'Letters, digits and spaces, up to 16. Only the players in your session see it. Do not use your real name.'));
             const r2 = el('div', 'mprow');
-            const stun = this.game.ui.toggleButton ? this.game.ui.toggleButton(!!s.mpStun, (on) => { s.mpStun = on; saveSettings(this.game.settings); }, 'Internet connection help') : null;
+            const stun = this.game.ui.toggleButton ? this.game.ui.toggleButton(stunOn(s), (on) => { s.mpStun = on; saveSettings(this.game.settings); }, 'Internet connection help') : null;
             r2.appendChild(el('label', '', 'Internet connection help'));
             if (stun) r2.appendChild(stun);
             box.appendChild(r2);
-            box.appendChild(el('p', 'small', `Off: only players on the same network (the same Wi-Fi) or with a direct route can connect, and the game contacts nobody else. On: players in different homes can usually connect too; the game then asks a public "STUN" server for this computer's internet address (${STUN_SERVERS.map((x) => x.replace(/^stun:/, '')).join(', ')}). They see the address, not the game.`));
+            box.appendChild(el('p', 'small', `On (the default): players in different homes can usually connect too. Only once you press Host or Join, the game asks free public "STUN" servers for this computer's internet address (${STUN_SERVERS.map((x) => x.replace(/^stun:/, '')).join(', ')}); they see the address, not the game. Off: only players on the same network (the same Wi-Fi) or with a direct route can connect, and the game contacts nobody else.`));
             const row = el('div', 'menu row');
             row.appendChild(btn('Host a session', () => this.host(), 'primary'));
             row.appendChild(btn('Join a session', () => this.joinScreen()));
@@ -192,6 +206,7 @@ export class Multiplayer {
             row.appendChild(back);
             box.appendChild(row);
             if (this.joining) this.renderJoin(box);
+            this.renderAi(box);
         } else if (S.role === 'host') this.renderHost(box);
         else this.renderJoined(box);
         this.statusEl = el('div', 'mpstatus'); this.statusEl.setAttribute('role', 'status'); this.statusEl.setAttribute('aria-live', 'polite');
@@ -227,7 +242,8 @@ export class Multiplayer {
             const dot = el('i'); dot.style.background = hex(p.col);
             li.appendChild(dot);
             li.appendChild(el('span', '', `${p.nick}${p.id === S.me ? ' (you)' : ''}${p.id === 0 ? ' - host' : ''}`));
-            li.appendChild(el('span', 'ed', EDNAME[p.ed] || p.ed));
+            if (p.ai) li.appendChild(el('span', 'ai', 'AI'));
+            else li.appendChild(el('span', 'ed', EDNAME[p.ed] || p.ed));
             const R = this.remotes.get(p.id);
             if (R && R.lost) li.appendChild(el('span', 'ed', 'connection lost...'));
             if (S.role === 'host' && p.id !== S.me) li.appendChild(btn('Remove', () => { S.kick(p.id); this.render(); }));
@@ -239,6 +255,7 @@ export class Multiplayer {
     renderHost(box) {
         const S = this.session;
         box.appendChild(el('h3', '', `Your session (${S.count} of ${MAX_PLAYERS})`));
+        if (this.roomCode) { const r = el('div', 'mpstep'); r.appendChild(el('p', '', `Room code: ${this.roomCode}. Friends type it in Join a session (or use an invite code below).`)); box.appendChild(r); }
         box.appendChild(this.listEl());
         const st = el('div', 'mpstep');
         if (!this.invite) {
@@ -258,6 +275,7 @@ export class Multiplayer {
             st.appendChild(r);
         }
         box.appendChild(st);
+        this.renderAi(box);
         const row = el('div', 'menu row');
         row.appendChild(btn('Leave session', () => this.leave()));
         const back = el('button', '', 'Back to the game'); back.type = 'button'; back.dataset.act = 'back'; back.addEventListener('click', () => this.game.ui.pop());
@@ -265,8 +283,41 @@ export class Multiplayer {
         box.appendChild(row);
     }
 
+    // AI players: a code to type, or a new one; works alone (no network at all) or in a session the player hosts
+    renderAi(box) {
+        const st = el('div', 'mpstep');
+        st.appendChild(el('h3', '', 'Play with AI players'));
+        if (this.crew) {
+            const c = el('div', 'mprow');
+            c.appendChild(el('span', '', `AI session code: ${this.crew.spec.code}`));
+            st.appendChild(c);
+            st.appendChild(this.codeBox(this.crew.spec.code, 'AI session code'));
+            st.appendChild(el('p', 'small', 'Share it: the same code gives the same city, time, weather and AI players. Remove an AI player with Remove; Leave session ends them all.'));
+        } else {
+            st.appendChild(el('p', 'small', `Type an AI session code (like AI-MIA-6-K7Q2) or make a new one. AI players drive, race, do stunts, walk about, wave and send quick messages, give rides, and come and go like people. No internet is used.${MINI ? ` The Mini edition takes at most ${MINI_MAX} AI players at once.` : ''}`));
+            const r = el('div', 'mprow');
+            const inp = el('input'); inp.type = 'text'; inp.id = 'mpaicode'; inp.maxLength = 24; inp.placeholder = 'AI-MIA-6-K7Q2'; inp.autocomplete = 'off'; inp.spellcheck = false;
+            r.appendChild(inp);
+            r.appendChild(btn('Load', () => this.loadAi(inp.value), 'primary'));
+            r.appendChild(btn('New code', () => { inp.value = makeAiCode(CITY, MINI ? MINI_MAX : 6); }));
+            st.appendChild(r);
+        }
+        box.appendChild(st);
+    }
+
     joinScreen() { this.joining = true; this.answerCode = null; this.render(); const t = document.getElementById('mpinvite'); if (t) t.focus(); }
     renderJoin(box) {
+        if (signalBase()) {
+            const rs = el('div', 'mpstep');
+            rs.appendChild(el('p', '', 'Type the host\'s room code:'));
+            const r = el('div', 'mprow');
+            const inp = el('input'); inp.type = 'text'; inp.id = 'mproom'; inp.maxLength = 8; inp.placeholder = 'KQ7-42M'; inp.autocomplete = 'off'; inp.spellcheck = false;
+            r.appendChild(inp);
+            r.appendChild(btn('Join room', () => this.joinByRoom(inp.value), 'primary'));
+            rs.appendChild(r);
+            rs.appendChild(el('p', 'small', 'Or, with an invite code:'));
+            box.appendChild(rs);
+        }
         const st = el('div', 'mpstep');
         const p1 = el('p'); p1.innerHTML = '<b>1.</b> Paste the host\'s invite code:';
         st.appendChild(p1);
@@ -306,7 +357,7 @@ export class Multiplayer {
         if (nickIn) { s.mpNick = cleanNick(nickIn.value, ''); saveSettings(g.settings); }
         return new Session({
             nick: s.mpNick || 'Player', ed: String(window.__NH_EDITION || 'full').slice(0, 8), city: CITY, build: String(window.__NH_BUILD || ''),
-            iceServers: s.mpStun ? [{ urls: STUN_SERVERS }] : [], hz: HZ,
+            iceServers: stunOn(s) ? [{ urls: STUN_SERVERS }] : [], hz: HZ,
             getState: () => this.getState(), getWorld: () => this.getWorld(),
             onEvent: (type, a, b, c) => this.onEvent(type, a, b, c),
         });
@@ -314,10 +365,31 @@ export class Multiplayer {
 
     host() {
         if (this.session && this.session.active) return;
-        this.session = this.newSession();
-        this.session.host();
-        this.invite = null;
+        const S = this.session = this.newSession();
+        S.host();
+        this.invite = null; this.roomCode = null;
         this.status('You are hosting. Invite a player to start.');
+        // (Phase 2/3, only in a build with a room server: a room code, and relay passes for strict networks)
+        const base = signalBase();
+        if (base) {
+            relayServers(base).then((list) => { if (list.length) S.iceServers = [...S.iceServers, ...list]; });
+            this.room = hostRoom(base, S, (code) => { this.roomCode = code; this.status(`Room code ${code}: friends type it in Join a session.`); this.refreshSoon(); }, (t, bad) => this.status(t, bad));
+        }
+        this.render();
+    }
+    // A room code typed in Join (only with a room server)
+    async joinByRoom(room) {
+        if (this.session && this.session.active) return;
+        const base = signalBase();
+        if (!base) return;
+        const S = this.session = this.newSession();
+        this.status('Looking for the room...');
+        const list = await relayServers(base);
+        if (list.length) S.iceServers = [...S.iceServers, ...list];
+        const r = await joinRoom(base, room, (code) => S.join(code), (t, bad) => this.status(t, bad));
+        if (r.error) { if (this.session === S) { if (S.active) S.leave('left'); this.session = null; } this.status(r.error, true); return; }
+        this.joining = false;
+        this.status('Connecting to the host...');
         this.render();
     }
     async makeInvite() {
@@ -344,6 +416,34 @@ export class Multiplayer {
         this.render();
     }
 
+    // An AI session code: AI players in this game (hosting, with no connection at all unless the player invites people)
+    loadAi(text) {
+        const spec = parseAiCode(text);
+        if (spec.error) { this.status(spec.error, true); return false; }
+        const S0 = this.session;
+        if (S0 && S0.active && S0.role !== 'host') { this.status('AI players are added by the host of a session. Leave this session first.', true); return false; }
+        if (spec.city !== CITY) {
+            if (S0 && S0.active) { this.status(`This code is for another city. Leave the session first; the game then travels there.`, true); return false; }
+            if (!cityCarried(spec.city)) { this.status(`This code is for a city this edition does not have${MINI || window.__NH_EDITION === 'light' ? ' (Light and Mini play the other cities with the Content pack)' : ''}.`, true); return false; }
+            try { sessionStorage.setItem('sbs.aicode', spec.code); sessionStorage.setItem('sbs.arrive', 'play'); } catch (e) { /* the code is typed again */ }
+            this.status('Travelling to the city of this code...');
+            if (this.game.save) try { this.game.save('auto', true); } catch (e) { /* not essential */ }
+            chooseCity(spec.city);
+            return true;
+        }
+        if (!S0 || !S0.active) this.host();
+        if (this.crew) this.crew.stop();
+        const crew = this.crew = new AiCrew(this, spec, MINI ? MINI_MAX : 7);
+        this.session.stepBots = (dt) => (this.crew === crew ? crew.step(dt) : null);
+        // the code's time and weather
+        const g = this.game, w = g.world.weather;
+        g.hour = crew.plan.hour;
+        if (w && w.set) { if (this.heldWx === null) this.ownWx = w.setting; this.heldWx = crew.plan.wx; w.setting = crew.plan.wx; w.set(crew.plan.wx); }
+        this.status(`AI session ${spec.code}: ${crew.max} AI player${crew.max > 1 ? 's' : ''} joining${crew.max < spec.n ? ` (the Mini edition takes ${crew.max} of the ${spec.n})` : ''}.`);
+        this.render && this.root && this.render();
+        return true;
+    }
+
     leave() {
         if (this.session) this.session.leave('left');
         this.status('You left the session.');
@@ -351,6 +451,9 @@ export class Multiplayer {
 
     // The session is over for this game: everyone else goes, the clock and weather come back.
     cleanup() {
+        if (this.crew) { this.crew = null; }
+        if (this.room) { this.room.close(); this.room = null; }
+        this.roomCode = null;
         for (const id of [...this.remotes.keys()]) this.removeRemote(id);
         if (this.ride) this.unride(true);
         if (this.heldWx !== null) {
@@ -379,7 +482,7 @@ export class Multiplayer {
             this.refreshSoon();
             return;
         }
-        if (type === 'join') { if (S.role === 'host') this.invite = null; this.remote(a); ui.toast(`*${a.nick}* joined`, { kind: 'good', secs: 3.5 }); this.refreshSoon(); return; }
+        if (type === 'join') { if (S.role === 'host' && !a.ai) this.invite = null; this.remote(a); ui.toast(`*${a.nick}* joined`, { kind: 'good', secs: 3.5 }); this.refreshSoon(); return; }
         if (type === 'leave') {
             if (this.ride && this.ride.id === a.id) this.unride(true);
             this.removeRemote(a.id);
@@ -406,7 +509,7 @@ export class Multiplayer {
                 version: `The host has SBS multiplayer version ${m && m.v}; this game has version ${PROTO}. Both players need the same version: update the older game.`,
                 city: `The host is playing in ${cityName(m && m.city)}. Choose that city on the title screen first${MINI || window.__NH_EDITION === 'light' ? ' (Light and Mini play the other cities with the Content pack)' : ''}.`,
                 full: `This session is full (${MAX_PLAYERS} players).`,
-                noconnect: 'Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, or switch on "Internet connection help" on both games and make a new invite.',
+                noconnect: 'Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, check that "Internet connection help" is on in both games, and make a new invite. You can also play with AI players (an AI session code) meanwhile.',
                 left: 'You left the session.',
             }[why] || 'The session ended.';
             const wasIn = S && S.me >= 0;
@@ -475,7 +578,7 @@ export class Multiplayer {
     remote(p) {
         if (this.remotes.has(p.id)) return this.remotes.get(p.id);
         const g = this.game;
-        const R = { id: p.id, nick: p.nick, col: p.col, ed: p.ed, track: new Track(), s: {}, car: null, look: null, actor: null, tag: null, say: '', sayT: 0, emote: null, emoteT: 0, lost: false, riding: -1, hornWas: false, seat: null, M: new THREE.Matrix4() };
+        const R = { id: p.id, nick: p.nick, col: p.col, ed: p.ed, ai: !!p.ai, track: new Track(), s: {}, car: null, look: null, actor: null, tag: null, say: '', sayT: 0, emote: null, emoteT: 0, lost: false, riding: -1, hornWas: false, seat: null, M: new THREE.Matrix4() };
         if (g.people && g.people.actor) {
             const a = R.actor = g.people.actor({ shirt: p.col, pants: 0x1d2a44, shoes: 0xe8e8e8, hair: 0x1a1410 });
             a.fig.visible = false;
@@ -485,7 +588,9 @@ export class Multiplayer {
             const tag = R.tag = el('div', 'mptag');
             tag.style.color = hex(p.col);
             R.nameEl = el('span', '', p.nick); R.sayEl = el('span', 'say', '');
-            tag.appendChild(R.nameEl); tag.appendChild(R.sayEl);
+            tag.appendChild(R.nameEl);
+            if (R.ai) tag.appendChild(el('span', 'ai', 'AI'));      // (the owner may decide otherwise: design 10.9)
+            tag.appendChild(R.sayEl);
             this.tags.appendChild(tag);
         }
         this.remotes.set(p.id, R);

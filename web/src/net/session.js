@@ -6,6 +6,7 @@
 // This file knows nothing of the game: game/multiplayer.js gives it
 //   getState()  -> the 's' array of this player (net/protocol.js), or null
 //   getWorld()  -> { hour, rate, wx } (the host only)
+//   stepBots(dt) -> the 's' arrays of the AI players this host runs (game/aiplayers.js), or null
 // and listens to onEvent(type, a, b):
 //   'welcome'            this game is in (joiner)
 //   'join'   p           a player came in      'leave'  p, why   a player went ('left', 'lost', 'kicked')
@@ -158,9 +159,34 @@ export class Session {
         this.emit('leave', p, why);
     }
 
+    // ------------------------------------------------------------------ AI players (the host's own: game/aiplayers.js)
+    // An AI player is a player of the session like any other, without a connection: the host's game moves it and its
+    // states go out in the host's batches, so joiners see AI players exactly as they see people (with the AI mark).
+    addBot(nick, col) {
+        if (this.role !== 'host' || this.players.size >= MAX_PLAYERS) return null;
+        let id = 1;
+        while (this.players.has(id)) id++;
+        const p = { id, nick: cleanNick(nick, `AI ${id + 1}`), col: col ?? COLOURS[id % COLOURS.length], ed: 'ai', ai: true, car: null, peer: null, heard: performance.now() };
+        this.players.set(id, p);
+        this.broadcast({ t: 'join', p: pub(p) });
+        this.emit('join', p);
+        return p;
+    }
+    removeBot(id) { const p = this.players.get(id); if (p && p.ai) this.drop(id, 'left'); }
+    // What an AI player does (a quick message, an emote, the horn, its car): to everyone, and to this game
+    botEvent(m) {
+        const p = this.players.get(m.id);
+        if (!p || !p.ai) return;
+        if (m.t === 'car') p.car = m.car;
+        this.broadcast(m);
+        this.emit(m.t, m.id, m.t === 'car' ? m.car : m.t === 'ride' ? m.car : m.k, m.n);
+    }
+
     kick(id) {
         const p = this.players.get(id);
-        if (this.role !== 'host' || !p || !p.peer) return;
+        if (this.role !== 'host' || !p) return;
+        if (p.ai) { this.drop(id, 'kicked'); return; }
+        if (!p.peer) return;
         p.peer.send({ t: 'kick' });
         const peer = p.peer;
         p.peer = null;
@@ -246,6 +272,8 @@ export class Session {
         } else if (this.role === 'host') {
             const s = this.getState ? this.getState() : null;
             if (s) { s[1] = 0; this.latest.set(0, s); this.fresh.add(0); }
+            const bots = this.stepBots ? this.stepBots(1 / (this.hz || 15)) : null;
+            if (bots) for (const b of bots) { const p = this.players.get(b[1]); if (!p || !p.ai) continue; p.heard = now; this.latest.set(b[1], b); this.fresh.add(b[1]); this.emit('state', b[1], b); }
             // each joiner gets everyone's fresh state but their own, in one message
             for (const p of this.players.values()) {
                 if (!p.peer) continue;
@@ -257,7 +285,7 @@ export class Session {
             if (now - this.worldT > WORLD_MS && this.getWorld) { this.worldT = now; const w = this.getWorld(); this.broadcast({ t: 'world', hour: w.hour, rate: w.rate, wx: w.wx }); }
             // a pending invite that was answered but never opened
             const pend = this.pending;
-            if (pend && pend.t && now - pend.t > OPEN_MS) { this.pending = null; pend.peer.onclose = null; pend.peer.close('timeout'); this.status('Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, or switch on "Internet connection help" and make a new invite.'); }
+            if (pend && pend.t && now - pend.t > OPEN_MS) { this.pending = null; pend.peer.onclose = null; pend.peer.close('timeout'); this.status('Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, check that "Internet connection help" is on in both games, and make a new invite.'); }
             for (const p of [...this.players.values()]) if (p.peer && now - p.peer.lastHeard > DROP_MS) this.drop(p.id, 'lost');
             for (const peer of [...this.opening]) if (now > peer.helloBy) { this.opening.delete(peer); peer.close('timeout'); }
         }
@@ -294,4 +322,4 @@ export class Session {
     }
 }
 
-const pub = (p) => ({ id: p.id, nick: p.nick, col: p.col, ed: p.ed });
+const pub = (p) => (p.ai ? { id: p.id, nick: p.nick, col: p.col, ed: p.ed, ai: true } : { id: p.id, nick: p.nick, col: p.col, ed: p.ed });

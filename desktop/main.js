@@ -177,6 +177,9 @@ try { policy = { ...policy, ...JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'c
 // addresses) so the game's "Play a link" can control the player. Built with --no-music-apis,
 // the game falls back to the plain embeds.
 const MUSIC_API_SCRIPTS = ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://open.spotify.com/embed/iframe-api/', 'https://embed-cdn.spotifycdn.com/_next/static/', 'https://w.soundcloud.com/player/api.js'];
+function signalOrigin() {
+    try { const u = new URL(String(policy.signal || '')); return u.protocol === 'https:' && !u.username && u.pathname === '/' ? u.origin : ''; } catch (e) { return ''; }
+}
 function gameCsp(edition) {
     const h = policy.hashes && policy.hashes[edition];
     const inline = h && h.length ? h.map((x) => `'sha256-${x}'`).join(' ') : "'unsafe-inline'";
@@ -196,7 +199,9 @@ function gameCsp(edition) {
         // A pasted link to an audio file plays in an <audio> element (sound only, no code).
         "media-src 'self' data: blob: https:",
         "font-src 'self' data:",
-        "connect-src 'self' data: blob:",
+        // (round 30: the multiplayer room server, only when the app was built with one: its https:// and wss:// origin and
+        // nothing wider; multiplayer itself is WebRTC, which connect-src does not govern)
+        `connect-src 'self' data: blob:${signalOrigin() ? ` ${signalOrigin()} ${signalOrigin().replace(/^https:/, 'wss:')}` : ''}`,
         `frame-src ${EMBED_FRAME_HOSTS.map((x) => 'https://' + x).join(' ')}`,
         "object-src 'none'",
         "base-uri 'none'",

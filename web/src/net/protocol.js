@@ -55,7 +55,7 @@ function carLook(c) {
     return str(c.type, 12) && str(c.kind, 32) && (c.paint === undefined || int(c.paint, 0, 0xffffff)) && (c.finish === undefined || str(c.finish, 16))
         && (c.rim === undefined || str(c.rim, 16)) && (c.rimColor === undefined || int(c.rimColor, 0, 0xffffff)) && (c.tint === undefined || (fin(c.tint) && c.tint >= 0 && c.tint <= 1));
 }
-const player = (p) => p && typeof p === 'object' && id(p.id) && str(p.nick, 16) && int(p.col, 0, 0xffffff) && str(p.ed, 8);
+const player = (p) => p && typeof p === 'object' && id(p.id) && str(p.nick, 16) && int(p.col, 0, 0xffffff) && str(p.ed, 8) && (p.ai === undefined || p.ai === true);
 
 // State on the fast channel (arrays, to keep them small):
 //   foot       ['s', id, t, 0, x, y, z, yaw, speed, vy, flags]                     flags: 1 on the ground, 2 swimming, 4 knocked down

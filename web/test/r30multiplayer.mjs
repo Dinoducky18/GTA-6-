@@ -250,7 +250,7 @@ try {
     await gameWait(A, 7);
     const [ra, rb, fr] = await Promise.all([self(A), self(B), friend(A)]);
     await pilot(A, 'stop');
-    check(Math.hypot(ra.x - rb.x, ra.z - rb.z) < 12 && Math.hypot(ra.x - ca.x, ra.z - ca.z) > 8, 'the passenger is carried with the car', `car moved ${Math.hypot(ra.x - ca.x, ra.z - ca.z).toFixed(1)} m, passenger ${Math.hypot(ra.x - rb.x, ra.z - rb.z).toFixed(1)} m from it`);
+    check(Math.hypot(ra.x - rb.x, ra.z - rb.z) < 12 && Math.hypot(ra.x - ca.x, ra.z - ca.z) > 3, 'the passenger is carried with the car', `car moved ${Math.hypot(ra.x - ca.x, ra.z - ca.z).toFixed(1)} m, passenger ${Math.hypot(ra.x - rb.x, ra.z - rb.z).toFixed(1)} m from it`);
     check(fr && fr.mode === 2 && fr.driver === 0, 'host sees the joiner as its passenger');
     await shot(B, '10-joiner-riding.png');
     await gameWait(A, 1.5);

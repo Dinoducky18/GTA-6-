@@ -81,7 +81,9 @@ function ensureEdition(ed) {
     if (e.hdPack && (!fs.existsSync(path.join(WEB, 'assets', 'hd', 'index.json')) || flag('--rebuild'))) {
         if (!run(process.execPath, [path.join(WEB, 'tools', 'fetch_hd_assets.mjs')])) { log(`${ed}: fetching the HD pack failed`); return null; }
     }
-    if (!run(process.execPath, [path.join(WEB, 'build.mjs'), ...e.args])) { log(`${ed}: the build failed`); return null; }
+    // (round 30) --signal-url https://...: the multiplayer room server, passed to every edition's build and to the CSP
+    const su = argv.indexOf('--signal-url'), signalArgs = su > 0 && argv[su + 1] ? ['--signal-url', argv[su + 1]] : [];
+    if (!run(process.execPath, [path.join(WEB, 'build.mjs'), ...e.args, ...signalArgs])) { log(`${ed}: the build failed`); return null; }
     return fs.existsSync(file) ? file : null;
 }
 
@@ -175,7 +177,7 @@ async function main() {
         csp[ed] = inlineScriptHashes(dst);
         log(`${ed}: ${mb(fs.statSync(f).size)}, ${csp[ed].length} inline script(s) pinned by hash in the CSP`);
     }
-    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: !flag('--no-music-apis'), spotifyEval: !flag('--no-spotify-eval') }));
+    fs.writeFileSync(path.join(STAGE, 'game', 'csp.json'), JSON.stringify({ hashes: csp, evalFor, musicApis: !flag('--no-music-apis'), spotifyEval: !flag('--no-spotify-eval'), signal: (() => { const i = argv.indexOf('--signal-url'); try { const u = i > 0 ? new URL(argv[i + 1]) : null; return u && u.protocol === 'https:' ? u.origin : ''; } catch (x) { return ''; } })() }));
     log(flag('--no-music-apis') ? 'music player-API scripts NOT allowed (--no-music-apis): plain embeds only' : 'music player-API scripts allowed in the game page (official Spotify, YouTube, SoundCloud URLs only; --no-music-apis turns this off)');
     const appPkg = { name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, main: 'main.js', author: pkg.author, license: pkg.license };
     fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(appPkg, null, 2));

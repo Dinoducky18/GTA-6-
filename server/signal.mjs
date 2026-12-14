@@ -16,6 +16,10 @@
 // Put it behind an HTTPS reverse proxy (a free certificate) so the games connect with wss://. Node.js 18 or newer;
 // Node's own modules only (no npm packages).
 //
+// Connecting: wss://<address>/sbs?host=1 (the host: a room is made at once) or wss://<address>/sbs?room=KQ7-42M (a
+// joiner), the same as the Cloudflare Worker (server/cloudflare/); the old form, /sbs and then {op:'host'} or
+// {op:'join', room}, also works. GET /turn answers {iceServers: []}: this server has no relay.
+//
 // The messages (JSON text frames, at most 4 KB):
 //   host game  -> {op:'host'}                         <- {op:'room', room:'KQ7-42M'}
 //   joiner     -> {op:'join', room}                   <- {op:'wait'}            (host is asked for an invite)
@@ -149,13 +153,18 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- the server
 const server = http.createServer((req, res) => {
-    // nothing to see over plain HTTP: a health check only
+    // over plain HTTP: the relay list (none here: no TURN) and a health check only
+    if (req.url === '/turn') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); res.end('{"iceServers":[]}'); return; }
     res.writeHead(req.url === '/health' ? 200 : 404, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
     res.end(req.url === '/health' ? `ok ${rooms.size}\n` : 'not found\n');
 });
 server.on('upgrade', (req, socket) => {
-    if (req.url !== '/sbs') { socket.destroy(); return; }
-    accept(req, socket);
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname !== '/sbs') { socket.destroy(); return; }
+    const ws = accept(req, socket);
+    if (!ws) return;
+    if (u.searchParams.get('host') === '1') handle(ws, { op: 'host' });
+    else if (u.searchParams.get('room')) handle(ws, { op: 'join', room: u.searchParams.get('room') });
 });
 server.listen(PORT, HOST, () => console.log(`SBS signalling server on ws://${HOST}:${PORT}/sbs (put HTTPS in front of it for wss://)`));
 export { server, rooms };
