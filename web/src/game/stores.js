@@ -295,7 +295,7 @@ export class Stores {
             S.open(site);
             return 'closed';
         }
-        if (it.heal && L.health >= 100 && it.heal < 100) { say('You are not hungry: health is full'); return false; }
+        if (it.heal && L.health >= 100 && it.heal < 100 && !(g.body && g.body.hungry())) { say('You are not hungry: health is full'); return false; }
         if (it.tool && L.has(it.tool) && it.tool !== 'jerrycan' && it.tool !== 'spraycan') { say('You have one already'); return false; }
         if (it.wear && g.style && g.style.cur.owned.has(it.wear)) { say('That is in your wardrobe already'); return false; }
         if (it.phone && g.progress.phoneModel === it.phone) { say('That is the phone you have'); return false; }
@@ -303,7 +303,7 @@ export class Stores {
         if (it.car) { car = g.vehicle || g.lastVehicle || g.ownCar; if (!car) { say('No car of yours near: bring one'); return false; } }
         if (!P.pay(it.price)) return false;
         this.bought++;
-        if (it.heal) { L.health = Math.min(100, L.health + it.heal); g.progress.eaten = (g.progress.eaten || 0) + 1; say(`${it.name}: ${it.heal >= 100 ? 'full health' : `+${it.heal} health`}`, 2); }
+        if (it.heal) { L.health = Math.min(100, L.health + it.heal); g.progress.eaten = (g.progress.eaten || 0) + 1; if (g.body) g.body.eat(it.name, { heal: it.heal }); say(`${it.name}: ${it.heal >= 100 ? 'full health' : `+${it.heal} health`}`, 2); }
         else if (it.armour) { L.armour = Math.min(100, (L.armour || 0) + it.armour); say(`${it.name}: +${it.armour} armour`); }
         else if (it.tool) {
             if (L.has(it.tool)) { const inv = L.inv[it.tool]; if (inv) inv.mag = it.tool === 'jerrycan' || it.tool === 'spraycan' ? 100 : inv.mag; }

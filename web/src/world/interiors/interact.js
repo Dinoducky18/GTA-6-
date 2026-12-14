@@ -46,7 +46,8 @@ export class Interact {
                 swap(it, 'fridge', 'fridgeopen');
                 if (it.t === 'fridgeopen') {
                     const day = Math.floor(g.playTime / (g.settings.dayMinutes * 60));
-                    if (it.ate !== day && L().health < 100) { it.ate = day; L().health = Math.min(100, L().health + 12); note('You help yourself to something from the fridge (+12 health)'); } else note(it.ate === day ? 'Nothing left that you fancy' : 'Milk, eggs, last night\'s dinner');
+                    const hungry = !!(g.body && g.body.hungry());      // (round 30: hungry, a meal from the fridge even with full health: game/body.js)
+                    if (it.ate !== day && (L().health < 100 || hungry)) { it.ate = day; L().health = Math.min(100, L().health + 12); if (g.body) g.body.eat('Leftovers from the fridge', { heal: 30 }); note('You help yourself to something from the fridge (+12 health)'); } else note(it.ate === day ? 'Nothing left that you fancy' : 'Milk, eggs, last night\'s dinner');
                 }
             },
         };
@@ -248,6 +249,7 @@ export class Interact {
                 if (!g.panel.pay(p)) return;
                 Lo.health = Math.min(100, Lo.health + h);
                 g.progress.eaten = (g.progress.eaten || 0) + 1;
+                if (g.body) g.body.eat(n, { heal: h });      // (round 30: what is eaten counts: game/body.js)
                 g.ui.message(`${n}: +${h} health`, 2);
             },
         });

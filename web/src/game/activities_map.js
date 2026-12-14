@@ -741,7 +741,7 @@ export class MapActivities {
             if (c.over || c.n >= cfg.rounds) {
                 const r = cfg.end(c, this.rng), rec = this.record(s, r.score);
                 const pay = this.pay(r.pay, s.kind);
-                if (s.kind === 'gym') { const L = g.loadouts && g.loadouts[g.who]; if (L) L.health = 100; this.prog.fitness = (this.prog.fitness || 0) + r.score; }
+                if (s.kind === 'gym') { const L = g.loadouts && g.loadouts[g.who]; if (L) L.health = 100; this.prog.fitness = (this.prog.fitness || 0) + r.score; if (g.body) g.body.workout('weights', Math.min(1, r.score / 12)); }
                 if (s.kind === 'club') g.hour = (g.hour + 1) % 24;
                 a.endActivity(`${r.text}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
             }

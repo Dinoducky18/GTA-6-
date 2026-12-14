@@ -221,7 +221,7 @@ const R = {
         F.lamp(r);
     },
     bath(F, r) {
-        F.wall(r, 'toilet', { use: 'sit', clear: 0.5 }); F.wall(r, 'basin', { clear: 0.5 }); F.wall(r, 'bath', {});
+        F.wall(r, 'toilet', { use: 'sit', clear: 0.5 }); F.wall(r, 'basin', { clear: 0.5, use: 'basin' }); F.wall(r, 'bath', { use: 'bath' });      // (round 30: a sink with a mirror to shave at, a bath with a shower: game/body.js)
         F.lamp(r);
     },
     openoffice(F, r) {

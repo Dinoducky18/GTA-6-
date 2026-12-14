@@ -392,6 +392,13 @@ const CLOTH_ALBEDO = /* glsl */`
     float soak = max(0.0, vI1.x - 0.3) * step(zone, 0.5);
     ck *= 1.0 - 0.3 * smoothstep(0.75 - soak * 0.7, 0.9 - soak * 0.5, vMask.z + (hN2(vHuv * 40.0) - 0.5) * 0.25) * step(0.02, soak);
     hRough = zone > 1.5 ? 0.48 : 0.86;
+    // (round 30) grime (vP.w, 0 .. 1: the player's, game/body.js): blotches of dust and dirt, worse on the trousers and shoes
+    if (vP.w > 0.004) {
+        float gr = hN2(vHuv * 16.0 + vI1.z * 5.0) * 0.6 + hN2(vHuv * 64.0) * 0.4;
+        float dz = clamp(vP.w * (0.4 + 1.1 * gr) * (zone > 0.5 ? 1.3 : 1.0), 0.0, 1.0);
+        ck = mix(ck, ck * vec3(0.56, 0.48, 0.38) + vec3(0.03, 0.024, 0.016), dz * 0.85);
+        hRough = mix(hRough, 0.95, dz * 0.6);
+    }
     // (round 22) close up only (within about 6 m): seams and hems with their stitching, folds where a sleeve or a leg
     // bends, and on shoes the sole, the welt, the creases across the toes and the lines of stitching
     float cNear = hNearK();
@@ -1260,6 +1267,7 @@ export class Humans {
     writeBones(f, row) {
         const sh = f.h.shape, rest = sh.rest, cur = f.bf, out = this.bones, nb = this.pack.bones.length + 2, o0 = row * NB * 12;
         const list = f.lod === 0 ? null : this.coarse, n = list ? list.length : nb;
+        const S = f.bodyScale || null;      // (round 30: the player's girth, 3 x 3 a bone in its rest pose, from game/body.js; null for everyone else)
         for (let k = 0; k < n; k++) {
             const b = list ? list[k] : k;
             const c = b * 7, r = b * 7;
@@ -1267,7 +1275,15 @@ export class Humans {
             const ax = cur[c + 3], ay = cur[c + 4], az = cur[c + 5], aw = cur[c + 6], bx = -rest[r + 3], by = -rest[r + 4], bz = -rest[r + 5], bw = rest[r + 6];
             const x = ax * bw + aw * bx + ay * bz - az * by, y = ay * bw + aw * by + az * bx - ax * bz, z = az * bw + aw * bz + ax * by - ay * bx, w = aw * bw - ax * bx - ay * by - az * bz;
             const xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
-            const m00 = 1 - 2 * (yy + zz), m01 = 2 * (xy - wz), m02 = 2 * (xz + wy), m10 = 2 * (xy + wz), m11 = 1 - 2 * (xx + zz), m12 = 2 * (yz - wx), m20 = 2 * (xz - wy), m21 = 2 * (yz + wx), m22 = 1 - 2 * (xx + yy);
+            let m00 = 1 - 2 * (yy + zz), m01 = 2 * (xy - wz), m02 = 2 * (xz + wy), m10 = 2 * (xy + wz), m11 = 1 - 2 * (xx + zz), m12 = 2 * (yz - wx), m20 = 2 * (xz - wy), m21 = 2 * (yz + wx), m22 = 1 - 2 * (xx + yy);
+            if (S) {
+                // the turn times the girth (about the bone's rest joint): M = R S
+                const s = b * 9, s0 = S[s], s1 = S[s + 1], s2 = S[s + 2], s3 = S[s + 3], s4 = S[s + 4], s5 = S[s + 5], s6 = S[s + 6], s7 = S[s + 7], s8 = S[s + 8];
+                const a0 = m00, a1 = m01, a2 = m02, b0 = m10, b1 = m11, b2 = m12, c0 = m20, c1 = m21, c2 = m22;
+                m00 = a0 * s0 + a1 * s3 + a2 * s6; m01 = a0 * s1 + a1 * s4 + a2 * s7; m02 = a0 * s2 + a1 * s5 + a2 * s8;
+                m10 = b0 * s0 + b1 * s3 + b2 * s6; m11 = b0 * s1 + b1 * s4 + b2 * s7; m12 = b0 * s2 + b1 * s5 + b2 * s8;
+                m20 = c0 * s0 + c1 * s3 + c2 * s6; m21 = c0 * s1 + c1 * s4 + c2 * s7; m22 = c0 * s2 + c1 * s5 + c2 * s8;
+            }
             const px = rest[r], py = rest[r + 1], pz = rest[r + 2], o = o0 + b * 12;
             out[o] = m00; out[o + 1] = m01; out[o + 2] = m02; out[o + 3] = cur[c] - (m00 * px + m01 * py + m02 * pz);
             out[o + 4] = m10; out[o + 5] = m11; out[o + 6] = m12; out[o + 7] = cur[c + 1] - (m10 * px + m11 * py + m12 * pz);
@@ -1314,7 +1330,7 @@ export class Humans {
                 a[o + 20] = sl; a[o + 21] = lg; a[o + 22] = h.bare;
                 // (round 25) the fabrics (+1) of the top, the bottom, the shoes and the rest, for the close-up weave
                 const fb = FABRIC[e.outfit];
-                a[o + 23] = fb ? fb[0] + 1 : 0; a[o + 24] = fb ? fb[1] + 1 : 0; a[o + 25] = FAB_SHOES + 1; a[o + 26] = FAB_HAT + 1; a[o + 27] = 0;
+                a[o + 23] = fb ? fb[0] + 1 : 0; a[o + 24] = fb ? fb[1] + 1 : 0; a[o + 25] = FAB_SHOES + 1; a[o + 26] = FAB_HAT + 1; a[o + 27] = f.bodyDirt || 0;      // (round 30: grime on the player's clothes, game/body.js)
             };
             for (const c of [e.outfit, e.shoes]) if (c) put(`${c}${lv}`, cloth(c));
             if (e.hat === 'fedora') { const fill = cloth('fedora'); put(`fedora${lv}`, (a, o) => { fill(a, o); if (h.hatC) { a[o + 16] = h.hatC[0]; a[o + 17] = h.hatC[1]; a[o + 18] = h.hatC[2]; a[o + 19] = 1; } }); }
