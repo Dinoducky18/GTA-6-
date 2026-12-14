@@ -63,7 +63,7 @@ const COOLER = [[1.3, 2.15, 0.05, 0, 0, -0.34, 0xeaf4ff, 'e'], [0.05, 2.15, 0.72
 function cooler(head, shelves) {
     return (lite) => {
         const out = [K.panel(head, 1.2, 0.18, 0, 1.9, 0.355, 0, 0.012)[0]];
-        shelves.forEach(([kind, list], k) => out.push(...row(lite, kind, rot(list, k), 0, 0.265 + k * 0.4, 0.15, 1.16, { deep: lite ? 1 : 2, block: 2, gaps: true })));
+        shelves.forEach(([kind, list], k) => out.push(...row(lite, kind, rot(list, k), 0, 0.265 + k * 0.4, 0.12, 1.16, { deep: 1, block: 2, gaps: true })));
         return out;
     };
 }

@@ -104,6 +104,12 @@ async function open(w, h) {
                 look('counter', t0.x + ux * 3.5, iy + 1.65, t0.z + uz * 3.5, t0.x, iy + 1.1, t0.z);
             }
         }
+        // (no petrol chain among the stores near: the nearest petrol station the land has built, world/lots_county.js)
+        if (!window.__sites.gas) {
+            let best = null;
+            for (const ch of (g.world.city && g.world.city.live ? g.world.city.live.values() : [])) for (const b of (ch.landmarks && ch.landmarks.petrol) || []) { const d = Math.hypot(b.x - P.x, b.z - P.z); if (!best || d < best.d) best = { d, b }; }
+            if (best) window.__sites.gas = { x: best.b.x, z: best.b.z, yaw: 0.6, name: 'petrol station' };
+        }
         for (const [name, k, dist, hh] of [['gas', 'gas', 22, 4], ['food', 'food', 14, 2.2]]) {
             const t = window.__sites[k]; if (!t) continue;
             const d = t.place && t.place.door, nx = d ? d.nx : Math.sin(t.yaw || 0), nz = d ? d.nz : Math.cos(t.yaw || 0), bx = d ? d.x : t.x, bz = d ? d.z : t.z;
