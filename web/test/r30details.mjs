@@ -33,9 +33,9 @@ const tag = arg('tag', 'now'), W = +arg('w', 1280), H = +arg('h', 720);
 const doShots = arg('shots', '1') !== '0', doPerf = arg('perf', '1') !== '0';
 const PW = +arg('pw', 640), PH = +arg('ph', 360), NF = +arg('frames', 40);
 const HOUR = { day: 13, night: 22.5 };
-const only = arg('views', 'street,front,inside,shelf,fridge,counter,car,gas,food,wide').split(',');
+const only = arg('views', 'street,front,inside,shelf,fridge,counter,car,gas,food,wide,furn').split(',');
 const NIGHT = ['street', 'front', 'gas', 'food'];
-const INDOOR = ['inside', 'shelf', 'fridge', 'counter'];
+const INDOOR = ['inside', 'shelf', 'fridge', 'counter', 'furn'];
 const errors = [];
 const log = (m) => console.log(`[r30details] ${m}`);
 
@@ -115,6 +115,16 @@ async function open(w, h) {
             const d = t.place && t.place.door, nx = d ? d.nx : Math.sin(t.yaw || 0), nz = d ? d.nz : Math.cos(t.yaw || 0), bx = d ? d.x : t.x, bz = d ? d.z : t.z;
             const ty = gy(bx + nx * dist, bz + nz * dist);
             look(name, bx + nx * dist + nz * 4, ty + hh, bz + nz * dist - nx * 4, bx, ty + 2.4, bz);
+        }
+        // furniture close up: the nearest chair, table, desk, sofa, bed or television in any open building (round 30, real parts)
+        {
+            let best = null;
+            for (const o of (g.interiors && g.interiors.open ? g.interiors.open.values() : [])) for (const F of (o.floors ? o.floors.values() : [])) for (const it of F.items || []) {
+                if (!/^(officechair|desk|sofa|bed|chair|table|tv|stool|armchair|counter|fridge)$/.test(it.t)) continue;
+                const d = Math.hypot(it.x - P.x, it.z - P.z) + (it.t === 'officechair' || it.t === 'desk' ? 0 : 40);
+                if (!best || d < best.d) best = { d, it };
+            }
+            if (best) { const it = best.it, fx = Math.sin(it.rot || 0), fz = Math.cos(it.rot || 0), y = it.y ?? 0; look('furn', it.x + fx * 1.6 + fz * 0.7, y + 1.35, it.z + fz * 1.6 - fx * 0.7, it.x, y + 0.5, it.z); }
         }
         look('wide', x - dx * 50 - dz * 30, gy(x, z) + 40, z - dz * 50 + dx * 30, x + dx * 60, gy(x, z), z + dz * 60);
         // the car: a saloon parked on the road by the store; its things are one of its variations (Math.random held)

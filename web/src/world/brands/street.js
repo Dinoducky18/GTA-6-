@@ -46,6 +46,27 @@ const KINDS = {
     // a vending machine pair by a shop's wall (Coca-Cola and Pepsi), a snack machine
     vendpair: [() => [K.pbox(0.95, 1.85, 0.78, 0x23262b, -0.5, 0.925, 0), glowPanel('vend_coke', 0.93, 1.83, -0.5, 0.01, 0.392), K.pbox(0.95, 1.85, 0.78, 0x23262b, 0.5, 0.925, 0), glowPanel('vend_pepsi', 0.93, 1.83, 0.5, 0.01, 0.392)], 110, true],
     vendsnack: [() => [K.pbox(0.95, 1.85, 0.78, 0x23262b, 0, 0.925, 0), glowPanel('vend_snack', 0.93, 1.83, 0, 0.01, 0.392)], 110, true],
+    // behind the shops: a dumpster with its lid up, bin bags beside it, a pallet and crates
+    backyard: [() => {
+        const out = [], M = [0, 0.6, 0.2, 0], BAG = 0x1a1c1e;
+        out.push(K.pbox(1.9, 1.15, 1.1, 0x2a5a3a, 0, 0.6, 0, M), K.pbox(2.0, 0.08, 1.2, 0x23502f, 0, 1.2, -0.1, M, -0.35), K.panel('dumpster', 1.0, 0.5, 0, 0.4, 0.556)[0]);
+        for (const [x, z] of [[-0.6, 0.15], [0.6, -0.15]]) out.push(K.pbox(0.08, 0.15, 0.08, 0x1a1a1a, x, 0.075, z + 0.5, M));
+        for (const [x, z, sc] of [[1.25, 0.6, 1], [1.55, 0.2, 0.85], [1.3, -0.25, 0.9], [-1.3, 0.55, 0.8]]) out.push(K.pcyl(0.26 * sc, 0.5 * sc, BAG, x, 0.25 * sc, z, [0, 0.3, 0, 0], 7, 0, 0, 0, 0.18 * sc), K.pbox(0.08, 0.1, 0.08, BAG, x, 0.55 * sc, z, [0, 0.3, 0, 0]));
+        for (let k = 0; k < 3; k++) out.push(K.pbox(1.2, 0.03, 0.14, 0xb89a6a, -2.4, 0.13, -0.45 + k * 0.45), K.pbox(0.1, 0.1, 1.0, 0xa08458, -2.4 + (k - 1) * 0.55, 0.05, 0));
+        out.push(K.pbox(0.5, 0.3, 0.4, 0xb08a58, -2.5, 0.31, 0.1), K.pbox(0.5, 0.3, 0.4, 0xb08a58, -2.3, 0.61, 0.05, [0, 0.7, 0, 0], 0, 0.3, 0), K.pbox(0.4, 0.25, 0.3, 0x1d4f9e, -3.3, 0.125, 0.4, [0, 0.5, 0, 0]));
+        return out;
+    }, 70, false],
+    // flyers stapled to a lamp post (three, round the pole)
+    poleflyers: [() => [K.panel('fl_band', 0.16, 0.24, 0, 1.45, 0.13, 0, 0.003)[0], K.panel('fl_rent', 0.16, 0.24, 0.12, 1.62, 0.05, 1.4, 0.003)[0], K.panel('fl_lost', 0.16, 0.24, -0.12, 1.3, 0.04, -1.3, 0.003)[0], K.panel('fl_lessons', 0.14, 0.2, 0, 1.75, -0.13, Math.PI, 0.003)[0]], 40, false],
+    // a cash machine by a shop's wall, and a hand truck with cases of soda by the vending machines
+    atm: [() => [K.pbox(0.7, 1.5, 0.55, 0x3a3d40, 0, 0.75, 0, [0, 0.4, 0.5, 0]), K.pbox(0.62, 0.3, 0.3, 0x2a2c30, 0, 1.2, 0.3, [0, 0.4, 0.5, 0], -0.3), glowPanel('st_atm', 0.5, 0.36, 0, 1.25, 0.285), K.pbox(0.3, 0.22, 0.02, 0x0a1a2a, 0, 1.31, 0.42, [0, 0.1, 0, 0.6], -0.6), K.pbox(0.22, 0.05, 0.12, 0x9aa2aa, 0, 1.05, 0.34, [0, 0.3, 0.7, 0])], 80, false],
+    handtruck: [() => {
+        const out = [], R = 0x9aa2aa, M = [0, 0.35, 0.8, 0];
+        out.push(K.pbox(0.04, 1.2, 0.04, R, -0.22, 0.6, -0.1, M, -0.1), K.pbox(0.04, 1.2, 0.04, R, 0.22, 0.6, -0.1, M, -0.1), K.pbox(0.5, 0.03, 0.3, R, 0, 0.02, 0.1, M));
+        out.push(K.pcyl(0.12, 0.06, 0x1a1a1a, -0.3, 0.12, -0.12, [0, 0.9, 0, 0], 10, 0, 0, Math.PI / 2), K.pcyl(0.12, 0.06, 0x1a1a1a, 0.3, 0.12, -0.12, [0, 0.9, 0, 0], 10, 0, 0, Math.PI / 2));
+        for (let k = 0; k < 4; k++) { const id = k % 2 ? 'case_pepsi' : 'case_coke'; out.push(K.lbox(0.42, 0.13, 0.28, id, 0, 0.04 + k * 0.135, 0.1, {})); }
+        return out;
+    }, 70, false],
     // stickers on a real store's glass beside its door (stores.js tells the layer where the door is)
     door_conv: [() => [['st_open24', -1.15, 1.45], ['st_ebt', -1.15, 1.2], ['st_atm', 1.15, 1.45], ['st_lotto', 1.15, 1.2], ['st_cards', 1.15, 0.95], ['st_beer', -1.15, 0.95]].map(([id, x, y]) => K.panel(id, 0.22, 0.22, x, y, 0.03, 0, 0.004)[0]), 50, true],
     door_food: [() => [['st_open24', -1.15, 1.4], ['st_cards', 1.15, 1.4], ['st_nosmoke', 1.15, 1.12], ['st_coffee', -1.15, 1.12]].map(([id, x, y]) => K.panel(id, 0.22, 0.22, x, y, 0.03, 0, 0.004)[0]), 50, true],
@@ -116,6 +137,8 @@ export class StreetBrands {
             else if (p.type === PROP.BILLBOARD) put(BILLBOARDS[Math.floor(h * BILLBOARDS.length)], p);
             else if (p.type === PROP.BIN && h < 0.55) put('binfull', p);
             else if (p.type === PROP.CAFESET) put('cafe', p);
+            // flyers on lamp posts and utility poles, one in three
+            if ((p.type === PROP.LAMP || p.type === PROP.UPOLE) && !p.small && hash(p.x, p.z, 13) < 0.33) put('poleflyers', { x: p.x, y: p.y, z: p.z, rot: hash(p.x, p.z, 14) * 6.28 });
             // litter where people stop: by bins, benches and bus stops, a few steps away
             if ((p.type === PROP.BIN || p.type === PROP.BENCH || p.type === PROP.BUSSTOP) && hash(p.x, p.z, 3) < 0.45) {
                 const a = (p.rot || 0) + (hash(p.x, p.z, 5) - 0.5) * 2, d = 1.2 + hash(p.x, p.z, 6) * 1.5;
@@ -124,6 +147,9 @@ export class StreetBrands {
             // vending machines by a shop's wall where its own street furniture stands (a newspaper box, an ice chest)
             if ((p.type === PROP.ICECHEST || p.type === PROP.NEWSBOX) && hash(p.x, p.z, 9) < 0.5) {
                 const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), off = p.type === PROP.ICECHEST ? 1.9 : 1.6;
+                const vs = hash(p.x, p.z, 11) < 0.5 ? 1 : -1, c2 = Math.cos(p.rot || 0), s2 = Math.sin(p.rot || 0);
+                if (hash(p.x, p.z, 15) < 0.5) put('handtruck', { x: p.x + c2 * (off + 1.3) * vs + Math.sin(p.rot || 0) * 0.6, y: p.y, z: p.z - s2 * (off + 1.3) * vs + Math.cos(p.rot || 0) * 0.6, rot: (p.rot || 0) + 0.4 });
+                else put('atm', { x: p.x - c2 * off * vs, y: p.y, z: p.z + s2 * off * vs, rot: p.rot || 0 });
                 put(hash(p.x, p.z, 10) < 0.7 ? 'vendpair' : 'vendsnack', { x: p.x + c * off * (hash(p.x, p.z, 11) < 0.5 ? 1 : -1), y: p.y, z: p.z - s * off * (hash(p.x, p.z, 11) < 0.5 ? 1 : -1), rot: p.rot || 0 });
             }
         }
@@ -146,6 +172,18 @@ export class StreetBrands {
             const f = FUELS.includes(b.brand) ? b.brand : FUELS[Math.floor(hash(b.x, b.z) * FUELS.length)];
             if (b.pole) put(`fb_${f}`, b.pole);
             for (const q of b.pumps || []) put(`fp_${f}`, q);
+        }
+        // behind the shops: the side of a shop building away from its street gets a dumpster, bags, pallets and crates
+        for (const b of ch.boxes || []) {
+            if (!(b.flags & 1) || !(b.w > 8 && b.d > 8) || hash(b.x, b.z, 31) > 0.6 || !this.plan.nearestRoad) continue;
+            const r = this.plan.nearestRoad(b.x, b.z, 80);
+            if (!r) continue;
+            let ux = b.x - r.x, uz = b.z - r.z;
+            if (Math.abs(ux) > Math.abs(uz)) { ux = Math.sign(ux); uz = 0; } else { uz = Math.sign(uz); ux = 0; }
+            const half = ux ? b.w / 2 : b.d / 2, along = (hash(b.x, b.z, 32) - 0.5) * (ux ? b.d : b.w) * 0.5;
+            const x = b.x + ux * (half + 1.0) + uz * along, z = b.z + uz * (half + 1.0) + ux * along;
+            const y = this.plan.heightAt ? this.plan.heightAt(x, z) : (b.y0 || 0);
+            put('backyard', { x, y, z, rot: Math.atan2(ux, uz) });
         }
         // car parks big enough for a supermarket: a trolley corral in the middle of one side
         for (const pd of ch.pads || []) {

@@ -15,6 +15,7 @@ import { MINI, EDITION } from '../../core/edition.js';
 import { interiorMaterial } from './material.js';
 import { BRANDED, EXTRA, FOLD } from '../brands/stock.js';
 import { WHITE_UV } from '../brands/atlas.js';
+import { FURN } from './furniture.js';
 
 // Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
 // that model has arrived (world/pbr/stream.js). The model is scaled to the kind's footprint
@@ -201,6 +202,8 @@ export const PROPS = {
 // (round 30, details) the stocked fittings and the new stands (world/brands/stock.js), and what lies about on kitchen
 // counters, desks and coffee tables: a kind with `stock` is drawn with the brand texture (its own material)
 Object.assign(PROPS, BRANDED);
+// (round 30) furniture from its real parts (interiors/furniture.js); Mini keeps the few boxes of before
+if (!MINI) for (const [k, d] of Object.entries(FURN)) PROPS[k] = { ...PROPS[k], ...d, stock: PROPS[k] && PROPS[k].stock };
 PROPS.counter2 = { ...PROPS.counter };
 for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[k], stock: f };
 const LITE_KINDS = MINI || EDITION === 'light';      // (Light, Mini: brand kinds folded into a few, world/brands/stock.js FOLD)
@@ -212,12 +215,14 @@ const MAT_HINT = { p: [1, 0.7, 0, 0], e: [0, 0.5, 0, 1], m: [0, 0.35, 0.7, 0], n
 function buildGeo(def) {
     const P = [];
     for (const b of def.parts || []) {
-        const [w, h, d, x, y, z, col, hint] = b;
-        P.push(box(w, h, d, col, x, y + h / 2, z, MAT_HINT[hint] || [0, 0.7, 0, 0]));
+        const [w, h, d, x, y, z, col, hint, rot] = b;
+        P.push(rot ? box(w, h, d, col, x, y + h / 2, z, MAT_HINT[hint] || [0, 0.7, 0, 0], rot[0], rot[1], rot[2]) : box(w, h, d, col, x, y + h / 2, z, MAT_HINT[hint] || [0, 0.7, 0, 0]));
     }
     for (const c of def.cyl || []) {
-        const [r, h, col, x, y, z, side] = c;
-        P.push(cyl(r, h, col, x, y, z, [0, 0.6, 0.1, 0], 10, 0, 0, side ? Math.PI / 2 : 0));
+        // (round 30: [.., hint, [rx, ry, rz], rTop, segments] as well, for furniture.js)
+        const [r, h, col, x, y, z, side, hint, rot, rTop, seg] = c;
+        if (rot || hint || rTop || seg) P.push(cyl(r, h, col, x, y, z, MAT_HINT[hint] || [0, 0.6, 0.1, 0], seg || 10, rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : side ? Math.PI / 2 : 0, rTop ?? null));
+        else P.push(cyl(r, h, col, x, y, z, [0, 0.6, 0.1, 0], 10, 0, 0, side ? Math.PI / 2 : 0));
     }
     if (def.stock) {
         // plain parts look at the brand texture's white cell; the products bring their own labels

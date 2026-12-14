@@ -326,6 +326,16 @@ add('coffeesign', 256, 64, '#3a2414', (c, w, h) => { rect(c, 0, 0, w, h, '#3a241
 add('lottostand', 128, 128, '#0b4a8a', (c, w, h) => { rect(c, 0, 0, w, h, '#0b4a8a'); txt(c, 'FLORIDA LOTTERY', w / 2, 14, 12, '#ffd400', { max: w * 0.9 }); const cols = ['#e41e2b', '#ffd400', '#3ac83a', '#ff6ab0', '#3a8aff', '#f58220']; for (let i = 0; i < 12; i++) { const x = 8 + (i % 4) * 29, y = 28 + Math.floor(i / 4) * 32; rect(c, x, y, 26, 28, cols[i % 6]); rect(c, x + 3, y + 14, 20, 10, '#c8ccd2'); txt(c, `$${[1, 2, 5, 10, 20, 30][i % 6]}`, x + 13, y + 7, 8, '#fff'); } });
 add('newsrack', 128, 64, '#c8102e', (c, w, h) => { rect(c, 0, 0, w, h, '#c8102e'); txt(c, 'NEWSPAPERS', w / 2, 20, 14, '#fff'); txt(c, 'MAGAZINES', w / 2, 44, 14, '#ffd400'); });
 
+// ---- flyers stapled to poles (64 x 96) and the side of a case of soda (128 x 48)
+const FLY = (id, bg, a, b, c2) => add(id, 64, 96, bg, (c, w, h) => { rect(c, 0, 0, w, h, bg); txt(c, a, w / 2, 16, 12, '#111', { max: w * 0.9 }); txt(c, b, w / 2, 40, 9, '#333', { max: w * 0.9, weight: 'bold' }); for (let i = 0; i < 4; i++) rect(c, 6, 54 + i * 6, w - 12, 2, '#777'); for (let i = 0; i < 6; i++) { rect(c, 4 + i * 10, h - 16, 7, 16, '#f4f4f0'); txt(c, c2, 7 + i * 10, h - 8, 5, '#111', { max: 14 }); } });
+FLY('fl_band', '#ffe14a', 'LIVE MUSIC', 'FRI 9PM', '555');
+FLY('fl_rent', '#ffffff', 'ROOM FOR RENT', '$650/mo', '555');
+FLY('fl_lessons', '#9fe0ff', 'GUITAR', 'LESSONS', '555');
+FLY('fl_lost', '#ffb0c8', 'LOST DOG', 'REWARD', '555');
+add('case_coke', 128, 48, '#e41e2b', (c, w, h) => { rect(c, 0, 0, w, h, '#e41e2b'); txt(c, 'Coca-Cola', w / 2, h / 2, 22, '#fff', { font: SCRIPT, weight: 'bold', italic: true, max: w * 0.8 }); txt(c, '24 CANS', w - 20, h - 8, 7, '#fff'); });
+add('case_pepsi', 128, 48, '#004b93', (c, w, h) => { rect(c, 0, 0, w, h, '#004b93'); globe(c, 18, h / 2, 12); txt(c, 'pepsi', w / 2 + 12, h / 2, 22, '#fff', { max: w * 0.6 }); });
+add('dumpster', 128, 64, '#2a5a3a', (c, w, h) => { rect(c, 0, 0, w, h, '#2a5a3a'); txt(c, 'WASTE PRO', w / 2, 20, 16, '#fff', { max: w * 0.8 }); txt(c, 'NO PARKING · 24 HR ACCESS', w / 2, 44, 7, '#ffe14a', { max: w * 0.9 }); });
+
 // ---- the header over a row of drinks fridges (256 x 40)
 const HEAD = (id, bg, draw) => add(id, 256, 40, bg, (c, w, h) => { rect(c, 0, 0, w, h, bg); draw(c, w, h); });
 HEAD('hd_coke', '#e41e2b', (c, w, h) => { wave(c, w, 30, 3, 5, '#fff', 0.3); txt(c, 'Coca-Cola', w / 2, 17, 24, '#fff', { font: SCRIPT, weight: 'bold', italic: true, max: w * 0.6 }); });
