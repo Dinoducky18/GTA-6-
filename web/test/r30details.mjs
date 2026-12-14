@@ -110,7 +110,7 @@ async function open(w, h) {
             for (const ch of (g.world.city && g.world.city.live ? g.world.city.live.values() : [])) for (const b of (ch.landmarks && ch.landmarks.petrol) || []) { const d = Math.hypot(b.x - P.x, b.z - P.z); if (!best || d < best.d) best = { d, b }; }
             if (best) window.__sites.gas = { x: best.b.x, z: best.b.z, yaw: 0.6, name: 'petrol station' };
         }
-        for (const [name, k, dist, hh] of [['gas', 'gas', 22, 4], ['food', 'food', 14, 2.2]]) {
+        for (const [name, k, dist, hh] of [['gas', 'gas', 15, 1.8], ['food', 'food', 14, 2.2]]) {
             const t = window.__sites[k]; if (!t) continue;
             const d = t.place && t.place.door, nx = d ? d.nx : Math.sin(t.yaw || 0), nz = d ? d.nz : Math.cos(t.yaw || 0), bx = d ? d.x : t.x, bz = d ? d.z : t.z;
             const ty = gy(bx + nx * dist, bz + nz * dist);

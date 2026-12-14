@@ -501,7 +501,9 @@ export function brandTexture() {
     paintAtlas(canvas);
     TEX = new THREE.CanvasTexture(canvas);
     TEX.colorSpace = THREE.SRGBColorSpace;
-    TEX.anisotropy = EDITION === 'mini' ? 1 : 4;
+    // (one tap of filtering: labels are read up close, and the four-tap filter cost the store views a fifth of their time in
+    // software drawing; HD keeps two)
+    TEX.anisotropy = EDITION === 'hd' ? 2 : 1;
     TEX.generateMipmaps = true;
     TEX.minFilter = THREE.LinearMipmapLinearFilter;
     TEX.name = 'brand-atlas';

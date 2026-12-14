@@ -300,7 +300,7 @@ export function countyGenerators(G) {
         {
             const vyaw = Math.atan2(F.vx, F.vz), pumps = [];
             for (const su of [-0.5, 0.5]) for (const sv of [-1, 1]) { const u = su * (ca - 6) + 0.95, x = wx(F, u, cv + sv * 2.6), z = wz(F, u, cv + sv * 2.6); pumps.push({ x, y: g, z, rot: vyaw }); }
-            (G.C.brandSpots || (G.C.brandSpots = [])).push({ kind: 'fuel', brand: String(fuel).toLowerCase(), x: wx(F, 0, cv), z: wz(F, 0, cv), pole: { x: px, y: pg, z: pz, rot: yawAlong(F) }, pumps });
+            (G.C.brandSpots || (G.C.brandSpots = [])).push({ kind: 'fuel', brand: String(fuel).toLowerCase(), x: wx(F, 0, cv), z: wz(F, 0, cv), pole: { x: px, y: pg, z: pz, rot: yawAlong(F) }, pumps, canopy: { x: wx(F, 0, cv), y: g, z: wz(F, 0, cv), rot: vyaw, sx: ca } });
         }
         if (rng.chance(0.6)) parkedCar(wx(F, ca / 4, cv - 1.0), wz(F, ca / 4, cv - 1.0), yawAlong(F), undefined);
         (G.C.landmarks.petrol || (G.C.landmarks.petrol = [])).push({ x: wx(F, 0, cv), z: wz(F, 0, cv) });

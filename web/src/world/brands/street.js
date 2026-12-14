@@ -85,12 +85,18 @@ const KINDS = {
 const FUELS = ['shell', 'chevron', 'bp', 'exxon', 'marathon'];
 for (const f of FUELS) {
     KINDS[`fb_${f}`] = [() => [glowPanel(`fb_${f}`, 2.0, 3.3, 0, 3.1, 0.2, 0, 0.04), glowPanel(`fb_${f}`, 2.0, 3.3, 0, 3.1, -0.2, Math.PI, 0.04), K.pbox(2.1, 3.4, 0.36, 0x3a3d40, 0, 4.75, 0)], 350, true];
-    KINDS[`fp_${f}`] = [() => [K.pbox(0.08, 0.5, 0.08, 0x9aa2aa, 0, 1.75, 0), glowPanel(`fp_${f}`, 0.52, 0.78, 0, 1.95, 0.03), glowPanel(`fp_${f}`, 0.52, 0.78, 0, 1.95, -0.03, Math.PI)], 140, true];
+    KINDS[`fp_${f}`] = [() => [K.pbox(0.1, 2.0, 0.1, 0x9aa2aa, 0, 1.0, 0), glowPanel(`fp_${f}`, 0.8, 1.2, 0, 2.0, 0.04), glowPanel(`fp_${f}`, 0.8, 1.2, 0, 2.0, -0.04, Math.PI)], 160, true];
+    // the canopy's fascia in the brand's colours on all four edges (made one metre long: the instance is stretched to the canopy's length;
+    // the ends are 8 m, the canopy's depth, and stand at x = +-0.5 before the stretch)
+    KINDS[`fc_${f}`] = [() => [
+        glowPanel(`fc_${f}`, 0.5, 0.62, -0.25, 4.72, 4.06, 0, 0.02), glowPanel(`fc_${f}`, 0.5, 0.62, 0.25, 4.72, 4.06, 0, 0.02),
+        glowPanel(`fc_${f}`, 0.5, 0.62, -0.25, 4.72, -4.06, Math.PI, 0.02), glowPanel(`fc_${f}`, 0.5, 0.62, 0.25, 4.72, -4.06, Math.PI, 0.02),
+        glowPanel(`fc_${f}`, 8.1, 0.62, 0.506, 4.72, 0, Math.PI / 2, 0.02), glowPanel(`fc_${f}`, 8.1, 0.62, -0.506, 4.72, 0, -Math.PI / 2, 0.02)], 350, true];
 }
 
 // ------------------------------------------------------------------ the layer
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
-const matOf = (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s);
+const matOf = (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.sx || 1, 1, 1));
 const hash = (x, z, k = 0) => { const h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
 
 export class StreetBrands {
@@ -172,6 +178,7 @@ export class StreetBrands {
             const f = FUELS.includes(b.brand) ? b.brand : FUELS[Math.floor(hash(b.x, b.z) * FUELS.length)];
             if (b.pole) put(`fb_${f}`, b.pole);
             for (const q of b.pumps || []) put(`fp_${f}`, q);
+            if (b.canopy) put(`fc_${f}`, b.canopy);
         }
         // behind the shops: the side of a shop building away from its street gets a dumpster, bags, pallets and crates
         for (const b of ch.boxes || []) {
