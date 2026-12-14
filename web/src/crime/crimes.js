@@ -509,7 +509,8 @@ export class Crimes {
         for (const o of this.offers) if (!top || (o.pri || 0) > (top.pri || 0)) top = o;
         const input = game.input;
         const text = top && game.state === 'playing' ? top.text : '';
-        if (this.el.hint.textContent !== text) this.el.hint.textContent = text;
+        // (round 30: written by the interface once a frame, ui.commitPrompts: it stacks with the other prompt and does not flicker)
+        if (game.ui && game.ui.crimeHint) game.ui.crimeHint(text); else if (this.el.hint.textContent !== text) this.el.hint.textContent = text;
         // (cleared here, not at the start of the frame: a system that runs after this one
         // has its offer shown on the next)
         this.offers.length = 0;
@@ -685,7 +686,7 @@ export class Crimes {
         this.freeze = false;
         this.fire.clear();
         this.tools.reset(); this.robbery.reset(); this.street.reset(); this.burglary.reset(); this.carcrime.reset(); this.theft.reset(); this.response.reset();
-        this.el.hint.textContent = '';
+        if (this.game.ui && this.game.ui.crimeHint) this.game.ui.crimeHint(''); else this.el.hint.textContent = '';
     }
     serialize() {
         return { day: this.day, records: this.records.map((r) => r.slice(-120)), stats: this.statsOf, robbery: this.robbery.serialize(), response: this.response.serialize(), burglary: this.burglary.serialize(), carcrime: this.carcrime.serialize(), theft: this.theft.serialize() };

@@ -48,7 +48,7 @@
     <svg class="logo sbs-logo" role="img" aria-label="SBS - Sandbox Simulator"><use href="#sbs-logo"/></svg>
     <div class="sub">Miami is being built</div>
     <div class="bar"><div id="loadbar"></div></div>
-    <div id="loadtext" class="small">Starting</div>
+    <div class="loadrow"><i class="loadspin" aria-hidden="true"></i><span id="loadtext" class="small">Starting</span><b id="loadpct" class="loadpct">0%</b></div>
     <div id="loadtip" class="tip">Tip: press M in the game for the map, and click it to set a waypoint.</div>
   </div>
 
@@ -123,9 +123,10 @@
   </div>
 
   <div id="settings" class="screen panel hidden">
-    <div class="panelbox withfoot">
+    <div class="panelbox withfoot settingsbox">
       <h2>Settings</h2>
-      <div id="settingstabs" class="tabs" role="tablist"></div>
+      <div id="settingstabs" class="tabs" role="tablist" aria-orientation="vertical"></div>
+      <div id="settingsdesc" class="tabdesc" role="status"></div>
       <div id="settingsform" class="form"></div>
       <div class="menu row sticky"><button data-act="back">Back</button><button data-act="defaults">Defaults</button></div>
     </div>
@@ -320,8 +321,8 @@
         <span id="heading">N</span>
       </div>
       <div id="vitals">
-        <div class="vbar hp"><i id="hpbar"></i></div>
-        <div class="vbar ar hidden"><i id="arbar"></i></div>
+        <div class="vbar hp"><b id="hptrail"></b><i id="hpbar"></i></div>
+        <div class="vbar ar hidden"><b id="artrail"></b><i id="arbar"></i></div>
       </div>
       <div id="topleft">
         <div id="district"></div>
@@ -369,6 +370,8 @@
   <div id="dmg"></div>
   <div id="dmgdir" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
+  <!-- (round 30) what the keys or the pad's buttons do on a menu screen: the glyphs follow the last device used -->
+  <div id="navhints" class="hidden" aria-hidden="true"><span class="nk"><kbd>&uarr;</kbd><kbd>&darr;</kbd> Move</span><span class="nk"><kbd>&larr;</kbd><kbd>&rarr;</kbd> Change</span><span class="nk"><kbd>Enter</kbd> Choose</span><span class="nk"><kbd>Esc</kbd> Back</span><span class="np"><i class="pg">&#10021;</i> Move</span><span class="np"><i class="pg a">A</i> Choose</span><span class="np"><i class="pg b">B</i> Back</span><span class="np tabsonly"><i class="pg">LB</i><i class="pg">RB</i> Tabs</span></div>
   <div id="fps" class="hidden"></div>
   <div id="flash"></div>
   <div id="fade"></div>

@@ -55,6 +55,29 @@ const GROUP_OF = {
     waypoint: 'route', objective: 'route', mycar: 'route',              // (never hidden by a group switch)
     other: 'other', witness: 'other',
 };
+// (round 30) colour-blind-safe markers (Settings, Accessibility): every marker colour goes to the nearest of the
+// Okabe-Ito colours, which stay apart for every common kind of colour blindness. Worked out once per colour.
+const CB_CACHE = new Map();
+export function cbColor(c) {
+    if (typeof c !== 'string') return c;
+    let o = CB_CACHE.get(c);
+    if (o) return o;
+    const m = /^#([0-9a-f]{6})$/i.exec(c.trim());
+    if (!m) { CB_CACHE.set(c, c); return c; }
+    const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn < 40) o = '#ffffff';
+    else {
+        // the hue picks the colour (lightness alone would not tell a pink from a gold)
+        let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+        h = (h * 60 + 360) % 360;
+        o = h < 18 ? '#d55e00' : h < 40 ? '#e69f00' : h < 70 ? '#f0e442' : h < 165 ? '#009e73' : h < 205 ? '#56b4e9' : h < 255 ? '#0072b2' : '#cc79a7';
+    }
+    CB_CACHE.set(c, o);
+    return o;
+}
+export const CB_ROUTE = { waypoint: '#cc79a7', objective: '#f0e442' };
+
 export function groupOf(cat) {
     const g = GROUP_OF[cat];
     if (g) return g;
@@ -308,7 +331,9 @@ export class Maps {
             for (let i = nav.index + 1; i < pts.length; i++) { const p = pts[i]; ctx.lineTo((p.x - WORLD.x0) / this.mapScale.sx - mx, (p.z - WORLD.z0) / this.mapScale.sz - my); }
             ctx.lineJoin = 'round'; ctx.lineCap = 'round';
             ctx.strokeStyle = 'rgba(11,10,42,0.9)'; ctx.lineWidth = 7 * u / scale; ctx.stroke();
-            ctx.strokeStyle = nav.target && nav.target.objective ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 4 * u / scale; ctx.stroke();
+            const objR = nav.target && nav.target.objective;
+            ctx.strokeStyle = this.cb ? (objR ? CB_ROUTE.objective : CB_ROUTE.waypoint) : objR ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 4 * u / scale;
+            if (this.cb && objR) { ctx.setLineDash([9 * u / scale, 6 * u / scale]); ctx.stroke(); ctx.setLineDash([]); } else ctx.stroke();
         }
         if (policeCircle) {
             const [cx, cy] = this.toMap(policeCircle.x, policeCircle.z);
@@ -342,7 +367,7 @@ export class Maps {
             const rpx = (draw && draw !== ICONS.dot ? Math.max(size, 6.8) : size) * u;     // radius in minimap pixels
             const r = rpx / scale;
             ctx.beginPath(); ctx.arc(dx, dy, r, 0, 7);
-            ctx.fillStyle = b.color; ctx.fill();
+            ctx.fillStyle = this.cb ? cbColor(b.color) : b.color; ctx.fill();
             ctx.lineWidth = 1.3 * u / scale; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
             if (b.nav) { ctx.beginPath(); ctx.arc(dx, dy, r * 0.4, 0, 7); ctx.fillStyle = '#0b0a2a'; ctx.fill(); }
             else if (draw && draw !== ICONS.dot && rpx >= 4.5) {
@@ -514,7 +539,9 @@ export class Maps {
             for (let i = nav.index + 1; i < nav.path.length; i++) { const [x, y] = this.worldToBig(nav.path[i].x, nav.path[i].z); ctx.lineTo(x, y); }
             ctx.lineJoin = 'round'; ctx.lineCap = 'round';
             ctx.strokeStyle = 'rgba(11,10,42,0.9)'; ctx.lineWidth = 7 * u; ctx.stroke();
-            ctx.strokeStyle = nav.target && nav.target.objective ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 3.6 * u; ctx.stroke();
+            const objR = nav.target && nav.target.objective;
+            ctx.strokeStyle = this.cb ? (objR ? CB_ROUTE.objective : CB_ROUTE.waypoint) : objR ? '#ffc23a' : '#ff4fa3'; ctx.lineWidth = 3.6 * u;
+            if (this.cb && objR) { ctx.setLineDash([8 * u, 5 * u]); ctx.stroke(); ctx.setLineDash([]); } else ctx.stroke();
         }
         // places
         for (const b of st.blips) {
@@ -554,7 +581,7 @@ export class Maps {
         const far = this.view.k < 1.8 && !big && b.cat !== 'objective' && b.cat !== 'waypoint' && b.cat !== 'mission';
         const r = (big ? 11 : b.cat === 'card' || b.cat === 'police' || !b.cat ? 6.5 : far ? 5 : 9) * u;
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
-        ctx.fillStyle = b.color || cat.color; ctx.fill();
+        ctx.fillStyle = this.cb ? cbColor(b.color || cat.color) : b.color || cat.color; ctx.fill();
         ctx.lineWidth = 1.6 * u; ctx.strokeStyle = '#0b0a2a'; ctx.stroke();
         if (r < 7 * u) return;
         ctx.save(); ctx.translate(x, y); ctx.scale(r * 0.62, r * 0.62);
@@ -575,8 +602,8 @@ export class Maps {
         this.legendKey = key;
         this.counts = {}; this.groupCounts = {};
         for (const b of st.blips) { const k = b.cat || 'other'; this.counts[k] = (this.counts[k] || 0) + 1; const g = this.groupKey(k); this.groupCounts[g] = (this.groupCounts[g] || 0) + 1; }
-        const groups = GROUPS.filter((g) => this.groupCounts[g.key]).map((g) => `<button type="button" data-group="${g.key}" class="grp${this.offGroups.has(g.key) ? ' off' : ''}" aria-pressed="${!this.offGroups.has(g.key)}" style="--c:${g.color}"><i></i>${esc(g.name)} <small>${this.groupCounts[g.key]}</small></button>`).join('');
-        el.innerHTML = `<div class="legendgroups" role="group" aria-label="Groups of places">${groups}</div>` + seen.filter((k) => !this.offGroups.has(this.groupKey(k))).map((k) => { const c = CATS[k] || CATS.other; return `<button type="button" data-cat="${k}" class="${this.off.has(k) ? 'off' : ''}" aria-pressed="${!this.off.has(k)}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`; }).join('');
+        const groups = GROUPS.filter((g) => this.groupCounts[g.key]).map((g) => `<button type="button" data-group="${g.key}" class="grp${this.offGroups.has(g.key) ? ' off' : ''}" aria-pressed="${!this.offGroups.has(g.key)}" style="--c:${this.cb ? cbColor(g.color) : g.color}"><i></i>${esc(g.name)} <small>${this.groupCounts[g.key]}</small></button>`).join('');
+        el.innerHTML = `<div class="legendgroups" role="group" aria-label="Groups of places">${groups}</div>` + seen.filter((k) => !this.offGroups.has(this.groupKey(k))).map((k) => { const c = CATS[k] || CATS.other; return `<button type="button" data-cat="${k}" class="${this.off.has(k) ? 'off' : ''}" aria-pressed="${!this.off.has(k)}" style="--c:${this.cb ? cbColor(c.color) : c.color}"><i></i>${esc(c.name)}</button>`; }).join('');
     }
 
     // The place under a point of the canvas (within 13 pixels), or null. The waypoint wins

@@ -13,6 +13,7 @@ import { GuideScreen } from '../ui/guide.js';
 import { clamp, wrapAngle } from '../core/rng.js';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { Car, flushDents } from '../vehicles/car.js';
+import { SPECS } from '../vehicles/carmodels.js';      // (round 30: load() reads it for a saved car; it was used without being imported)
 import { pumpCrumples } from '../vehicles/crumple.js';
 const NEAR_WANT = { whole: false, urgent: true };
 import { CameraRig } from './camera.js';

@@ -481,6 +481,8 @@ await waitFrames(3);
 await section('bindkeys', 'binding screen (keyboard)', async () => {
 await page.evaluate(() => { const g = window.__NH; g.input.resetBinds(); g.ui.changed('padBinds'); g.pause(); g.ui.push('settings'); g.ui.settingsTab('Keys and buttons'); const t = document.querySelector('#settingstabs button.on'); if (t) t.focus(); });
 await waitFrames(3);
+// (round 30: the settings' tabs stand in a column down the left; the right arrow goes from the tab into its section)
+await page.keyboard.press('ArrowRight'); await waitFrames(1);
 check(await T.padTo(B.DOWN, '[data-bind-key="run"], [data-bind-pad="run"]', '', 14, true), 'the arrow keys go down the rows to "Run"');
 if (await T.focusIs('[data-bind-pad="run"]')) { await page.keyboard.press('ArrowLeft'); await waitFrames(1); }
 check(await T.focusIs('[data-bind-key="run"]'), 'and across to its key');

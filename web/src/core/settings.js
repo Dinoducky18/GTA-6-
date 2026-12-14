@@ -243,6 +243,11 @@ export const DEFAULTS = {
     heliHover: true,       // (sbs-hd-vehicles) the helicopter's hover assist: holds height and levels itself (game/airsea/)
     // ---- round 25 (sbs-r25-render)
     outputRes: 'auto',     // the canvas's size: 'auto' (the level's pixel ratio cap) | '1080' | '1440' (OUTPUT_PX)
+    // ---- round 30 (sbs-r30-ui): reading and seeing the interface (ui/ui.js applyLook)
+    uiText: 1,             // the size of all the interface's text and the HUD: 0.9, 1, 1.15, 1.3
+    subSize: 1,            // subtitles: 1, 1.2, 1.4 times their own size
+    subBg: 'soft',         // subtitles' background: 'soft' (a light shade) | 'solid' (a dark box) | 'none'
+    cbMarkers: false,      // colour-blind-safe colours for the map's markers and routes (Okabe-Ito), the objective's route dashed
     preset: '',            // a one-click preset that is on: '' | 'laptop1440' (its trims: LAPTOP_TRIM); a change of quality by hand clears it
 };
 

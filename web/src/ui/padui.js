@@ -226,16 +226,14 @@ export function installPadUi(game) {
     const P = game.padUi = { assistLast: null, rumbles: 0, refresh: null, keysHTML: (t, c) => keysHTML(game, t, c), keyLine: (k, p) => keyLine(game, k, p) };
 
     // -- prompts: the texts the game shows are read for the keys they name
-    const baseHint = ui.hint.bind(ui);
+    // (round 30: the prompt is asked for here and written by the interface once a frame, ui.commitPrompts: the keys it
+    // names are read only when its text changes)
     ui.hint = function (text) {
-        const el = this.e && this.e.hint;
         text = text || '';
         if (this.hintFilter) text = this.hintFilter(text) || '';       // (round 28: the phone's cab prompt, game/phone.js hook)
-        if (this.hintKey === text) return;
-        this.hintKey = text;
-        this.hintText = text;
-        const html = el ? keysHTML(game, text) : null;
-        if (html !== null && el) el.innerHTML = html; else { this.hintText = null; baseHint(text); }
+        if (this.hintKey !== text) { this.hintKey = text; this.hintKeyHTML = text ? keysHTML(game, text) : null; }
+        this.hintText = this.hintReq = text;
+        this.hintReqHTML = this.hintKeyHTML;
     };
     const baseMessage = ui.message.bind(ui);
     ui.message = function (text, secs) {
