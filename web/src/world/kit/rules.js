@@ -192,7 +192,8 @@ function buildingKit0(b, front, ST, opts, out) {
         if (hw < 0.15 || hh < 0.2) continue;
         const faceKey = key + f * 17;
         const doorI = Math.floor((nb - 1) * 0.5);
-        const balc = !lintel && s.type === 0 && !home && hw > 0.6 && fs(seed, 83.1) > 0.55;
+        // (round 30: no balconies on the painted office grid: there they read as shelves across a glass front)
+        const balc = !lintel && s.type === 0 && !home && hw > 0.6 && fs(seed, 83.1) > 0.55 && !(pf && st === FAC.OFFICE);
         let balPiece = GLASS_BAL.has(st) ? P.balconyGlass : SOLID_BAL.has(st) ? P.balconySolid : P.balcony;
         // (kit2) more balconies by the building's seed: glass boxes on modern blocks (storeys tall enough), rounded Art Deco
         // fronts, wrought iron and Juliet rails on stucco, wrought iron on some red-brick flats

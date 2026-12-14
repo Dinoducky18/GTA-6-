@@ -254,28 +254,33 @@ function roofMast() {
 
 export const RP = {};
 function register(name, l0) { RP[name] = addPiece(name); KIT_EXTRA.set(name, [l0, l0]); }
-register('r30Jamb', jamb());
-register('r30Head', head());
-register('r30Ledge', ledge());
-register('r30Pier', pier());
-register('r30Gutter', gutter());
-register('r30PipeSeg', pipeSeg());
-register('r30PipeShoe', pipeShoe());
-register('r30PipeHead', pipeHead());
-register('r30Awning', winAwning());
-register('r30Hatch', roofHatch());
-register('r30Duct', roofDuct());
-register('r30Gooseneck', gooseneck());
-register('r30Plants', balPlants());
-register('r30Bike', balBike());
-register('r30LaundryA', balLaundry(0.37));
-register('r30LaundryB', balLaundry(0.71));
-register('r30Dish', wallDish());
-register('r30Billboard', wallBillboard());
-register('r30Scaffold', scaffold());
-register('r30Condenser', roofCondenser());
-register('r30Mast', roofMast());
-MITRE.add(RP.r30Ledge); MITRE.add(RP.r30Gutter);
+// (registered last, when the game starts (main.js, not in Mini): the map's records name kit pieces by number, so these must
+// come after every piece the cities add when their modules load, or the cities' pieces would change number)
+export function registerR30() {
+    if (RP.r30Jamb !== undefined) return;
+    register('r30Jamb', jamb());
+    register('r30Head', head());
+    register('r30Ledge', ledge());
+    register('r30Pier', pier());
+    register('r30Gutter', gutter());
+    register('r30PipeSeg', pipeSeg());
+    register('r30PipeShoe', pipeShoe());
+    register('r30PipeHead', pipeHead());
+    register('r30Awning', winAwning());
+    register('r30Hatch', roofHatch());
+    register('r30Duct', roofDuct());
+    register('r30Gooseneck', gooseneck());
+    register('r30Plants', balPlants());
+    register('r30Bike', balBike());
+    register('r30LaundryA', balLaundry(0.37));
+    register('r30LaundryB', balLaundry(0.71));
+    register('r30Dish', wallDish());
+    register('r30Billboard', wallBillboard());
+    register('r30Scaffold', scaffold());
+    register('r30Condenser', roofCondenser());
+    register('r30Mast', roofMast());
+    MITRE.add(RP.r30Ledge); MITRE.add(RP.r30Gutter);
+}
 
 // ---------------------------------------------------------------- what a building gets, by city
 // awning: share of rendered fronts with window awnings; ledge: share of masonry fronts with a string course at every
