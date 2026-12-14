@@ -89,6 +89,29 @@ each shoe and a tab on jeans; townsfolk wear brands by their job (`game/clothlog
 `web/test/logos.mjs`.
 <!-- /ROUND 12 CONTROLLER AND LOGOS -->
 
+## Multiplayer (round 30: `game/multiplayer.js`, `net/`)
+
+Up to 8 players (a host and 7 friends) in one city, in any mix of Mini, Light, Full and the Windows app. Private and
+invite-only: no lobbies, no strangers, no typed chat. The design is docs/reports/DESIGN-sbs-r30-multiplayer.md; how to
+play together step by step is in docs/reports/REPORT-sbs-r30-multiplayer.md.
+
+| Step | Host | Friend |
+| --- | --- | --- |
+| 1 | Esc, **Multiplayer**, nickname, **Host a session**, **Invite a player**, **Copy** the invite code and send it | |
+| 2 | | Esc, **Multiplayer**, nickname, **Join a session**, paste it, **Make my answer code**, **Copy** it and send it back |
+| 3 | Paste the answer code, **Connect** | |
+
+| Key | In a session |
+| --- | --- |
+| F next to a friend's car | ride along as a passenger (F again: get out) |
+| F4 | quick messages (1-8) and emotes (9 wave, 0 dance, - cheer) |
+| H | horn (the others hear it) |
+
+The game makes no network connection at all until Host or Join is pressed, and then only WebRTC to the other players
+(the same network, or a direct route; "Internet connection help" on the Multiplayer screen adds two public STUN servers,
+off unless switched on). The host's time of day and weather apply to everyone; traffic, people and the police are each
+game's own. The optional signalling server for room codes (Phase 2, not used by the game) is in `server/`.
+
 ## What is in it
 
 | Part | What there is |
