@@ -70,7 +70,7 @@ function kitMaterial(city) {
 }
 
 // vertices for a quality's budget, with room for the far units (pools, landmark tops) and the gaps before they are closed
-const slabCap = (k, r30) => Math.ceil(((r30 ? k.tris * 1.25 : k.tris) + 9000) * 3 * 1.15);
+const slabCap = (k, r30) => Math.ceil(((r30 && k.tris >= KIT_Q.high.tris ? k.tris * 1.25 : k.tris) + 9000) * 3 * 1.15);
 
 class Slab {
     constructor(cap) {
@@ -345,7 +345,7 @@ export class BuildingKit {
         near.sort(byLastD);
         // (round 30, Light and Full: the budget a quarter bigger, and a quarter of it kept for the simple far level, so the round-30
         // detail of the nearest buildings cannot take the cornices, copings and roof plant away from the rest of the street)
-        let budget = this.r30 ? Math.round(q.tris * 1.25) : q.tris;
+        let budget = this.r30 && q.tris >= KIT_Q.high.tris ? Math.round(q.tris * 1.25) : q.tris;      // (the quarter more at High and Ultra only)
         const keep = this.r30 ? budget * 0.25 : 0;
         for (const u of near) {
             // (a big tower's placements take a few milliseconds to work out: what is left waits for the next frame)
