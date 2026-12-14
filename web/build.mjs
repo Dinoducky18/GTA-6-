@@ -73,6 +73,7 @@ import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
 import { writeHdPack, writePlaceholder, HDPACK_DEFAULT } from './tools/hdpack.mjs';
 import { writeLookPack, LOOK_DEFAULT, writeContentPack, CONTENT_DEFAULT, writeOnePack, PACK_DEFAULT } from './tools/lookpack.mjs';
+import { LOOK } from './src/assets/lookpack_format.js';      // (integration: the pack size limit is LOOK.CAP, one constant for the tool and the game)
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(WEB, 'src');
@@ -647,7 +648,7 @@ async function main() {
     if (lp >= 0) {
         const arg = process.argv[lp + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : LOOK_DEFAULT;
         const r = writeLookPack(out);
-        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files, ${r.sets} texture sets, id ${r.id}`);
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the ${LOOK.CAP.toLocaleString('en-US')} allowed), ${r.files} files, ${r.sets} texture sets, id ${r.id}`);
         return;
     }
     // (round 26) --pack [path]: the one pack for Light and Mini (the Look and Content packs in one file, web/tools/lookpack.mjs)
@@ -655,7 +656,7 @@ async function main() {
     if (op >= 0) {
         const arg = process.argv[op + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : PACK_DEFAULT;
         const r = writeOnePack(out, { people: !process.argv.includes('--no-people') });
-        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files: cities ${r.cities.join(', ')} (${(r.cityBytes / 1e6).toFixed(2)} MB), people ${r.peopleIn ? (r.pplBytes / 1e6).toFixed(2) + ' MB' : 'not in it'}, look ${r.sets} texture sets (${(r.lookBytes / 1e6).toFixed(2)} MB), id ${r.id}`);
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the ${LOOK.CAP.toLocaleString('en-US')} allowed), ${r.files} files: cities ${r.cities.join(', ')} (${(r.cityBytes / 1e6).toFixed(2)} MB), people ${r.peopleIn ? (r.pplBytes / 1e6).toFixed(2) + ' MB' : 'not in it'}, look ${r.sets} texture sets (${(r.lookBytes / 1e6).toFixed(2)} MB), id ${r.id}`);
         return;
     }
     // (round 24) --content-pack [path]: only the Content pack for Light and Mini (the other cities and the people)
@@ -663,7 +664,7 @@ async function main() {
     if (cp >= 0) {
         const arg = process.argv[cp + 1], out = arg && !arg.startsWith('--') ? path.resolve(arg) : CONTENT_DEFAULT;
         const r = writeContentPack(out);
-        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the 22,000,000 allowed), ${r.files} files, cities ${r.cities.join(', ')}, id ${r.id}`);
+        console.log(`wrote ${path.relative(process.cwd(), out)}: ${r.size} bytes (${(r.size / 1e6).toFixed(2)} MB of the ${LOOK.CAP.toLocaleString('en-US')} allowed), ${r.files} files, cities ${r.cities.join(', ')}, id ${r.id}`);
         return;
     }
     const three = await threeSource();

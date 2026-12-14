@@ -31,7 +31,10 @@ export const LOOK = {
     MAGIC: 'SBSLOOK1', FORMAT: 'sbs-look-pack', VERSION: 1, EXT: 'sbslook', FILE: 'SBS-Look-Pack.sbslook',
     CONTENT_EXT: 'sbscontent', CONTENT_FILE: 'SBS-Content-Pack.sbscontent',
     PACK_EXT: 'sbspack', PACK_FILE: 'SBS-Pack.sbspack',        // (round 26: the one pack, Look and Content in one file, kind 'pack')
-    CAP: 22000000,                 // the whole file, bytes (Gmail takes 25 MB a message; the owner's limit)
+    // The whole file, bytes (Gmail takes 25 MB a message; the owner's limit). THE ONE PLACE the pack size limit is set: the
+    // pack tool (web/tools/lookpack.mjs), the build's messages and the game's check when a player loads a pack all read it.
+    // (integration round 30: raising it to 30,000,000 is proposed in REPORT-sbs-r30-cities 6.3.7; not approved yet, Needs Discussion)
+    CAP: 22000000,
     MAX_HEADER: 2 * 1048576, MAX_FILE: 16 * 1048576, MIN_FILE: 12, MAX_FILES: 1200,
 };
 const NAME_RE = /^[A-Za-z0-9_-]{1,80}$/;

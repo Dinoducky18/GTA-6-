@@ -291,7 +291,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 export const PACK_DEFAULT = path.join(WEB, 'dist', LOOK.PACK_FILE);
 // (round 30: 5.5 to 4.0 MB, so that the people still fit beside the nine cities' maps, 6.4 MB, in the same 22 MB:
 // about 4.4 MB of room is left for the look, some 0.4 MB over this)
-export const LOOK_MIN = 4000000;
+// (integration: the 5.5 MB minimum comes back by itself once LOOK.CAP gives the room: at 24 MB or more about 6.4 MB is left)
+export const LOOK_MIN = LOOK.CAP >= 24000000 ? 5500000 : 4000000;
 export function planOnePack({ cap = LOOK.CAP, people = true } = {}) {
     const HEADER = 320000;
     const cities = planContentPack({ parts: ['cities'], cap });
