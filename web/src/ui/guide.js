@@ -23,6 +23,8 @@ import { BTN } from '../core/input.js';
 import { glyph, keyName } from './padui.js';
 import { APP_META } from '../game/phone/icons.js';
 import { cityArt, islandArt, castArt, phoneArt, savesArt, settingsArt, keysArt } from './guide_art.js';
+import { carCredits } from '../vehicles/carglb.js';
+import { PROFILES } from '../vehicles/carprofiles.js';
 
 const CSS = `
 #guide .guidebox{width:min(66rem,94vw);max-width:min(66rem,94vw);height:min(46rem,92vh);display:flex;flex-direction:column;overflow:hidden;padding-bottom:1.1rem}
@@ -38,6 +40,10 @@ const CSS = `
 #guide .gtext p{margin:0 0 .7rem;font-size:.98rem;line-height:1.5;color:var(--ink)}
 #guide .gtext p b{color:var(--gold);font-weight:700}
 #guide .gtext kbd{margin:0 .1em}
+#guide .gcredart{padding:2.2rem 1rem;text-align:center}
+#guide .gcredbig{font:800 2.2rem var(--font);color:var(--aqua)}
+#guide .gcredsmall{margin-top:.6rem;color:var(--ink-dim);font-size:.95rem}
+#guide .gurl{font-size:.78rem;color:var(--ink-dim);word-break:break-all}
 #guide .gkeys{width:100%;border-collapse:collapse;margin:0 0 .7rem;font-size:.86rem}
 #guide .gkeys th{text-align:left;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);font-weight:700;padding:0 .5rem .3rem 0}
 #guide .gkeys td{padding:.16rem .6rem .16rem 0;border-top:1px solid var(--line);vertical-align:middle}
@@ -319,6 +325,35 @@ export class GuideScreen {
                 ];
             },
         });
+        // 7 (round 29): the credits of the car models made from other people's work (CC BY 4.0 asks for them)
+        const cars = carCredits();
+        if (cars.length) {
+            pages.push({
+                id: 'credits', title: 'Credits: car models', wide: true,
+                art: () => {
+                    const box = el('div', 'gcredart');
+                    box.appendChild(el('div', 'gcredbig', 'CC BY 4.0'));
+                    box.appendChild(el('div', 'gcredsmall', `${cars.length} car model${cars.length > 1 ? 's' : ''} from Sketchfab, made smaller for the game`));
+                    return box;
+                },
+                body: () => {
+                    const t = el('table', 'gkeys');
+                    const hr = el('tr'); for (const h of ['In the game', 'Model', 'By', 'Licence']) hr.appendChild(el('th', '', h)); t.appendChild(hr);
+                    for (const c of cars) {
+                        const P = PROFILES[c.id], tr = el('tr');
+                        tr.appendChild(el('td', '', P ? `${P.make} ${P.model}` : c.id));
+                        const m = el('td'); m.appendChild(el('div', '', c.title)); if (c.url) m.appendChild(el('div', 'gurl', c.url)); tr.appendChild(m);
+                        tr.appendChild(el('td', '', c.author));
+                        tr.appendChild(el('td', '', c.licence || 'CC BY 4.0'));
+                        t.appendChild(tr);
+                    }
+                    return [
+                        para('These cars are drawn from models that their makers share under the Creative Commons Attribution licence (CC BY 4.0, creativecommons.org/licenses/by/4.0). They were made lighter for the game: fewer triangles, the materials merged, the colours of their pictures baked into the model, the wheels separated, a simpler copy added for far away. The makers do not endorse this game.'),
+                        t,
+                    ];
+                },
+            });
+        }
         return pages;
     }
 

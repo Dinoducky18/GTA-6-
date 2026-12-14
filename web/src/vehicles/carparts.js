@@ -439,12 +439,14 @@ export function repairParts(car) {
     };
     for (const p of Object.values(car.parts)) {
         reset(p.mesh.geometry, p.def.geometry);
-        p.gone = false; p.pivot.visible = true; p.latched = true; p.angle = 0; p.vel = 0; p.target = 0; p.hp = 1; p.scripted = false; p.jammed = false;
+        p.gone = false; p.pivot.visible = !car.glb; p.latched = true;      // (round 29: a car with a body from a model file keeps its generated panels hidden) p.angle = 0; p.vel = 0; p.target = 0; p.hp = 1; p.scripted = false; p.jammed = false;
         p.pivot.rotation.set(0, 0, 0);
         if (p.glass) reset(p.glass.geometry, p.def.glass);
     }
     reset(car.bodyGeo, car.model.geometry);
     if (car.shellGlass) reset(car.shellGlass.geometry, car.model.glass);
+    // (round 29) a body from a model file: its dented copies back to the model's shape, the dent cage made afresh
+    if (car.glb) { car.glb.traverse((o) => { if (o.isMesh && o.geometry.userData.own && o.userData.srcGeo) { reset(o.geometry, o.userData.srcGeo); o.geometry.computeBoundingSphere(); } }); car.glbCage = null; }
     car.paneState = {};
     car.lampOut.clear();
     for (let i = 0; i < 4; i++) if (car.burst[i]) {

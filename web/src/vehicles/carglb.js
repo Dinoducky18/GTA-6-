@@ -12,6 +12,14 @@
 //     carpaint, or else on the one that covers the most of the car
 //   - simpler copies for the mid and far levels of detail are made by merging vertices
 //     on a grid; they wear the materials' flat colours
+//
+// (round 29) A game-ready file, made by web/tools/carglb_slim.mjs from a downloaded model, is
+// read differently (see prepareReady): its meshes carry the game's own per-vertex surface code
+// (_AMAT: paint mask, roughness, metalness, lamp code) and colour, so the car wears the game's
+// car material: paint, head, tail and brake lamps, indicators, sirens, dirt all as on a
+// generated body. Its wheels are named, its mid copy is in the file (node lod1), and it is
+// placed by its wheels on the catalogue's axles. The build gzips the files (gz: prefix): they
+// are unpacked here with the browser's own DecompressionStream.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -19,6 +27,7 @@ import { PROFILES } from './carprofiles.js';
 import { makeCage } from './cage.js';
 
 const models = new Map();       // id -> prepared model
+const credits = new Map();      // (round 29) id -> { title, author, url, licence }: what the file says of where it came from
 const _box = new THREE.Box3(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 function bytes(b64) {
@@ -27,20 +36,32 @@ function bytes(b64) {
     return out.buffer;
 }
 
+async function gunzip(buf) {
+    if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unpack it (no DecompressionStream)');
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
 // Parse every embedded model before the game starts. Resolves at once if there are none.
 export async function loadCarModels(source = (typeof window !== 'undefined' && window.__NH_CAR_GLB) || {}) {
     const loader = new GLTFLoader();
-    for (const [name, b64] of Object.entries(source)) {
+    for (const [name, data] of Object.entries(source)) {
         const id = name.replace(/\.rev$/, '');
         if (!PROFILES[id]) { console.warn(`car model ${name}.glb: no such id in the catalogue`); continue; }
         try {
-            const gltf = await new Promise((res, rej) => loader.parse(typeof b64 === 'string' ? bytes(b64) : b64, '', res, rej));
-            models.set(id, prepare(id, gltf.scene, /\.rev$/.test(name)));
+            const buf = typeof data !== 'string' ? data : data.startsWith('gz:') ? await gunzip(bytes(data.slice(3))) : bytes(data);
+            const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
+            const ready = gltf.scene.getObjectByName('body');
+            const x = gltf.userData || {};
+            if (x.title && x.author) credits.set(id, { id, title: String(x.title), author: String(x.author), url: String(x.url || ''), licence: String(x.licence || '') });
+            models.set(id, ready && ready.isMesh && ready.geometry.attributes._amat ? prepareReady(id, gltf.scene) : prepare(id, gltf.scene, /\.rev$/.test(name)));
         } catch (e) { console.warn(`car model ${name}.glb could not be read: ${e && e.message}`); }
     }
     return models.size;
 }
 export function hasGlb(id) { return models.has(id); }
+// (round 29) The credits of the car models in this copy (CC BY asks for the title, the author, a link and the
+// licence): read from the files themselves, shown on the Guide's credits page (ui/guide.js).
+export function carCredits() { return [...credits.values()]; }
 
 function prepare(id, scene, reversed) {
     const P = PROFILES[id];
@@ -108,6 +129,109 @@ function prepare(id, scene, reversed) {
     return out;
 }
 
+// (round 29) A game-ready file (web/tools/carglb_slim.mjs): turned nose to +z and in metres already.
+// Its attributes become the game's car format (colour, aMat, uv, float normals); it is scaled so
+// that its wheelbase is the catalogue's and placed with its axles on the game's (body z = 0 is
+// the middle between the axles, y = 0 the ground, the wheels' centres at the tyre's radius).
+const WHEEL_NAMES = /^wheel_(rl|rr|fl|fr)$/;
+function gameAttributes(g, m) {
+    const p = g.attributes.position, n = p.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), mat = new Float32Array(n * 4), uv = new Float32Array(n * 2);
+    // (_amat: the file's bytes, roughness and metalness out of 255; aMat: a geometry already in the game's format)
+    const N = g.attributes.normal, C = g.attributes.color, A = g.attributes._amat || g.attributes.aMat, k = g.attributes._amat ? 1 / 255 : 1;
+    for (let i = 0; i < n; i++) {
+        _v.fromBufferAttribute(p, i);
+        if (m) _v.applyMatrix4(m);
+        pos[i * 3] = _v.x; pos[i * 3 + 1] = _v.y; pos[i * 3 + 2] = _v.z;
+        // planar uv: the lamps' patterns (carmaterial.js) and the glass's cracks read it
+        uv[i * 2] = _v.x + _v.z * 0.35; uv[i * 2 + 1] = _v.y;
+        if (N) { nor[i * 3] = N.getX(i); nor[i * 3 + 1] = N.getY(i); nor[i * 3 + 2] = N.getZ(i); }
+        if (C) { col[i * 3] = C.getX(i); col[i * 3 + 1] = C.getY(i); col[i * 3 + 2] = C.getZ(i); } else col.fill(1, i * 3, i * 3 + 3);
+        if (A) { mat[i * 4] = A.getX(i) * k; mat[i * 4 + 1] = A.getY(i) * k; mat[i * 4 + 2] = A.getZ(i) * k; mat[i * 4 + 3] = A.getW(i); }
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    out.setAttribute('aMat', new THREE.BufferAttribute(mat, 4));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (g.index) out.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.index.array), 1));
+    if (m) { const nm = new THREE.Matrix3().getNormalMatrix(m); const a = out.attributes.normal; for (let i = 0; i < n; i++) { _v.fromBufferAttribute(a, i).applyMatrix3(nm).normalize(); a.setXYZ(i, _v.x, _v.y, _v.z); } }
+    out.computeBoundingSphere();
+    return out;
+}
+function prepareReady(id, scene) {
+    const P = PROFILES[id];
+    const lod1 = scene.getObjectByName('lod1');
+    if (lod1) lod1.removeFromParent();
+    scene.updateMatrixWorld(true);
+    const view = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
+    const glassView = new THREE.MeshStandardMaterial({ color: 0x161d22, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
+    scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry = gameAttributes(o.geometry, null);
+        o.material = o.name === 'glass' ? glassView : view;
+        o.userData.glbGlass = o.name === 'glass';
+    });
+    // the wheels: by name, in the game's order (0 rear right, 1 rear left, 2 front right, 3 front left; left is +x)
+    const wheels = [null, null, null, null];
+    scene.traverse((o) => {
+        if (!o.isMesh || !WHEEL_NAMES.test(o.name)) return;
+        const j = (o.position.z > 0 ? 2 : 0) + (o.position.x > 0 ? 1 : 0);
+        o.geometry.computeBoundingBox();
+        const s = o.geometry.boundingBox.getSize(new THREE.Vector3());
+        wheels[j] = { node: o, at: o.position.clone(), r: Math.max(s.y, s.z) / 2 };
+    });
+    const haveWheels = wheels.every(Boolean);
+    let k = 1, dy = 0, dz = 0;
+    if (haveWheels) {
+        const zf = (wheels[2].at.z + wheels[3].at.z) / 2, zr = (wheels[0].at.z + wheels[1].at.z) / 2, y = wheels.reduce((s, w) => s + w.at.y, 0) / 4;
+        const wb = zf - zr;
+        if (Math.abs(wb / P.wb - 1) < 0.08) k = P.wb / wb;
+        dz = -(zf + zr) / 2 * k; dy = P.wr - y * k;
+    } else {
+        _box.setFromObject(scene);
+        dy = -_box.min.y; dz = P.fo + P.wb / 2 - P.L / 2 - (_box.max.z + _box.min.z) / 2;
+    }
+    const root = new THREE.Group();
+    root.add(scene);
+    scene.scale.setScalar(k);
+    scene.position.set(0, dy, dz);
+    root.updateMatrixWorld(true);
+    for (const w of wheels) if (w) { w.centre = new THREE.Vector3().setFromMatrixPosition(w.node.matrixWorld); w.r *= k; }
+    // the traffic's copies: the full body and glass (near), the mid copy from the file; far: the generated one
+    const near = [], glass = [];
+    scene.traverse((o) => { if (o.isMesh && !WHEEL_NAMES.test(o.name)) (o.userData.glbGlass ? glass : near).push(o); });
+    const bake = (list) => { if (!list.length) return null; const gs = list.map((o) => gameAttributes(o.geometry, o.matrixWorld)); return gs.length === 1 ? gs[0] : mergeGeometries(gs); };
+    const lods = { 0: bake(near), 1: null, 2: null };
+    if (lod1 && lod1.isMesh) {
+        lod1.position.multiplyScalar(k); lod1.position.add(new THREE.Vector3(0, dy, dz)); lod1.scale.multiplyScalar(k);
+        lod1.updateMatrixWorld(true);
+        lods[1] = gameAttributes(lod1.geometry, lod1.matrixWorld);
+    }
+    return { id, root, ready: true, wheels: haveWheels ? wheels : null, paint: null, lods, nearGlass: bake(glass) };
+}
+function mergeGeometries(list) {
+    let nv = 0, ni = 0;
+    for (const g of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const out = new THREE.BufferGeometry(), idx = new Uint32Array(ni);
+    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aMat', 4], ['uv', 2]]) {
+        const a = new Float32Array(nv * size);
+        let o = 0;
+        for (const g of list) { a.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+        out.setAttribute(name, new THREE.BufferAttribute(a, size));
+    }
+    let o = 0, base = 0;
+    for (const g of list) {
+        const n = g.attributes.position.count;
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx[o++] = g.index.array[i] + base; else for (let i = 0; i < n; i++) idx[o++] = i + base;
+        base += n;
+    }
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    return out;
+}
+
 // Merge vertices that fall in the same cell of a grid; drop the triangles that collapse.
 function cluster(root, skip, cell, paint) {
     const pos = [], col = [], mat = [];
@@ -149,7 +273,8 @@ function cluster(root, skip, cell, paint) {
 // The stand-in for an instanced car at a level of detail, or null if the id has no file.
 export function glbBody(id, lod) {
     const m = models.get(id);
-    return m ? { geometry: m.lods[lod], glass: null, noWheels: !m.wheels || lod === 2 } : null;
+    if (!m || !m.lods[lod]) return null;      // (a game-ready file has no far copy: the generated far body is drawn)
+    return { geometry: m.lods[lod], glass: lod === 0 && m.nearGlass ? m.nearGlass : null, noWheels: !m.wheels || lod === 2 };
 }
 
 // Dress a physics car in its model: the generated body, panels and wheels are hidden
@@ -158,9 +283,23 @@ export function applyGlb(car) {
     const m = models.get(car.kind);
     if (!m) return false;
     const inst = m.root.clone(true);
+    // (round 29) a game-ready file wears the car's own material (paint, lamps, dirt) and the car's glass
+    if (m.ready) {
+        const glassMat = car.glassMat || new THREE.MeshStandardMaterial({ color: 0x161d22, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+        inst.traverse((o) => {
+            if (!o.isMesh) return;
+            if (o.userData.glbGlass) { o.material = glassMat; o.renderOrder = 3; o.castShadow = false; } else { o.material = car.material; o.castShadow = true; }
+            o.receiveShadow = true;
+            // the body and the glass bend with the soft-body solver's cage (cage.js bindSoftCage: they get a copy of
+            // their own then); srcGeo, the shared shape, puts them back on a repair (carparts.js repairParts)
+            o.userData.srcGeo = o.geometry;
+            o.userData.glbSoft = !WHEEL_NAMES.test(o.name);
+        });
+    }
     // this car's own paint
     const paints = new Map();
     inst.traverse((o) => {
+        if (m.ready) return;
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
         const swap = (mt) => { if (mt !== m.paint) return mt; if (!paints.has(mt)) { const c = mt.clone(); paints.set(mt, c); car.glbPaint = c; } return paints.get(mt); };
@@ -177,6 +316,9 @@ export function applyGlb(car) {
     if (m.wheels) {
         const src = [], dst = [];
         m.root.traverse((o) => src.push(o)); inst.traverse((o) => dst.push(o));
+        // (round 29) the whole copy's matrices first: the first wheel was measured against the stale ones it was
+        // cloned with, so it came out off its axle and swung round it as it turned
+        inst.updateMatrixWorld(true);
         m.wheels.forEach((w, i) => {
             const node = dst[src.indexOf(w.node)], wm = car.wheelMeshes[i];
             if (!node || !wm) return;

@@ -265,6 +265,21 @@ export function bindSoftCage(car, h, count = Infinity) {
         add(car.body, car.basePos);
         if (car.shellGlass) add(car.shellGlass, Float32Array.from(car.model.glass.attributes.position.array));
         for (const p of Object.values(car.parts || {})) { add(p.mesh, p.base, p); if (p.glass) add(p.glass, Float32Array.from(p.def.glass.attributes.position.array), p); }
+        // (round 29) a body from a model file (carglb.js): its body and glass follow the cage too, on a copy of their own.
+        // Bound where they are in the car's body frame (the model sits where the generated body sits); the solver's moves
+        // are added to them as they are (the model's own scale is within a per cent of 1)
+        if (car.glb) {
+            car.glb.updateMatrixWorld(true);
+            const toCar = new THREE.Matrix4().copy(car.glb.matrixWorld).invert(), off = car.glb.position;
+            car.glb.traverse((o) => {
+                if (!o.isMesh || !o.userData.glbSoft) return;
+                if (!o.geometry.userData.own) { o.geometry = o.geometry.clone(); o.geometry.userData.own = true; }
+                const m = new THREE.Matrix4().multiplyMatrices(toCar, o.matrixWorld), a = o.geometry.attributes.position, base = new Float32Array(a.count * 3);
+                for (let i = 0; i < a.count; i++) { _c.fromBufferAttribute(a, i).applyMatrix4(m).add(off); base[i * 3] = _c.x; base[i * 3 + 1] = _c.y; base[i * 3 + 2] = _c.z; }
+                add(o, base);
+                list[list.length - 1].glb = true;
+            });
+        }
         sb = car.softBind = { key, list, mesh: 0, vert: 0, done: false, words, delta: new Float32Array(nodes * 3), moved: new Uint16Array(words), handle: null, queued: false, again: false, at: -1, sv: 0, cage: null, want: null, touched: false, parts: false };
     }
     if (sb.done) return true;
@@ -412,6 +427,7 @@ function skinStep(car, verts) {
         if (sb.touched) {
             a.needsUpdate = true; sb.anyTouched = true;
             if (s.mesh === car.body) { car.smoothNormals(); verts = Math.min(verts, 0); } else if (s.part && s.mesh === s.part.mesh) sb.parts = true;
+            else if (s.glb) { s.mesh.geometry.computeVertexNormals(); verts = Math.min(verts, 0); }      // (a model's body: its hard edges are split vertices, they stay hard)
         }
         sb.at++; sb.sv = 0; sb.touched = false;
     }
@@ -503,7 +519,7 @@ export function applySoftState(car, dt = 1 / 60) {
         }
         liftPanel(car, p);       // (a panel that hangs or lies in the road is lifted out of it: groundfit.js)
         p.softMoved = true; p.latched = true; p.target = 0; p.angle = 0;
-        p.pivot.visible = true;
+        p.pivot.visible = !car.glb;      // (round 29: not over a body from a model file, whose panels do not come off)
     }
     if (!h.wheels || !car.wheelMeshes) return;
     const WS = 14;

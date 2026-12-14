@@ -1,0 +1,144 @@
+# Round 29: five cars with downloaded 3D models (Sketchfab, CC BY 4.0)
+
+Branch `sbs-r29-sketchcars` (from `main` 2769eee). Pictures: `web/test/shots/r29cars/`.
+
+## 1.0 Summary
+
+| # | Item | Result |
+|---|---|---|
+| 1.1 | Cars changed | Chevrolet Camaro (`muscle`), Ford Mustang GT (`mustang`), Dodge Challenger (`challenger`), Chevrolet Corvette C8 (`corvette`), Dodge Charger police car (`policecharger`) |
+| 1.2 | Licence check | All five were still free to download and licensed **CC BY 4.0** on 14 Dec 2026 (checked through the Sketchfab API before downloading). None skipped. |
+| 1.3 | What the player sees | The five cars now look like the real cars (photo-modelled shapes, real lamps, grilles, wheels) instead of the game's generated shapes. Paint colour, headlights, tail and brake lights, indicators and the police lights all still work. |
+| 1.4 | Size of each car in the game | About 30,000 triangles each up close (the test limit is 34,000), 4,800 at mid distance (limit 6,500). The downloaded models had 47,000 to 317,000. |
+| 1.5 | Credits | `web/assets/cars/CREDITS.md`, inside each model file, and in the game: **Guide → last page "Credits: car models"** (title screen or pause menu). |
+| 1.6 | Editions | Full and HD: full detail. Light: a lighter copy (9,000 triangles). Mini: unchanged (keeps the generated bodies). |
+| 1.7 | File growth | Full +3.21 MB, HD +3.21 MB (same car data), Light +1.18 MB, Mini +0.01 MB (see 6.0) |
+| 1.8 | Tests | See 7.0 |
+| 1.9 | What no longer works on these five cars | Opening doors/bonnet/boot, panels falling off, breaking windows and lamps, soft-body crumple (a simpler dent is used), body-shop kits and wraps, the round-28 generated interiors/engine bays/clutter (see 5.0) **(Needs Discussion)** |
+
+## 2.0 Purpose
+
+Replace the game-generated bodies of five American performance cars with real, freely licensed 3D models, so that they look like the real cars, while keeping the game fast and keeping everything that makes them work as game cars (paint, lamps, wheels that turn and steer, damage).
+
+## 3.0 Scope
+
+| # | In scope | Out of scope |
+|---|---|---|
+| 3.1 | The five listed Sketchfab models, downloaded, checked, slimmed, fitted | Any other car (the other 169 keep their generated bodies) |
+| 3.2 | Full/HD and Light editions | Mini edition (another session is tuning it for 720p at 30 fps; see 6.3) |
+| 3.3 | A reusable tool so more cars can be done the same way | Doors and panels as separate moving parts (see 9.0) |
+| 3.4 | Credits file and in-game credits page | Any change to security settings (CSP unchanged, no new packages, nothing from the downloads is run) |
+
+## 4.0 How it was done (plain language)
+
+| # | Step | What it means |
+|---|---|---|
+| 4.1 | Licence check | Asked Sketchfab for each model's details: downloadable = yes, licence = "by" (CC BY 4.0) for all five. |
+| 4.2 | Download | The `.glb` version of each, into a scratch folder, treated as data only (opened, never run). |
+| 4.3 | Slim down (`web/tools/carglb_slim.mjs`) | Removes the parts nobody can see (inside doors, under the floor), small loose bits (bolts), fake lens-flare cards and shadow sheets; reduces the triangle count with the meshoptimizer library already in the project; turns the car to face forward and sets it to the real length. |
+| 4.4 | Merge materials | The 16 to 47 materials of each model become **one** for the body (plus one for glass and one per wheel): the colours of the model's pictures are written onto the corners of the triangles, so no picture files are needed at all. Each car is 6 draw calls (body, glass, 4 wheels). |
+| 4.5 | Mark lamps, paint and glass | A short rule list per car (`web/tools/carglb_cars.mjs`) says which parts are paint (takes the player's colour), headlights, tail/brake lights, indicators, daytime lights, police red/blue lights and windows. The game's own car shader then lights them exactly as on its own cars. |
+| 4.6 | Wheels | The four wheels (tyre, rim, brake disc) are cut out and hung on the game's suspension: they spin, steer and ride the bumps. The model is placed by its own wheels on the game's axles, so the wheels sit in their arches. |
+| 4.7 | Middle distance | A second copy of about 4,800 triangles for traffic further away. Far away (a car a few pixels tall) the game's own simplified body is drawn: automatic reduction of these models to 700 triangles left holes, the game's own far body does not. |
+| 4.8 | Light edition | The same, at 9,000 triangles (mid 2,400). |
+| 4.9 | Packing | The build compresses each model (gzip); the browser unpacks it with its own built-in function, so no new code library and no security change. |
+
+## 5.0 What works and what does not
+
+| # | Feature | Generated body (before) | Model body (now) |
+|---|---|---|---|
+| 5.1 | Paint colour (traffic colours, player's choice, body shop paint) | Yes | **Yes** |
+| 5.2 | Headlights, tail lights, brake lights, indicators, reversing | Yes | **Yes** (reversing lamps: only where the model has a separate lens; not marked on these five) |
+| 5.3 | Police light bar (red/blue flashing) | Yes | **Yes** (police car) |
+| 5.4 | Wheels spin, steer, suspension | Yes | **Yes** (the model's own wheels) |
+| 5.5 | Window tint and the game's glass | Yes | **Yes** (tint follows; windows do not crack or break) |
+| 5.6 | Dirt and wear on the paint | Yes | **Yes** (same shader) |
+| 5.7 | Dents in a crash | Soft-body crumple of the whole body | **Simpler**: the model is dented through a coarse cage around the point of impact (`dentGlb`); the soft-body solver still runs underneath (handling and damage numbers unchanged) but its crumple shape is not shown on the model **(Needs Discussion)** |
+| 5.8 | Doors, bonnet, boot open; panels fall off | Yes | **No**: the model is one piece **(Needs Discussion)** |
+| 5.9 | Lamps and windows break | Yes | **No** |
+| 5.10 | Body shop kits, wraps, liveries, number-plate text | Yes | **No** (paint colour only) **(Needs Discussion)** |
+| 5.11 | Interior | Round 28 interiors, engine bays, clutter | The model's own interior where it has one (Camaro, Mustang, Corvette, police car: seats, dashboard; Corvette also its engine under the rear glass). The **Challenger model has almost no interior** (the cabin is nearly empty through the windows). The moving steering wheel and dials of the generated car are not shown. **(Needs Discussion)** |
+| 5.12 | Far-away traffic | Generated far body | Generated far body (unchanged) |
+
+## 6.0 File size per edition
+
+Builds made here without the downloadable texture packs (they are not in this checkout); the growth is what matters and is the same with the packs.
+
+| # | Edition | Before | After | Growth | Notes |
+|---|---|---|---|---|---|
+| 6.1 | Full (`SBS-SandboxSimulator.html`) | 31.26 MB | 34.47 MB | **+3.21 MB** | 5 cars, 2.40 MB compressed before the page's base64 |
+| 6.2 | HD | — | — | **+3.21 MB** (same car data as Full) | not built here (needs its packs) |
+| 6.3 | Light | 14.77 MB | 15.95 MB | **+1.18 MB** | the committed playable Light is 23.5 MB, so it would become about **24.7 MB**, just under the 25 MB e-mail limit **(Needs Discussion: little room left)** |
+| 6.4 | Mini | 14.15 MB | 14.16 MB | +0.01 MB | code only; no car models (another session is tuning Mini) |
+
+| # | Car | Full file | Light file | Full, compressed | Light, compressed |
+|---|---|---|---|---|---|
+| 6.5 | Camaro | 1.30 MB | 0.51 MB | 0.54 MB | 0.21 MB |
+| 6.6 | Mustang | 1.07 MB | 0.40 MB | 0.48 MB | 0.17 MB |
+| 6.7 | Challenger | 1.02 MB | 0.34 MB | 0.39 MB | 0.14 MB |
+| 6.8 | Corvette | 1.41 MB | 0.52 MB | 0.58 MB | 0.21 MB |
+| 6.9 | Police Charger | 1.04 MB | 0.40 MB | 0.39 MB | 0.15 MB |
+
+## 7.0 Tests
+
+TESTS_TABLE
+
+## 8.0 How close to the real cars
+
+Sizes measured on the slimmed models, compared with the game's catalogue (which uses the manufacturers' published figures). In the game each model is also scaled very slightly (under 0.6 %) so that its wheelbase is exactly the catalogue's.
+
+| # | Car | Length | Wheelbase (model / real) | Height (model / real) | Width over mirrors (model) | Track (model / real) | Tyre radius (model / real) |
+|---|---|---|---|---|---|---|---|
+| 8.1 | Camaro ZL1 (game: Camaro SS 2019) | 4.784 m (set) | 2.795 / 2.811 m | 1.354 / 1.348 m | 2.03 m | 1.57 / 1.60 m | 0.352 / 0.345 m |
+| 8.2 | Mustang GT 2018 | 4.784 m (set) | 2.726 / 2.720 m | 1.396 / 1.381 m | 2.05 m (real 2.08 m) | 1.60 / 1.60 m | 0.359 / 0.345 m |
+| 8.3 | Challenger SRT (game: R/T 2019) | 5.020 m (set) | 2.962 / 2.950 m | 1.424 / 1.460 m | 2.14 m | 1.47 / 1.61 m | 0.371 / 0.360 m |
+| 8.4 | Corvette C8 2020 | 4.630 m (set) | 2.717 / 2.722 m | 1.228 / 1.234 m | 2.14 m | 1.60 / 1.62 m | 0.348 / 0.350 m |
+| 8.5 | Charger police | 5.100 m (set) | 3.054 / 3.050 m | 1.534 m with light bar (body 1.48 m) | 2.08 m | 1.63 / 1.61 m | 0.375 / 0.355 m |
+
+| # | Car | Honest verdict |
+|---|---|---|
+| 8.6 | Camaro | Very close. The model is the **ZL1** (vented black bonnet, big rear wing, deep front splitter); the game calls the car "Camaro SS". Proportions within 1 %. |
+| 8.7 | Mustang | Close after one fix: the model came **9–10 % too wide** (2.27 m over the mirrors against the real 2.08 m); it is narrowed to the real width (`xScale 0.9`). Shape, lamps and grille match the 2018 car well. |
+| 8.8 | Challenger | Close in length and wheelbase; about 2.5 % low; the wheels sit a little inboard (track 1.47 m against 1.61 m: the arches are right, the tyres are set in). It is an **SRT Hellcat-style** body (wide black bonnet, spoiler) where the game says "R/T". Almost **no interior**. |
+| 8.9 | Corvette | Very close in every measure (all within 0.5 %); the most detailed of the five (engine visible under the rear glass, interior). |
+| 8.10 | Police Charger | Measurements match, but the model is the **2006–2010 Charger** (older nose and tail), while the game lists a 2019 "Charger Pursuit". The "POLICE" side lettering and two-tone paint come from the model; its own paint is kept (the game's police colours do not apply). **(Needs Discussion)** |
+| 8.11 | Visual check | Done by eye on the pictures in 10.0 against the look of the real cars; no photo overlay was made. |
+
+## 9.0 Assumptions, constraints, open questions
+
+| # | Type | Item |
+|---|---|---|
+| 9.1 | Assumption | Sketchfab's licence field is correct; the authors' credit as shown on Sketchfab (user names) is what CC BY needs. The models' brand names and designs are allowed in this private build (as the owner said). |
+| 9.2 | Assumption | "Left" in the game is +x with the nose to +z (checked against the game's wheel order). |
+| 9.3 | Constraint | No GPU here: all pictures are from software drawing; frame-time effects could not be measured on real graphics hardware. The car itself costs 6 draw calls (the generated one about as many or more) and about 32,000 triangles drawn in the studio for the whole scene. |
+| 9.4 | Constraint | No new packages; nothing from the downloads is run; the security policy (CSP) is unchanged. The model files are unpacked with the browser's built-in gzip (DecompressionStream); a browser without it simply keeps the generated bodies. |
+| 9.5 | Open question | Keep the model bodies even though doors no longer open and the round-28 interiors/engine bays of these four cars are hidden? Option: show the models only for traffic and keep the generated body for the player's own car. **(Needs Discussion)** |
+| 9.6 | Open question | Police car: the model is the older 2006–2010 shape. Keep it, or find a 2015+ Charger Pursuit model? **(Needs Discussion)** |
+| 9.7 | Open question | Challenger: the model has an empty cabin. Keep, or look for another model? **(Needs Discussion)** |
+| 9.8 | Open question | The Light edition would be about 24.7 MB, close to the 25 MB e-mail limit. Accept, or leave the models out of Light? **(Needs Discussion)** |
+| 9.9 | Open question | Body-shop kits and wraps do not apply to these five. Acceptable? **(Needs Discussion)** |
+| 9.10 | Open question | Mini: left unchanged. The Light copies (9,000 triangles, +1.2 MB) could be added later if the Mini session finds room. **(Needs Discussion)** |
+
+## 10.0 Pictures (`web/test/shots/r29cars/`)
+
+| # | File | What it shows |
+|---|---|---|
+| 10.1 | `<car>_compare.jpg` (one per car) | Top row: the old generated body; bottom row: the new model; same camera: front three-quarter, rear three-quarter, side, and at night with lamps and brake lights on |
+| 10.2 | `city_compare.jpg` | The five cars parked in a row in Miami, old (left) and new (right), by day (top) and at night (bottom) |
+
+## 11.0 Files changed
+
+| # | File | Change |
+|---|---|---|
+| 11.1 | `web/tools/carglb_slim.mjs` (new) | The slimming tool |
+| 11.2 | `web/tools/carglb_cars.mjs` (new) | Per-car settings: credits, which way the nose points, the rules for paint/lamps/glass/wheels, the Mustang's width fix |
+| 11.3 | `web/tools/carglb_tex.py` (new) | Shrinks a model's pictures for colour sampling (Pillow) |
+| 11.4 | `web/assets/cars/*.glb`, `web/assets/cars/light/*.glb`, `CREDITS.md` (new) | The ten model files and the credits; `.gitignore` lets this folder in |
+| 11.5 | `web/src/vehicles/carglb.js` | Reads the game-ready files (game shader, wheels on the axles, mid copy, credits, gzip); a fix for the first wheel of any model file, which was hung off its axle |
+| 11.6 | `web/src/ui/guide.js` | The credits page |
+| 11.7 | `web/build.mjs` | Gzips the car models; Light takes `cars/light/`; Mini none; `--no-car-models` |
+| 11.8 | `web/test/carglb.test.mjs`, `web/test/r29cars.mjs` (new) | The model check and the pictures |
+| 11.9 | `web/README.md` | "Game-ready car models (round 29)" |
+
+To redo a car: download the model, then
+`node web/tools/carglb_slim.mjs <id> <file.glb>` and `... --light`, then `node web/build.mjs`.

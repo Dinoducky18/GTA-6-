@@ -65,6 +65,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { nvCopyVoices } from './tools/voices/worker_source.mjs';
@@ -226,13 +227,25 @@ function bundle(entry, threeWrapped) {
 
 // Car models from files: every web/assets/cars/<id>.glb is embedded (base64) and takes
 // the place of the generated body of that id (src/vehicles/carglb.js).
+// (round 29) Gzipped first ("gz:" before the base64; the game unpacks them with the browser's own
+// DecompressionStream). The Light edition takes the lighter copies in web/assets/cars/light/ (a third
+// of the triangles, so that the file stays under 25 MB); the Mini edition none (its generated bodies,
+// tuned for 720p at 30 fps). --no-car-models leaves them out of any edition.
 function carModels() {
-    const dir = path.join(WEB, 'assets', 'cars');
-    if (!fs.existsSync(dir)) return { js: '', count: 0 };
+    const base = path.join(WEB, 'assets', 'cars');
+    if (process.argv.includes('--mini') || process.argv.includes('--no-car-models')) return { js: '', count: 0, bytes: 0 };
+    const dir = process.argv.includes('--light') ? path.join(base, 'light') : base;
+    if (!fs.existsSync(dir)) return { js: '', count: 0, bytes: 0 };
     const out = {};
-    for (const f of fs.readdirSync(dir).sort()) if (f.toLowerCase().endsWith('.glb')) out[f.slice(0, -4)] = fs.readFileSync(path.join(dir, f)).toString('base64');
+    let bytes = 0;
+    for (const f of fs.readdirSync(dir).sort()) {
+        if (!f.toLowerCase().endsWith('.glb')) continue;
+        const gz = zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 });
+        out[f.slice(0, -4)] = 'gz:' + gz.toString('base64');
+        bytes += gz.length;
+    }
     const count = Object.keys(out).length;
-    return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count };
+    return { js: count ? `window.__NH_CAR_GLB=${JSON.stringify(out)};\n` : '', count, bytes };
 }
 
 // The vehicles' own models (round 5, web/models/cars/): the ambient occlusion baked in
@@ -646,7 +659,7 @@ async function main() {
     html = html.replace('/*__STYLE__*/', () => css);
     html = html.replace('/*__BOOT__*/', () => safeForScriptTag(boot));
     const cars = carModels();
-    if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars`);
+    if (cars.count) console.log(`embedding ${cars.count} car model(s) from assets/cars (${(cars.bytes / 1048576).toFixed(2)} MB gzipped, before base64)`);
     const veh = vehicleModels();
     if (veh.ao || veh.glb) console.log(`embedding vehicle models: shading for ${veh.ao} car bodies, ${veh.glb} model file(s) (${(veh.bytes / 1048576).toFixed(2)} MB before base64)`);
     const world = worldModels();
