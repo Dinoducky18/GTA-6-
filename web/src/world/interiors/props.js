@@ -206,7 +206,9 @@ Object.assign(PROPS, BRANDED);
 if (!MINI) for (const [k, d] of Object.entries(FURN)) PROPS[k] = { ...PROPS[k], ...d, stock: PROPS[k] && PROPS[k].stock };
 PROPS.counter2 = { ...PROPS.counter };
 for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[k], stock: f };
-const LITE_KINDS = MINI || EDITION === 'light';      // (Light, Mini: brand kinds folded into a few, world/brands/stock.js FOLD)
+// (every edition: the brand kinds folded into a few, world/brands/stock.js FOLD: each kind seen is a draw call, and the
+// many kinds cost Full's store views a fifth of their time; Full keeps its rounded products, Light and Mini have boxes)
+const LITE_KINDS = true;
 let BRAND_MAT = null;
 const brandMat = () => BRAND_MAT || (BRAND_MAT = interiorMaterial(true, true));
 
