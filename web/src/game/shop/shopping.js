@@ -47,6 +47,9 @@ const SHELF = {
 const COOL = { cooler: { lv: [0.27, 0.67, 1.07, 1.47], z: 0.06, w: 1.0, door: [0.62, 1.62, 0.24] }, drinks: { lv: [0.38, 0.78, 1.18, 1.58], z: 0.2, w: 1.0, door: [0.58, 1.6, 0.3] }, freezer: { lv: [0.58], z: 0, w: 1.2, lid: true } };
 const VEND = { lv: [1.4, 1.12, 0.84], z: 0.3, w: 0.5, x: -0.12, slot: [0.33, 1.05, 0.42], pad: [0.33, 1.25, 0.42], tray: [-0.12, 0.24, 0.36] };
 const BROWSE_KINDS = new Set(Object.keys(SHELF));
+// (integration: sbs-r30-details stocks the fittings by brand, gondola_chips, cooler_coke, candy_b, endcap_soda ...:
+// each is read as its base kind here, so the shelves, fridges and racks can still be taken from)
+const kindOf = (t) => { t = String(t || ''); return SHELF[t] || COOL[t] || PROPS_D[t] ? t : t.replace(/_[a-z0-9]+$/, ''); };
 const SHOP_KINDS = new Set(['shop', 'petrol', 'restaurant']);
 const LITTER_MAX = MINI ? 4 : 16, LITTER_SECS = MINI ? 90 : 300;
 const BITES = { drink: 3, food: 4, health: 1 };
@@ -79,7 +82,7 @@ export class Shopping {
         if (I && I.handlers) {
             const H = I.handlers, S = this;
             for (const k of ['buy', 'fuelshop', 'food', 'drink']) H[k] = { label: (it, o) => S.counterLabel(it, o, k), use: (it, o) => S.counter(it, o, k) };
-            H.drinks = { label: (it) => `E: open the ${it.t === 'freezer' ? 'freezer' : 'fridge'} (cold drinks)`, use: (it, o) => S.browse(it, o, 'cool') };
+            H.drinks = { label: (it) => `E: open the ${kindOf(it.t) === 'freezer' ? 'freezer' : 'fridge'} (cold drinks)`, use: (it, o) => S.browse(it, o, 'cool') };
             H.vending = { label: () => 'E: the vending machine (coins)', use: (it, o) => S.browse(it, o, 'vend') };
             H.browse = { label: (it, o) => S.shelfLabel(it, o), use: (it, o) => S.browse(it, o, 'shelf') };
             H.baskets = { label: () => (S.basket ? (S.cart.length ? null : 'E: put the basket back') : 'E: take a basket (for more than two things)'), use: (it) => S.basketTake(it) };
@@ -103,7 +106,7 @@ export class Shopping {
         if (!this.isShop(o)) return;
         for (const it of F.items) {
             if (it.use) continue;
-            if (BROWSE_KINDS.has(it.t)) { it.use = 'browse'; F.uses.push(it); } else if (it.t === 'baskets') { it.use = 'baskets'; F.uses.push(it); }
+            if (BROWSE_KINDS.has(kindOf(it.t))) { it.use = 'browse'; F.uses.push(it); } else if (it.t === 'baskets') { it.use = 'baskets'; F.uses.push(it); }
         }
     }
     inStore() { const I = this.game.interiors, ins = I && I.inside; return ins && this.isShop(ins.o) ? ins.o : null; }
@@ -246,7 +249,7 @@ export class Shopping {
     // ------------------------------------------------------------------ the shelves, the fridges, the vending machines
     shelfLabel(it, o) {
         if (this.full()) return 'Your hands are full: take a basket by the door, or pay at the till';
-        return `E: look at the ${it.t === 'candy' ? 'sweets by the till' : it.t === 'magrack' ? 'magazines and snacks' : it.t === 'techtable' ? 'phones on the table' : 'shelf'}`;
+        return `E: look at the ${kindOf(it.t) === 'candy' ? 'sweets by the till' : kindOf(it.t) === 'magrack' ? 'magazines and snacks' : kindOf(it.t) === 'techtable' ? 'phones on the table' : 'shelf'}`;
     }
     full() { return this.cart.length >= (this.basket ? (MINI ? 8 : 12) : 2); }
     goodsAt(o, kind, it) {
@@ -256,8 +259,8 @@ export class Shopping {
         else if (kind === 'cool') list = C ? goodsFor(C, 'cooler') : counterGoods('drinks');
         else {
             list = C ? goodsFor(C, 'shelf') : counterGoods(sp && sp.kind === 'petrol' ? 'fuelshop' : 'buy').filter((x) => x.where === 'shelf');
-            if (it && it.t === 'candy') list = list.filter((x) => x.kind === 'food');
-            if (it && it.t === 'techtable') { const ph = list.filter((x) => x.kind === 'phone'); if (ph.length) list = ph; }
+            if (it && kindOf(it.t) === 'candy') list = list.filter((x) => x.kind === 'food');
+            if (it && kindOf(it.t) === 'techtable') { const ph = list.filter((x) => x.kind === 'phone'); if (ph.length) list = ph; }
         }
         if (!list.length && kind === 'cool') list = counterGoods('drinks');
         if (!list.length && kind === 'shelf') list = counterGoods('buy').filter((x) => x.where === 'shelf');
@@ -270,7 +273,7 @@ export class Shopping {
         const g = this.game;
         if (this.busy) return;
         if (kind !== 'vend' && this.full()) { g.ui.message(this.basket ? 'The basket is full: pay for these first' : 'Your hands are full: take a basket by the door, or pay at the till', 3); return; }
-        const def = kind === 'vend' ? VEND : kind === 'cool' ? COOL[it.t] || COOL.cooler : SHELF[it.t] || SHELF.shelf;
+        const def = kind === 'vend' ? VEND : kind === 'cool' ? COOL[kindOf(it.t)] || COOL.cooler : SHELF[kindOf(it.t)] || SHELF.shelf;
         const goods = this.goodsAt(o, kind, it);
         if (!goods.length) { g.ui.message('Nothing here you can take', 2); return; }
         const F = this.frame(it, def.two);
@@ -286,7 +289,7 @@ export class Shopping {
             if (gd.shape === 'bar' || gd.shape === 'wrap') m.rotation.y += Math.PI / 2;
             g.scene.add(m); meshes.push(m); slots.push({ p, lv, side });
         });
-        const stand = this.standAt(F, (kind === 'vend' ? 0.4 : (PROPS_D[it.t] || 0.5) / 2) + 0.55);
+        const stand = this.standAt(F, (kind === 'vend' ? 0.4 : (PROPS_D[kindOf(it.t)] || 0.5) / 2) + 0.55);
         const b = this.browsing = {
             kind, it, o, F, def, goods, meshes, slots, sel: 0, title: kind === 'vend' ? 'Vending machine: coins' : kind === 'cool' ? 'The fridge' : 'On the shelf',
             keys: kind === 'vend' ? 'E: buy   X: done' : 'E: take   X: done', door: null,
@@ -307,11 +310,11 @@ export class Shopping {
     coolerOpen(b) {
         const g = this.game, F = b.F, [w, h, y0] = b.def.door;
         const door = coolerDoorMesh(w, h);
-        const hinge = this.at(F, -w / 2 - 0.02, y0, (PROPS_D[b.it.t] || 0.75) / 2 + 0.01);
+        const hinge = this.at(F, -w / 2 - 0.02, y0, (PROPS_D[kindOf(b.it.t)] || 0.75) / 2 + 0.01);
         door.position.copy(hinge);
         g.scene.add(door);
         b.door = door;
-        const handle = () => this.at(F, -w / 2 + (w - 0.06) * Math.cos(door.userData.a || 0), y0 + h * 0.42, (PROPS_D[b.it.t] || 0.75) / 2 + 0.04 + (w - 0.06) * Math.sin(door.userData.a || 0), _v2);
+        const handle = () => this.at(F, -w / 2 + (w - 0.06) * Math.cos(door.userData.a || 0), y0 + h * 0.42, (PROPS_D[kindOf(b.it.t)] || 0.75) / 2 + 0.04 + (w - 0.06) * Math.sin(door.userData.a || 0), _v2);
         const yaw0 = Math.atan2(F.fx, F.fz);
         const setA = (a) => { door.userData.a = a; door.rotation.y = yaw0 - a; };
         setA(0);
