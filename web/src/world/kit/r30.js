@@ -84,8 +84,30 @@ function mesher() {
         quad([x0, yb, zb], [x1, yb, zb], [x1, ya, za], [x0, ya, za], [0, dz / l, -dy / l], rgb, m, k);
     };
     const tri = (a, b, c, n, rgb, m, k) => { for (const p of [a, b, c]) { pos.push(p[0], p[1], p[2]); nrm.push(n[0], n[1], n[2]); col.push(rgb[0] * k, rgb[1] * k, rgb[2] * k); mat.push(m[0], m[1], m[2], m[3]); } };
+    // a bar of square section t from point a to point b
+    const bar = (a, b, t, rgb, m) => {
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1;
+        let ux, uy, uz; if (Math.abs(dy / L) < 0.9) { ux = -dz; uy = 0; uz = dx; } else { ux = 1; uy = 0; uz = 0; }
+        const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+        const vx = (dy * uz - dz * uy) / L, vy = (dz * ux - dx * uz) / L, vz = (dx * uy - dy * ux) / L;
+        const h = t / 2, c = (p, s1, r) => [p[0] + (ux * s1 + vx * r) * h, p[1] + (uy * s1 + vy * r) * h, p[2] + (uz * s1 + vz * r) * h];
+        const A = [c(a, -1, -1), c(a, 1, -1), c(a, 1, 1), c(a, -1, 1)], B = [c(b, -1, -1), c(b, 1, -1), c(b, 1, 1), c(b, -1, 1)];
+        for (let k = 0; k < 4; k++) {
+            const k1 = (k + 1) % 4, mx = (A[k][0] + A[k1][0]) / 2 - a[0], my = (A[k][1] + A[k1][1]) / 2 - a[1], mz = (A[k][2] + A[k1][2]) / 2 - a[2], ml = Math.hypot(mx, my, mz) || 1;
+            quad(A[k], A[k1], B[k1], B[k], [mx / ml, my / ml, mz / ml], rgb, m, 0.92);
+        }
+    };
+    // a flat disc of n sides facing +z (tilted up by `tilt`), centred at (x, y, z)
+    const disc = (x, y, z, r, n, tilt, rgb, m) => {
+        const ct = Math.cos(tilt), st = Math.sin(tilt);
+        for (let k = 0; k < n; k++) {
+            const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+            const P = (a) => { const px = Math.cos(a) * r, py = Math.sin(a) * r; return [x + px, y + py * ct, z - py * st]; };
+            tri([x, y, z + 0.06], P(a0), P(a1), [0, st, ct], rgb, m, 1);
+        }
+    };
     const done = () => ({ n: pos.length / 3, pos: new Float32Array(pos), nrm: new Float32Array(nrm), col: new Float32Array(col), mat: new Float32Array(mat) });
-    return { box, prism, slope, tri, done };
+    return { box, prism, slope, tri, bar, disc, done };
 }
 
 const BASE = 0.8;       // the tinted parts' base colour: a placement's tint (rgb, linear) / BASE is its colour
@@ -137,6 +159,99 @@ function gooseneck() {
     return g.done();
 }
 
+// ---- (round 30, density) what makes a block look lived in
+const TERRA = lin(0xa0522d), LEAF = lin(0x3f7a35), LEAF2 = lin(0x2c5e2a), STEEL = lin(0x9aa0a6), BLACKM = lin(0x1c1e20), TYRE = lin(0x151515);
+const M_PLAIN = [0.8, 0, 0, 0], M_STEEL = [0.4, 0.75, 0, 0], M_LAMP = [0.3, 0, 1, 0];
+// potted plants along a balcony (three pots, two kinds of leaf)
+function balPlants() {
+    const g = mesher();
+    for (const [x, s1] of [[-0.75, 1], [-0.45, 0.8], [0.7, 1.15]]) {
+        g.prism(x, 0, 0.45, 0.13 * s1, 0.28 * s1, 6, TERRA, M_PLAIN);
+        g.box(x - 0.17 * s1, 0.28 * s1, 0.3, x + 0.17 * s1, 0.6 * s1, 0.62, s1 > 1 ? LEAF2 : LEAF, M_PLAIN, { back: true });
+        g.box(x - 0.1 * s1, 0.6 * s1, 0.38, x + 0.12 * s1, 0.82 * s1, 0.55, LEAF, M_PLAIN, { back: true });
+    }
+    return g.done();
+}
+// a bicycle leant on the wall of a balcony
+function balBike() {
+    const g = mesher(), z = 0.25, r = 0.3, n = 8;
+    for (const cx of [-0.5, 0.5]) for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        g.bar([cx + Math.cos(a0) * r, r + Math.sin(a0) * r, z], [cx + Math.cos(a1) * r, r + Math.sin(a1) * r, z], 0.035, TYRE, M_PLAIN);
+    }
+    const P = (x, y) => [x, y, z];
+    g.bar(P(-0.5, r), P(-0.05, r), 0.03, W8, M_PAINT); g.bar(P(-0.05, r), P(0.35, 0.75), 0.03, W8, M_PAINT); g.bar(P(-0.5, r), P(-0.1, 0.72), 0.03, W8, M_PAINT);
+    g.bar(P(-0.1, 0.72), P(0.35, 0.75), 0.03, W8, M_PAINT); g.bar(P(-0.05, r), P(-0.1, 0.8), 0.03, W8, M_PAINT); g.bar(P(0.35, 0.75), P(0.5, r), 0.03, W8, M_PAINT);
+    g.bar(P(0.35, 0.75), P(0.38, 0.95), 0.03, BLACKM, M_STEEL); g.bar(P(0.3, 0.95), P(0.48, 0.95), 0.03, BLACKM, M_STEEL); g.box(-0.2, 0.8, z - 0.05, 0.02, 0.85, z + 0.05, BLACKM, M_PLAIN, { back: true });
+    return g.done();
+}
+// washing on a line across a balcony
+const CLOTH = [lin(0xe8e4dc), lin(0x3a6ea5), lin(0xc0392b), lin(0xf1c40f), lin(0x7f8c8d), lin(0x27ae60)];
+function balLaundry(seed) {
+    const g = mesher(), y = 1.55, z = 0.7;
+    g.bar([-0.9, 0, z], [-0.9, y + 0.05, z], 0.03, STEEL, M_STEEL); g.bar([0.9, 0, z], [0.9, y + 0.05, z], 0.03, STEEL, M_STEEL);
+    g.bar([-0.9, y, z], [0.9, y, z], 0.012, STEEL, M_STEEL);
+    let x = -0.8;
+    for (let k = 0; k < 5; k++) {
+        const w = 0.22 + 0.12 * fract(seed * (k + 3) * 7.3), h = 0.35 + 0.3 * fract(seed * (k + 5) * 3.1), c = CLOTH[Math.floor(fract(seed * (k + 1) * 11.7) * CLOTH.length)];
+        if (x + w > 0.85) break;
+        g.box(x, y - h, z - 0.01, x + w, y, z + 0.01, c, M_CLOTH_W, { back: true });
+        x += w + 0.06;
+    }
+    return g.done();
+}
+// a satellite dish on a bracket on the wall
+function wallDish() {
+    const g = mesher();
+    g.box(-0.04, -0.05, 0, 0.04, 0.05, 0.3, STEEL, M_STEEL);
+    g.disc(0, 0.12, 0.34, 0.3, 10, 0.5, lin(0xdedede), [0.5, 0.2, 0, 0]);
+    g.bar([0, 0.12, 0.4], [0, 0.18, 0.62], 0.02, BLACKM, M_STEEL);
+    return g.done();
+}
+// a billboard on a side wall: a frame standing 0.35 m off the wall, the board in blocks of colour (the tinted part is the
+// advertiser's colour), three lamps on arms over it. Kit space: the board's foot middle at the origin, 6 x 3 m
+function wallBillboard() {
+    const g = mesher(), W = 3, H = 3, z = 0.35;
+    for (const x of [-2.2, 0, 2.2]) g.box(x - 0.06, -0.3, 0, x + 0.06, H, z, BLACKM, M_STEEL);
+    g.box(-W - 0.12, -0.12, z, W + 0.12, H + 0.12, z + 0.06, BLACKM, M_STEEL);
+    g.box(-W, 0, z + 0.06, W, H, z + 0.08, W8, M_PAINT, { noSides: true, noBottom: true });
+    g.box(-W + 0.3, 0.35, z + 0.08, -0.3, 1.0, z + 0.1, lin(0xf4f2ea), [0.6, 0, 0, 0], { noSides: true, noBottom: true });
+    g.box(-W + 0.3, 1.25, z + 0.08, 0.8, 2.6, z + 0.1, lin(0xf8f6ee), [0.6, 0, 0, 0], { noSides: true, noBottom: true });
+    g.box(1.2, 0.35, z + 0.08, W - 0.3, 2.65, z + 0.1, lin(0x202326), [0.5, 0, 0, 0], { noSides: true, noBottom: true });
+    for (const x of [-2, 0, 2]) { g.bar([x, H + 0.1, z], [x, H + 0.45, z + 0.7], 0.04, BLACKM, M_STEEL); g.box(x - 0.18, H + 0.38, z + 0.6, x + 0.18, H + 0.48, z + 0.85, lin(0xfff2d0), M_LAMP, { back: true }); }
+    return g.done();
+}
+// one bay (2.4 m) and one level (2 m) of a pipe scaffold with its boards and a green safety net on the outside
+function scaffold() {
+    const g = mesher(), B = 1.2, L = 2.0, O = 1.1, PIPE = lin(0x9a9ea3), NET = lin(0x2e7d4f);
+    for (const x of [-B + 0.05, B - 0.05]) for (const z of [0.2, O]) g.bar([x, 0, z], [x, L, z], 0.05, PIPE, M_STEEL);
+    for (const z of [0.2, O]) g.bar([-B, L - 0.05, z], [B, L - 0.05, z], 0.045, PIPE, M_STEEL);
+    g.bar([-B, 1.0, O], [B, 1.0, O], 0.04, PIPE, M_STEEL);
+    g.bar([-B + 0.05, 0.05, O], [B - 0.05, L - 0.1, O], 0.035, PIPE, M_STEEL);
+    g.box(-B, L - 0.06, 0.18, B, L, O + 0.02, lin(0x8a6a44), [0.9, 0, 0, 0]);
+    g.box(-B, 0.0, O + 0.04, B, L * 0.55, O + 0.05, NET, [0.9, 0, 0, 0], { noSides: true, back: true });
+    return g.done();
+}
+// on a roof: a split-system condenser (a box, its fan, a pad); a mast with a dish and a whip aerial
+function roofCondenser() {
+    const g = mesher();
+    g.box(-0.7, 0, -0.55, 0.7, 0.1, 0.55, lin(0x9a968e), M_PLAIN, { back: true });
+    g.box(-0.55, 0.1, -0.4, 0.55, 0.95, 0.4, lin(0xd6d6d0), [0.5, 0.3, 0, 0], { back: true });
+    g.prism(0, 0.95, 0, 0.3, 0.04, 8, lin(0x2a2c2e), M_STEEL);
+    for (const x of [-0.45, 0.45]) g.bar([x, 0.3, 0.4], [x, 0.3, 0.9], 0.04, lin(0x6a6e72), M_STEEL);
+    return g.done();
+}
+function roofMast() {
+    const g = mesher();
+    g.box(-0.4, 0, -0.4, 0.4, 0.15, 0.4, lin(0x7d8388), M_PLAIN, { back: true });
+    g.prism(0, 0.15, 0, 0.05, 4.2, 6, STEEL, M_STEEL);
+    g.bar([0, 2.6, 0], [0.35, 2.6, 0], 0.04, STEEL, M_STEEL);
+    g.disc(0.35, 2.6, 0.25, 0.4, 10, 0.4, lin(0xe4e4e4), [0.5, 0.2, 0, 0]);
+    g.bar([-0.6, 3.6, 0], [0.6, 3.6, 0], 0.03, STEEL, M_STEEL); g.bar([-0.4, 4.0, 0], [0.4, 4.0, 0], 0.03, STEEL, M_STEEL);
+    g.box(-0.08, 4.35, -0.08, 0.08, 4.45, 0.08, lin(0xff3020), M_LAMP, { back: true });
+    return g.done();
+}
+
 export const RP = {};
 function register(name, l0) { RP[name] = addPiece(name); KIT_EXTRA.set(name, [l0, l0]); }
 register('r30Jamb', jamb());
@@ -151,18 +266,27 @@ register('r30Awning', winAwning());
 register('r30Hatch', roofHatch());
 register('r30Duct', roofDuct());
 register('r30Gooseneck', gooseneck());
+register('r30Plants', balPlants());
+register('r30Bike', balBike());
+register('r30LaundryA', balLaundry(0.37));
+register('r30LaundryB', balLaundry(0.71));
+register('r30Dish', wallDish());
+register('r30Billboard', wallBillboard());
+register('r30Scaffold', scaffold());
+register('r30Condenser', roofCondenser());
+register('r30Mast', roofMast());
 MITRE.add(RP.r30Ledge); MITRE.add(RP.r30Gutter);
 
 // ---------------------------------------------------------------- what a building gets, by city
 // awning: share of rendered fronts with window awnings; ledge: share of masonry fronts with a string course at every
 // storey; pier: share with corner piers; ducts: share of flat roofs with a duct run; colours: the awnings' cloth (hex)
 const FLAVOUR = {
-    miami: { awning: 0.45, ledge: 0.35, pier: 0.25, ducts: 0.35, colours: [0x2aa198, 0xe86a92, 0xf2c14e, 0x3a7bd5, 0x6cc4a1] },
-    newyork: { awning: 0.06, ledge: 0.75, pier: 0.5, ducts: 0.3, colours: [0x1f4a2c, 0x202020, 0x7a1f1f] },
-    atlanta: { awning: 0.15, ledge: 0.55, pier: 0.35, ducts: 0.4, colours: [0x2e5d3a, 0x6b1d2a, 0x2c3e66] },
-    losangeles: { awning: 0.35, ledge: 0.3, pier: 0.2, ducts: 0.45, colours: [0xb4532a, 0x3d6b4a, 0xd9a441, 0x8a2b2b] },
-    lasvegas: { awning: 0.4, ledge: 0.25, pier: 0.15, ducts: 0.6, colours: [0xb3202a, 0xd4a017, 0x1f5f8b, 0x444444] },
-    houston: { awning: 0.2, ledge: 0.5, pier: 0.3, ducts: 0.55, colours: [0x1d2f5a, 0x6b1d2a, 0x2e5d3a] },
+    miami: { dish: 0.06, board: 0.15, scaf: 0.03, awning: 0.45, ledge: 0.35, pier: 0.25, ducts: 0.35, colours: [0x2aa198, 0xe86a92, 0xf2c14e, 0x3a7bd5, 0x6cc4a1] },
+    newyork: { dish: 0.1, board: 0.3, scaf: 0.04, awning: 0.06, ledge: 0.75, pier: 0.5, ducts: 0.3, colours: [0x1f4a2c, 0x202020, 0x7a1f1f] },
+    atlanta: { dish: 0.1, board: 0.15, scaf: 0.04, awning: 0.15, ledge: 0.55, pier: 0.35, ducts: 0.4, colours: [0x2e5d3a, 0x6b1d2a, 0x2c3e66] },
+    losangeles: { dish: 0.08, board: 0.25, scaf: 0.03, awning: 0.35, ledge: 0.3, pier: 0.2, ducts: 0.45, colours: [0xb4532a, 0x3d6b4a, 0xd9a441, 0x8a2b2b] },
+    lasvegas: { dish: 0.08, board: 0.35, scaf: 0.03, awning: 0.4, ledge: 0.25, pier: 0.15, ducts: 0.6, colours: [0xb3202a, 0xd4a017, 0x1f5f8b, 0x444444] },
+    houston: { dish: 0.12, board: 0.18, scaf: 0.05, awning: 0.2, ledge: 0.5, pier: 0.3, ducts: 0.55, colours: [0x1d2f5a, 0x6b1d2a, 0x2e5d3a] },
 };
 const RENDERED = new Set([FAC.STUCCO, FAC.HOTEL, FAC.DECO, FAC.HOUSE, FAC.RANCH, FAC.MODERN]);
 const MASONRY = new Set([FAC.BRICK_RED, FAC.BRICK_BROWN, FAC.CONCRETE, FAC.OFFICE, FAC.STUCCO, FAC.HOTEL, FAC.FACTORY, FAC.HOUSE_BRICK]);
@@ -183,6 +307,15 @@ KIT_R30.win = (out, put, b, f, a, yb, hw, hh, frame, s, lintel) => {
         put(out, b, f, a + hw + 0.03, yb, 0, RP.r30Jamb, 1, 2 * hh, 1, t, { near: true });
     }
     if (!lintel && s.frameHex !== 0xe8e2d2) put(out, b, f, a, yb + 2 * hh, 0, RP.r30Head, 2 * hw + 0.17, 1, 1, t, { near: true });
+};
+
+// (density) What stands on a balcony (rules.js calls it for every balcony it puts up): y is the balcony's floor, wh the window's hash.
+KIT_R30.bal = (out, put, b, f, a, y, hw, wh) => {
+    const k = fract(wh * 17.31);
+    const piece = k < 0.34 ? RP.r30Plants : k < 0.46 ? RP.r30Bike : k < 0.56 ? RP.r30LaundryA : k < 0.64 ? RP.r30LaundryB : -1;
+    if (piece < 0) return;
+    const sx = piece === RP.r30Plants || piece === RP.r30LaundryA || piece === RP.r30LaundryB ? Math.min(1.2, (2 * hw + 0.3) / 2) : 1;
+    put(out, b, f, a + (piece === RP.r30Bike ? (fract(wh * 5.3) - 0.5) * hw : 0), y + 0.12, 0, piece, sx, 1, 1, piece === RP.r30Bike ? tintOf(CLOTH[Math.floor(fract(wh * 7.7) * CLOTH.length)]) : null, { near: true });
 };
 
 // The building's own pieces after the shared ones (rules.js buildingKit, with opts.r30).
@@ -259,6 +392,34 @@ KIT_R30.after = (b, front, s, out, put, opts, city) => {
             }
         }
     }
+    // ---- (density) satellite dishes beside some windows (the lower storeys), by the window's own number
+    if (windows && !home && Hh >= 6) {
+        const hwF = s.frac ? s.frac[0] : 0.3;
+        for (let f = 0; f < 4; f++) {
+            const W = f === 0 || f === 2 ? b.w : b.d;
+            const nb = Math.max(1, Math.floor(W / inf.bayW + 0.5)), csx = W / nb, hw = s.frac ? hwF * csx : Math.min(s.win[0], csx * 0.5 - 0.3);
+            if (csx - 2 * hw < 0.9) continue;      // (no room between the windows)
+            for (let j = 0; j < Math.min(nf, 6); j++) {
+                const y = y0 + j * csy + csy * 0.55;
+                if (y > maxY) break;
+                for (let i = 0; i < nb; i++) if (hh1(i, j + 70, key + f * 17) < F.dish) put(out, b, f, (i + 0.5) * csx + hw + (csx * 0.5 - hw) * 0.5, y, 0, RP.r30Dish, 1, 1, 1, null, { near: true });
+            }
+        }
+    }
+    // ---- (density) a billboard high on a side wall, facing a street, on some city blocks
+    if (whole && !home && Hh >= 12 && fs(seed, 131.7) < F.board) {
+        const f = (front + (fs(seed, 137.3) < 0.5 ? 1 : 3)) % 4, W = f === 0 || f === 2 ? b.w : b.d;
+        if (W >= 8) {
+            const pal = [0xc0392b, 0x1f6fb2, 0xf39c12, 0x16a085, 0x8e44ad, 0xd35400, 0x2c3e50];
+            put(out, b, f, W * (0.3 + 0.4 * fs(seed, 139.1)), Hh - 4.2 - (Hh > 20 ? 2 * fs(seed, 149.9) : 0), 0, RP.r30Billboard, 1, 1, 1, tintOf(lin(pal[Math.floor(fs(seed, 151.3) * pal.length)])));
+        }
+    }
+    // ---- (density) a pipe scaffold up part of the front of a few buildings (being repainted)
+    if (whole && !home && Hh >= 6 && fs(seed, 157.1) < F.scaf) {
+        const W = front === 0 || front === 2 ? b.w : b.d;
+        const n = Math.min(6, Math.floor((W - 1) / 2.4)), a0 = (W - n * 2.4) * fs(seed, 163.3), levels = Math.min(4, Math.floor((Hh - 1) / 2));
+        for (let j = 0; j < levels; j++) for (let i = 0; i < n; i++) put(out, b, front, a0 + (i + 0.5) * 2.4, j * 2, 0, RP.r30Scaffold, 1, 1, 1, null, { near: true });
+    }
     // ---- on a flat roof: a hatch, a duct run, gooseneck vents (by the building's number, away from the edges)
     if (whole && FLAT.has(st) && !home && b.w >= 8 && b.d >= 8 && Hh >= 4) {
         const in1 = (k, span) => (fs(seed, k) - 0.5) * (span - 5);
@@ -268,5 +429,10 @@ KIT_R30.after = (b, front, s, out, put, opts, city) => {
         if (fs(seed, 97.1) < F.ducts && b.w >= 12) roof(in1(101.3, b.w), in1(103.7, b.d), RP.r30Duct, 1, { near: true });
         const nv = 1 + Math.floor(fs(seed, 107.9) * 3);
         for (let k = 0; k < nv; k++) roof(in1(109.1 + k * 7.3, b.w), in1(113.3 + k * 5.1, b.d), RP.r30Gooseneck, 1, { near: true });
+        // (density) split-system condensers in a row, a mast with a dish and a red lamp on some
+        const nc = Math.floor(fs(seed, 117.7) * (b.w * b.d > 400 ? 5 : 3));
+        const cx = in1(119.3, b.w), cz = in1(121.9, b.d);
+        for (let k = 0; k < nc; k++) roof(cx + (k - nc / 2) * 1.6, cz, RP.r30Condenser, 1, { near: true });
+        if (fs(seed, 127.1) < 0.3 && Hh >= 10) roof(in1(129.7, b.w), in1(133.1, b.d), RP.r30Mast, 1, null);
     }
 };

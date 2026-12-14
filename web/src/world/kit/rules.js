@@ -34,7 +34,7 @@ const NEON = [[1.05, 0.15, 0.55], [0.15, 0.85, 1.05], [1.05, 0.45, 0.08], [0.55,
 export const KIT_CITY = { after: null };
 // (round 30) the Light and Full editions' extra depth (kit/r30.js sets both; used only with opts.r30, never in Mini):
 // win(out, put, b, f, a, yb, hw, hh, frame, s, lintel) for every window fitted, after(b, front, s, out, put, opts, city) once a building
-export const KIT_R30 = { win: null, after: null };
+export const KIT_R30 = { win: null, after: null, bal: null };
 const pick = (arr, h) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
 
 // the colours the shader gives a building's frames (white, dark, brown, cream by building), linear
@@ -239,7 +239,11 @@ function buildingKit0(b, front, ST, opts, out) {
                 if (porthole && j > 0 && i === doorI && i + 1 < nb) put(out, b, f, (i + 1) * csx, yb + hh, 0, P.decoPorthole, 1, 1, 1, frame || [1, 1, 1]);
                 if (lintel) put(out, b, f, a, yb + 2 * hh, 0, P.lintel, 2 * (hw + 0.12), 0.8, 1, null, NEAR);
                 if (!home && hw > 0.5 && wh > 0.74 && s.type === 0) put(out, b, f, a, yb - 0.62, 0, P.acWall, 1, 1, 1, null, { near: true });
-                else if (balc && j > 0) put(out, b, f, a, yb - 0.02, 0, balPiece, 2 * hw + (balPiece === P.balconyJuliet ? 0.2 : 0.5), 1, 1, balTint);
+                else if (balc && j > 0) {
+                    put(out, b, f, a, yb - 0.02, 0, balPiece, 2 * hw + (balPiece === P.balconyJuliet ? 0.2 : 0.5), 1, 1, balTint);
+                    // (round 30) what people keep on a balcony: plants, a bike, washing on a line (not on a Juliet rail)
+                    if (opts.r30 && KIT_R30.bal && balPiece !== P.balconyJuliet) KIT_R30.bal(out, put, b, f, a, yb - 0.02, hw, wh);
+                }
             }
         }
         // a fire escape down the middle of a side wall of brick flats: landings at every floor (the shader's landings)

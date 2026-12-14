@@ -107,6 +107,20 @@ const R30_ROOM = /* glsl */`
                 wc *= cc; prof = 0.55 * (0.85 + 0.15 * sin(o.x * 40.0));
             }
         } else if (hb > 0.93) { wc = mix(wc, vec3(0.45, 0.62, 1.0), 0.75); prof *= 0.75; }      // (the blue of a television)
+        else if (hb > 0.6 && hb < 0.8 && t == tz) {
+            // (density) someone in the room: a dark figure against the lit back wall
+            vec2 bw = o + d.xy * tz;
+            float fl = -(r30Hs.y + 0.9), px = (fract(h * 71.3) - 0.5) * r30Cs.x * 0.6;
+            float body = step(abs(bw.x - px), 0.22 - 0.06 * smoothstep(fl + 0.9, fl + 1.4, bw.y)) * step(bw.y, fl + 1.45) * step(fl, bw.y);
+            float head = step(length(vec2(bw.x - px, bw.y - fl - 1.62)), 0.12);
+            prof *= 1.0 - 0.85 * max(body, head);
+        }
+        // (density) plants on the inside sill of some windows, black against the light
+        if (fract(h * 89.1) < 0.22) {
+            float px = (fract(h * 37.9) - 0.5) * r30Hs.x * 1.2, yy0 = o.y + r30Hs.y;
+            float leaf = step(length(vec2((o.x - px) * 1.3, yy0 - 0.22)), 0.2) + step(abs(o.x - px), 0.1) * step(yy0, 0.14);
+            prof *= 1.0 - 0.9 * min(leaf, 1.0);
+        }
     }`;
 
 export function unitBox() {
