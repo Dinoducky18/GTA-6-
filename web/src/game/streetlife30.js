@@ -525,19 +525,19 @@ export function installR30(proto, K) {
         const Bd = sc.band, back = s.walk / 2 - 0.3, dir = s.side > 0 ? 1 : -1;
         // (the door: a wall within 4 m beyond the pavement)
         this.prop(sc, 'clubsign', 1.6, back - 0.2, this.yawOf(s, 0, -1), F.sign);
-        sc.main = this.member(sc, 0.4, back - 0.5, this.yawOf(s, -dir, -1), 'security', this.rec('idleFold', { role: 'door', body: null, ups: ['listen', null, 'talkPoint', 'phoneTalk'] }), { shirt: 0x141418, pants: 0x141418 });
+        sc.main = this.member(sc, 0.4, back - 0.5, this.yawOf(s, -dir, -1), 'security', this.rec('listen', { role: 'door', body: 'idleFold', ups: ['listen', null, 'talkPoint', 'phoneTalk'] }), { shirt: 0x141418, pants: 0x141418 });
         if (!sc.main) return false;
         for (let k = 0; k < 3; k++) this.prop(sc, 'rope', -1.3 - k * 1.85, back - 1.15, this.yawOf(s, 1, 0));
         const n = 4 + Math.floor(this.rnd() * 6);
         sc.qn = 0;
-        for (let k = 0; k < n; k++) { const a = -0.8 - k * 0.72, b = back - 1.75 - (k % 2) * 0.35; if (a < -s.len / 2 + 0.8) break; if (this.member(sc, a, Math.max(b, -s.walk / 2 + 0.45), this.yawOf(s, 1, 0.2), 'nightlife', this.rec(['talk', 'listen', 'phoneText', 'danceArms', null][Math.floor(this.rnd() * 5)], { role: 'queue', ups: ['talk', 'listen', 'phoneText', 'slPhoto', null] }))) sc.qn++; }
+        for (let k = 0; k < n; k++) { const a = -0.8 - k * 0.72, b = back - 1.75 - (k % 2) * 0.35; if (a < -s.len / 2 + 0.8) break; if (this.member(sc, a, Math.max(b, -s.walk / 2 + 0.45), this.yawOf(s, 1, 0.2), 'nightlife', this.rec(['talk', 'listen', 'phoneText', null][Math.floor(this.rnd() * 4)], { role: 'queue', body: this.rnd() < 0.25 ? 'danceSway' : null, ups: ['talk', 'listen', 'phoneText', 'slPhoto', null] }))) sc.qn++; }
         sc.next = 15 + this.rnd() * 10;
         return sc.qn >= 2;
     };
     L.club = function (sc, P) {
         if (!sc.main) return true;
         cycleUps.call(this, sc, 6);
-        for (const p of sc.members) { const r = p.scene; if (r && r.up === 'danceArms') { r.body = 'danceSway'; r.up = null; } else if (r && r.role === 'queue') r.body = null; if (r && r.up === 'slPhoto') r.held = 'phone'; else if (r && r.held === 'phone') r.held = null; }
+        for (const p of sc.members) { const r = p.scene; if (r && r.up === 'slPhoto') r.held = 'phone'; else if (r && r.held === 'phone') r.held = null; }
         // (now and then the bouncer lets the head of the queue in: they walk to the door and are gone)
         if (sc.t > sc.next) {
             sc.next = sc.t + 18 + this.rnd() * 20;

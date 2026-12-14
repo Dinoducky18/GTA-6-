@@ -384,7 +384,7 @@ export class StreetLife {
         if (isChild(p)) { this.release(p); sc.members.pop(); return null; }
         return p;
     }
-    rec(up, o) { return Object.assign({ up: up || null, body: null, look: 0, fx: 0, fy: 0, fz: 0, held: null, hex: 0xffffff, wide: 0, deck: 0, role: '', a: 0, b: 0, yaw: 0, sc: null, until: 0, to: null, drop: 0, dv: 0, ups: null }, o || {}); }
+    rec(up, o) { if (up && !UPPER_CLIPS[up]) up = null; return Object.assign({ up: up || null, body: null, look: 0, fx: 0, fy: 0, fz: 0, held: null, hex: 0xffffff, wide: 0, deck: 0, role: '', a: 0, b: 0, yaw: 0, sc: null, until: 0, to: null, drop: 0, dv: 0, ups: null }, o || {}); }
     prop(sc, k, a, b, yaw, hex = 0xffffff, o) {
         const s = sc.site, x = s.x + s.ux * a + s.nx * b, z = s.z + s.uz * a + s.nz * b;
         sc.props.push(Object.assign({ k, x, y: this.game.world.groundAt(x, z, s.y + 2), z, yaw, hex }, o || {}));
@@ -820,7 +820,7 @@ StreetLife.prototype.deckhand = function (sc, a, b, yaw, role, up) {
 
 // ... and how each lives, once a second (true: it is over)
 const cycleUps = function (sc, every = 9) {
-    for (const p of sc.members) { const r = p.scene; if (r && r.ups && (sc.t + Math.floor(r.a * 3 + 50)) % every === 0) { const u = r.ups[Math.floor(this.rnd() * r.ups.length)]; r.up = u === 'idle' ? null : u; r.held = r.up === 'slPhoto' ? 'phone' : r.held === 'phone' && r.role !== 'photo' ? null : r.held; } }
+    for (const p of sc.members) { const r = p.scene; if (r && r.ups && (sc.t + Math.floor(r.a * 3 + 50)) % every === 0) { const u = r.ups[Math.floor(this.rnd() * r.ups.length)]; r.up = u === 'idle' || (u && !UPPER_CLIPS[u]) ? null : u; r.held = r.up === 'slPhoto' ? 'phone' : r.held === 'phone' && r.role !== 'photo' ? null : r.held; } }
 };
 // watchers go when they have seen enough; passers-by stop
 const churn = function (sc, fa, fb, max, a0, a1, phones) {
