@@ -38,7 +38,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n) => args.includes('--' + n);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
-const [id, srcFile] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['out', 'work', 'auto'].includes(args[i - 1].slice(2))));
+const [id, srcFile] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && ['out', 'work', 'auto', 'cap'].includes(args[i - 1].slice(2))));
 if (!id || !srcFile) { console.error('usage: node web/tools/carglb_slim.mjs <id> <source.glb> [--inspect] [--out file] [--work dir]'); process.exit(2); }
 // the settings: written by hand in carglb_cars.mjs, or --auto <meta.json> (the pipeline, sketchfab_pipeline.mjs): then
 // the nose, the paint, the lamps, the glass and the wheels are found by autoRules() below
@@ -862,33 +862,47 @@ const bodyVis = parts.body.map((P, i) => keepTris(P, seenFull[i]));
 const bodyCut = cutPanels(bodyVis, panels), glassCut = cutPanels(parts.glass, panels);
 const weldedBody = bodyCut.map((P) => ({ tag: P.panel, W: dropSmall(weld(P), LIGHT ? 0.05 : C.minPiece ?? 0.02) })).filter((x) => x.W.idx.length);
 const glassW = glassCut.map((P) => ({ tag: P.panel, W: weld(P) })).filter((x) => x.W.idx.length);
-const bodyBudget = BUDGET.full - BUDGET.glass - BUDGET.wheels * wheels.length;
-const bodyT = share(weldedBody.map((x) => x.W), bodyBudget);
-const glassT = share(glassW.map((x) => x.W), BUDGET.glass);
-const byTag = (list, T, crease) => {
-    const out = new Map();
-    list.forEach((x, i) => { const s = simplify(x.W, T[i]); if (s.idx.length) (out.get(x.tag) || out.set(x.tag, []).get(x.tag)).push(s); });
-    return new Map([...out].map(([tag, L]) => [tag, finish(L, crease)]));
-};
-const bodyBy = byTag(weldedBody, bodyT), glassBy = byTag(glassW, glassT, 30);
-// the rest cut after it is simplified (cut first, each piece simplified on its own pulled its open edges in: holes in the
-// door skins), its triangles clipped at the panels' boxes (straight cut edges, no saw teeth; the two sides share the
-// cut's points, so the shut car has no gap)
-clipInto(bodyBy, panels); clipInto(glassBy, panels);
-// the lids' undersides (removed as hidden while shut, seen when open): each triangle again, turned over, dark
-for (const tag of ['bonnet', 'boot', 'tailgate']) {
-    const M = bodyBy.get(tag);
-    if (!M) continue;
-    const nv = M.pos.length / 3, nt = M.idx.length / 3;
-    const pos = new Float32Array(nv * 6), nor = new Float32Array(nv * 6), col = new Float32Array(nv * 6), mat = new Float32Array(nv * 8), idx = new Uint32Array(nt * 6);
-    pos.set(M.pos); pos.set(M.pos, nv * 3); nor.set(M.nor); col.set(M.col); mat.set(M.mat); idx.set(M.idx);
-    for (let i = 0; i < nv; i++) {
-        for (let k = 0; k < 3; k++) { nor[(nv + i) * 3 + k] = -M.nor[i * 3 + k]; col[(nv + i) * 3 + k] = 0.035; }
-        mat[(nv + i) * 4] = 0; mat[(nv + i) * 4 + 1] = 0.85; mat[(nv + i) * 4 + 2] = 0; mat[(nv + i) * 4 + 3] = 0;
+// The body and glass with their panels at a body budget; the cut's split triangles and the lids' undersides come on
+// top, so the whole is measured and made again smaller until it is under the cap (the carglb test's: 34,000; Light 10,000)
+const CAP = +opt('cap', (LIGHT ? 10000 : 34000) - 250);      // (--cap n: another cap, for a test)
+function makeBody(bodyBudget) {
+    const bodyT = share(weldedBody.map((x) => x.W), bodyBudget);
+    const glassT = share(glassW.map((x) => x.W), BUDGET.glass);
+    const byTag = (list, T, crease) => {
+        const out = new Map();
+        list.forEach((x, i) => { const s = simplify(x.W, T[i]); if (s.idx.length) (out.get(x.tag) || out.set(x.tag, []).get(x.tag)).push(s); });
+        return new Map([...out].map(([tag, L]) => [tag, finish(L, crease)]));
+    };
+    const bodyBy = byTag(weldedBody, bodyT), glassBy = byTag(glassW, glassT, 30);
+    // the rest cut after it is simplified (cut first, each piece simplified on its own pulled its open edges in: holes in the
+    // door skins), its triangles clipped at the panels' boxes (straight cut edges, no saw teeth; the two sides share the
+    // cut's points, so the shut car has no gap)
+    clipInto(bodyBy, panels); clipInto(glassBy, panels);
+    // the lids' undersides (removed as hidden while shut, seen when open): each triangle again, turned over, dark
+    for (const tag of ['bonnet', 'boot', 'tailgate']) {
+        const M = bodyBy.get(tag);
+        if (!M) continue;
+        const nv = M.pos.length / 3, nt = M.idx.length / 3;
+        const pos = new Float32Array(nv * 6), nor = new Float32Array(nv * 6), col = new Float32Array(nv * 6), mat = new Float32Array(nv * 8), idx = new Uint32Array(nt * 6);
+        pos.set(M.pos); pos.set(M.pos, nv * 3); nor.set(M.nor); col.set(M.col); mat.set(M.mat); idx.set(M.idx);
+        for (let i = 0; i < nv; i++) {
+            for (let k = 0; k < 3; k++) { nor[(nv + i) * 3 + k] = -M.nor[i * 3 + k]; col[(nv + i) * 3 + k] = 0.035; }
+            mat[(nv + i) * 4] = 0; mat[(nv + i) * 4 + 1] = 0.85; mat[(nv + i) * 4 + 2] = 0; mat[(nv + i) * 4 + 3] = 0;
+        }
+        for (let t = 0; t < nt; t++) { idx[(nt + t) * 3] = M.idx[t * 3] + nv; idx[(nt + t) * 3 + 1] = M.idx[t * 3 + 2] + nv; idx[(nt + t) * 3 + 2] = M.idx[t * 3 + 1] + nv; }
+        bodyBy.set(tag, { pos, nor, col, mat, idx });
     }
-    for (let t = 0; t < nt; t++) { idx[(nt + t) * 3] = M.idx[t * 3] + nv; idx[(nt + t) * 3 + 1] = M.idx[t * 3 + 2] + nv; idx[(nt + t) * 3 + 2] = M.idx[t * 3 + 1] + nv; }
-    bodyBy.set(tag, { pos, nor, col, mat, idx });
+    return { bodyBy, glassBy };
 }
+const wheelTris = BUDGET.wheels * wheels.length * 1.05;
+let bodyBudget = BUDGET.full - BUDGET.glass - BUDGET.wheels * wheels.length, built;
+for (let round = 0; round < 4; round++) {
+    built = makeBody(bodyBudget);
+    const total = [...built.bodyBy.values(), ...built.glassBy.values()].reduce((n, m) => n + m.idx.length / 3, 0) + wheelTris;
+    if (total <= CAP) break;
+    bodyBudget = Math.floor(bodyBudget * (CAP - wheelTris) / (total - wheelTris) * 0.98);
+}
+const { bodyBy, glassBy } = built;
 const empty = { pos: new Float32Array(0), nor: new Float32Array(0), col: new Float32Array(0), mat: new Float32Array(0), idx: new Uint32Array(0) };
 const body = bodyBy.get('') || empty, glass = glassBy.get('') || empty;
 const wheelMeshes = wheels.map((w) => {
