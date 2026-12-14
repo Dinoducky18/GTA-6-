@@ -149,7 +149,25 @@ All in `web/test/shots/r30streetlife/` (test build, software drawing, so the peo
 | 10.1 | Each city by day (13:00) and by night (22:00), before and after, from the same place | `<city>_<day|night>_<before|after>.jpg` |
 | 10.2 | Each new scene | `kind_miami_<scene>.jpg` |
 
-CITYTABLE
+### 10.3 What was in each city picture
+
+| # | City | Time | People near (before → after) | Traffic cars | Parked cars within 120 m | Scenes going (before → after) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10.3.1 | Miami | 13:00 | 79 → 95 | 40 → 44 | 49 → 67 | queue,busk → foodtruck,busk |
+| 10.3.2 | Miami | 22:00 | 62 → 72 | 40 → 40 | 49 → 67 | queue,busk → foodtruck,busk |
+| 10.3.3 | New York | 13:00 | 80 → 96 | 40 → 44 | 52 → 74 | scaffold,protest → cafe,busstop,delivery |
+| 10.3.4 | New York | 22:00 | 54 → 68 | 40 → 40 | 52 → 74 | scaffold,protest → cafe,busstop,delivery |
+| 10.3.5 | Atlanta | 13:00 | 71 → 88 | 40 → 44 | 64 → 89 | cab → cafe |
+| 10.3.6 | Atlanta | 22:00 | 52 → 57 | 40 → 40 | 64 → 89 | — → cafe |
+| 10.3.7 | Los Angeles | 13:00 | 78 → 91 | 39 → 44 | 86 → 121 | argue,busk → photo |
+| 10.3.8 | Los Angeles | 22:00 | 52 → 57 | 40 → 40 | 86 → 121 | argue,film → cab,cafe |
+| 10.3.9 | Las Vegas | 13:00 | 70 → 88 | 40 → 44 | 30 → 40 | — → — |
+| 10.3.10 | Las Vegas | 22:00 | 52 → 61 | 40 → 40 | 30 → 40 | — → — |
+| 10.3.11 | Houston | 13:00 | 76 → 94 | 40 → 44 | 77 → 112 | dog,protest → ride,busstop,cafe |
+| 10.3.12 | Houston | 22:00 | 52 → 57 | 40 → 40 | 77 → 112 | dog,protest → busstop |
+
+The Las Vegas spot (the longest avenue near the start) is not a district where scenes are planned, so neither build shows one there; the busier pavement and kerbs still show. **(Needs Discussion: a picture on the Strip itself)**
+
 
 ## 11.0 Files
 
