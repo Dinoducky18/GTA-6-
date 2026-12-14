@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { part, box, cyl } from '../../core/geom.js';
 import { cell, WHITE_UV, TONE } from './atlas.js';
+import { MINI } from '../../core/edition.js';
 
 const MAT = [0, 0.6, 0, 0], FOIL = [0, 0.35, 0.4, 0], METAL = [0, 0.32, 0.35, 0], GLOSS = [0, 0.15, 0, 0];
 const BOXG = new THREE.BoxGeometry(1, 1, 1);
@@ -117,7 +118,13 @@ export const panel = (id, w, h, x, y, z, ry = 0, d = 0.01, back = false) => [lbo
 export const FOOT = { bag: [0.21, 0.09], tube: [0.085, 0.085], can: [0.072, 0.072], tall: [0.064, 0.064], bottle: [0.075, 0.075], jug: [0.13, 0.13], cereal: [0.2, 0.075], small: [0.1, 0.05], carton: [0.1, 0.1], bar: [0.14, 0.03] };
 export const HT = { bag: 0.29, tube: 0.24, can: 0.122, tall: 0.155, bottle: 0.24, jug: 0.26, cereal: 0.28, small: 0.12, carton: 0.2, bar: 0.045 };
 // a product as a single labelled box its size (Mini's, and the rows behind the front one, of which little is seen)
-export const simple = (kind, id, x, y, z, ry = 0) => [lbox(FOOT[kind][0] * 0.9, HT[kind], FOOT[kind][1] * 0.9, id, x, y, z, { ry })];
+// (Light and Full: a crisp packet keeps its pillow shape, pinched at the seams (20 triangles), and a Pringles tube is a six-sided
+// cylinder (24); Mini has boxes)
+export const simple = (kind, id, x, y, z, ry = 0) => {
+    if (!MINI && kind === 'bag') return [lbox(FOOT.bag[0] * 0.92, HT.bag, FOOT.bag[1] * 0.85, id, x, y, z, { ry, bag: true, mat: FOIL })];
+    if (!MINI && kind === 'tube') return [lcyl(0.038, HT.tube, id, x, y, z, { ry, capCol: 0xd0021b, seg: 6 })];
+    return [lbox(FOOT[kind][0] * 0.9, HT[kind], FOOT[kind][1] * 0.9, id, x, y, z, { ry })];
+};
 const MAKE = { bag: chipBag, tube, can, tall: (id, x, y, z, ry) => can(id, x, y, z, ry, true), bottle, jug, cereal, small: smallBox, carton, bar: (id, x, y, z, ry) => bar(id, x, y, z, ry) };
 
 // A row of products along x, centred at (x, z) on a shelf at height y, facing +z (ry 0) or -z (ry PI): from the
