@@ -340,4 +340,81 @@ export const CARS = {
             { m: /^(GLASS|BLACK_GLASS)$/, as: 'glass' },
         ],
     },
+    policetahoe: {
+        title: '2021 Chevrolet Tahoe RST-Police', author: 'David_Holiday', uid: 'c18bbb58fafa41f18b168f3a2d980850',
+        url: 'https://sketchfab.com/3d-models/2021-chevrolet-tahoe-rst-police-c18bbb58fafa41f18b168f3a2d980850', licence: 'CC BY 4.0',
+        // (the hidden police lamps in the grille and windows: red on the left, blue on the right)
+        nose: '+z', rules: [
+            { m: /_vehicle_generic_tyr/, as: 'tyre' },
+            { m: /_wheel1b_diff$/, as: 'wheel' },
+            { m: /_ambulance_lights_ne/, where: ([x]) => x > 0, as: K.SIREN_R, col: [0.6, 0.02, 0.02] },
+            { m: /_ambulance_lights_ne/, as: K.SIREN_B, col: [0.03, 0.1, 0.6] },
+            { m: /_hallogenheadlight(_2)?$/, as: K.HEAD, col: LENS_W },
+            { m: /_(taillight_taho_r3|dar_tailight|brakelits_m)$/, as: K.TAIL, col: LENS_R },
+            { m: /_side_lits$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /_side_lits$/, as: K.IND_R, col: LENS_A },
+            { m: /_glass_light$/, as: 'drop' },
+            { m: /_vehicle_generic_gla/, as: 'glass' },
+        ],
+    },
+    silverado: {
+        title: '2019 Chevrolet Silverado Trail Boss Z71', author: 'ddiaz-design', uid: '652324cc8a974d3a9869ce2b0f3beaaa',
+        url: 'https://sketchfab.com/3d-models/2019-chevrolet-silverado-trail-boss-z71-652324cc8a974d3a9869ce2b0f3beaaa', licence: 'CC BY 4.0',
+        // (the cabin's rubber is not a tyre; a little narrowed to keep the mirrors within the real width)
+        nose: '+z', xScale: 0.97, rules: [
+            { m: /^Tires$/, as: 'tyre' },
+            { m: /^(discbrake|Brushed_Metal)$/, as: 'wheel' },
+            { m: /^Rubber$/, as: 'body' },
+            { m: /^Carpaint$/, as: 'paint' },
+            { m: /^(Glass_Clear|Glass_02)$/, as: 'drop' },
+            { m: /^Lights$/, where: front(2.2), as: K.HEAD, col: LENS_W },
+            { m: /^(Lights|Square_Pattern)$/, where: rear(-2.4), as: K.TAIL, col: LENS_R },
+            { m: /^Glass_Tinted$/, as: 'glass' },
+        ],
+    },
+    bronco: {
+        title: '2022 Ford Bronco', author: 'tonielpro520', uid: '9eda0b20a8454f7b936ac2a393d82e8f',
+        url: 'https://sketchfab.com/3d-models/2022-ford-bronco-9eda0b20a8454f7b936ac2a393d82e8f', licence: 'CC BY 4.0',
+        // (Portuguese material names; the spare wheel on the tailgate stays on the body)
+        nose: '+z', rules: [
+            { m: /^Carro_(Pneu|Freio_Disco|Freio)$/, where: rear(-2.0), as: 'body', keepWheel: false },
+            { m: /^Carro_Pneu$/, as: 'tyre' },
+            { m: /^Carro_(Freio_Disco|Freio)$/, as: 'wheel' },
+            { m: /^Carro_Pintura$/, as: 'paint' },
+            { m: /^Carro_(Vidros_Vermelhos|Vidro_Laranja_1)$/, as: 'drop' },
+            { m: /^Carro_(Refletor_Farol|Metal_Farol|Refletor_Farol_1)$/, where: front(1.9), as: K.HEAD, col: LENS_W },
+            { m: /^Carro_(Metal_Vermelho|Metal_Vermelho_1|Refletor_Lanterna|Refletor_Farol_1)$/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /^Carro_Vidros(_1|_3)?$/, as: 'glass' },
+        ],
+    },
+    niva: {
+        title: 'Lada Niva', author: 'niev', uid: 'c80916bef758437f8b67aeaad1ad88eb',
+        url: 'https://sketchfab.com/3d-models/lada-niva-c80916bef758437f8b67aeaad1ad88eb', licence: 'CC BY 4.0',
+        // (the window rubbers are not tyres; the lamps are their lenses)
+        nose: '-x', rules: [
+            { m: /^vray_TYRE55$/, as: 'tyre' },
+            { m: /^vray_rubber$/, as: 'body' },
+            { m: /^(vray_alumin_bolt|vray_Material__676|vray_vray_metall)$/, as: 'wheel' },
+            { m: /^vray_Carpaint_olive$/, as: 'paint' },
+            { m: /^vray_lens_glass$/, as: K.HEAD, col: LENS_W },
+            { m: /^vray_CarGlass_RedBrake$/, as: K.TAIL, col: LENS_R },
+            { m: /^(vray_CarGlass_OrangeBlinker|vray_Material__634)$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^(vray_CarGlass_OrangeBlinker|vray_Material__634)$/, as: K.IND_R, col: LENS_A },
+        ],
+    },
+    jimny: {
+        title: '2018 Suzuki Jimny 4All', author: 'tonielpro520', uid: '50b435c5d7a84abf8d7754cb92c96c4c',
+        url: 'https://sketchfab.com/3d-models/2018-suzuki-jimny-4all-50b435c5d7a84abf8d7754cb92c96c4c', licence: 'CC BY 4.0',
+        // (the 4All kit's roof load is dropped; the spare wheel on the back door stays on the body)
+        nose: '+z', rules: [
+            { m: /^(Color_000|Carro_Interno|M_0128_White|0128_White_1|Color_008_1|Metal_Corrogated_Shiny_10|Translucent_Glass_Gray_2)$/, as: 'drop' },
+            { m: /^Carro_Pneu$|^material_44$/, where: ([, y, z]) => z < -1.6 || y > 1.0, as: 'body', keepWheel: false },
+            { m: /^Carro_Pneu$/, as: 'tyre' },
+            { m: /^(material_44|brakedisk)$/, as: 'wheel' },
+            { m: /^carpaint$/, as: 'paint' },
+            { m: /^(Carro_Vidros|clearglass|orangeglass)$/, as: 'drop' },
+            { m: /^(Carro_Metal_Farol|MyFrontMaterial1)$/, as: K.HEAD, col: LENS_W },
+            { m: /^redglass$/, as: K.TAIL, col: LENS_R },
+        ],
+    },
 };
