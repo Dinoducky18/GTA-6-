@@ -287,6 +287,23 @@ function shopProp(type, p) {
             p.push(box(0.06, 0.06, 0.16, 0x3a3d40, 0, 2.45, 0.06, MET));
             break;
         }
+        case PROP.TREEPIT: {
+            // (round 30) an iron grate round a street tree: a frame, bars across, the dark soil showing between (flat on the pavement)
+            p.push(box(1.3, 0.015, 1.3, 0x2a241e, 0, 0.008, 0, ROUGH));
+            for (const [x, z, w, d] of [[0, 0.6, 1.3, 0.1], [0, -0.6, 1.3, 0.1], [0.6, 0, 0.1, 1.1], [-0.6, 0, 0.1, 1.1]]) p.push(box(w, 0.03, d, 0x3c3f42, x, 0.016, z, MET));
+            for (let k = -2; k <= 2; k++) if (k !== 0) { p.push(box(0.05, 0.025, 1.1, 0x36393c, k * 0.2, 0.014, 0, MET)); }
+            p.push(box(1.1, 0.025, 0.05, 0x36393c, 0, 0.015, 0.32, MET)); p.push(box(1.1, 0.025, 0.05, 0x36393c, 0, 0.015, -0.32, MET));
+            break;
+        }
+        case PROP.METER: {
+            // (round 30) a parking meter: a grey post, the head with its window, a coin slot, a dome
+            p.push(cyl(0.035, 1.05, 0x5a5e62, 0, 0.525, 0, MET, 6));
+            p.push(box(0.2, 0.34, 0.16, 0x3a4048, 0, 1.2, 0, PAINTED));
+            p.push(box(0.14, 0.1, 0.01, 0xcfd8dc, 0, 1.27, 0.085, [0, 0.1, 0.3, 0.2]));
+            p.push(box(0.03, 0.06, 0.01, 0x15171a, 0.04, 1.13, 0.085, ROUGH));
+            p.push(part(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x3a4048, 0, 1.37, 0, 0, 0, 0, PAINTED, 1, 0.7, 0.8));
+            break;
+        }
     }
 }
 
@@ -354,6 +371,8 @@ export const PROP_PHYS = {
     [PROP.CAFESET]: { r: 0.8, h: 1.0, breakSpeed: 0.6, mass: 25 },
     [PROP.PRODUCE]: { r: 0.7, h: 1.1, breakSpeed: 0.7, mass: 30 },
     [PROP.ICECHEST]: { r: 0.6, h: 1.0, breakSpeed: 2.5, mass: 90 },
+    // (round 30) a parking meter (the tree-pit grate is flat: nothing to hit)
+    [PROP.METER]: { r: 0.12, h: 1.45, breakSpeed: 2, mass: 25 },
 };
 
 // ---------------------------------------------------------------------- trees

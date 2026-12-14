@@ -43,8 +43,12 @@ export const TREE = { BROAD: 0, PINE: 1, PALM: 2, CYPRESS: 3, CACTUS: 4, MANGROV
 export const WET_TREES = new Set([TREE.MANGROVE, TREE.BALDCYPRESS]);
 export const PROP = { LAMP: 0, BENCH: 1, BIN: 2, HYDRANT: 3, BUSSTOP: 4, MAILBOX: 5, UMBRELLA: 6, LIFEGUARD: 7, BOLLARD: 8, CONE: 9, BARRIER: 10, TLIGHT: 11, BILLBOARD: 12, PHONE: 13, TURBINE: 14, WINDSOCK: 15, RLIGHT: 16, UPOLE: 17, WIRE: 18, HSIGN: 19,
     // (round 28, world) the shop fronts' own street furniture (lots.js shopDress, props.js)
-    ASIGN: 20, PLANTER: 21, NEWSBOX: 22, BIKERACK: 23, CAFESET: 24, PRODUCE: 25, ICECHEST: 26, BARBERPOLE: 27 };   // (round 20: utility poles, their wire spans, highway signs: world/roadside.js)
+    ASIGN: 20, PLANTER: 21, NEWSBOX: 22, BIKERACK: 23, CAFESET: 24, PRODUCE: 25, ICECHEST: 26, BARBERPOLE: 27,
+    // (round 30, buildings: the fuller streets of Light and Full, lots.js dress30) an iron tree-pit grate, a parking meter
+    TREEPIT: 28, METER: 29 };   // (round 20: utility poles, their wire spans, highway signs: world/roadside.js)
 export const CAR_KINDS = ['saloon', 'hatch', 'suv', 'pickup', 'van', 'muscle', 'super'];
+// (round 30) the fuller streets (dress30): Light and Full only; the Mini edition's streets are built exactly as before
+const DENSE30 = !MINI;
 
 const PAINTS = [0xc8ccd2, 0x1d1f24, 0xf2f2f0, 0x7a0e12, 0x16335f, 0x9aa3ad, 0x2c4a2f, 0xb8860b, 0x5a1d6b, 0xd65a1a, 0x0f6f8f, 0x3a3a40, 0xe8d9b0, 0x8b1a1a];
 
@@ -1213,6 +1217,7 @@ export function populate(plan, seed, opts = {}) {
         const hwm = cls.width / 2 + cls.walk;
         mark(Math.min(A.x, B.x) - (e.ew ? 0 : hwm), Math.min(A.z, B.z) - (e.ew ? hwm : 0), Math.max(A.x, B.x) + (e.ew ? 0 : hwm), Math.max(A.z, B.z) + (e.ew ? hwm : 0), 1);
         if (usable < 4) return;
+        const p30 = C.props.length, t30 = C.trees.length;      // (round 30: what this street had put up, for dress30)
         // an edge always draws the same random numbers
         rng.next = mulberry32((Math.imul(A.gi + 1, 2654435761) ^ Math.imul(A.gj + 1, 40503) ^ Math.imul(seed + (e.ew ? 11 : 13), 83492791)) >>> 0);
         const at = (s, off) => [A.x + dx * s + rx * off, A.z + dz * s + rz * off];
@@ -1268,6 +1273,7 @@ export function populate(plan, seed, opts = {}) {
         }
         // Billboards along avenues in the busy districts, and now and then beside a highway.
         dist.street(e, { A, B, cls, dx, dz, rx, rz, startPad, endPad, usable, S, ds });
+        if (DENSE30) dress30(e, A, B, cls, dx, dz, rx, rz, startPad, endPad, usable, S, p30, t30);
         const urban = S.furn >= 0.5;
         if ((cls === ROAD.AVENUE && urban && rng.chance(0.18)) || (highway && !S.lamp && rng.chance(0.035))) {
             const side = rng.sign();
@@ -1280,6 +1286,75 @@ export function populate(plan, seed, opts = {}) {
                 sign(x + fx * 0.35, g + 7.5, z + fz * 0.35, faceRoad, 9, 3.2, rng.int(0, SIGN_NAMES.length - PLACE_SIGNS.length - KEYS_SIGNS.length - 1));
             }
         }
+    }
+    // (round 30, buildings: the owner's "jam-packed" streets; Light and Full only, never in Mini) More on the pavements of
+    // the city's streets: a hydrant where a side had none, street trees in iron-grated pits (grates under the trees that
+    // were there too), parking meters along the parking lanes, rows of bollards, more benches, planters, bike racks,
+    // newspaper boxes and post boxes. Its own random numbers (the street's own numbers are kept: nothing that stood
+    // before moves), and every piece keeps clear of what stands there already, of the street-name and speed-limit posts of
+    // world/streetdetail.js (9 m from each end of a block at the kerb, and the junction corners) and of the corners.
+    function dress30(e, A, B, cls, dx, dz, rx, rz, startPad, endPad, usable, S, p0, t0) {
+        if (!S.furn || cls.walk < 1.5 || e.cls === ROAD.DIRT.id || e.cls === ROAD.HIGHWAY.id || usable < 10) return;
+        const keep = rng.next;
+        rng.next = mulberry32((Math.imul(Math.round(A.x * 4) + 7, 2246822519) ^ Math.imul(Math.round(A.z * 4) + 11, 3266489917) ^ Math.imul(Math.round(B.x * 4 + B.z * 4) + (e.ew ? 97 : 101), 668265263)) >>> 0);
+        try {
+            const half = cls.width / 2;
+            // what stands on each side already: [s along, o into the pavement from the kerb]
+            const occ = { '-1': [], '1': [] };
+            const lay = (x, z) => { const ux = x - A.x, uz = z - A.z, lat = ux * rx + uz * rz; return [ux * dx + uz * dz, lat < 0 ? -1 : 1, Math.abs(lat) - half]; };
+            // (everything of the chunk along this street's pavements: this street's own, and the real map's trees and posts)
+            const near = (x, z) => { const [s, sd, o] = lay(x, z); return s > -2 && s < e.len + 2 && o > -1 && o < cls.walk + 0.5 ? [s, sd, o] : null; };
+            for (let i = 0; i < C.props.length; i++) { const p = C.props[i], q = near(p.x, p.z); if (q) occ[q[1]].push([q[0], q[2], p.type]); }
+            for (let i = 0; i < C.trees.length; i++) { const t = C.trees[i], q = near(t.x, t.z); if (q) occ[q[1]].push([q[0], q[2], -1]); }
+            void p0; void t0;
+            for (const sd of [-1, 1]) for (const s of [9, e.len - 9]) occ[sd].push([s, 0.55, -2]);      // (streetdetail.js speed posts)
+            const free = (sd, s, o, r) => {
+                if (s < startPad + 0.4 || s > e.len - endPad - 0.4) return false;
+                for (const q of occ[sd]) if ((q[0] - s) ** 2 + (q[1] - o) ** 2 < r * r) return false;
+                return true;
+            };
+            const at = (s, sd, o) => [A.x + dx * s + rx * sd * (half + o), A.z + dz * s + rz * sd * (half + o)];
+            const put = (type, sd, s, o, r, rot) => {
+                if (!free(sd, s, o, r)) return null;
+                const [x, z] = at(s, sd, o);
+                occ[sd].push([s, o, type]);
+                return prop(type, x, z, rot);
+            };
+            const along = Math.atan2(dx, dz), urban = S.furn >= 0.5, wide = cls.walk >= 3;
+            for (const sd of [-1, 1]) {
+                const faceRoad = sd > 0 ? Math.atan2(-rx, -rz) : Math.atan2(rx, rz);
+                // a hydrant on a side that had none
+                if (!occ[sd].some((q) => q[2] === PROP.HYDRANT)) for (const f of [0.62, 0.4, 0.8]) if (put(PROP.HYDRANT, sd, startPad + usable * f, 0.45, 1.2, faceRoad)) break;
+                // grates under the street trees already planted, and trees in grated pits on narrower pavements of the city
+                for (const q of occ[sd].slice()) if (q[2] === -1 && q[1] > 0.5 && q[1] < 1.6 && q[0] > 0 && q[0] < e.len && !occ[sd].some((r) => r[2] === PROP.TREEPIT && Math.abs(r[0] - q[0]) < 0.5)) {
+                    const [x, z] = at(q[0], sd, q[1]); prop(PROP.TREEPIT, x, z, along); occ[sd].push([q[0], q[1], PROP.TREEPIT]);
+                }
+                if (S.tree && urban && cls.walk >= 2 && cls.walk < 3) {
+                    for (let s = startPad + 7; s < e.len - endPad - 4; s += S.tree * 1.3) {
+                        if (!rng.chance(0.7) || !free(sd, s, 0.95, 2.2)) continue;
+                        const [x, z] = at(s, sd, 0.95), n0 = C.trees.length;
+                        const palm = S.palm || (S.palmAve && cls === ROAD.AVENUE);
+                        tree(x, z, palm ? TREE.PALM : TREE.BROAD, palm ? rng.float(0.8, 1.05) : rng.float(0.55, 0.75));
+                        if (C.trees.length > n0) { occ[sd].push([s, 0.95, -1]); prop(PROP.TREEPIT, x, z, along); }
+                    }
+                }
+                // parking meters along the parking lane, one to two bays
+                if (cls.park > 0 && S.park > 0 && urban) for (let s = startPad + 12.2; s < e.len - endPad - 6; s += 12.8) if (rng.chance(0.85)) put(PROP.METER, sd, s, 0.4, 0.9, faceRoad);
+                // a row of bollards near one end of a block
+                if (S.furn >= 0.6 && rng.chance(0.3)) {
+                    const s0 = rng.chance(0.5) ? startPad + 3.2 : e.len - endPad - 5.6;
+                    if ([0, 1.2, 2.4].every((k) => free(sd, s0 + k, 0.35, 0.8))) for (const k of [0, 1.2, 2.4]) put(PROP.BOLLARD, sd, s0 + k, 0.35, 0.5, 0);
+                }
+                // a bench, planters, a bike rack in the kerb-side strip of wide pavements, between the trees and lamps (the
+                // building side is the shop fronts' own: lots.js shopDress, which may be in the next chunk and not seen here)
+                if (wide && rng.chance(0.4)) put(PROP.BENCH, sd, startPad + rng.float(0.2, 0.8) * usable, 1.15, 1.8, faceRoad + Math.PI);
+                if (wide && urban) for (let k = 0; k < 2; k++) if (rng.chance(0.35)) put(PROP.PLANTER, sd, startPad + rng.float(0.1, 0.9) * usable, 1.1, 1.5, along);
+                if (cls.walk >= 2.5 && S.furn >= 0.6 && rng.chance(0.3)) put(PROP.BIKERACK, sd, startPad + rng.float(0.25, 0.75) * usable, 1.1, 1.7, along);
+                // newspaper boxes near the start of the block, a post box near its end
+                if (S.furn >= 0.6 && rng.chance(0.25)) put(PROP.NEWSBOX, sd, startPad + 4.6, 0.75, 1.1, faceRoad);
+                if (!S.noMail && rng.chance(0.18)) put(PROP.MAILBOX, sd, e.len - endPad - 4.2, 0.7, 1.6, faceRoad);
+            }
+        } finally { rng.next = keep; }
     }
     // Traffic lights at a signalled junction: a post on the near right corner of every arm.
     function signals(n) {

@@ -28,6 +28,7 @@ const out = path.resolve(arg('out', path.join(here, 'shots', 'r30buildings')));
 fs.mkdirSync(out, { recursive: true });
 const tag = arg('tag', 'now'), W = +arg('w', 1280), H = +arg('h', 720), Q = arg('quality', 'high');
 const doShots = arg('shots', '1') !== '0', doPerf = arg('perf', '1') !== '0';
+const doCount = arg('count', '1') !== '0';
 const PW = +arg('pw', 640), PH = +arg('ph', 360), NF = +arg('frames', 40);
 const HOUR = { day: 15.5, night: 22.5 };
 const only = arg('views', 'facade,oblique,side,roof,street').split(',');
@@ -135,7 +136,14 @@ const stats = (page) => page.evaluate(() => { const i = window.__NH.renderer.inf
 const result = { html: path.basename(html), edition: ed, city, quality: ed === 'mini' ? 'mini' : Q, tag, views: {}, perf: {} };
 const stem = `${ed}_${city}${ed === 'mini' ? '' : `_${Q}`}`;
 let code = 0;
+// what stands on the streets of the chunks built round the start: props by kind (lots.js PROP numbers) and trees
+const countStreet = (page) => page.evaluate(() => {
+    const g = window.__NH, live = g.world.city.live, props = {}; let trees = 0, chunks = 0, parked = 0;
+    for (const ch of live.values()) { const C = ch.C || ch; if (!C.props) continue; chunks++; for (const p of C.props) props[p.type] = (props[p.type] || 0) + 1; trees += (C.trees || []).length; parked += (C.parked || []).length; }
+    return { chunks, trees, parked, props, total: Object.values(props).reduce((a, b) => a + b, 0) };
+});
 try {
+    if (doCount && !doShots && !doPerf) { const { browser, page } = await open(PW, PH); result.street = await countStreet(page); log(`street: ${JSON.stringify(result.street)}`); await browser.close(); }
     if (doShots) {
         const { browser, page, V } = await open(W, H);
         result.views = Object.fromEntries(V.map((v) => [v.name, { x: Math.round(v.x), z: Math.round(v.z) }]));
@@ -174,10 +182,11 @@ try {
                 kit: k && k.stats ? k.stats() : null };
         });
         log(`perf all: ${JSON.stringify(result.perf.all)} ${JSON.stringify(result.info)}`);
+        if (doCount) { result.street = await countStreet(page); log(`street: ${JSON.stringify(result.street)}`); }
         await browser.close();
     }
 } catch (e) { log(String(e.stack || e.message).split('\n').slice(0, 4).join(' ')); code = 1; }
 if (errors.length) { log(`page errors (${errors.length}): ${errors.slice(0, 6).join(' | ')}`); code = 1; }
 result.errors = errors.slice(0, 10);
-fs.writeFileSync(path.join(out, `perf_${stem}_${tag}.json`), JSON.stringify(result, null, 1));
+fs.writeFileSync(path.join(out, `${doShots || doPerf ? 'perf' : 'count'}_${stem}_${tag}.json`), JSON.stringify(result, null, 1));
 process.exit(code);

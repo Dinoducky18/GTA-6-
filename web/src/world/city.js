@@ -274,7 +274,7 @@ export class City {
         this.propFields = new Map();
         // every kind made now, not when the first one turns up on the road (a new mesh, a
         // new upload, perhaps a new shader during play); empty fields draw nothing
-        for (const t of Object.values(PROP)) if (t !== PROP.TLIGHT) this.propField(t, false);
+        for (const t of Object.values(PROP)) if (t !== PROP.TLIGHT && !(MINI && (t === PROP.TREEPIT || t === PROP.METER))) this.propField(t, false);      // (round 30: the two new kinds are never used in Mini)
         this.propField(PROP.LAMP, true);
         this.buildTrafficLights();
         this.buildGlows();
