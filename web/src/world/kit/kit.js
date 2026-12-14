@@ -132,6 +132,8 @@ export class BuildingKit {
         this.city = city;
         this.styles = opts.styles || null;
         this.windows = !!opts.windows;
+        // (round 30, Light and Full only: kit/r30.js's pieces, and the city they are chosen for; never in Mini)
+        this.r30 = !!opts.r30; this.cityId = opts.city || 'miami';
         this.frontOf = opts.frontOf || (() => 2);
         this.farRadius = opts.farRadius || (() => 400);         // (q) -> how far the far units are drawn (the garden pools: where the old pools field drew them)
         this.farR = 400;
@@ -366,7 +368,7 @@ export class BuildingKit {
                 if (s && s.ruin) { u.dead = true; u.list = []; u.c0 = u.c1 = u.c2 = 0; return; }
                 if (s && s.height != null) height = s.height;
             }
-            buildingKit(u.b, this.frontOf(u.b), this.styles, { windows: this.windows, skipTop: !!u.skipTop, height }, list);
+            buildingKit(u.b, this.frontOf(u.b), this.styles, this.r30 ? { windows: this.windows, skipTop: !!u.skipTop, height, r30: true, city: this.cityId } : { windows: this.windows, skipTop: !!u.skipTop, height }, list);
             if (height != null && height < u.b.h - u.b.bury - 0.01) { u.list = list; u.dropRecs = true; } else u.dropRecs = false;
         }
         // (round 23: the records as placements of the one shape the building's own have, world/kit/rules.js put(): records of the

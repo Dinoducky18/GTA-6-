@@ -32,6 +32,9 @@ const NEON = [[1.05, 0.15, 0.55], [0.15, 0.85, 1.05], [1.05, 0.45, 0.08], [0.55,
 // (round 23) a city's own rule (world/cities/<id>/): called for every building with windows after the shared pieces,
 // as after(b, front, s, out, put, opts); `put` places a piece on a face and turns it with the building. null: none.
 export const KIT_CITY = { after: null };
+// (round 30) the Light and Full editions' extra depth (kit/r30.js sets both; used only with opts.r30, never in Mini):
+// win(out, put, b, f, a, yb, hw, hh, frame, s, lintel) for every window fitted, after(b, front, s, out, put, opts, city) once a building
+export const KIT_R30 = { win: null, after: null };
 const pick = (arr, h) => arr[Math.min(arr.length - 1, Math.floor(h * arr.length))];
 
 // the colours the shader gives a building's frames (white, dark, brown, cream by building), linear
@@ -43,7 +46,7 @@ export function styleOf(ST, st) {
     const s = ST && ST[st];
     const inf = FAC_INFO[st] || FAC_INFO[FAC.CONCRETE];
     if (!s) return { type: 0, win: [0.8, 0.85, 0.85, 0.06], flags: 0, frame: [0.85, 0.85, 0.85], bayW: inf.bayW, floorH: inf.floorH };
-    return { type: s.type, win: s.win || [1, 1, 0.8, 0.05], flags: s.flags || 0, frame: typeof s.frame === 'number' ? lin(s.frame) : s.frame, bayW: inf.bayW, floorH: inf.floorH };
+    return { type: s.type, win: s.win || [1, 1, 0.8, 0.05], flags: s.flags || 0, frame: typeof s.frame === 'number' ? lin(s.frame) : s.frame, bayW: inf.bayW, floorH: inf.floorH, frac: s.frac || null, frameHex: typeof s.frame === 'number' ? s.frame : -1 };
 }
 
 // The building's frame colour (facade.js: fk = fract(seed * 47.3)).
@@ -79,6 +82,11 @@ function put(out, b, f, a, y, z, p, sx, sy, sz, tint, extra) {
 // (window-tied pieces only then), skipTop: a cornice record already stands on it, height: the storeys still standing (metres
 // above the foot; a damaged building) }.
 export function buildingKit(b, front, ST, opts, out = []) {
+    buildingKit0(b, front, ST, opts, out);
+    if (opts.r30 && KIT_R30.after) KIT_R30.after(b, front, styleOf(ST, b.style), out, put, opts, opts.city || 'miami');
+    return out;
+}
+function buildingKit0(b, front, ST, opts, out) {
     const st = b.style;
     const Hh0 = b.h - b.bury;
     const Hh = opts.height != null ? Math.min(Hh0, opts.height) : Hh0;
@@ -88,7 +96,9 @@ export function buildingKit(b, front, ST, opts, out = []) {
     const lintel = (s.flags & 1) === 1;
     const bSeed = fs(seed, 91.7);
     const key = seedKey(seed);
-    const frame = frameColour(seed, s);
+    // (round 30: the painted facade (s.frac) has one frame colour per style)
+    const frame = s.frac ? s.frame : frameColour(seed, s);
+    const r30win = opts.r30 && KIT_R30.win;
     const windows = !!opts.windows;
     const whole = Hh >= Hh0 - 0.01;
     // window pieces only on the lower storeys (seen from the street); higher up the painted ones do
@@ -175,7 +185,10 @@ export function buildingKit(b, front, ST, opts, out = []) {
         if (W < 1) continue;
         const nb = Math.max(1, Math.floor(W / s.bayW + 0.5)), nf = Math.max(1, Math.floor(hgt / s.floorH + 0.5));
         const csx = W / nb, csy = hgt / nf;
-        const hw = Math.min(s.win[0], csx * 0.5 - 0.3), hh = Math.min(s.win[1], (csy - bottom - 0.35) * 0.5);
+        // (round 30: the painted facade's windows are shares of the bay and the storey, kit/r30.js PAINTED_STYLES)
+        const pf = s.frac;
+        const hw = pf ? pf[0] * csx : Math.min(s.win[0], csx * 0.5 - 0.3), hh = pf ? (pf[2] - pf[1]) * csy * 0.5 : Math.min(s.win[1], (csy - bottom - 0.35) * 0.5);
+        const bot = pf ? pf[1] * csy : bottom;
         if (hw < 0.15 || hh < 0.2) continue;
         const faceKey = key + f * 17;
         const doorI = Math.floor((nb - 1) * 0.5);
@@ -200,12 +213,12 @@ export function buildingKit(b, front, ST, opts, out = []) {
         // a bay window up the front of some brick flats and on the ground floor of some houses
         const bayCol = home ? (fs(seed, 5.7) > 0.45 && f === front) : (st === FAC.BRICK_BROWN && f === front && fs(seed, 5.7) > 0.5);
         for (let j = 0; j < nf; j++) {
-            const yb = y0 + j * csy + bottom;           // the window's foot
+            const yb = y0 + j * csy + bot;           // the window's foot
             if (yb + 2 * hh > Hh + 0.05) break;          // (the storeys that have fallen)
             if (yb > maxY) break;
             for (let i = 0; i < nb; i++) {
                 const a = (i + 0.5) * csx;
-                const door = !home && !shop && j === 0 && f === front && i === doorI && hw > 0.5;
+                const door = !pf && !home && !shop && j === 0 && f === front && i === doorI && hw > 0.5;
                 if (door) {
                     // the entrance canopy over the door (the shader paints its door and canopy here); (kit2) a porte-cochere
                     // on columns before some wide hotels, a rounded canopy with speed lines on the Art Deco fronts
@@ -221,6 +234,7 @@ export function buildingKit(b, front, ST, opts, out = []) {
                     continue;
                 }
                 put(out, b, f, a, yb - 0.075, 0, P.sill, 2 * (hw + 0.12), 1, 1, null, NEAR);
+                if (r30win) KIT_R30.win(out, put, b, f, a, yb, hw, hh, frame, s, lintel);
                 if (eyebrow) put(out, b, f, a, yb + 2 * hh + 0.1, 0, P.decoEyebrow, 2 * (hw + 0.3), 1, 1, [1, 0.98, 0.94]);
                 if (porthole && j > 0 && i === doorI && i + 1 < nb) put(out, b, f, (i + 1) * csx, yb + hh, 0, P.decoPorthole, 1, 1, 1, frame || [1, 1, 1]);
                 if (lintel) put(out, b, f, a, yb + 2 * hh, 0, P.lintel, 2 * (hw + 0.12), 0.8, 1, null, NEAR);

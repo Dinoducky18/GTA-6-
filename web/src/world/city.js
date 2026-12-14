@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { NearField, RingField, makeInstanced, chunkData } from './nearfield.js';
 import { buildBuildings, facadeMaterial } from './buildings.js';
 import { bakeFacadeTiles, plainFacadeMaterial, TILES, IMPOSTOR } from './facadeplain.js';     // (round 16)
-import { POTATO } from '../core/edition.js';
+import { POTATO, MINI } from '../core/edition.js';
+import { CITY as CITY_ID } from '../core/city.js';
+import { PAINTED_STYLES } from './kit/r30.js';     // (round 30: the painted windows and the kit's new pieces; Light and Full only)
 import { MINI_MODERN } from '../core/mini26.js';
 import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';     // (round 12)
 import { frontFace } from './interiors/layout.js';
@@ -279,7 +281,10 @@ export class City {
         // scattered props, decals and grass (the photographic build)
         pbrDress(this);
         // the building kit near the player: sills, cornices, balconies, fire escapes, shop fronts, rooftop plant ... as one mesh (world/kit/)
-        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || null, windows: !!(PBR.ready && this.facadeMat.userData.styleTable), frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+        // (round 30, not in Mini: with the painted facade (no photographic pack) the kit fits its window pieces to the painted
+        // windows (kit/r30.js PAINTED_STYLES), and adds its round-30 pieces on every facade)
+        const r30 = !MINI, ptd = r30 && !this.facadeMat.userData.styleTable;
+        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || (ptd ? PAINTED_STYLES : null), windows: !!(PBR.ready && this.facadeMat.userData.styleTable) || ptd, r30, city: CITY_ID, frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
         this.kit.setQuality(q);
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region

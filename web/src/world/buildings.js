@@ -8,6 +8,106 @@ import { SHOPWIN_GLSL } from './shopwin.js';     // (round 28: what a shop windo
 import * as THREE from 'three';
 import { FAC_INFO, FAC_LAYERS, SHOP_H, FAC } from './styles.js';
 import { BAKE_VERT_DECL, BAKE_VERT, BAKE_GLSL, bakeUniforms, addBakeAttributes } from './bakelight.js';     // (round 12: baked building light)
+import { MINI } from '../core/edition.js';
+import { PAINTED_WIN } from './kit/r30.js';
+
+// (round 30, buildings: Light and Full only; the Mini edition's shader is compiled exactly as before, R30 false there)
+// The glass set back in its opening: the ray from the camera goes 15 cm into the wall before it meets the glass, so the
+// window's sides, head and sill (the reveal) show at an angle, and the painted window slides behind the opening.
+// Weathering on the walls: drips under the sills, streaks run down from the roof's edge, a splashed and darker foot,
+// chipped corners, every building its own age. At night a lit window shows a room (back wall, floor, ceiling, side
+// walls, a lamp's falloff), and some have blinds half down, curtains drawn at the sides, or the blue of a television.
+// Arithmetic only (no texture read more); the set-back glass fades out between 90 and 150 m.
+const R30 = !MINI;
+const R30_DECL = /* glsl */`
+    uniform vec4 uWin30[${FAC_LAYERS}];
+    float r30Rev = 0.0, r30Win = 0.0, r30K = 0.0; vec2 r30Q = vec2(0.0), r30Hs = vec2(0.0), r30Cs = vec2(1.0); vec3 r30Vd = vec3(0.0, 0.0, 1.0);`;
+// in the wall's window branch: W, hgt, nb, nf, inf, st, winFrac, winId, tc are set
+const R30_WIN = (bake) => /* glsl */`
+    {
+        vec4 pw = uWin30[st];
+        if (pw.w > 0.5) {
+            vec2 cs = vec2(W / nb, hgt / nf);
+            r30Cs = cs;
+            r30Hs = vec2(pw.x * cs.x, (pw.z - pw.y) * cs.y * 0.5);
+            r30Q = vec2((winFrac.x - 0.5) * cs.x, winFrac.y * cs.y) - vec2(0.0, (pw.y + pw.z) * 0.5 * cs.y);
+            vec3 V = normalize(vSwP - cameraPosition);
+            r30Vd = vec3(dot(V, vSwT), V.y, max(0.08, -dot(V, vSwN)));
+            ${bake ? 'r30K = 0.0;' : 'r30K = 1.0 - smoothstep(90.0, 150.0, distance(vSwP, cameraPosition));'}
+            if (abs(r30Q.x) < r30Hs.x && abs(r30Q.y) < r30Hs.y) {
+                r30Win = 1.0;
+                if (r30K > 0.001) {
+                    vec2 sh = r30Vd.xy / r30Vd.z * (0.15 * r30K);
+                    vec2 q2 = r30Q + sh;
+                    vec2 e2 = r30Hs - abs(q2);
+                    if (pw.x > 0.45) e2.x = 1.0;      // (a ribbon of windows: no side to the opening between bays)
+                    if (min(e2.x, e2.y) < 0.0) {
+                        // the reveal: lit from above at the sill, in shade under the head and at the sides; the wall's paint
+                        bool vert = e2.y < e2.x;
+                        r30Rev = vert ? (q2.y < 0.0 ? 0.92 : 0.42) : 0.6;
+                        sh = vert ? vec2(0.0, sign(q2.y) * (r30Hs.y + 0.24) - r30Q.y) : vec2(sign(q2.x) * (r30Hs.x + 0.24) - r30Q.x, 0.0);
+                    } else if (e2.y < 0.16 && q2.y > 0.0) r30Rev = -(1.0 - smoothstep(0.0, 0.16, e2.y));      // (the head's shadow on the glass)
+                    tc.xy += vec2(sh.x / cs.x / inf.x, -sh.y / cs.y / inf.y);
+                }
+            }
+        }
+    }`;
+// after the wall's colour (col) is known: glassM, isShop, winId set
+const R30_WEATHER = /* glsl */`
+    if (vFac.z < 0.5 && isShop < 0.5) {
+        float W = max(vFace.x, 0.5), Hh = max(vFace.y, 0.5), x = vFac.x, y = vFac.y;
+        float bk = floor(vBox.y * 9973.0) + vFaceId * 17.0;
+        float age = 0.45 + 1.1 * fract(vBox.y * 61.7);
+        float wallK = 1.0 - smoothstep(0.3, 0.7, glassM);
+        float g = 0.0;
+        if (r30Hs.x > 0.0 && abs(r30Q.x) < r30Hs.x + 0.06 && r30Q.y < -r30Hs.y) {
+            // under a sill: its shadow, and dirt washed down from it in drips of different lengths
+            float dy = -r30Q.y - r30Hs.y;
+            float cl = hh1(vec3(floor((r30Q.x + 4.0) / 0.13), winId.y + 50.0, bk + winId.x * 3.0));
+            g += 0.2 * (1.0 - smoothstep(0.02, 0.16, dy));
+            g += (0.08 + 0.2 * cl) * (1.0 - smoothstep(0.0, (0.3 + 1.5 * cl) * age, dy)) * step(0.3, cl);
+        }
+        // streaks run down from the roof's edge, some long, most short
+        float sc = hh1(vec3(floor(x / 0.6), 77.0, bk));
+        g += 0.1 * step(0.55, sc) * (1.0 - smoothstep(0.0, (0.3 + 3.5 * sc * sc) * age, Hh - y));
+        // the foot: splashed from the pavement, higher here and there
+        float fh = 0.45 + 0.7 * hh1(vec3(floor(x / 0.8), 91.0, bk));
+        g += 0.22 * (1.0 - smoothstep(0.0, fh, y)) * min(age, 1.2);
+        // worn corners: paint and stone chipped light near the edges (near the camera only)
+        float ex = min(x, W - x);
+        float chip = step(0.7, hh1(vec3(floor(y / 0.17), floor(ex / 0.07), bk + 5.0))) * (1.0 - smoothstep(0.05, 0.32, ex)) * step(y, Hh - 0.1) * r30K;
+        col *= 1.0 - clamp(g, 0.0, 0.5) * wallK;
+        col = mix(col, col * 1.2 + 0.03, chip * 0.55 * wallK);
+        if (r30Rev > 0.0) col *= r30Rev;
+        else if (r30Rev < 0.0) col *= 1.0 + r30Rev * 0.45;
+    }`;
+// at night, in a lit window: h is the pane's hash, wc its light's colour, prof its brightness
+const R30_ROOM = /* glsl */`
+    if (r30Win > 0.5) {
+        vec3 d = r30Vd; vec2 o = r30Q;
+        float tz = 3.6 / d.z;
+        float tx = abs((sign(d.x) * r30Cs.x * 0.5 - o.x) / (abs(d.x) > 0.001 ? d.x : 0.001));
+        float ty = d.y < 0.0 ? (-(r30Hs.y + 0.9) - o.y) / min(d.y, -0.001) : ((r30Hs.y + 0.45) - o.y) / max(d.y, 0.001);
+        float t = min(tz, min(tx, ty));
+        float depth = d.z * t;
+        float surf = t == tz ? 1.0 : t == ty ? (d.y < 0.0 ? 0.5 : 1.2) : 0.75;
+        prof = surf * (1.0 - 0.5 * smoothstep(0.5, 3.6, depth)) * (0.85 + 0.3 * fract(h * 3.3));
+        float yy = clamp((o.y + r30Hs.y) / (2.0 * r30Hs.y), 0.0, 1.0);
+        float hb = fract(h * 23.7);
+        if (hb < 0.28) {
+            // blinds part way down: the light through the slats
+            float down = 0.25 + 0.7 * fract(h * 41.3);
+            if (yy > 1.0 - down) { prof = 0.5 * (0.7 + 0.3 * step(0.45, fract(yy * r30Hs.y * 2.0 / 0.07))); wc = mix(wc, vec3(1.0, 0.88, 0.66), 0.5); }
+        } else if (hb < 0.55) {
+            // curtains drawn to the sides, in a colour
+            float cw = 0.2 + 0.25 * fract(h * 53.1);
+            if (abs(o.x) > r30Hs.x * (1.0 - cw)) {
+                float ci = fract(h * 61.7);
+                vec3 cc = ci < 0.25 ? vec3(0.9, 0.35, 0.25) : ci < 0.5 ? vec3(0.4, 0.55, 0.85) : ci < 0.75 ? vec3(0.95, 0.85, 0.55) : vec3(0.45, 0.7, 0.45);
+                wc *= cc; prof = 0.55 * (0.85 + 0.15 * sin(o.x * 40.0));
+            }
+        } else if (hb > 0.93) { wc = mix(wc, vec3(0.45, 0.62, 1.0), 0.75); prof *= 0.75; }      // (the blue of a television)
+    }`;
 
 export function unitBox() {
     // x,z in [-0.5,0.5], y in [0,1]; four sides and a roof, no floor.
@@ -39,6 +139,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
     }
     mat.onBeforeCompile = (sh) => {
         sh.uniforms.uFacade = { value: facadeTex };
+        if (R30) sh.uniforms.uWin30 = { value: PAINTED_WIN.map((w) => new THREE.Vector4(...w)) };
         sh.uniforms.uInfo = { value: info };
         sh.uniforms.uNight = mat.userData.uNight;
         sh.uniforms.uLit = mat.userData.uLit; sh.uniforms.uLitK = LIT_K;
@@ -74,6 +175,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                 varying vec3 vFac; flat varying vec4 vBox; flat varying float vTint; varying vec2 vFace; flat varying float vFaceId;
                 varying vec3 vSwP; flat varying vec3 vSwT; flat varying vec3 vSwN;
                 float glassM; vec2 winId; vec2 winFrac; float isShop; vec4 bk;
+                ${R30 ? R30_DECL : ''}
                 ${BAKE_GLSL}
                 // integer hash: the same answer for every pixel of a window
                 float hh1(vec3 p) {
@@ -118,6 +220,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                             gs = vec2(nb / inf.x / W, -nf / inf.y / hgt);
                             winId = vec2(floor(u * inf.x), floor(v * inf.y));
                             winFrac = fract(vec2(u * inf.x, v * inf.y));
+                            ${R30 ? R30_WIN(!!opts.bake) : ''}
                         }
                     }
                     vec2 ddx = dFdx(vFac.xy) * gs, ddy = dFdy(vFac.xy) * gs;
@@ -135,6 +238,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     }
                     vec3 col = fac.rgb * mix(tint, vec3(1.0), glassM);
                     if (vFac.z < 0.5) col *= mix(0.62, 1.0, smoothstep(-0.2, 2.2, vFac.y));
+                    ${R30 ? R30_WEATHER : ''}
                     diffuseColor.rgb *= col;
                     if (isShop > 0.5) diffuseColor.rgb *= 1.0 - 0.9 * smoothstep(0.2, 0.7, glassM);      // (round 28: the shop's room shows through: world/shopwin.js)
                     // (round 12) baked light (world/bakelight.js): occlusion for the ambient light, bounce and night glow given off
@@ -165,6 +269,7 @@ export function facadeMaterial(facadeTex, opts = {}) {
                     float b = (0.25 + 0.55 * fract(h * 7.31)) * (isShop > 0.5 ? 0.55 : 0.75);
                     float curtain = step(0.6, fract(h * 5.13)) * (0.45 + 0.55 * step(0.5, winFrac.x));
                     float prof = (0.7 + 0.45 * winFrac.y) * (curtain > 0.0 ? curtain : 1.0);
+                    ${R30 ? R30_ROOM : ''}
                     totalEmissiveRadiance += wc * lit * uNight * smoothstep(0.5, 0.95, glassM) * b * prof * 1.1;
                 }
                 totalEmissiveRadiance += bk.yzw * (1.0 - glassM * 0.8);`);
