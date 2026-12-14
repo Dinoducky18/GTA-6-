@@ -284,7 +284,7 @@ export class City {
         // (round 30, not in Mini: with the painted facade (no photographic pack) the kit fits its window pieces to the painted
         // windows (kit/r30.js PAINTED_STYLES), and adds its round-30 pieces on every facade)
         const r30 = !MINI, ptd = r30 && !this.facadeMat.userData.styleTable;
-        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || (ptd ? PAINTED_STYLES : null), windows: !!(PBR.ready && this.facadeMat.userData.styleTable) || ptd, r30, city: CITY_ID, frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
+        this.kit = new BuildingKit(this, { styles: this.facadeMat.userData.styleTable || (ptd ? PAINTED_STYLES : null), windows: !!(PBR.ready && this.facadeMat.userData.styleTable) || ptd, winPhoto: !!(PBR.ready && this.facadeMat.userData.styleTable), ptd, r30, city: CITY_ID, frontOf: (b) => frontFace(this.plan, b), farRadius: (qq) => Math.min(fullRadius(qq) + 60, qq.drawDistance) });
         this.kit.setQuality(q);
         progress && progress('streets');
         // ------------------------------------------------ the land itself, region by region

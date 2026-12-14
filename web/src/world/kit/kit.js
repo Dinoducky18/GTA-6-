@@ -134,6 +134,9 @@ export class BuildingKit {
         this.windows = !!opts.windows;
         // (round 30, Light and Full only: kit/r30.js's pieces, and the city they are chosen for; never in Mini)
         this.r30 = !!opts.r30; this.cityId = opts.city || 'miami';
+        // (at Low and Very low the kit stays as it was before round 30: the new pieces, and the painted windows' pieces, from Medium up)
+        this.r30All = this.r30; this.winPhoto = !!opts.winPhoto; this.ptd = !!opts.ptd;
+        if (this.r30All && (city.quality.name === 'low' || city.quality.name === 'verylow')) { this.r30 = false; this.windows = this.winPhoto; }
         this.frontOf = opts.frontOf || (() => 2);
         this.farRadius = opts.farRadius || (() => 400);         // (q) -> how far the far units are drawn (the garden pools: where the old pools field drew them)
         this.farR = 400;
@@ -168,6 +171,14 @@ export class BuildingKit {
     get ready() { return !!KIT.pieces; }
 
     setQuality(q) {
+        if (this.r30All) {
+            const on30 = q.name !== 'low' && q.name !== 'verylow', w = this.winPhoto || (on30 && this.ptd);
+            if (on30 !== this.r30 || w !== this.windows) {
+                this.r30 = on30; this.windows = w;
+                this.clear(true);
+                for (const u of this.units.values()) if (u.b) u.list = null;      // (worked out again with the new rules)
+            }
+        }
         const k = KIT_Q[q.name] || KIT_Q.low;
         // (Very low has detail 1 and the name 'low': off there, and when the frame floor has taken the detail away, 0)
         const on = this.ready && k.tris > 0 && (q.detail ?? 2) >= 2;
