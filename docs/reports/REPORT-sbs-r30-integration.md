@@ -9,7 +9,7 @@ Branch `sbs-r30-integration`, on top of `main` 2769eee. All 18 finished branches
 | 1.1 | Branches merged | 18 of 18, in the suggested order |
 | 1.2 | Merges with conflicts | 8 of 18: graphics, shopping, children, buildings, nature, streetlife, multiplayer, cars-half2 (2.0) |
 | 1.3 | Problems the merge caused, found by the tests | 2: the shop shelves (r30shopping) and a duplicate import (would have stopped the game loading); both fixed (3.0) |
-| 1.4 | Tests | Every test passes or fails exactly as on `main`, except r30multiplayer, which is flaky on its own branch too (4.0, 4.3) |
+| 1.4 | Tests | Every test passes, or fails exactly as on `main`; reload and missions now pass (they failed on `main`). r30multiplayer passes 2 of 3 runs, as flaky as on its own branch (4.3) |
 | 1.5 | Mini | The Mini limits survived: `mini.mjs` fails the same 8 checks as `main`, nothing new (4.2). Mini is 1.45 MB larger (5.0) **(Needs Discussion)** |
 | 1.6 | Pack size limit | Not raised (the owner has not approved it). It is one constant, `LOOK.CAP`, used by the pack tool, the build and the game (3.4) **(Needs Discussion)** |
 | 1.7 | Light size | About 26.2 MB with its textures (estimated): over the 25 MB e-mail limit **(Needs Discussion)** (5.0) |
@@ -71,14 +71,14 @@ Software drawing (no graphics card), one browser at a time, every run under `tim
 | 4.1.4 | boot | Light | pass | pass | no |
 | 4.1.5 | firstdrive | lite | pass: first drive median 10 ms, 1 % low 99 ms, 0 new shader programs; warm median 9 ms, worst 69 ms | pass | no |
 | 4.1.6 | r25crash | lite | pass | pass | no |
-| 4.1.7 | softbody_game | lite | pass (see 4.3) | flaky (physics 12.9) | no |
+| 4.1.7 | softbody_game | lite | pass, 3 of 3 runs | flaky (physics 12.9) | no |
 | 4.1.8 | reload | lite | pass (Continue from a save works) | **fails** (`SPECS` not defined) | fixed |
 | 4.1.9 | stores | lite | pass | pass | no |
 | 4.1.10 | r30shopping | lite | pass after 3.2 (failed before it) | (new test) | fixed |
 | 4.1.11 | r30body | lite | pass | (new test) | no |
 | 4.1.12 | garage | lite | pass | (new test) | no |
 | 4.1.13 | kids | lite | pass | (new test) | no |
-| 4.1.14 | r30multiplayer | lite | flaky, see 4.3 | (new test) | no: as flaky on its own branch |
+| 4.1.14 | r30multiplayer | lite | 2 of 3 runs pass after 3.6 (see 4.3) | (new test) | no: as flaky on its own branch |
 | 4.1.15 | r30ui_shots | lite | pass | (new test) | no |
 | 4.1.16 | streetlife30 | lite | pass | (new test) | no |
 | 4.1.17 | r30collide | lite | pass | (new test) | no |
@@ -107,9 +107,8 @@ The same 8 checks fail on both builds, with the same details, except one number:
 |---|------|------|--------|-------|
 | 4.3.1 | r30multiplayer, merged build, before 3.6 | 5 | 0 | Two ways: the car backs away before the joiner gets in, or it is pushed against a wall and moves 0 to 2 m |
 | 4.3.2 | r30multiplayer, `sbs-r30-multiplayer` alone (1168b17) | 4 | 2 | The same two ways: the flakiness came with the branch |
-| 4.3.3 | r30multiplayer, merged build, after 3.6 | (see 4.3.5) | | |
-| 4.3.4 | softbody_game | 1 | 1 | |
-| 4.3.5 | (filled in below) | | | |
+| 4.3.3 | r30multiplayer, merged build, after 3.6 | 3 | 2 | The joiner got in all 3 times. The one failure: the host's car moved 2.2 m in 7 s of game time (the check wants over 3 m): the slow start under software drawing, as on the branch **(Needs Discussion)**: a longer drive in the test, or a run on a real graphics card |
+| 4.3.4 | softbody_game | 3 | 3 | |
 
 ### 4.4 smoke
 
