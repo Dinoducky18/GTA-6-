@@ -1,7 +1,7 @@
 // Round 31 (hd look): before and after pictures, and the checks that go with them.
 //
 //   NH_HTML=<built file> NH_TAG=after timeout 900 node web/test/r31hd_shots.mjs
-//   (NH_TAG=before with the build of main; NH_CITY=<id> for another city; the pictures are small JPEGs in
+//   (NH_TAG=before with the build of main; NH_SPOT=x,z a place to picture first (00-spot); the pictures are small JPEGs in
 //   web/test/shots/r31hd/<name>-<tag>.jpg)
 //
 // Pictures: a street with its trees, a shop from the street and inside, the body shop from the street and its hall inside.
@@ -24,6 +24,13 @@ const check = (ok, what) => { console.log(`[r31hd] ${ok ? 'ok  ' : 'FAIL'} ${wha
 const settle = async (n = 40) => { await wait(n); };
 try {
     await page.evaluate(() => { const g = window.__NH; g.hour = 11; if (g.world.weather) g.world.weather.set('clear', true); g.ui.showHud(false); });
+    // ---- (NH_SPOT=x,z) a place where something stood on a road before: seen from 12 m away and 7 m up
+    if (process.env.NH_SPOT) {
+        const [sx, sz] = process.env.NH_SPOT.split(',').map(Number);
+        await page.evaluate(([x, z]) => { const g = window.__NH; window.T.foot(x + 14, z + 14, Math.atan2(-1, -1)); const cx = x + 9, cz = z + 9; g.debugCam = { x: cx, y: g.world.groundAt(x, z) + 7, z: cz, yaw: Math.atan2(x - cx, z - cz), pitch: -0.45 }; }, [sx, sz]);
+        await settle(30); await shot('00-spot');
+        await page.evaluate(() => { window.__NH.debugCam = null; });
+    }
     // ---- a street with its trees: the nearest street tree to the player, seen along its street
     const st = await page.evaluate(() => {
         const g = window.__NH, P = g.playerPos(), plan = g.world.plan, city = g.world.city;
