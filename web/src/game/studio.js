@@ -11,6 +11,7 @@ import { FigurePool, P } from './figure.js';
 import { bodyShapes, seatPlane, NSHAPE } from './hair.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { Animator, ANIM_EVENTS, CLIPS, UPPER_CLIPS, CLIP_INFO, ONE_SHOT, noteInterest } from './poses.js';
+import './mocappack.js';      // (round 31: window.__NH_MPACK_INSTALL, for the tests: the Content pack's motion capture on the stage)
 import { ROSTER, pickLook } from './humanroster.js';
 import { Ragdoll, RagdollPool } from './ragdoll.js';
 import { RagBrain } from './ragbehave.js';

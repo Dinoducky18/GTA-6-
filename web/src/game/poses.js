@@ -1285,6 +1285,40 @@ export const CLIP_INFO = {
     talkBeat: { len: 3, loop: true, layer: 'upper' }, talkOpen: { len: 4, loop: true, layer: 'upper' }, talkPoint: { len: 5, loop: true, layer: 'upper' },
 };
 // the choices people.js makes among them
+// (round 31) Clips sampled from motion capture (the Content pack, game/mocappack.js): frames of the channels of
+// mocap_data.js (MOCAP_CH: lengths in leg lengths, angles in radians) as 16-bit numbers in 1/Q. A whole-body clip
+// ('body') fills the pose from the standing one and loops with a cross-fade of half a second (the feet are planted:
+// PLANTED); an upper-body clip ('upper') writes the spine, arms and head only, loops too (a seated fidget) or, played
+// with playUpperBody(name, its length), ends by itself. About 60 table look-ups a frame, nothing allocated.
+const SAMPLED_UPPER = { SP: 1, SY: 1, SR: 1, HP: 1, HY: 1, HR: 1, LSP: 1, LSR: 1, LST: 1, LE: 1, RSP: 1, RSR: 1, RST: 1, RE: 1 };
+export const SAMPLED_LEN = {};
+export function registerSampled(name, src) {
+    const nc = src.CH.length, idx = new Int16Array(nc), up = new Uint8Array(nc), len = new Uint8Array(nc);
+    for (let j = 0; j < nc; j++) { const k = P[src.CH[j]]; if (k === undefined) return false; idx[j] = k; up[j] = SAMPLED_UPPER[src.CH[j]] ? 1 : 0; len[j] = j < 3 ? 1 : 0; }
+    const tab = src.tab, n = src.frames, fps = src.fps, iq = 1 / src.Q, dur = n / fps, B = dur > 3 ? 0.5 : 0, L = dur - B;
+    const upper = src.use === 'upper', iYaw = src.CH.indexOf('YAW');
+    // the value of channel j at frame position x (in frames), the short way round for the pelvis's turn
+    const at = (j, x) => {
+        const i0 = Math.min(n - 1, Math.floor(x)), i1 = Math.min(n - 1, i0 + 1), w = x - i0, a = tab[i0 * nc + j], b = tab[i1 * nc + j];
+        let d = b - a; if (j === iYaw) { const T = 2 * Math.PI * src.Q; d -= Math.round(d / T) * T; }
+        return (a + d * w) * iq;
+    };
+    const fn = (o, t, f) => {
+        if (!upper) stand(o, t, f);
+        const leg = legOf(f);
+        // (looped: the last half second fades into the first)
+        const u = L > 0 ? t % L : Math.min(t, dur - 1e-3), x = u * fps, fade = B > 0 && t >= L && u < B ? u / B : 1;
+        for (let j = 0; j < nc; j++) {
+            if (upper && !up[j]) continue;
+            let v = at(j, x);
+            if (fade < 1) v = at(j, (u + L) * fps) * (1 - fade) + v * fade;
+            o[idx[j]] = len[j] ? v * leg : v;
+        }
+    };
+    if (upper) { UPPER_CLIPS[name] = fn; SAMPLED_LEN[name] = dur; } else { CLIPS[name] = fn; PLANTED[name] = 1; }
+    return true;
+}
+
 export const IDLE_VARIANTS = ['idleShift', 'idleFold', 'idlePockets', 'idleWatch', 'idleStretch', 'idleHips', 'idleLook'];
 export const DANCES = ['danceStep', 'danceArms', 'danceSway'];
 export const COWERS = ['cower', 'cowerTremble', 'cowerKneel', 'crouchCover'];
