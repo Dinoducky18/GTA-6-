@@ -106,7 +106,7 @@ function gait(o, t, f, a) {
 
 // (round 26) how much of a gait is the captured one: all of it walking or running ahead, none on the spot, sideways or
 // backwards, less with a limp
-const PLANT = [0.02, 0.045, 0.12];      // (round 28) a captured foot is down below these heights over its lowest (m): to put down, to lift; and lifts when it would
+const PLANT = [0.02, 0.045, 0.22];      // (round 31: held to 22 cm, was 12: a foot let go while still down glided back) (round 28) a captured foot is down below these heights over its lowest (m): to put down, to lift; and lifts when it would
 // be held more than the third (m) from where the capture has it (a held foot bends the knees)
 function mocapWeight(a) { return a.spot ? 0 : c01((cos(a.dir || 0) - 0.55) / 0.35) * (1 - 0.7 * c01(a.limp || 0)); }
 const legOf = (f) => (f.dims && f.dims.leg ? f.dims.leg[1].thigh + f.dims.leg[1].shin : 0) || 0.86 * (f.look.height || 1);
@@ -389,9 +389,41 @@ export class Animator {
         this.drop = 0; this.tilt = 0;
         this.stepPhase = 0;
         this.lastSpeed = 0; this.stopK = 0; this.stopV = 0; this.startK = 0; this.startV = 0;
+        this.feetRan = false;
+        this.strideK = 1;      // (round 31) the walk cycle's pace against the ground covered, learned from the planted foot (feet())
         this.upFrom = new Float32Array(P.N); this.upFade = 0;
     }
-    newFoot() { return { lock: false, x: 0, z: 0, yaw: 0, w: 0, step: 0, sx: 0, sz: 0, t: new THREE.Vector3(), q: new THREE.Quaternion() }; }
+    newFoot() { return { lock: false, x: 0, z: 0, yaw: 0, w: 0, step: 0, sx: 0, sz: 0, t: new THREE.Vector3(), q: new THREE.Quaternion(), cx: 0, cz: 0, ct: -1, clo: 0 }; }
+
+    // (round 31) Stride matching. A foot the walk cycle has on the ground should stay still in the world while the body
+    // goes on over it. If the cycle's foot creeps forward during its stance, the cycle runs slower than the ground goes
+    // by (backward: faster); the pace (strideK, used by move()) is put right a little every frame. Read from the feet as
+    // the clip alone puts them: in feet() before they are pinned (people near the camera), else from the last frame's
+    // pose (further off, where nothing pins them). This is what made feet slide 6 to 15 cm on main (people_motion).
+    stride(time) {
+        const fig = this.fig;
+        if (this.name !== 'gait' || !(this.capW > 0.5) || this.arg.spot || !this.moved || this.vel < 0.4 || Math.abs(this.yawRate) > 0.6 || fig.parent) { this.foot.L.ct = -1; this.foot.R.ct = -1; return; }
+        const by = fig.f.base.p.y, ux = Math.sin(fig.yaw + this.dirv), uz = Math.cos(fig.yaw + this.dirv);
+        let sum = 0, n = 0;
+        for (let k = 0; k < 2; k++) {
+            const F = k ? this.foot.R : this.foot.L, ft = k ? fig.f.ftR : fig.f.ftL;
+            const lift = ft.p.y - by - fig.dims.leg[k ? -1 : 1].ankle, dt = time - F.ct;
+            F.clo = F.ct < 0 ? lift : Math.min(F.clo + Math.max(0, dt) * 0.06, lift);
+            // (the middle of the stance only: the foot at its lowest and hardly moving; a heel still landing or a foot
+            // rolling off its toes moves fast and is not what slides)
+            if (F.ct >= 0 && dt > 0.004 && dt < 0.12 && lift < F.clo + 0.006) {
+                const d = ((ft.p.x - F.cx) * ux + (ft.p.z - F.cz) * uz) / dt;
+                if (Math.abs(d) < 0.45 * this.vel) { sum += d; n++; }
+            }
+            F.cx = ft.p.x; F.cz = ft.p.z; F.ct = time;
+        }
+        if (!n) return;
+        const drift = sum / n, v = this.vel;          // (m/s the planted foot goes forward; the body's speed)
+        let want = v / Math.max(0.3 * v, v - drift);
+        want = want < 0.8 ? 0.8 : want > 1.3 ? 1.3 : want;
+        this.strideK *= 1 + (want - 1) * 0.05;
+        this.strideK = this.strideK < 0.7 ? 0.7 : this.strideK > 1.45 ? 1.45 : this.strideK;
+    }
 
     // anim.on('footstep', (data) => ...) for this figure's events; returns a function that stops it
     on(type, cb) { (this.listeners || (this.listeners = new Map())).set(cb, type); return () => this.listeners.delete(cb); }
@@ -439,7 +471,7 @@ export class Animator {
         const fig = this.fig, L = fig.look, g = L.gait || {};
         const turning = Math.abs(this.yawRate) > 0.9 && !fig.parent;
         // (round 20) a stop from a walk or a run settles with a small step-over; a start from standing pushes off
-        if (speed < 0.15 && !turning) { if (this.lastSpeed > 0.9) { this.stopK = 1; this.stopV = Math.min(1, this.lastSpeed / 5); } this.lastSpeed = 0; this.play('stand', this.standArg || (this.standArg = {}), 0.3); return; }
+        if (speed < 0.15 && !turning) { this.strideK += (1 - this.strideK) * 0.02; if (this.lastSpeed > 0.9) { this.stopK = 1; this.stopV = Math.min(1, this.lastSpeed / 5); } this.lastSpeed = 0; this.play('stand', this.standArg || (this.standArg = {}), 0.3); return; }
         if (this.lastSpeed < 0.15 && speed > 0.5 && !(opts && opts.clip)) { this.startK = 1; this.startV = Math.min(1, speed / 5); }
         this.lastSpeed = speed;
         const spot = speed < 0.15;
@@ -458,7 +490,7 @@ export class Animator {
         // the ground really covered since the last frame drives the stride, so feet and travel agree
         const covered = spot ? Math.abs(this.yawRate) * 0.22 * dt : (this.moved && this.vel > 0.3 * speed && this.vel < 2 * speed + 0.5 ? this.vel : speed) * dt;
         const before = this.phase;
-        this.phase += covered / step * PI * mix(g.cadence ?? 1, 1, this.capW || 0);
+        this.phase += covered / step * PI * mix(g.cadence ?? 1, 1, this.capW || 0) * (spot ? 1 : this.strideK);
         const onGround = step * mix(1, 0.6, run);
         const amp = Math.asin(Math.min(0.95, onGround / (2 * leg)));
         const dir = opts && opts.dir !== undefined ? opts.dir : (this.moved && this.vel > 0.4 ? this.dirv : 0);
@@ -473,6 +505,8 @@ export class Animator {
 
     update(dt) {
         const fig = this.fig, cur = this.cur;
+        if (!this.feetRan && fig.f.base) this.stride(this.t);      // (round 31: the last frame's pose, nothing pinned)
+        this.feetRan = false;
         this.t += dt;
         this.measure(dt);
         const clip = CLIPS[this.name] || stand;
@@ -583,9 +617,13 @@ export class Animator {
             this.fidgetT -= dt;
             if (this.fidgetT <= 0) {
                 this.fidgetT = 7 + Math.random() * 16;
-                const kind = Math.floor(Math.random() * 3), sd = Math.random() < 0.5 ? P.LSP : P.RSP;
+                // (round 31: six kinds, was three: a weight shift, a look over the shoulder and the hands rubbed together)
+                const kind = Math.floor(Math.random() * 6), sd = Math.random() < 0.5 ? P.LSP : P.RSP, sg = sd === P.LSP ? 1 : -1;
                 this.addMotion((o, t) => {
                     const k = sin(c01(t / 2.2) * PI) ** 0.7;
+                    if (kind === 3) { o[P.X] = 0.035 * sg * k; o[P.ROLL] = -0.05 * sg * k; o[P.SR] = 0.04 * sg * k; o[P.HR] = 0.03 * sg * k; return; }      // the weight onto one leg
+                    if (kind === 4) { o[P.HY] = 0.95 * sg * k; o[P.SY] = 0.3 * sg * k; o[P.YAW] = 0.12 * sg * k; return; }                                     // a look over the shoulder
+                    if (kind === 5) { const r = sin(t * 9) * 0.12 * k; o[P.LSP] = 0.55 * k; o[P.RSP] = 0.55 * k; o[P.LE] = 1.5 * k + r; o[P.RE] = 1.5 * k - r; o[P.LST] = 0.5 * k; o[P.RST] = -0.5 * k; o[P.HP] = 0.18 * k; return; }      // the hands rubbed together
                     if (kind === 0) { o[sd] = 1.1 * k; o[sd + 1] = 0.5 * k; o[sd + 3] = 2.1 * k; o[P.HP] = 0.12 * k; o[P.HY] = (sd === P.LSP ? 0.2 : -0.2) * k; }            // a hand to the neck
                     else if (kind === 1) { o[sd] = 0.75 * k; o[sd + 3] = 1.35 * k; o[sd + 2] = (sd === P.LSP ? 0.8 : -0.8) * k; o[P.HP] = 0.4 * k; }                        // a look at the hand, or a watch
                     else { o[P.LSR] = 0.14 * k; o[P.RSR] = 0.14 * k; o[P.SP] = -0.08 * k; o[P.HP] = -0.15 * k; o[P.LSP] = -0.25 * k; o[P.RSP] = -0.25 * k; }              // shoulders back, a stretch
@@ -661,6 +699,7 @@ export class Animator {
         if (ownL) fig.ik.footL = null;
         if (ownR) fig.ik.footR = null;
         fig.solve();      // where the clip alone puts the feet
+        this.stride(this.t); this.feetRan = true;      // (round 31: the pace learned from it, before the feet are pinned)
         const by = fig.f.base.p.y, gaitOn = this.name === 'gait' || GAIT_LIKE[this.name] === 1;
         // (round 28) a captured walk's or run's feet are down while the capture has them down (below)
         const capW = gaitOn && this.name === 'gait' && MOCAP_ON && fig.gaitFam && fig.mocap !== false ? mocapWeight(this.arg) : 0;
@@ -679,8 +718,11 @@ export class Animator {
                 const lift0 = ft.p.y - by - ankle - this.drop;      // (the pelvis lowered for a slope is not the foot rising)
                 // (measured against the lowest this foot has been lately: a run's foot lands with the ankle higher than a walk's)
                 F.lo = F.lo === undefined ? lift0 : Math.min(F.lo + dt * 0.06, lift0);
-                const PL = globalThis.__NH_PLANT || PLANT;
-                if (PL !== 'phase') stance = F.lock ? lift0 < F.lo + PL[1] && (ft.p.x - F.x) ** 2 + (ft.p.z - F.z) ** 2 < PL[2] * PL[2] : lift0 < F.lo + PL[0];
+                // (round 31) and the highest lately: a slow walk's foot hardly comes up, so the heights that mean "down" and
+                // "lifting" are a share of its own swing (it was never seen to lift, was let go by distance and glided)
+                F.hi = F.hi === undefined ? lift0 : Math.max(F.hi - dt * 0.12, lift0);
+                const PL = globalThis.__NH_PLANT || PLANT, sw = Math.max(0.02, F.hi - F.lo);
+                if (PL !== 'phase') stance = F.lock ? lift0 < F.lo + Math.min(PL[1], sw * 0.4) && (ft.p.x - F.x) ** 2 + (ft.p.z - F.z) ** 2 < PL[2] * PL[2] : lift0 < F.lo + Math.min(PL[0], sw * 0.2);
                 if (F.lock) this.holdMax = Math.max(this.holdMax || 0, Math.hypot(ft.p.x - F.x, ft.p.z - F.z));      // (for the tests)
             }
             let x = ft.p.x, z = ft.p.z;
@@ -701,7 +743,11 @@ export class Animator {
             F.w += ((F.lock ? 1 : 0) - F.w) * Math.min(1, dt * (F.lock ? 30 : 12));
             if (F.w > 0.01) { x += (F.x - x) * F.w; z += (F.z - z) * F.w; }
             // the ground there, and how it slopes
-            const gy = ground(x, z, by + 0.6), lift = Math.max(0, ft.p.y - by - ankle) + (F.step > 0 ? sin((1 - F.step) * PI) * 0.05 : 0);
+            let lift = Math.max(0, ft.p.y - by - ankle) + (F.step > 0 ? sin((1 - F.step) * PI) * 0.05 : 0);
+            // (round 31) a foot swinging through is lifted clear of the ground: a slow walk's captured swing is damped so
+            // far that the foot skimmed along the pavement (people_motion: 25 to 30 cm "slides" at 0.8 m/s)
+            if (gaitOn && !F.lock && !this.arg.spot && this.vel > 0.3) { const sw = (u - S0) / (1 - S0); if (sw > 0 && sw < 1) { const c = 0.045 * sin(PI * sw) * c01(this.vel / 0.6); if (c > lift) lift = c; } }
+            const gy = ground(x, z, by + 0.6);
             const ty = gy + ankle + lift;
             if (sg > 0) hl = gy; else hr = gy;
             low = Math.min(low, ty - ft.p.y);

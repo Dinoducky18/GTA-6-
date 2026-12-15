@@ -655,7 +655,7 @@ export class People {
                 an.move(Math.max(4.6, p.cur || 5.5), adt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : e.habit < 0.5 ? FLEE_CROUCH : null);      // (round 20: a tenth run bent double)
                 an.playUpperBody(p.wave ? 'panic' : null);
                 effort = 1;
-            } else if (p.mode === 'idle' || p.mode === 'wait') {
+            } else if (p.mode === 'idle' || (p.mode === 'wait' && !(p.cur > 0))) {      // (round 31: stepping into one's place at the kerb is walked)
                 // (round 10) standing about: a fighter's stance, a dance, or one of the idle variants (idleBody);
                 // turning on the spot still takes anim.move's shuffling steps
                 const body = p.mode === 'idle' ? this.idleBody(p, e, game) : null;

@@ -32,6 +32,14 @@
 //     clear; the car eases across over a couple of seconds, indicating;
 //   - the player's car: a driver honks soon when it stands in his way, brakes and swerves to the kerb when it comes at
 //     him head on or cuts in close; a siren behind makes him slow down and keep right.
+//
+// ROUND 31 (AI and animation polish), measured in web/test/r31ai.mjs:
+//   - a turn through a junction is driven at the car's own speed all the way (the curve's parameter was moved by the
+//     metres gone over a fixed length, so a car sped up and dragged through every turn);
+//   - closing on something that stands (a red light, a stopped queue) between two looks, a car brakes as hard as stopping
+//     short of it takes, instead of being stopped dead at the line in one frame;
+//   - the heading turns at most so fast for the speed (a bend of a real-map street, the start of a lane change, a
+//     sidestep), so a car no longer flicks round where two pieces of a street meet.
 
 import { lodScale, lodCamera, LOD } from '../world/lod.js';
 import * as THREE from 'three';
@@ -176,7 +184,7 @@ export class Traffic {
             stopped: 0, stuck: 0, held: false, leave: false, latShift: 0, yawErr: 0, pass: 0, passOff: 0, passFor: 0, passYaw: 0, rev: 0, reversing: false, triedTurn: false,
             leader: null, mayEnter: undefined, ghost: false, oppClear: false, tick: this.tick, wantOpt: null,
             // (round 20) what the last look decided, kept between looks; lane changes; the player's car and sirens
-            acc: 0, gapLeft: 1e9, tier: 0, look: true, blockedNow: false, blockedBy: null, E: null, arm: -1, lanes: 1,
+            acc: 0, gapLeft: 1e9, gapLead: 9, vyaw: tmpPt.yaw, tier: 0, look: true, blockedNow: false, blockedBy: null, E: null, arm: -1, lanes: 1,
             laneTo: -1, laneT: 2 + this.rnd() * 4, indLane: 0, indT: 0, side: 0, sideTo: 0, sideT: 0, sirenT: 0, honkT: 0, pWait: 0, obWhat: null, obGap: 60,
             // drawing (draw() below): the level of detail drawn, the wheels as last shown, the fit to the ground
             lod: -1, spinShown: 0, steerShown: 0, fit: null, fp: null, gy: 0, gyx: 1e9, gyz: 1e9, went: 0,
@@ -185,7 +193,7 @@ export class Traffic {
             lodLag: 0, lodDue: -1e9, lodI: undefined, driverLook: null, copLook: null, siren: false, scorch: 0,
             evacV: undefined, floodV: undefined, evac: false, queue: false, nhRadio: undefined, nhEngine: undefined, nhPanner: undefined, nhKey: undefined, nhStep: undefined,
             // the objects used again and again: the turn, and the three choices of a next street (two in turn, one for turning round)
-            T: { p0x: 0, p0z: 0, p1x: 0, p1z: 0, p2x: 0, p2z: 0, len: 1, t: 0, nx: null, node: NO_NODE, arm: -1, s0: -1, avoid: -1, ignore: null },
+            T: { p0x: 0, p0z: 0, p1x: 0, p1z: 0, p2x: 0, p2z: 0, c1x: 0, c1z: 0, c2x: 0, c2z: 0, len: 1, t: 0, nx: null, node: NO_NODE, arm: -1, s0: -1, avoid: -1, ignore: null },
             nxA: { edge: e, dir: 1, lane: 0, turn: 0, node: null, arm: -1 }, nxB: { edge: e, dir: 1, lane: 0, turn: 0, node: null, arm: -1 }, nxU: { edge: e, dir: 1, lane: 0, turn: 2, node: null, arm: -1 },
         };
         this.onEdge(ag);
@@ -479,13 +487,26 @@ export class Traffic {
             a.x += rx * a.side; a.z += rz * a.side;
             if (dt > 0 && a.side !== was) a.yaw -= clamp((a.side - was) / (Math.max(2.5, a.v) * dt), -0.3, 0.3);
         }
+        // (round 31) the heading turns at most so fast for the speed (about a 5 m radius): no flick where two pieces of a
+        // street meet, or when a lane change or a sidestep begins (a big change, a car put somewhere new, is taken as it is)
+        if (dt > 0) {
+            const d = wrapAngle(a.yaw - a.vyaw), lim = (0.3 + Math.max(0, a.v) * 0.2) * dt;
+            if (d > lim && d < 1.2) a.yaw = a.vyaw + lim; else if (d < -lim && d > -1.2) a.yaw = a.vyaw - lim;
+        }
+        a.vyaw = a.yaw;
     }
 
     // (round 20) the car's speed and the way it goes in dt, from the acceleration its last look chose; never past what
     // was in its way then (the car in front, a stop line). The metres gone are left in a.went; the step's time is this.h.
     advance(a) {
         const dt = this.h;
-        let v = a.v + a.acc * dt;
+        let acc = a.acc;
+        // (round 31) closing on something that stands, between looks: brake as hard as stopping short of it takes
+        if (a.gapLead < 0.5 && a.v > 0.3 && a.gapLeft < 80) {
+            const room = a.gapLeft - 0.4, need = room > 0.05 ? a.v * a.v / (2 * room) : 12;
+            if (need > 1 && -acc < need) acc = -Math.min(need, 12);
+        }
+        let v = a.v + acc * dt;
         if (v < 0) v = 0;
         let step = v * dt;
         if (step > a.gapLeft - 0.05) { step = a.gapLeft > 0.05 ? a.gapLeft - 0.05 : 0; if (dt > 0) v = Math.min(v, step / dt); }
@@ -518,6 +539,10 @@ export class Traffic {
             const vt = a.next.turn === 0 ? 13 : a.next.turn === 2 ? 3.5 : 6.5;
             vmax = Math.min(vmax, Math.sqrt(vt * vt + 2 * 2.2 * Math.max(0, toEnd)));
         }
+        // (round 31) not yet let into the junction ahead (it is asked from 12 m): come up to it no faster than a stop at the
+        // line still takes comfortably, so a "wait" there is not a stop dead from full speed
+        // (a speed to brake down to, gently: as a speed limit, the driver model brakes as hard as it can above it)
+        const vApp = E.junction && a.mayEnter !== true && toEnd < 32 ? Math.sqrt(1 + 2 * 3.2 * Math.max(0, toEnd - 0.4)) : 1e9;
         if (a.pass) vmax = Math.min(vmax, 9);
         // (round 20) a siren behind: slower, and to the kerb
         if (a.sirenT > 0) { vmax *= TT.sirenSlow; a.sideTo = TT.sirenShift; }
@@ -546,6 +571,14 @@ export class Traffic {
         const Q = this.q; Q.gap = gap; Q.lead = lead; Q.vmax = vmax;
         this.idm(a);
         let acc = Q.acc;
+        if (a.v > vApp) acc = Math.min(acc, -Math.min(TT.comfortBrake * 1.25, (a.v - vApp) * 2));
+        // (round 31) stopping for something that stands (a stop line, a car stopped in a queue): no harder than stopping
+        // short of it takes (and a little more). The driver model brakes flat out when a stop line appears 12 m ahead at
+        // 9 m/s (it plans for a following distance), where 4 m/s2 does it: cars were seen stopping dead at the line
+        if (lead < 0.3 && a.v > 1 && gap < 45) {
+            const room = gap - (gapStop <= obGap ? 0.3 : TT.stopGap);
+            if (room > 0.4) { const k = -(a.v * a.v) / (2 * room) * 1.15; if (k > -TT.hardBrake && acc < k) acc = k; }
+        }
         // (round 20) the player's car coming at this one head on, or cutting in close and slower: brake hard, to the
         // side away from it (the kerb when it is dead ahead), and the horn
         const pc = game.mode === 'drive' ? game.vehicle : null;
@@ -564,7 +597,7 @@ export class Traffic {
             }
         }
         a.acc = acc; a.brake = acc < -0.8 ? 1 : 0;
-        a.gapLeft = gap; a.held = held; a.obGap = obGap; a.obWhat = obWhat;
+        a.gapLeft = gap; a.gapLead = gapStop <= obGap || obWhat ? lead : 99; a.held = held; a.obGap = obGap; a.obWhat = obWhat;
         const blocked = !held && a.v < 0.3 && obGap < 12 && (obStill || (obV < 0.3 && obWhat !== null && obWhat !== 'player' && !(obWhat.mode !== undefined)));
         a.blockedNow = blocked;
         if (blocked) a.blockedBy = obWhat;
@@ -610,7 +643,7 @@ export class Traffic {
         this.idm(a);
         const acc = Q.acc;
         a.acc = acc; a.brake = acc < -0.8 ? 1 : 0;
-        a.gapLeft = ob.gap; a.held = false; a.obGap = ob.gap; a.obWhat = ob.what;
+        a.gapLeft = ob.gap; a.gapLead = ob.what ? ob.v : 99; a.held = false; a.obGap = ob.gap; a.obWhat = ob.what;
         const blocked = a.v < 0.3 && ob.gap < 6 && ob.what !== 'player' && !(ob.what && ob.what.mode !== undefined);
         a.blockedNow = blocked;
         // halfway through a turn and held for eight seconds by a physics car that stands
@@ -631,7 +664,13 @@ export class Traffic {
             const T = a.turn;
             if (a.look) this.lookTurn(a, game);
             this.advance(a);
-            T.t += a.went / T.len;
+            // (round 31) the curve's parameter moved by the metres gone over the curve's own speed there (half a step on)
+            {
+                const tm = Math.min(1, T.t + 0.5 * a.went / T.len), um = 1 - tm;
+                const bx = 3 * um * um * (T.c1x - T.p0x) + 6 * um * tm * (T.c2x - T.c1x) + 3 * tm * tm * (T.p2x - T.c2x);
+                const bz = 3 * um * um * (T.c1z - T.p0z) + 6 * um * tm * (T.c2z - T.c1z) + 3 * tm * tm * (T.p2z - T.c2z);
+                T.t += a.went / Math.max(0.5, Math.hypot(bx, bz));
+            }
             if (T.t >= 1) {
                 const nx = T.nx;
                 a.edge = nx.edge; a.dir = nx.dir; a.lane = Math.min(nx.lane, ROAD_BY_ID[nx.edge.cls].lanes - 1);
@@ -642,14 +681,17 @@ export class Traffic {
                 a.next = this.chooseNext(a, T.avoid);
                 this.place(a, 1);
             } else {
-                const t = T.t, u = 1 - t;
-                const x = u * u * T.p0x + 2 * u * t * T.p1x + t * t * T.p2x;
-                const z = u * u * T.p0z + 2 * u * t * T.p1z + t * t * T.p2z;
-                const tx = 2 * u * (T.p1x - T.p0x) + 2 * t * (T.p2x - T.p1x);
-                const tz = 2 * u * (T.p1z - T.p0z) + 2 * t * (T.p2z - T.p1z);
+                // (round 31: a cubic curve, close to a circle's arc: the car turns at an even rate, not sharply in the middle)
+                const t = T.t, u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+                const x = b0 * T.p0x + b1 * T.c1x + b2 * T.c2x + b3 * T.p2x;
+                const z = b0 * T.p0z + b1 * T.c1z + b2 * T.c2z + b3 * T.p2z;
+                const tx = 3 * u * u * (T.c1x - T.p0x) + 6 * u * t * (T.c2x - T.c1x) + 3 * t * t * (T.p2x - T.c2x);
+                const tz = 3 * u * u * (T.c1z - T.p0z) + 6 * u * t * (T.c2z - T.c1z) + 3 * t * t * (T.p2z - T.c2z);
                 const ny = Math.atan2(tx, tz);
                 a.steer = clamp(wrapAngle(ny - a.yaw) * 8, -0.5, 0.5);
-                a.x = x; a.z = z; a.yaw = ny;
+                // (round 31: the heading eased in a tight curve as on the street: at most about a 4 m circle's rate)
+                const dy = wrapAngle(ny - a.vyaw), lim = (0.5 + Math.max(0, a.v) * 0.25) * dt;
+                a.x = x; a.z = z; a.yaw = Math.abs(dy) > lim && Math.abs(dy) < 1.2 ? a.vyaw + Math.sign(dy) * lim : ny; a.vyaw = a.yaw;
                 a.y = this.world.groundAt(x, z, a.y + 1);
             }
         } else if (a.state === 'reverse') {
@@ -722,11 +764,27 @@ export class Traffic {
             const t = ((p2x - p0x) * d1z - (p2z - p0z) * d1x) / den;
             p1x = p0x + d0x * t; p1z = p0z + d0z * t;
         }
-        const len = Math.hypot(p1x - p0x, p1z - p0z) + Math.hypot(p2x - p1x, p2z - p1z);
         a.state = 'turn'; a.look = true; a.gapLeft = 1e9;
         // (round 20: the car's own turn, filled again)
         const T = a.T;
-        T.p0x = p0x; T.p0z = p0z; T.p1x = p1x; T.p1z = p1z; T.p2x = p2x; T.p2z = p2z; T.len = Math.max(1, len * 0.92); T.t = 0; T.nx = nx; T.node = node || NO_NODE; T.arm = nx.arm;
+        T.p0x = p0x; T.p0z = p0z; T.p1x = p1x; T.p1z = p1z; T.p2x = p2x; T.p2z = p2z;
+        // (round 31) the cubic's handles: along each street, as long as makes the curve close to a circle's arc for the
+        // angle turned (4/3 tan(angle/4) of the radius); a straight way on or a U-turn keeps the old curve's shape
+        const la = Math.hypot(p1x - p0x, p1z - p0z), lb = Math.hypot(p2x - p1x, p2z - p1z), dot = clamp(d0x * d1x + d0z * d1z, -1, 1), ang = Math.acos(dot);
+        if (Math.abs(den) >= 0.2 && ang > 0.05 && ang < 2.6) {
+            const k = 4 / 3 * Math.tan(ang / 4) / Math.tan(ang / 2), h0 = Math.min(la * 0.95, la * k), h1 = Math.min(lb * 0.95, lb * k);
+            T.c1x = p0x + d0x * h0; T.c1z = p0z + d0z * h0; T.c2x = p2x - d1x * h1; T.c2z = p2z - d1z * h1;
+        } else {
+            T.c1x = p0x + (p1x - p0x) * 2 / 3; T.c1z = p0z + (p1z - p0z) * 2 / 3; T.c2x = p2x + (p1x - p2x) * 2 / 3; T.c2z = p2z + (p1z - p2z) * 2 / 3;
+        }
+        // (its length, in eight pieces)
+        let len = 0, lx = p0x, lz = p0z;
+        for (let i = 1; i <= 8; i++) {
+            const t = i / 8, u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+            const x = b0 * p0x + b1 * T.c1x + b2 * T.c2x + b3 * p2x, z = b0 * p0z + b1 * T.c1z + b2 * T.c2z + b3 * p2z;
+            len += Math.hypot(x - lx, z - lz); lx = x; lz = z;
+        }
+        T.len = Math.max(1, len); T.t = 0; T.nx = nx; T.node = node || NO_NODE; T.arm = nx.arm;
         T.s0 = s0 === undefined ? -1 : s0; T.avoid = avoid; T.ignore = null;
         a.turn = T;
     }
