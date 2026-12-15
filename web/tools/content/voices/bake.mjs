@@ -11,7 +11,8 @@
 //   - the sounds: src/audio/speechtext.js speakable(), src/audio/neuralvoice/front.js nvPhonemes() and nvTokens()
 //   - the model run, the trimming and the fades: ./run_model.py (nv-worker.js nvRun's steps, in ONNX Runtime)
 // Original voices only: the model's own built-in voices mixed by rule; nobody's voice is copied. Nothing goes on the network.
-// Output per city: index.json [{ v: voice id, t: the line's text, f: file, s: seconds }] and <hash>.ogg (Opus, 24 kHz mono).
+// Output per city: index.json [{ v: voice id, t: the line's text, f: clip name, s: seconds, o, n: its bytes in clips.bin }]
+// and clips.bin (every clip, Opus in Ogg, 24 kHz mono, one after the other).
 // The game plays one through src/audio/speech.js when a pack line in that voice is said (src/audio/baked.js).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,8 +85,13 @@ async function bake(city) {
         }
         index.push({ ...e, s: +(fs.statSync(src).size / 2 / (man.sampleRate || 24000)).toFixed(2) });
     }
-    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ format: 1, city, model: man.model, kbps: KBPS, lines: index }));
-    const bytes = fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
+    // (the clips of a city in one file, clips.bin, each at its offset: a pack of a few big files installs far faster than one
+    // of a thousand small ones, and the game reads one file per city)
+    const parts = []; let off = 0;
+    for (const e of index) { const b = fs.readFileSync(path.join(dir, e.f)); e.o = off; e.n = b.length; off += b.length; parts.push(b); }
+    fs.writeFileSync(path.join(dir, 'clips.bin'), Buffer.concat(parts));
+    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ format: 2, city, model: man.model, kbps: KBPS, lines: index }));
+    const bytes = fs.statSync(path.join(dir, 'clips.bin')).size + fs.statSync(path.join(dir, 'index.json')).size;
     console.log(`[voices ${city}] ${index.length} clips, ${(index.reduce((n, e) => n + e.s, 0) / 60).toFixed(1)} minutes, ${(bytes / 1e6).toFixed(2)} MB`);
 }
 

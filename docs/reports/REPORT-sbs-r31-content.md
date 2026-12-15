@@ -11,8 +11,10 @@ Branch `sbs-r31-content`, from `main` fdbacf1, with the packs worker's container
 | 1.3 | New things to do | 3 new mission step kinds in the game (time trial, scavenger hunt, speed stunt); collectables and sightseeing in every place (36 sets); a **Jobs+** and an **Explore** app on the phone; every job giver is a phone contact |
 | 1.4 | All missions finish | **172 of 172** start and are played to the end by the automatic test player, and pay (3.1) |
 | 1.5 | Game without the pack | Unchanged: no pack missions, no new apps, the regions are listed as "with the Content pack" and cannot be chosen (3.2) |
-| 1.6 | Mini | The Mini pack carries Pine Crest and Millbrook. Playing them costs **less** per frame than Mini's own Miami (3.3) |
-| 1.7 | Pack sizes | Full 0.79 MB; Light 7.15 MB and Mini 6.80 MB (they also keep the older pack's nine cities, so Light and Mini players lose nothing). Far below the caps, no padding (4.0). **(Needs Discussion)** what to add to fill Full (5.1) |
+| 1.6 | Mini | The Mini pack now carries **all five regions**. Each costs **less** per frame on Mini than Mini's own Miami (3.3) |
+| 1.7 | Pack sizes | Full **11.54 MB**, Light **17.90 MB**, Mini **7.91 MB** (Light and Mini also keep the older pack's nine cities). Real content only; Full is far below its cap: that is its honest size (4.0, 5.1) |
+| 1.10 | Voices | Every pack line is spoken: **1,287 clips, 71 minutes** of speech made offline with the game's own speech model in each speaker's own voice, played from the pack in every edition (Light and Mini too, which have no speech model) (2.5, 3.5) |
+| 1.11 | Open bugs fixed | Chairlift cable and moving chairs; Red Mesa's verges sand coloured; wind-turbine rotors sit on their hubs (the sweep flags none, even with a farm belt that has 529 turbines) (2.6) |
 | 1.9 | Installed the real way | With the packs container merged: the pack is built by `node web/build.mjs --packs --edition <e> --kind content`, installed in Light through Settings > Packs, and a region is played from it with its missions (3.4) |
 | 1.8 | Child safety | No child in any pack content: the pack checker rejects child roster ids and child words in any mission or activity, in the game and when the pack is built |
 
@@ -75,6 +77,29 @@ The cities' new chains are new stories next to each city's existing one; none re
 | 2.4.8 | `web/tools/city/convert.mjs` | `--out`, and a region's map goes to `web/models/regions/` |
 | 2.4.9 | Tests | New: `web/test/r31content.mjs`, `web/test/r31content_shots.mjs`. Changed: `cities.test.mjs`, `city_sweep.test.mjs` know the regions; `r29mini.mjs` takes `NH_CITY` |
 
+### 2.5 Voices for the pack's lines (round 31, second part)
+
+| # | Part | Where | What it does |
+|---|------|-------|--------------|
+| 2.5.1 | Bake tool | `web/tools/content/voices/bake.mjs`, `run_model.py` | Says each pack line once with the game's own speech model (KittenTTS 2 Nano, Apache-2.0, fetched by the repo's `web/tools/voices/fetch_voices.mjs`), in the voice the game itself gives that speaker (`nvVoiceFor`, the same sounds and the same trimming as the game's speech worker). Original voices only: the model's built-in voices mixed by rule; nobody's voice is copied. Offline: nothing goes on the network while baking or playing |
+| 2.5.2 | Pack files | `voices/<city>/index.json`, `voices/<city>/clips.bin` | Opus at 20 kbit/s, 24 kHz mono; one clips file per city (a thousand tiny files made the pack take over 5 minutes to install; 15 big ones take 30 s) |
+| 2.5.3 | In the game | `web/src/audio/baked.js`, 4 small hooks in `web/src/audio/speech.js` | A story line with a baked clip in the speaker's voice is played as a neural line is: from where the speaker stands, the subtitle with it, the mouth moving with its loudness. Without the pack, or for any other line, nothing changes |
+
+| # | Place | Clips | Minutes | MB |
+|---|-------|-------|---------|----|
+| 2.5.4 | Miami / New York / Atlanta / Los Angeles / Las Vegas | 93 / 95 / 93 / 91 / 93 | 5.4 / 5.2 / 5.4 / 5.1 / 5.2 | 0.81 / 0.79 / 0.82 / 0.77 / 0.79 |
+| 2.5.5 | Houston / Chicago / San Francisco / New Orleans / Seattle | 81 / 83 / 89 / 83 / 86 | 4.7 / 5.1 / 4.9 / 4.6 / 4.8 | 0.72 / 0.78 / 0.74 / 0.70 / 0.73 |
+| 2.5.6 | Pine Crest / Red Mesa / Gull Isles / Millbrook / Cape Harbor | 63 / 77 / 77 / 80 / 103 | 3.2 / 4.1 / 3.6 / 4.2 / 5.0 | 0.49 / 0.62 / 0.56 / 0.64 / 0.75 |
+| 2.5.7 | **Total** | **1,287** (957 lines; a line of "me" is made for each character who may take the mission) | **71** | **10.7** |
+
+### 2.6 The three open bugs, fixed
+
+| # | Bug | Fix |
+|---|-----|-----|
+| 2.6.1 | The chairlift had no cable or chairs | `web/src/world/cities/regions/runtime.js`: the haul cable sagging between the towers and the chairs going round, drawn the way Seattle's bridge cables are (two instanced meshes per lift, the game's own material, moved only within 900 m). Mini cost in Pine Crest with it: 3.4 ms a frame (3.3.3) |
+| 2.6.2 | Red Mesa's streets looked green | The yards and verges the lots lay as lawn are now dust and gravel in Red Mesa (`biome.grounds.lawn`); see `web/test/shots/r31content/redmesa_*.jpg`. With the photographic ground of Full (not on this machine) the lawn texture is still grass **(Needs Discussion)** |
+| 2.6.3 | Wind-turbine rotors flagged as floating | They really did hang: a metre in front of the nacelle, and off its height on a slope. `web/src/world/districts/rural.js`: a hub joins rotor and nacelle, and the rotor's height comes from the tower's foot. A farm belt in Red Mesa (529 turbines, all flagged before): nothing flagged after. This changes the turbines of every map a little (a small hub), not Miami's map data |
+
 ## 3.0 Tests
 
 Software drawing (no graphics card), one browser test at a time.
@@ -110,10 +135,24 @@ Software drawing (no graphics card), one browser test at a time.
 |---|-------|-------|--------|------|-------|-------------------|
 | 3.3.1 | `main` Mini | Miami | 3.6 ms | 5.5 ms | 35.3 ms | 58 |
 | 3.3.2 | this branch, Mini, no pack | Miami | 3.5 ms | 5.3 ms | 32.5 ms | 58 |
-| 3.3.3 | this branch, Mini with the pack | Pine Crest | 3.2 ms | 4.7 ms | 37.0 ms | 58 |
+| 3.3.3 | this branch, Mini with the pack | Pine Crest | 3.2 ms (3.4 ms with the moving lift) | 4.7 ms | 37.0 ms | 58 |
 | 3.3.4 | this branch, Mini with the pack | Millbrook | 3.1 ms | 4.7 ms | 37.8 ms | 49 |
+| 3.3.5 | this branch, Mini with the pack | Red Mesa | 3.1 ms | 4.4 ms | 28.2 ms | 55 |
+| 3.3.6 | this branch, Mini with the pack | Gull Isles | 3.1 ms | 4.4 ms | 29.4 ms | 54 |
+| 3.3.7 | this branch, Mini with the pack | Cape Harbor | 3.2 ms | 4.7 ms | 37.3 ms | 53 |
 
 Mini without the pack is unchanged (3.3.2).
+
+### 3.5 The second part (voices, fixes, all five regions on Mini): the whole set again
+
+| # | Test | Result |
+|---|------|--------|
+| 3.5.1 | `r31content.mjs`, all 15 places, with the whole pack (voices too) embedded | 15 of 15 pass: all 172 missions finish |
+| 3.5.2 | `r31voices.mjs` (new): a pack mission's scene in Pine Crest, Miami (lite) and Millbrook (Light, no speech model) | pass: the lines played from the pack's clips, none failed |
+| 3.5.3 | `packs.mjs` (container), `r31content_packs.mjs` Light (Pine Crest) and Mini (Cape Harbor) | pass; the 17.9 MB Light pack installs in 30 s |
+| 3.5.4 | `boot.mjs` Mini and Light, `mini.mjs`, `r30stuckpad.mjs`, `r31content --nopack` | pass |
+| 3.5.5 | `firstdrive.mjs` | first drive median 8 ms, warm 7 ms, 0 new shader programs (`main`: 6 to 8 and 6 to 7) |
+| 3.5.6 | `cities.test.mjs` (14), `city_sweep.test.mjs` (5 regions) | all pass, nothing flagged |
 
 ### 3.4 With the packs container merged
 
@@ -128,9 +167,9 @@ Mini without the pack is unchanged (3.3.2).
 
 | # | Edition | Content pack | Cap | Files | What is in it |
 |---|---------|--------------|-----|-------|---------------|
-| 4.1 | Full | **792,417 bytes (0.79 MB)** in the pack file | 395,000,000 | 36 | index, 15 mission files, 15 activity files, 5 region maps |
-| 4.2 | Light | **7,152,383 bytes (7.15 MB)** | 23,000,000 | 45 | as Full, plus the nine older cities' maps (6.35 MB). The people were not fetched on this machine; they are added when they fit |
-| 4.3 | Mini | **6,799,788 bytes (6.80 MB)** | 8,000,000 | 36 | all missions and activities of the 10 cities, Pine Crest and Millbrook with theirs, the nine older cities' maps |
+| 4.1 | Full | **11,536,588 bytes (11.54 MB)** in the pack file | 395,000,000 | 66 | index, 15 mission files, 15 activity files, 5 region maps (0.49 MB), the voices of all 15 places (10.7 MB) |
+| 4.2 | Light | **17,896,553 bytes (17.90 MB)** | 23,000,000 | 75 | as Full, plus the nine older cities' maps (6.35 MB). The people were not fetched on this machine; they are added when they fit |
+| 4.3 | Mini | **7,906,178 bytes (7.91 MB)** | 8,000,000 | 47 | all missions and activities, all five regions, the nine older cities' maps, and the voices of one place (Cape Harbor) that still fit. The other places' voices do not fit Mini's cap |
 
 | # | Game file | `main` | This branch | Change |
 |---|-----------|--------|-------------|--------|
@@ -144,12 +183,14 @@ The honest size of the pack is far below the 395 MB cap: maps made by rule and m
 
 | # | Item |
 |---|------|
-| 5.1 | **(Needs Discussion)** What could really fill the Full pack: recorded voices for the 957 pack lines (the game's own voice system; needs the asset machine), photo textures and models for the region landmarks, more and larger regions (a bigger city, a national park), HD building looks for the regions |
-| 5.2 | **(Needs Discussion)** Mini carries 2 of the 5 regions; the other 3 can be measured and added (all three are of a similar size) |
-| 5.3 | **(Needs Discussion)** The chairlift has towers and stations but no cable or chairs: the fixed scenery cannot hang things in the air. A small moving piece in the region's own code could add them |
-| 5.4 | **(Needs Discussion)** Red Mesa's streets look green in the street view; a desert should be sand coloured. Its ground colours need a look on a real screen |
+| 5.1 | **Full is 11.54 MB of 395 MB: its honest size.** Voices are done (2.5). Not done: (a) photo textures and models for the regions: Poly Haven (CC0) is reachable from here, Kenney (kenney.nl) and Poly Pizza (poly.pizza) answer 403 (blocked); but the regions' own ground and landmark textures need the photographic texture system to take a set per region (`web/src/world/pbr/`), which was not built this round, and the base texture set is not on this machine to test against **(Needs Discussion)**; (b) more regions and missions: each region is about 0.1 MB of map, 0.7 MB of voices: ten more would add about 8 MB **(Needs Discussion)**; (c) a higher voice quality (32 kbit/s) would add about 6 MB |
+| 5.2 | Done: all five regions are in the Mini pack and measured (3.3) |
+| 5.3 | Done: the cable and chairs (2.6.1). The cable is thin and hard to see from far off **(Needs Discussion)** whether to thicken it |
+| 5.4 | Done for the painted ground (2.6.2); the photographic lawn of Full is still grass there **(Needs Discussion)** |
 | 5.5 | Done: the packs worker's container is merged and used (3.4) |
-| 5.6 | **(Needs Discussion)** `city_sweep` flags the wind turbines of 'farm' belt land as floating (their rotors are meant to be high). The regions avoid farm belts for now; the test could skip that prop |
+| 5.6 | Done: the turbines themselves were fixed, not the test (2.6.3) |
+| 5.10 | **(Needs Discussion)** Mini's pack carries the voices of only one place (Cape Harbor); the rest do not fit its 8 MB cap next to the older cities' maps. Nobody has listened to the voices on real speakers yet |
+| 5.11 | The speech model files (`web/assets/voices/`, 40 MB, git-ignored) are needed only to bake the voices again: `node web/tools/voices/fetch_voices.mjs`, then `node --import ./web/test/lib/three-node.mjs web/tools/content/voices/bake.mjs` |
 | 5.7 | `r30stuckpad` failed one check once and passed on the next run, on this branch and on `main` alike (3.2.8) |
 | 5.8 | **(Needs Discussion)** New businesses to buy and street events in the regions were not added this round; the regions use the shared shops, garages and gun shops placed by rule |
 | 5.9 | The pictures (`web/test/shots/r31content/`) are from software drawing; they need a look on a real computer |

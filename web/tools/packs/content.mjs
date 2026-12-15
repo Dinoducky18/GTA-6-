@@ -91,7 +91,8 @@ export async function collect({ edition = 'full', cap } = {}) {
         const dir = path.join(VO, city), ixf = path.join(dir, 'index.json');
         if (!placed.has(city) || !fs.existsSync(ixf) || (REGION_IDS.includes(city) && !keep.some((k) => k.kind === 'region' && k.city === city))) continue;
         const ix = JSON.parse(fs.readFileSync(ixf, 'utf8')), set = [{ path: `voices/${city}/index.json`, bytes: fs.readFileSync(ixf), kind: 'voices', city }];
-        for (const e of ix.lines) { const f = path.join(dir, e.f); if (fs.existsSync(f)) set.push({ path: `voices/${city}/${e.f}`, bytes: fs.readFileSync(f), kind: 'voices', city }); }
+        if (!fs.existsSync(path.join(dir, 'clips.bin'))) continue;
+        set.push({ path: `voices/${city}/clips.bin`, bytes: fs.readFileSync(path.join(dir, 'clips.bin')), kind: 'voices', city });
         const n = set.reduce((a, x) => a + x.bytes.length, 0);
         if (used + n <= room) { keep.push(...set); used += n; }
     }
