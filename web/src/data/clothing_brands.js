@@ -66,10 +66,12 @@ const B = [
 
 // New items, built from what the people's meshes already have (the same fields as
 // styledata.js: shelf, band, cut or mesh, colour).
-const T = (id, brand, model, band, price, cut, color, o = {}) => ({ id, brand, model, slot: 'top', cat: cut === 'jacket' || cut === 'suit' ? 'jackets' : 'tops', band, price, cut, color, ...o });
-const S = (id, brand, model, band, price, mesh, color, o = {}) => ({ id, brand, model, slot: 'shoes', cat: 'shoes', band, price, mesh, color, ...o });
-const P = (id, brand, model, band, price, kind, c) => ({ id, brand, model, slot: 'bag', cat: 'bags', band, price, kind, c });
+// (round 31: 2026 dollars, prices.js) the brands' prices (about 2020 list prices) convert once, here ('retail')
+const T = (id, brand, model, band, price, cut, color, o = {}) => ({ id, brand, model, slot: 'top', cat: cut === 'jacket' || cut === 'suit' ? 'jackets' : 'tops', band, price: usd('retail', price), cut, color, ...o });
+const S = (id, brand, model, band, price, mesh, color, o = {}) => ({ id, brand, model, slot: 'shoes', cat: 'shoes', band, price: usd('retail', price), mesh, color, ...o });
+const P = (id, brand, model, band, price, kind, c) => ({ id, brand, model, slot: 'bag', cat: 'bags', band, price: usd('retail', price), kind, c });
 import { MINI } from '../core/edition.js';
+import { usd } from '../game/prices.js';
 
 export const NEW_ITEMS = [
     S('af1_black', 'Nike', "Air Force 1 '07 (black)", 1, 115, 'shoes05', 0x1a1a1c),
@@ -94,7 +96,7 @@ export const NEW_ITEMS = [
     P('lv_pack', 'Louis Vuitton', 'Leather Backpack (brown)', 2, 3400, 'backpack', [0x5a3a22, 0x3a2414]),
 ];
 
-export const BRAND_OF = new Map(B.map(([id, brand, model, price]) => [id, { brand, model, price }]));
+export const BRAND_OF = new Map(B.map(([id, brand, model, price]) => [id, { brand, model, price: price ? usd('retail', price) : 0 }]));      // (round 31: 2026 dollars)
 export const BRANDS = [...new Set([...B.map((b) => b[1]), ...NEW_ITEMS.map((i) => i.brand)])].sort();
 export const LUXURY = new Set(['Gucci', 'Louis Vuitton', 'Balenciaga', 'Chrome Hearts', 'Off-White', 'Moncler', 'Canada Goose']);
 

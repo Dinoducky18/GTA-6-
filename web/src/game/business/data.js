@@ -13,6 +13,8 @@
 //   SECOND_JOBS        a second job (mission) for some kinds: promote the club, find a
 //                      stolen car for the garage, a tour on the water ...
 
+import { usd } from '../prices.js';
+
 // ---------------------------------------------------------------- the hours of the day
 // raw shapes (any scale): night trade, day trade, meal times, round the clock, outdoors
 const SHAPES = {
@@ -101,19 +103,26 @@ export function upgradeCap(up) { return 1 + (up ? (up.equipment || 0) * UPGRADES
 // hire: a share of the price, once (at least min); cut: the share of the takings the
 // manager keeps; the manager empties the safe into the owner's account every game hour and
 // rings earlier when there is trouble (more time to get there)
-export const MANAGER = { hire: 0.12, min: 2500, cut: 0.1, time: 0.15, defend: 0.1 };
+// (round 31: 2026 dollars, prices.js) the flat dollar figures of this file scale with the business prices: BIZ_K is
+// the median of the 2026 business prices (prices.js BIZ_USD) over the old ones (propsites.js before round 31),
+// 14.4, taken as 14 so that the 'dear' line still falls between the same businesses as before (Needs Discussion:
+// the factor is 7.5 to 54 by kind, so the vandals and gang lines move a few kinds, see raidType)
+export const BIZ_K = 14;
+export const MANAGER = { hire: 0.12, min: 2500 * BIZ_K, cut: 0.1, time: 0.15, defend: 0.1 };
 export function managerCost(price) { return Math.max(MANAGER.min, Math.round(price * MANAGER.hire / 50) * 50); }
 
 // ---------------------------------------------------------------- raids
 // the chance in a game day that one of your businesses is hit (before the district's
 // crime and the upgrades), and what a lost raid costs
 export const RAID = {
-    base: 0.05, dear: 0.075, dearFrom: 100000,
+    base: 0.05, dear: 0.075, dearFrom: 100000 * BIZ_K,
     gap: 16,                 // game hours of the property clock between two raids at the least
     stockHours: 24, stockMult: 0.6,      // stock lost: takings at 60 % for a game day (a supply job restores it)
     safeShare: 0.6,          // a lost raid takes 60 % of the safe (at least half a day's takings)
     reward: 0.25,            // a raid stopped: a quarter of a day's takings as thanks (the insurer's bonus)
     fight: 120, chase: 150,  // seconds the gang holds out before they are off with the loot; seconds of a chase
+    vandalsUnder: 25000 * BIZ_K, gangFrom: 150000 * BIZ_K,     // (round 31) a raid's kind by the price: vandals below, a gang likelier from
+    crewPer: 150000 * BIZ_K,     // one more raider for each this much of the price (raids.js)
 };
 export function raidRisk(price, crime, up, manager) {
     const sec = up ? up.security || 0 : 0, adv = up ? up.advertising || 0 : 0;
@@ -124,8 +133,8 @@ export function raidRisk(price, crime, up, manager) {
 export function guardChance(up, manager) { return Math.min(0.85, 0.12 + 0.22 * (up ? up.security || 0 : 0) + (manager ? MANAGER.defend : 0)); }
 // what kind of raid: vandals for the small places, a robber (a chase) or a rival gang (a fight)
 export function raidType(kind, price, r) {
-    if (price < 25000) return 'vandals';
-    const gangish = kind === 'club' || kind === 'bar' || kind === 'dealership' || kind === 'warehouse' || kind === 'scrapyard' || price >= 150000;
+    if (price < RAID.vandalsUnder) return 'vandals';
+    const gangish = kind === 'club' || kind === 'bar' || kind === 'dealership' || kind === 'warehouse' || kind === 'scrapyard' || price >= RAID.gangFrom;
     return r < (gangish ? 0.65 : 0.35) ? 'gang' : 'robber';
 }
 
@@ -140,6 +149,7 @@ export const EXTRA_JOBS = {
     dealership: { mode: 'deliver', title: 'Customer delivery', a: 'The first buyer', b: 'The second buyer', what: 'Drive new cars out to two buyers' },
 };
 // Second jobs (missions) for some kinds. reward: cash paid on top of the boost.
+// (round 31: 2026 dollars, prices.js: the rewards x 'reward', converted once below the table)
 export const SECOND_JOBS = {
     club: { mode: 'promote', title: 'Promote the club', a: 'Hand out flyers', what: 'Hand out flyers for tonight at three busy corners', stops: 3, need: 'any', reward: 600 },
     bar: { mode: 'promote', title: 'Happy hour flyers', a: 'Hand out flyers', what: 'Put up happy hour posters at three corners', stops: 3, need: 'any', reward: 300 },
@@ -154,6 +164,7 @@ export const SECOND_JOBS = {
     taxi: { mode: 'promote', title: 'Ad campaign', a: 'Put up an ad', what: 'Put up ads at three taxi stands', stops: 3, need: 'any', reward: 300 },
     petrol: { mode: 'fetch', title: 'Fuel tanker', a: 'Meet the tanker at the depot', what: 'Meet the tanker at the depot and lead it back', need: 'car', reward: 400 },
 };
+for (const j of Object.values(SECOND_JOBS)) j.reward = usd('reward', j.reward);
 
 // Names of the kinds as the phone lists them (the propsites labels, for the new ones).
 export const NEW_KINDS = ['foodtruck', 'laundromat', 'keysboat', 'airboat', 'dealership'];

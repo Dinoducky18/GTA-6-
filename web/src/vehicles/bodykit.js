@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { PROFILES } from './carprofiles.js';
 import { carShape, NK, K } from './carshape.js';
+import { usd } from '../game/prices.js';
 import { Bucket, tube, LAMPK, code, PAINT, TRIM, CHROME, GLOSSBLK, RUBBER, ALU, C_WHITE, C_DARK, hexCol } from './carkit.js';
 
 // What a kit can have. [option, name, price]
@@ -27,6 +28,7 @@ export const KIT_SLOTS = [
     { key: 'roof', name: 'Roof', opts: [['none', 'Factory', 0], ['scoop', 'Roof scoop', 1200], ['rack', 'Roof rack', 700]] },
     { key: 'exhaust', name: 'Exhaust tips', opts: [['none', 'Factory', 0], ['single', 'Single', 400], ['twin', 'Twin', 700], ['quad', 'Quad', 1100], ['side', 'Side exit', 1500]] },
 ];
+for (const s of KIT_SLOTS) for (const o of s.opts) o[2] = usd('tuning', o[2]);      // (round 31: 2026 dollars, prices.js: x 'tuning')
 export const KIT_NONE = Object.fromEntries(KIT_SLOTS.map((s) => [s.key, 'none']));
 export function kitPrice(slot, opt) { const s = KIT_SLOTS.find((x) => x.key === slot); const o = s && s.opts.find((x) => x[0] === opt); return o ? o[2] : 0; }
 export function kitKey(kit) { return KIT_SLOTS.map((s) => (kit && kit[s.key]) || 'none').join('.'); }

@@ -14,6 +14,10 @@
 import * as THREE from 'three';
 import { gunParts, gunGeometry, gunMaterial } from '../game/gunmesh.js';
 import { gunOf } from '../game/weapondata.js';
+import { usd, money } from '../game/prices.js';
+
+// (round 31: 2026 dollars, prices.js) what is in a wallet: street crime takings ('reward')
+const WALLET_LEAST = usd('reward', 20);
 
 const _f = new THREE.Vector3(), _h = new THREE.Vector3();
 const OK_MODES = { walk: 1, idle: 1, wait: 1, cross: 1, return: 1 };
@@ -38,7 +42,7 @@ export class Street {
             const r = Math.random(), rural = this.crimes.places.rural(p.x, p.z);
             // (guns are carried out in the country, now and then; in town a few will use their fists)
             p.nature = p.keeper ? 'coward' : rural ? (r < 0.45 ? 'coward' : r < 0.7 ? 'runner' : r < 0.82 ? 'fighter' : 'armed') : (r < 0.5 ? 'coward' : r < 0.8 ? 'runner' : 'fighter');
-            p.wallet = 12 + Math.floor(Math.random() * Math.random() * 280);
+            p.wallet = usd('reward', 12 + Math.floor(Math.random() * Math.random() * 280));
         }
         return p.nature;
     }
@@ -93,12 +97,12 @@ export class Street {
         const pe = g.people;
         if (pe && pe.playerAnim) pe.playerAnim.playUpperBody('reach', 0.5);
         if (this.forcePick !== undefined ? this.forcePick : Math.random() < chance) {
-            const cash = p.wallet || 20;
+            const cash = p.wallet || WALLET_LEAST;
             g.money += cash; p.wallet = 0;
             C.stats.takings = (C.stats.takings || 0) + cash;
             C.stats.pockets = (C.stats.pockets || 0) + 1;
             if (g.audio) g.audio.cash();
-            g.ui.message(`$${cash} lifted: they did not feel a thing`, 2.5);
+            g.ui.message(`${money(cash)} lifted: they did not feel a thing`, 2.5);
             C.theft.loot(p);
             C.report('pickpocket', P, { victim: p, range: 7, noDrivers: true, detail: 'picked a pocket' });
             return true;
@@ -174,7 +178,7 @@ export class Street {
             if (!v.gave && v.t <= 0) {
                 v.gave = true;
                 const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz) || 1;
-                C.drop(p.x + dx / d * 0.9, p.z + dz / d * 0.9, p.wallet || 20, { what: 'A wallet' });
+                C.drop(p.x + dx / d * 0.9, p.z + dz / d * 0.9, p.wallet || WALLET_LEAST, { what: 'A wallet' });
                 C.stats.muggings = (C.stats.muggings || 0) + 1;
                 C.theft.loot(p);
                 p.wallet = 0;

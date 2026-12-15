@@ -4,8 +4,8 @@
 // service asks for it (services.js). The last calls are listed under the contacts.
 
 import { PLAYERS } from '../missions/cast.js';
-import { SERVICE_NAMES } from './services.js';
-import { row, line, head, dist, clock, ICON } from './kit.js';
+import { SERVICE_NAMES, MECH_FEE, AMB_FEE } from './services.js';
+import { row, line, head, dist, clock, money, ICON } from './kit.js';
 
 // (what each of the four says on answering: the dialogue's 'phone.hello.*' decks, dialogue_phone.js)
 const HELLO = {
@@ -62,8 +62,8 @@ export function contactsApp(game, phone) {
         }
         head(s, 'Services');
         row(s, { title: SERVICE_NAMES.CAB, sub: 'A taxi to you, paid by distance', icon: ICON.taxi, pick: () => ask(SERVICE_NAMES.CAB, svc.callCab(), `${SERVICE_NAMES.CAB}: a cab is coming to the kerb near you`) }).dataset.contact = 'cab';
-        row(s, { title: SERVICE_NAMES.MECH, sub: 'Your car to the kerb: $90', icon: ICON.wrench, pick: () => ask(SERVICE_NAMES.MECH, svc.callMechanic(), `${SERVICE_NAMES.MECH}: your car will be at the kerb in a moment`) }).dataset.contact = 'mechanic';
-        row(s, { title: SERVICE_NAMES.AMB, sub: 'Patched up on the spot: $150', icon: ICON.cross, pick: () => ask(SERVICE_NAMES.AMB, svc.callAmbulance(), `${SERVICE_NAMES.AMB}: a crew is on its way`) }).dataset.contact = 'ambulance';
+        row(s, { title: SERVICE_NAMES.MECH, sub: `Your car to the kerb: ${money(MECH_FEE)}`, icon: ICON.wrench, pick: () => ask(SERVICE_NAMES.MECH, svc.callMechanic(), `${SERVICE_NAMES.MECH}: your car will be at the kerb in a moment`) }).dataset.contact = 'mechanic';
+        row(s, { title: SERVICE_NAMES.AMB, sub: `Patched up on the spot: ${money(AMB_FEE)}`, icon: ICON.cross, pick: () => ask(SERVICE_NAMES.AMB, svc.callAmbulance(), `${SERVICE_NAMES.AMB}: a crew is on its way`) }).dataset.contact = 'ambulance';
         if (phone.contacts.length) {
             head(s, 'Others');
             for (const c of phone.contacts) row(s, { title: c.name, sub: c.role || '', icon: c.name.charAt(0), pick: () => { phone.ring(c.name, 3); try { if (c.call) c.call(); } catch (e) { console.warn(e); } } }).dataset.contact = c.id;

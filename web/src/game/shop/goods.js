@@ -17,6 +17,8 @@
 //   cal    kilocalories in the whole thing; heal: health it gives when all of it is eaten
 //   src    the catalogue entry it came from (stores.buyItem(C, src) does what buying it does)
 
+import { usd } from '../prices.js';
+
 const D = (shape, open, cal, color, where = 'shelf', kind = 'food') => ({ shape, open, cal, color, where, kind });
 // by the catalogue's id (data/chains.js), the look of the thing
 const BY_ID = {
@@ -65,14 +67,16 @@ export function goodOf(it, chainId = '') {
 }
 
 // The counters, bars and machines of buildings no chain has (world/interiors): [name, price, health]
-export const COUNTER_LISTS = {
+// (round 31: 2026 dollars, prices.js)
+const $r = (list) => list.map(([n, p, h]) => [n, usd('retail', p), h]);
+export const COUNTER_LISTS = Object.fromEntries(Object.entries({
     buy: [['Sandwich', 6, 15], ['Chocolate bar', 2, 5], ['Bottle of water', 2, 6], ['Energy drink', 4, 10], ['First aid kit', 60, 100]],
     fuelshop: [['Coffee', 3, 8], ['Hot dog', 4, 12], ['Crisps', 2, 4], ['Energy drink', 4, 10], ['First aid kit', 60, 100]],
     food: [['Soup of the day', 7, 15], ['Burger and fries', 12, 30], ['Pasta', 14, 35], ['Steak', 28, 60], ['Coffee', 3, 6], ['Apple pie', 6, 12]],
     drink: [['Lemonade', 3, 6], ['Coffee', 3, 6], ['Peanuts', 2, 4], ['Bar meal', 11, 28]],
     drinks: [['Bottle of water', 2, 6], ['Cola', 2, 6], ['Orange juice', 3, 8], ['Energy drink', 4, 10]],
     vending: [['Cola', 2, 6], ['Bottle of water', 2, 6], ['Chocolate bar', 2, 5], ['Crisps', 2, 4]],
-};
+}).map(([k, l]) => [k, $r(l)]));
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 export function counterGoods(kind) {
     return (COUNTER_LISTS[kind] || []).map(([name, price, heal]) => {

@@ -20,6 +20,7 @@
 //   uLivNum   the racing number of the "number" livery
 
 import * as THREE from 'three';
+import { usd } from '../game/prices.js';
 
 // Liveries and wraps: all original patterns, drawn at load into layers of one texture
 // array (lookTexture below), two layers each: seen from the side and from above.
@@ -39,6 +40,7 @@ export const LIVERIES = [
     { id: 'surf', name: 'Surf', price: 1700 },
     { id: 'halftone', name: 'Halftone', price: 1600 },
 ];
+for (const l of LIVERIES) l.price = usd('tuning', l.price);      // (round 31: 2026 dollars, prices.js: a printed wrap, x 'tuning')
 
 // Gun finish patterns (kind 23, design = index, 15 plain; +16: engraving over it).
 export const GUN_PATTERNS = ['woodland', 'desert', 'urban', 'digital', 'tiger', 'damascus', 'engraved', 'hex', 'gradient', 'splash', 'flames', 'marble'];

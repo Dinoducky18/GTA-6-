@@ -20,6 +20,7 @@
 //   bakeInk(humans, layer, tattoos, glove)   paint a character's layer: tattoos { place: design }, glove colour or null
 
 import { jointOf } from './humanpack.js';
+import { usd, PRICE } from './prices.js';
 
 const INK = '#141c26', RED = '#8a1c24', GREEN = '#1f5a3a', BLUE = '#1c3f7a', GOLD = '#a8801c', ORANGE = '#b85a1c';
 
@@ -79,7 +80,8 @@ const SLEEVE = {
     maze: [['s', 'M -2 12 H 86 V 86 H 14 V 38 H 60 V 62 H 38', 8], ['s', 'M -2 100 H 102', 4]],
     dotwork: [['f', A(25, 25, 13)], ['f', A(75, 75, 13)], ['f', A(75, 25, 7)], ['f', A(25, 75, 7)], ['f', A(50, 50, 3.5)], ['f', A(0, 50, 3.5)], ['f', A(100, 50, 3.5)], ['f', A(50, 0, 3.5)], ['f', A(50, 100, 3.5)]],
 };
-const D = (id, name, kind, price) => ({ id, name, kind, price });
+// (round 31: 2026 dollars, prices.js) the old (about 2020) shop prices x 'retail', never under the shop minimum (PRICE.tattoo.min)
+const D = (id, name, kind, price) => ({ id, name, kind, price: Math.max(PRICE.tattoo.min, usd('retail', price)) });
 export const DESIGNS = [
     D('b_solid', 'Solid bands', 'band', 90), D('b_dots', 'Dotted band', 'band', 90), D('b_zigzag', 'Zigzag band', 'band', 110), D('b_wave', 'Wave band', 'band', 110),
     D('b_chain', 'Chain band', 'band', 120), D('b_braid', 'Braided band', 'band', 120), D('b_thorn', 'Thorn band', 'band', 130), D('b_tri', 'Triangle band', 'band', 110),
@@ -94,7 +96,7 @@ export const DESIGNS = [
     D('crown', 'Crown', 'art', 180), D('gem', 'Diamond', 'art', 150), D('arrows', 'Crossed arrows', 'art', 140),
 ];
 export const DESIGN = new Map(DESIGNS.map((d) => [d.id, d]));
-export const REMOVAL = 150;      // what it costs to have one taken off
+export const REMOVAL = PRICE.tattoo.removal;      // what it costs to have one taken off (round 31: a laser session, 2026)
 
 // ---------------------------------------------------------------------- where they go
 // seg: the joints the limb runs between; at: how far along it the picture's middle is; size:

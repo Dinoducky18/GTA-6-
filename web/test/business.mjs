@@ -49,8 +49,8 @@ async function unit() {
     check(r1 < r0 * 0.5 && r2 > r0, `raid risk ${r0.toFixed(3)} a day; with full security ${r1.toFixed(3)}; with full advertising ${r2.toFixed(3)}`);
     check(D.raidRisk(200000, 1.4, up0, false) > r0, 'more crime in the district, more raids');
     check(D.guardChance({ ...up0, security: 3 }, true) > D.guardChance(up0, false), 'guards and a manager stop more raids alone');
-    check(D.raidType('carwash', 12000, 0.1) === 'vandals' && D.raidType('club', 360000, 0.1) === 'gang' && D.raidType('bodyshop', 65000, 0.9) === 'robber', 'the kinds of raid');
-    check(D.upgradeCost(100000, 'staff', 1) === 8000 && D.managerCost(10000) === 2500, 'prices of an upgrade and a manager');
+    check(D.raidType('foodtruck', 95000, 0.1) === 'vandals' && D.raidType('club', 3800000, 0.1) === 'gang' && D.raidType('bodyshop', 750000, 0.9) === 'robber', 'the kinds of raid');      // (round 31: 2026 prices)
+    check(D.upgradeCost(100000, 'staff', 1) === 8000 && D.managerCost(10000) === 35000, 'prices of an upgrade and a manager');      // (round 31: the least a manager costs, $2,500 x 14)
 }
 
 if (arg('unit')) {
@@ -278,7 +278,7 @@ try {
     }
     await until(() => !window.__NH.activities.current, null, 60000);
     st = await ev((m) => ({ got: window.__NH.money - m, boosted: window.__NH.property.boosted(window.__NH.property.own['b:club']), msg: document.getElementById('msg').textContent }), m0);
-    check(st.got === 600 && st.boosted, `the promotion done: +${st.got}, takings boosted ("${st.msg}")`);
+    check(st.got === 4800 && st.boosted, `the promotion done: +${st.got}, takings boosted ("${st.msg}")`);
     // the stolen car for the garage
     st = await ev(() => { const g = window.__NH; window.T.atSign('b:bodyshop', 3); g.enterVehicle(g.ownCar, true); return g.business.startMission('b:bodyshop', 1); });
     check(st === true, 'the garage\'s stolen-car job starts');
@@ -293,7 +293,7 @@ try {
     await ev(() => { const g = window.__NH, L = g.property.job.target, v = g.vehicle; v.place(L.x, g.world.groundAt(L.x, L.z), L.z, 0); v.vel.set(0, 0, 0); v.speed = 0; });
     await until(() => !window.__NH.activities.current, null, 60000);
     st = await ev((m) => ({ got: window.__NH.money - m, mode: window.__NH.mode }), m1);
-    check(st.got === 1500, `the stolen car brought back: +${st.got}`);
+    check(st.got === 12000, `the stolen car brought back: +${st.got}`);
 
     // ---- 6. the phone app
     await ev(() => { const g = window.__NH; window.T.atSign('b:club', 6); g.hour = 20; g.phone.show(); g.phone.openApp('business'); });

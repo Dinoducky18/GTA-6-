@@ -193,11 +193,11 @@ try {
     await click('#stbody button[data-do="brow"][data-v="3"]');
     await shot('style_barber');
     const btried = await page.evaluate(() => { const g = window.__NH, f = g.people.playerFig; return { money: g.money, style: f.look.style.hairStyle, col: f.look.style.hairColor, hair: f.look.hair, kept: g.style.cur.hair.style, total: g.style.total(), entry: f.entry ? f.entry.hairStyle : null }; });
-    check(btried.style === 'mohawk' && btried.col === 0xd85a8a && btried.hair === 0xd85a8a && btried.kept === m0.style && btried.money === 1000 && btried.total === 50 + 70 + 12, `the barber's mirror shows the cut and the colour before anything is paid ($${btried.total})`);
+    check(btried.style === 'mohawk' && btried.col === 0xd85a8a && btried.hair === 0xd85a8a && btried.kept === m0.style && btried.money === 1000 && btried.total === 70 + 210 + 16,      /* (round 31: 2026 dollars, prices.js PRICE.barber) */ `the barber's mirror shows the cut and the colour before anything is paid ($${btried.total})`);
     if (full) check(btried.entry === 'mohawk', 'the skinned figure\'s hair was grown again in the new cut');
     await buy();
     const bdone = await page.evaluate(() => ({ money: window.__NH.money, hair: window.__NH.style.cur.hair }));
-    check(bdone.money === 1000 - 132 && bdone.hair.style === 'mohawk' && bdone.hair.color === 0xd85a8a && bdone.hair.brow === 3, `paid $${1000 - bdone.money} at ${barber.name}: mohawk, pink, heavy eyebrows`);
+    check(bdone.money === 1000 - 296 && bdone.hair.style === 'mohawk' && bdone.hair.color === 0xd85a8a && bdone.hair.brow === 3, `paid $${1000 - bdone.money} at ${barber.name}: mohawk, pink, heavy eyebrows`);
     await leave();
 
     // ---------------------------------------------------------------- a tattoo, and its removal
@@ -219,14 +219,14 @@ try {
         if (Hm) { const n = Hm.inkSize * Hm.inkSize * 4, d = Hm.inkArr.image.data; inked = 0; for (let i = 3; i < n; i += 4) if (d[g.who * n + i] > 40) inked++; }
         return { money: g.money, tats: st.cur.tats, inked, layer: g.people.playerFig.h ? g.people.playerFig.h.tattoo : null };
     });
-    check(ttried.kept === 0 && ttried.total === 150 + 90 + 420 && ttried.blk === 3 && ttried.thumbs >= 20, `three tattoos chosen (an anchor, a band, a sleeve): $${ttried.total}, ${ttried.thumbs} designs shown for an upper arm`);
-    check(tdone.money === 2000 - 660 && tdone.tats.armLF === 'anchor' && tdone.tats.neck === 'b_solid' && tdone.tats.armRU === 's_hex', `inked at ${tat.name}: $${2000 - tdone.money}`);
+    check(ttried.kept === 0 && ttried.total === 195 + 115 + 545 && ttried.blk === 3 && ttried.thumbs >= 20, `three tattoos chosen (an anchor, a band, a sleeve): $${ttried.total}, ${ttried.thumbs} designs shown for an upper arm`);
+    check(tdone.money === 2000 - 855 && tdone.tats.armLF === 'anchor' && tdone.tats.neck === 'b_solid' && tdone.tats.armRU === 's_hex', `inked at ${tat.name}: $${2000 - tdone.money}`);
     if (full) check(tdone.inked > 400 && tdone.layer === 2 + 0, `the ink is in the character's layer of the skin's texture (${tdone.inked} texels)`);
     await click('#stbody button[data-do="place"][data-v="neck"]');
     await click('#stbody button[data-do="untat"][data-v="neck"]');
     await buy();
     const trem = await page.evaluate(() => ({ money: window.__NH.money, tats: window.__NH.style.cur.tats }));
-    check(trem.money === tdone.money - 150 && !trem.tats.neck && trem.tats.armLF === 'anchor', 'a tattoo is taken off for a fee ($150)');
+    check(trem.money === tdone.money - 250 && !trem.tats.neck && trem.tats.armLF === 'anchor', 'a tattoo is taken off for a fee ($250)');
     await leave();
 
     // ---------------------------------------------------------------- the wardrobe: what is owned, named outfits

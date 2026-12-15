@@ -64,8 +64,8 @@ try {
         return { cap, poor, went, kept, pending: T.rec.pending.length, saved: g.saveOk };
     });
     log(`wallet rules: ${JSON.stringify(rules)}`);
-    if (rules.cap !== 25000) fail(`the cap is ${rules.cap}, not 25000`);
-    if (rules.poor + Math.max(20, Math.round(rules.poor * 0.04)) > 100) fail(`a character with $100 could carry $${rules.poor}`);
+    if (rules.cap !== 200000) fail(`the cap is ${rules.cap}, not 200000`);      // (round 31: 2026 dollars, $25,000 x 8)
+    if (rules.poor + Math.max(26, Math.round(rules.poor * 0.04)) > 100) fail(`a character with $100 could carry $${rules.poor}`);
     if (rules.kept !== 6000 || rules.pending) fail(`with the record's storage refused, money was taken: ${JSON.stringify(rules)}`);
     // ---- the phone: the Flights app, a ticket, the way to the flight point
     const ph = await page.evaluate((city) => {
@@ -76,7 +76,7 @@ try {
         return { cities, amounts, trav, ok, ticket: T.ticket, way: !!(g.nav.waypoint || g.nav.target || g.nav.dest), app: g.phone.apps.some((a) => a.id === 'flights') };
     }, CITY);
     log(`phone: ${JSON.stringify(ph)}`);
-    if (!ph.app || !ph.cities.includes(CITY) || !ph.amounts.includes(2500) || ph.trav.length < 3) fail('the Flights app does not show the cities, the wallet and the record');
+    if (!ph.app || !ph.cities.includes(CITY) || !ph.amounts.includes(20000) || ph.trav.length < 3) fail('the Flights app does not show the cities, the wallet and the record');
     if (!ph.ok || !ph.ticket || ph.ticket.amount !== 2000) fail('no ticket was booked');
     // ---- the flight point: the desk, the departure scene to its end
     const pt = await toPoint(page);
