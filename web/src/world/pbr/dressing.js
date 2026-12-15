@@ -31,6 +31,8 @@ export const MODEL_FIT = {
 };
 
 const NATURAL = /boulder|rock|stump|shrub|fern|rooibos|quiver|dead_tree/;
+const PLANTY = /potted|planter|tree|plant|bush|grass/;
+const WATERY = /buoy|lifebuoy/;
 const GABLED = new Set([FAC.HOUSE, FAC.WOOD, FAC.STUCCO, FAC.BRICK_RED, FAC.BRICK_BROWN]);
 const INDUSTRIAL = new Set([FAC.METAL_SHED, FAC.FACTORY, FAC.HANGAR, FAC.BARN, FAC.FARM_SHED]);
 const HOMES = new Set([FAC.HOUSE, FAC.MODERN, FAC.WOOD, FAC.RANCH, FAC.HOUSE_BRICK]);
@@ -57,6 +59,7 @@ export function dress(plan, C, zones, have, density = 1, masks) {
     const DRYROCKS = Object.keys(have).filter((k) => /^namaqualand_boulder/.test(k));
     const rock = () => (ROCKS.length ? rng.pick(ROCKS) : 'boulder_01');
     const dryRock = () => (DRYROCKS.length ? rng.pick(DRYROCKS) : 'namaqualand_boulder_02');
+    const KO = plan.keepOff || null;
     const put = (id, x, z, rot, opt = {}) => {
         if (inKeepClear(x, z) && NATURAL.test(Array.isArray(id) ? id[0] : id)) return false;      // (the airfields stay clear of boulders, stumps and scrub: none on a runway or an apron; benches and the like stay)
         if (Array.isArray(id)) id = rng.pick(id.filter((k) => have[k]).length ? id.filter((k) => have[k]) : id);
@@ -65,6 +68,13 @@ export function dress(plan, C, zones, have, density = 1, masks) {
         const y = opt.y !== undefined ? opt.y : H(x, z) + (opt.lift || 0);
         if (y < 0.6 && opt.y === undefined) return false;
         const fit = MODEL_FIT[id] || {};
+        // (round 31, hd look: "trees in the middle of the road": nothing on a roadway or a junction, nothing on a pavement's
+        // walking lane, and no plant, tree, rock or stump on a drive or a car park; a cluster's every piece is held to it.
+        // world/keepoff.js)
+        if (KO && !WATERY.test(id)) {
+            const sc = (fit.s || 1) * (opt.s || 1), plant = NATURAL.test(id) || PLANTY.test(id);
+            if (KO.test(x, z, y, (plant ? 0.45 : 0.3) * Math.min(sc, 2.5), plant ? 'tree' : 'prop')) return false;
+        }
         (out[id] || (out[id] = [])).push({ x, y, z, rot: rot + (fit.yaw || 0), s: (fit.s || 1) * (opt.s || 1), tilt: opt.tilt || 0 });
         if (!opt.soft) mark(x, z);
         return true;

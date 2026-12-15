@@ -181,6 +181,7 @@ export class StreetDetail {
         const carNear = (x, z, r) => { for (const p of parked) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; return false; };
         // a marking: x, y, z, yaw, width, length, cell
         const mark = (x, y, z, yaw, w, l, cell) => rec.mark.push([x, y, z, yaw, w, l, cell]);
+        const KO = plan.keepOff || null;
         for (const e of ch.edges || []) {
             const cls = ROAD_BY_ID[e.cls];
             if (!cls || !(e.len > 20) || e.bridge || e.fw || e.tube || e.cls === ROAD.DIRT.id) continue;
@@ -217,6 +218,7 @@ export class StreetDetail {
             if (city && e.len > 45 && hash2(e.id | 0, 10, 3134) < 0.45) for (const sg of [1, -1]) {
                 const s = sg > 0 ? 9 : e.len - 9, o = sg * (half + 0.55);
                 const [x, y, z] = at(s, o, 0.15);
+                if (KO && KO.test(x, z, y - 0.15, 0.1, 'road')) continue;      // (round 31: not on a junction's square)
                 const post = this.prop('post', x, y, z, 0); rec.post.push(post);
                 rec.panel.push([x, y + 2.35, z, (sg > 0 ? yaw : yaw + Math.PI) + Math.PI, mphCell(cls.limit), post]);
             }
@@ -242,6 +244,7 @@ export class StreetDetail {
             const y = (n.y ?? plan.heightAt(cx, cz)) + 0.18;
             const name0 = this.nameOf(E[0]), name1 = this.nameOf(e1);
             if (!name0 && !name1) continue;
+            if (KO && KO.test(cx, cz, y - 0.18, 0.1, 'road')) continue;      // (round 31: never in a roadway)
             const post = this.prop('post', cx, y, cz, 0); rec.post.push(post);
             if (name0) rec.blade.push([cx, y + 2.98, cz, Math.atan2(d0[0], d0[1]) + Math.PI / 2, name0, post]);
             if (name1 && name1 !== name0) rec.blade.push([cx, y + 2.76, cz, Math.atan2(d1[0], d1[1]) + Math.PI / 2, name1, post]);

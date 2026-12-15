@@ -43,6 +43,9 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 // the hall: width (x), depth (z), height; the bay's centre; where it is
 const HW = 20, HD = 17, HH = 6.4, BAYZ = 1.2, HY = 230;
 const DOOR_W = 5.2, DOOR_H = 4.0;
+// (round 31) the building round the hall, outside: the hall and a wall all round, its roof over the hall's ceiling
+export const SHELL = { w: HW + 0.8, d: HD + 0.8, h: HH + 0.9 };
+export const HALL = { w: HW, d: HD, h: HH, doorW: DOOR_W, doorH: DOOR_H };
 const NAVY = 0x051a53, SKY = 0x00abeb, YELLOW = 0xffc837;
 const TEAM = [{ name: 'Rosa', skin: 0x8a5a3a, hair: 0x1a1410 }, { name: 'Dev', skin: 0xc68c64, hair: 0x2a1a10 }, { name: 'Malik', skin: 0x5a3a28, hair: 0x111111 }];
 const TABS = [['engine', 'Engine designer'], ['tune', 'Auto-tune'], ['drive', 'Gearbox and drive'], ['chassis', 'Suspension and brakes'], ['tyres', 'Wheels and tyres'], ['aero', 'Weight and aero'], ['extras', 'Exhaust, cooling, nitrous, ECU'], ['dyno', 'Dyno and test drive'], ['saves', 'Saved engines']];
@@ -99,43 +102,126 @@ export class Workshop {
         for (const s of this.sites) this.buildFront(s);
     }
 
-    // The garage front at the kerb: two pillars, a lintel with the name, the roller door, a short dark bay behind it.
+    // The garage at the kerb (round 31, hd look: the owner saw "a body shop that is tiny outside and huge inside"): a whole
+    // workshop building, as wide, as deep and as tall as the hall inside it (SHELL below: the hall and a wall's thickness all
+    // round), its roller door where the hall's door is (the middle of its front, facing the road). The front: pillars with
+    // chevrons, a lit sign band with the name, a canopy over the door, high strip windows down the sides, a parapet, roof
+    // vents and a spray booth's stack. Behind the door a short bay with a lamp, seen when it is up. The city's buildings
+    // that stood where it stands are taken out (as an open building's box is: world/interiors), and it has walls a car and
+    // a person run into.
     buildFront(s) {
         const P = [], m = [0, 0.8, 0, 0];
-        const wall = s.kind === 'body' ? 0x3a2448 : 0x24324e;
-        const half = DOOR_W / 2 + 0.5;
-        P.push(box(0.5, DOOR_H + 0.9, 0.6, wall, -half, (DOOR_H + 0.9) / 2, 0, m), box(0.5, DOOR_H + 0.9, 0.6, wall, half, (DOOR_H + 0.9) / 2, 0, m));
-        P.push(box(DOOR_W + 1.5, 0.9, 0.6, wall, 0, DOOR_H + 0.45, 0, m));
-        // the bay behind: side walls, a back wall, a roof, the floor, a lamp
+        const body = s.kind === 'body';
+        const wall = body ? 0x3a2448 : 0x24324e, wall2 = body ? 0x4a3058 : 0x2e3e5e, trim = body ? 0xff6ad5 : SKY;
+        const half = DOOR_W / 2 + 0.5, W2 = SHELL.w / 2, D = SHELL.d, Hs = SHELL.h;
+        // the front, round the door: two piers to the corners, the band above the door to the roof
+        const side = W2 - half;
+        P.push(box(side, Hs, 0.4, wall, -(half + side / 2), Hs / 2, 0.2, m), box(side, Hs, 0.4, wall, half + side / 2, Hs / 2, 0.2, m));
+        P.push(box(2 * half, Hs - DOOR_H, 0.4, wall, 0, DOOR_H + (Hs - DOOR_H) / 2, 0.2, m));
+        // corrugated look: vertical ribs on the front piers and the sides
+        for (let x = half + 0.6; x < W2 - 0.2; x += 0.7) for (const sx of [-1, 1]) P.push(box(0.12, Hs - 0.2, 0.05, wall2, sx * x, Hs / 2, -0.02, m));
+        // sides and back
+        P.push(box(0.4, Hs, D, wall, -W2 + 0.2, Hs / 2, D / 2, m), box(0.4, Hs, D, wall, W2 - 0.2, Hs / 2, D / 2, m), box(2 * W2, Hs, 0.4, wall, 0, Hs / 2, D - 0.2, m));
+        for (let z = 0.8; z < D - 0.4; z += 0.7) for (const sx of [-1, 1]) P.push(box(0.05, Hs - 0.2, 0.12, wall2, sx * (W2 + 0.02), Hs / 2, z, m));
+        // high strip windows down both sides (dark glass in a light frame)
+        for (const sx of [-1, 1]) { P.push(box(0.08, 0.9, D - 3, 0xd6dae0, sx * (W2 + 0.05), Hs - 1.6, D / 2, m)); P.push(box(0.1, 0.7, D - 3.2, 0x1b2a3a, sx * (W2 + 0.07), Hs - 1.6, D / 2, [0, 0.15, 0.6, 0])); }
+        // roof and parapet, a cap in the trim colour
+        P.push(box(2 * W2, 0.3, D, 0x2a2e36, 0, Hs - 0.15, D / 2, m));
+        P.push(box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, 0.15, m), box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, D - 0.15, m));
+        for (const sx of [-1, 1]) P.push(box(0.3, 0.55, D, wall2, sx * (W2 - 0.1), Hs + 0.27, D / 2, m));
+        P.push(box(2 * W2 + 0.14, 0.1, 0.34, trim, 0, Hs + 0.58, 0.15, m));
+        // on the roof: two vent units and the spray booth's stack (a body shop) or an extractor (a tuning garage)
+        P.push(box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 3, Hs + 0.45, D * 0.6, m), box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 5.2, Hs + 0.45, D * 0.6, m));
+        P.push(cyl(0.35, body ? 2.6 : 1.4, 0x8a8f96, W2 - 3, Hs + (body ? 1.3 : 0.7), D * 0.7, m, 10));
+        // the canopy over the door, on two struts
+        P.push(box(DOOR_W + 2.2, 0.16, 1.6, 0x2a2e36, 0, DOOR_H + 0.85, -0.8, m), box(DOOR_W + 2.2, 0.06, 0.06, trim, 0, DOOR_H + 0.76, -1.6, LAMP));
+        // a person's door beside the roller door, with its step and a lamp over it
+        P.push(box(1.0, 2.15, 0.06, 0x8a8f96, half + 1.6, 1.08, -0.02, m), box(0.06, 0.06, 0.06, 0x111111, half + 1.25, 1.05, -0.06, m), box(0.5, 0.12, 0.2, 0xfff6e0, half + 1.6, 2.5, -0.1, LAMP));
+        // the bay behind the door: side walls, a back wall, its ceiling, the floor, a lamp (what is seen when the door is up)
         P.push(box(0.2, DOOR_H + 0.9, 4.6, 0x1a1d24, -half + 0.1, (DOOR_H + 0.9) / 2, 2.6, m), box(0.2, DOOR_H + 0.9, 4.6, 0x1a1d24, half - 0.1, (DOOR_H + 0.9) / 2, 2.6, m));
         P.push(box(DOOR_W + 1.4, DOOR_H + 0.9, 0.2, 0x15171c, 0, (DOOR_H + 0.9) / 2, 4.9, m), box(DOOR_W + 1.4, 0.2, 4.8, 0x1a1d24, 0, DOOR_H + 0.95, 2.6, m));
         P.push(box(DOOR_W + 0.9, 0.06, 4.7, 0x55585e, 0, 0.03, 2.6, m), box(2.4, 0.08, 0.3, 0xfff6e0, 0, DOOR_H - 0.1, 2.6, LAMP));
-        // yellow and black chevrons on the pillars' faces
-        for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) P.push(box(0.52, 0.22, 0.02, i % 2 ? 0x111111 : YELLOW, sx * half, 0.2 + i * 0.22, -0.31, m));
+        // a concrete apron in front of the door, a darker plinth round the foot of the walls
+        P.push(box(DOOR_W + 1.0, 0.05, 1.2, 0x8c8f94, 0, 0.025, -0.6, m));
+        P.push(box(2 * W2 + 0.06, 0.5, 0.06, 0x2a2c30, 0, 0.25, -0.01, m));
+        // yellow and black chevrons on the door's pillars
+        for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) P.push(box(0.52, 0.22, 0.02, i % 2 ? 0x111111 : YELLOW, sx * half, 0.2 + i * 0.22, -0.03, m));
         const geo = merge(P);
         const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
         const grp = new THREE.Group();
         grp.add(new THREE.Mesh(geo, mat));
-        // the sign
-        const tex = makeTextTexture(s.kind === 'body' ? 'BODY SHOP  ·  GARAGE' : 'TUNING GARAGE', { w: 1024, h: 128, bg: '#051a53', color: '#ffc837', size: 84 });
+        // the sign over the door and the long band across the top of the front (lit: shown full bright at night too)
+        const tex = makeTextTexture(body ? 'BODY SHOP  ·  GARAGE' : 'TUNING GARAGE', { w: 1024, h: 128, bg: '#051a53', color: '#ffc837', size: 84 });
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W + 1.2, 0.7), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-        sign.position.set(0, DOOR_H + 0.45, -0.31); sign.rotation.y = Math.PI;
+        sign.position.set(0, DOOR_H + 0.45, -0.03); sign.rotation.y = Math.PI;
         grp.add(sign);
+        const band = makeTextTexture(String(s.name || (body ? 'Body shop' : 'Garage')).toUpperCase(), { w: 1024, h: 128, bg: body ? '#2a0b3d' : '#051a53', color: body ? '#ff6ad5' : '#00abeb', size: 78 });
+        const bandM = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2 * W2 - 2, 14), 1.25), new THREE.MeshBasicMaterial({ map: band, toneMapped: false }));
+        bandM.position.set(0, Hs - 0.85, -0.03); bandM.rotation.y = Math.PI;
+        grp.add(bandM);
         // the roller door: slats, moved up behind the lintel as it opens
-        const D = [];
-        for (let i = 0; i < 12; i++) D.push(box(DOOR_W, DOOR_H / 12 - 0.02, 0.06, i % 2 ? 0xa8b0bc : 0xb8c0cc, 0, (i + 0.5) * DOOR_H / 12, 0, [0, 0.5, 0.5, 0]));
-        const panel = new THREE.Mesh(merge(D), mat);
+        const Dr = [];
+        for (let i = 0; i < 12; i++) Dr.push(box(DOOR_W, DOOR_H / 12 - 0.02, 0.06, i % 2 ? 0xa8b0bc : 0xb8c0cc, 0, (i + 0.5) * DOOR_H / 12, 0, [0, 0.5, 0.5, 0]));
+        const panel = new THREE.Mesh(merge(Dr), mat);
         panel.position.z = 0.12;
         grp.add(panel);
         // facing the road: the group's -z points at the kerb
         grp.position.set(s.dx, s.y, s.dz);
-        grp.rotation.y = Math.atan2(s.ox, s.oz);
+        const rot = Math.atan2(s.ox, s.oz);
+        grp.rotation.y = rot;
         grp.name = 'garage front';
         this.game.scene.add(grp);
         if (this.world.farCull) this.world.farCull.watch(grp);
         s.group = grp; s.panel = panel;
+        // its footprint in the world (for the city's buildings it replaces, its walls, and the tests: window.__SBS_GARAGE)
+        const cx = s.dx + s.ox * D / 2, cz = s.dz + s.oz * D / 2;
+        s.shell = { x: cx, z: cz, w: 2 * W2, d: D, h: Hs, yaw: rot, ax: s.oz, az: -s.ox };
+        // walls: the two front piers and everything behind the bay (the car goes in through the door before it reaches them)
+        const cols = this.world.colliders;
+        if (cols && cols.addOBB) {
+            const a = -rot, y0 = s.y - 0.5, y1 = s.y + Hs + 0.6;
+            const at = (lx, lz) => [s.dx + s.oz * lx * 1 + s.ox * lz, s.dz - s.ox * lx * 1 + s.oz * lz];
+            // (the group's local x is (cos rot, -sin rot) = (oz, -ox) in the world, its local z is (ox, oz))
+            const [bx, bz] = at(0, 5.2 + (D - 5.2) / 2);
+            s.cols = [cols.addOBB(bx, bz, W2, (D - 5.2) / 2, a, y0, y1)];
+            for (const sx of [-1, 1]) { const [px, pz] = at(sx * (half + side / 2), 2.6); s.cols.push(cols.addOBB(px, pz, side / 2, 2.6, a, y0, y1)); }
+        }
+        this.clearSite(s);
         // (the parked cars keep clear of it)
         if (this.game.parked && this.game.parked.clearAround) this.game.parked.clearAround(s.dx, s.dz, 6);
+    }
+    // The city's buildings standing where a garage's shell stands are taken out of the city's mesh with their solid
+    // colliders (world/interiors keeps that by where each box stands, so a chunk built again keeps it out). Asked again
+    // now and then while the player is near: the buildings of a chunk arrive as the land is built.
+    clearSite(s) {
+        const I = this.game.interiors, reg = I && I.registry, S = s.shell;
+        if (!reg || !S) return 0;
+        const ids = reg.near(S.x, S.z, Math.hypot(S.w, S.d) / 2 + 30);
+        const ca = Math.cos(S.yaw), sa = Math.sin(S.yaw);
+        // separating axes: the shell (turned) against a box (axis-aligned, or turned by b.rot)
+        const hit = (b) => {
+            const R = [{ x: S.x, z: S.z, hx: S.w / 2 - 0.3, hz: S.d / 2 - 0.3, ux: ca, uz: -sa }, { x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, ux: Math.cos(-(b.rot || 0)), uz: Math.sin(-(b.rot || 0)) }];
+            for (const A of R) for (const [vx, vz] of [[A.ux, A.uz], [-A.uz, A.ux]]) {
+                const pr = (Q) => { const c = Q.x * vx + Q.z * vz, r = Math.abs(Q.hx * (Q.ux * vx + Q.uz * vz)) + Math.abs(Q.hz * (-Q.uz * vx + Q.ux * vz)); return [c - r, c + r]; };
+                const [a0, a1] = pr(R[0]), [b0, b1] = pr(R[1]);
+                if (Math.min(a1, b1) - Math.max(a0, b0) <= 0) return false;
+            }
+            return true;
+        };
+        let n = 0;
+        s.cleared = s.cleared || new Set();
+        for (const id of ids) {
+            if (s.cleared.has(id)) continue;
+            const e = reg.byId.get(id);
+            if (!e || !e.b || !hit(e.b)) continue;
+            s.cleared.add(id);
+            for (const b of [e.b, ...(e.ups || []).map((u) => u.b)]) {
+                I.hideBox(b);
+                const c = reg.colliderOf ? reg.colliderOf(b, b.y0) : null; if (c) c.alive = false;
+            }
+            n++;
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ every frame of play (outside)
@@ -148,6 +234,7 @@ export class Workshop {
         for (const s of this.sites) {
             const d = Math.hypot(P.x - s.dx, P.z - s.dz);
             if (d > 220) { if (s.door) { s.door = 0; s.doorGoal = 0; s.panel.position.y = 0; } continue; }
+            if ((s.clearT = (s.clearT || 0) - dt) <= 0) { s.clearT = 2; this.clearSite(s); }
             const want = car && d < 20 && Math.abs(P.y - s.y) < 6 && !(g.activities && g.activities.current) && !(g.police && g.police.wanted >= 3);
             s.doorGoal = want ? 1 : 0;
             this.moveDoor(s, dt, s.panel, true);

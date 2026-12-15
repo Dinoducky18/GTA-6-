@@ -33,6 +33,7 @@ import { makeRoadside } from './roadside.js';
 import { MINI, POTATO } from '../core/edition.js';
 import { LC as MLC } from './miami/region.js';
 import { makeTidy } from './tidy.js';
+import { makeKeepOff, treeR, PROP_R, PROP_PLANT } from './keepoff.js';
 import { inMiami as inRegion } from './miami/consts.js';
 export const SIGN_NAMES = [...SHOPS, ...LOCAL, ...HOTELS, ...FIRMS, ...ROADSIDE, ...PLACE_SIGNS, ...KEYS_SIGNS];
 const SIGN_SHOP0 = 0, SIGN_SHOPN = SHOPS.length + LOCAL.length;
@@ -464,6 +465,40 @@ export function populate(plan, seed, opts = {}) {
     // inside the real-map quarter, so the invented land is built exactly as before)
     const tidy = plan.miami && !MINI ? makeTidy(plan, ROAD_BY_ID, { inScope: CITYMAP ? null : (x, z) => inRegion(x, z, 0) }) : null;
     G.tidy = tidy; plan.tidy = tidy; G.cityTidy = CITYMAP && !!tidy;
+    // (round 31, hd look: "trees in the middle of the road") the last word on every chunk and on the static content, in every
+    // edition and every city: no tree, plant or piece of street furniture whose footprint touches a roadway, a junction or
+    // a pavement's walking lane; no tree or plant on a drive or a car park (world/keepoff.js; web/test/r31_keepoff.test.mjs).
+    // What breaks the rule is taken out (with its collider, its lamp's light, its wires); nothing else moves and no random
+    // number is drawn, so every other thing stands where it stood.
+    const keepOff = makeKeepOff(plan, ROAD_BY_ID, true);
+    plan.keepOff = keepOff; G.keepOff = keepOff;
+    const padsIn = new Set();
+    const KO_STATS = { trees: 0, props: 0 };
+    C0.keepOffStats = KO_STATS;
+    const KO_OFF = typeof globalThis !== 'undefined' && globalThis.__NH_KEEPOFF_OFF === true;      // (the test's "before": web/test/r31_keepoff.test.mjs --before)
+    const keepClean = (ch, treesOnly = false) => {
+        if (KO_OFF) return;
+        const key = ch === C0 ? 'static' : ch.key;
+        if (!padsIn.has(key)) { padsIn.add(key); keepOff.addPads(ch.pads); }
+        const gone = new Set(), ck = (x, z) => Math.round(x * 8) * 100003 + Math.round(z * 8);
+        let w = 0;
+        for (let k = 0; k < ch.trees.length; k++) { const t = ch.trees[k]; if (keepOff.test(t.x, t.z, t.y, treeR(t.s), 'tree')) { gone.add(ck(t.x, t.z)); KO_STATS.trees++; } else ch.trees[w++] = t; }
+        ch.trees.length = w;
+        if (!treesOnly) {
+            const goneLamps = [], goneWires = new Set();
+            w = 0;
+            for (let k = 0; k < ch.props.length; k++) {
+                const p = ch.props[k], r = p.type === PROP.TREEPIT ? 0.55 : PROP_R[p.type];
+                let bad = false;
+                if (r !== null && r !== undefined) bad = !!keepOff.test(p.x, p.z, p.y, r, p.type === PROP.TREEPIT ? 'road' : PROP_PLANT.has(p.type) ? 'tree' : 'prop');
+                if (bad) { KO_STATS.props++; gone.add(ck(p.x, p.z)); if (p.type === PROP.LAMP) goneLamps.push(p); if (p.wires) for (const q of p.wires) goneWires.add(q); } else ch.props[w++] = p;
+            }
+            ch.props.length = w;
+            if (goneWires.size) { w = 0; for (let k = 0; k < ch.props.length; k++) if (!goneWires.has(ch.props[k])) ch.props[w++] = ch.props[k]; ch.props.length = w; }
+            if (goneLamps.length) { w = 0; for (let k = 0; k < ch.lights.length; k++) { const l = ch.lights[k]; let drop = false; if (l.kind === 'lamp') for (const p of goneLamps) if (Math.abs(l.x - p.x) < 2.4 && Math.abs(l.z - p.z) < 2.4) { drop = true; break; } if (!drop) ch.lights[w++] = l; } ch.lights.length = w; }
+        }
+        if (gone.size) { w = 0; for (let k = 0; k < ch.cols.length; k++) { const c = ch.cols[k]; if (!(c.t === 'circle' && c.r < 1 && gone.has(ck(c.x, c.z)))) ch.cols[w++] = c; } ch.cols.length = w; }
+    };
     const county = countyGenerators(G);
     dist = districtGenerators(G);
     dist.places(place);
@@ -682,6 +717,7 @@ export function populate(plan, seed, opts = {}) {
             // (round 22, a city) what a street beside a freeway's strip stood on it (a lamp post, a tree, a parked car) is taken off again
             if (CITYMAP && plan.miami && plan.miami.fwCells) fwClear(ch);
             if (tidy && (CITYMAP || ch.miami)) tidy.clean(ch);      // (round 22: nothing left standing in a roadway or inside a building)
+            keepClean(ch);      // (round 31: nor on a pavement's walking lane, a drive or a car park; every edition)
             ch.stage = 1;
         }
         setLot(-1);
@@ -1582,6 +1618,7 @@ export function populate(plan, seed, opts = {}) {
             }
         }
         if (tidy && (CITYMAP || ch.miami)) tidy.clean(ch, true);      // (round 22: the open land's trees too: none in a roadway or a building)
+        keepClean(ch, true);
         C = C0;
         ch.stage = 2;
     };
@@ -1748,6 +1785,7 @@ export function populate(plan, seed, opts = {}) {
         return allGrounds;
     };
     C0.forgetGrounds = () => { allGrounds = null; };
+    keepClean(C0);      // (round 31: the static content: the landmarks' and the districts' own trees and furniture)
     Object.assign(C0, { newChunk, stepChunk, plantChunk, chunkHasLand, cellAt, cellGround, cellLand, nearestCell });
     // (for the automated tests, like window.__NH: web/test/city_sweep.test.mjs --browser sweeps the page's own plan and content)
     if (typeof window !== 'undefined') window.__NH_sweepEnv = () => ({ plan, C: C0, ROAD_BY_ID, DISTRICTS, SEA: D.SEA, bld: plan.miami && plan.miami.data.bld,
