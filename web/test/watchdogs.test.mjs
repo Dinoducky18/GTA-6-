@@ -75,6 +75,18 @@ console.log('[watchdogs] 1. physics: not-a-number and exploding speeds');
     ok(g.player.vel.x === 0, 'the player on foot too');
     ok(W.counts.physics === 5, 'five log lines', W.counts.physics);
 }
+{
+    // (round 31 integration) the game's own fast vehicles are left alone: a jet near its vmax (MiG-31 450 m/s) and a Chiron
+    // at its 420 km/h top speed; only a speed no vehicle can reach is calmed down
+    const { g, W, by } = setup(); const d = by('physics');
+    const jet = car(0, 0), chiron = car(10, 0), wild = car(20, 0);
+    jet.type = 'plane'; jet.name = 'F-22'; wild.type = 'plane';
+    jet.vel.set(440, 0, 0); chiron.vel.set(117, 0, 0); wild.vel.set(900, 0, 0);
+    g.vehicles.push(jet, chiron, wild);
+    runDog(d, 1);
+    ok(jet.vel.length() === 440 && chiron.vel.length() === 117, 'a jet at 440 m/s and a Chiron at 117 m/s: left alone', `${jet.vel.length()}, ${chiron.vel.length()}`);
+    ok(wild.vel.length() === 0 && W.counts.physics === 1, 'a plane at 900 m/s: calmed down', W.counts.physics);
+}
 
 console.log('[watchdogs] 2. tunnel: the car through a wall');
 {

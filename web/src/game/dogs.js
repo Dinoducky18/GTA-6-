@@ -28,7 +28,9 @@
 // web/test/watchdogs.test.mjs makes each fault on purpose (node, fake game) and checks it is caught and fixed.
 
 
-export const DOG = { SPEED_CAR: 110, SPEED_AIR: 220, SPIN: 40, SPEED_FOOT: 60, TUNNEL_S: 0.5, JUMP_PED: 150, JUMP_CAR: 300, MEM_SAMPLES: 12, MEM_GROW_MB: 120, SPIKES: 3, SPIKE_WINDOW: 10, GROUND_S: 2, FOCUS_S: 2, AUDIO_S: 3 };
+// SPEED_CAR / SPEED_AIR sit well above the fastest real vehicle (Chiron 420 km/h = 117 m/s; MiG-31 vmax 450 m/s), so only
+// a speed no vehicle can reach is calmed down, never a jet at full throttle or a hypercar on a straight.
+export const DOG = { SPEED_CAR: 160, SPEED_AIR: 700, SPIN: 40, SPEED_FOOT: 60, TUNNEL_S: 0.5, JUMP_PED: 150, JUMP_CAR: 300, MEM_SAMPLES: 12, MEM_GROW_MB: 120, SPIKES: 3, SPIKE_WINDOW: 10, GROUND_S: 2, FOCUS_S: 2, AUDIO_S: 3 };
 
 const finite3 = (v) => !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 const len3 = (v) => Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
