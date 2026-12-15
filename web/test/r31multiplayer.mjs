@@ -332,6 +332,11 @@ try {
     check(acts.every((a) => a === 'taxi'), 'all three are on the co-op taxi shift');
     await shot(A, '09-join-in-progress-coop.png');
 
+    // what multiplayer costs each frame, in a session (the game's own per-part timings, core/perf.js)
+    for (const P of [A, B, C]) {
+        const pf = await ev(P, () => { const s = window.__NH.perf.summary(); const part = (n) => { const x = s.parts.find((p) => p.name === n); return x ? x.avg : 0; }; const script = s.parts.reduce((a, p) => a + p.avg, 0); return { frames: s.frames, p50: s.p50, mp: part('multiplayer'), traffic: part('Traffic') + part('traffic visuals'), script }; });
+        console.log(`[r31mp] ${P.name} (${P.ed}) cost in a session: multiplayer ${pf.mp.toFixed(2)} ms a frame of ${pf.script.toFixed(1)} ms of script (${(pf.mp / Math.max(0.01, pf.script) * 100).toFixed(1)} %), traffic ${pf.traffic.toFixed(2)} ms; frame median ${pf.p50.toFixed(0)} ms over ${pf.frames} frames`);
+    }
     // the line, as measured by the game
     for (const P of [B, C]) {
         const q = await ev(P, () => { const S = window.__NH.mp.session; return S ? { rtt: S.clock.rtt, loss: S.clock.loss, q: window.__NH.mp.netQ } : null; });

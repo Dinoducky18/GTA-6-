@@ -156,7 +156,7 @@ const SHAPES = {
     car: (m) => id(m.id) && carLook(m.car),
     ev: (m) => id(m.id) && (m.k === 'msg' ? int(m.n, 0, QUICK.length - 1) : m.k === 'emote' ? int(m.n, 0, MAX_EMOTE) : m.k === 'horn' ? int(m.n, 0, 1) : false),
     ride: (m) => id(m.id) && (m.car === -1 || id(m.car)),
-    world: (m) => fin(m.hour) && m.hour >= 0 && m.hour < 24.001 && fin(m.rate) && Math.abs(m.rate) < 1 && str(m.wx, 16) && (m.ht === undefined || fin(m.ht)),
+    world: (m) => fin(m.hour) && m.hour >= 0 && m.hour < 24.001 && fin(m.rate) && Math.abs(m.rate) < 1 && str(m.wx, 16) && (m.ht === undefined || fin(m.ht)) && (m.room === undefined || str(m.room, 8)),
     // (round 31) the lobby, the modes, races and co-op jobs (game/mpmodes.js), the host's corrections
     lob: (m) => lobby(m.l),
     mode: (m) => modeOk(m.o),
