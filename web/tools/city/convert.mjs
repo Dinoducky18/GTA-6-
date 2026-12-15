@@ -32,7 +32,8 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const CITY_ID = arg('city', '');
 if (!CITY_ID) { console.error('usage: node web/tools/city/convert.mjs --city <id> [--png out.png]'); process.exit(1); }
 const CITYDEF = (await import(`../../src/data/cities/${CITY_ID}.js`)).default;
-const OUT = path.join(HERE, '..', '..', 'models', 'cities', CITY_ID + '.bin.gz');
+// (round 31: a region of the Content pack is written to web/models/regions/, which only the pack carries; --out <file> anywhere)
+const OUT = arg('out', '') ? path.resolve(arg('out')) : path.join(HERE, '..', '..', 'models', CITYDEF.pack ? 'regions' : 'cities', CITY_ID + '.bin.gz');
 const AREA = CITYDEF.area;
 // metres per degree of longitude and latitude at the middle of the area (the same formula as core/geo in the game: world/miami/consts.js)
 const LATM = (AREA.s + AREA.n) / 2 * Math.PI / 180;

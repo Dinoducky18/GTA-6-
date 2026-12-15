@@ -24,7 +24,7 @@ if (!process.env.NH_CITY_CHILD) {
     for (const id of CITY_IDS) {
         if (id === 'miami' || (only && id !== only)) continue;
         const def = (await import(src(`data/cities/${id}.js`))).default;
-        const file = path.join(here, '..', 'models', 'cities', `${id}.bin.gz`);
+        const file = path.join(here, '..', 'models', def.pack ? 'regions' : 'cities', `${id}.bin.gz`);      // (round 31: a Content pack region's map is in models/regions/)
         if (!def.ready || !fs.existsSync(file)) { console.log(`[cities] ${id}: not ready (${def.ready ? 'no map file' : 'ready: false'}), skipped`); continue; }
         n++;
         const r = spawnSync(process.execPath, ['--max-old-space-size=6000', fileURLToPath(import.meta.url)], { env: { ...process.env, NH_CITY_CHILD: id }, stdio: 'inherit' });
