@@ -25,6 +25,7 @@ import { clamp, wrapAngle } from '../core/rng.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { pinBody, isBuilt } from '../vehicles/carbody.js';
 import { AI } from './tuning.js';
+import { PRICE, money } from '../game/prices.js';
 import { ROLE, PO } from './worker/planner.js';
 
 const UNITS = [0, 2, 3, 4, 6, 8];
@@ -647,10 +648,10 @@ export class Police {
     }
 
     bust(game) {
-        const fine = Math.min(1500, Math.round(game.money * 0.1));
+        const fine = Math.min(PRICE.fine.cap, Math.round(game.money * 0.1));      // (round 31: 2026 dollars, prices.js)
         game.money -= fine;
         game.ui.big('BUSTED', 3);
-        game.ui.message(`Fined $${fine}. The police let you go with a warning.`, 4);
+        game.ui.message(`Fined ${money(fine)}. The police let you go with a warning.`, 4);
         this.wanted = 0;
         this.gunCrime = false;
         this.bustTimer = 0;

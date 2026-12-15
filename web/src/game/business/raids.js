@@ -150,7 +150,7 @@ export class Raids {
         const ox = s.out[0], oz = s.out[1];             // (from the road towards the lot)
         if (c.type === 'gang') {
             const sec = o && o.up ? o.up.security || 0 : 0;
-            const n = Math.max(2, Math.min(4, 2 + Math.floor(s.price / 150000) - (sec >= 2 ? 1 : 0)));
+            const n = Math.max(2, Math.min(4, 2 + Math.floor(s.price / RAID.crewPer) - (sec >= 2 ? 1 : 0)));
             for (let k = 0; k < n; k++) {
                 const side = (k - (n - 1) / 2) * 3.2;
                 const x = s.x + ox * (3 + (k % 2) * 2.5) - oz * side, z = s.z + oz * (3 + (k % 2) * 2.5) + ox * side;

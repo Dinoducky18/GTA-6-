@@ -110,7 +110,7 @@ try {
         const it = (id) => ({ price: st.priceOf(id) });
         return { af1: it('trainers_white'), gucci: it('tailor_midnight'), j4: it('jordan4_red'), cheap: it('tee_white') };
     });
-    check(brandInfo.af1.price === 115 && brandInfo.gucci.price >= 3000 && brandInfo.j4.price >= 200 && brandInfo.cheap.price < 20, `brand prices: Air Force 1 $${brandInfo.af1.price}, Jordan 4 $${brandInfo.j4.price}, a Gucci jacket $${brandInfo.gucci.price}, a plain tee $${brandInfo.cheap.price}`);
+    check(brandInfo.af1.price === 150 && brandInfo.gucci.price >= 3000 && brandInfo.j4.price >= 200 && brandInfo.cheap.price < 20, `brand prices: Air Force 1 $${brandInfo.af1.price}, Jordan 4 $${brandInfo.j4.price}, a Gucci jacket $${brandInfo.gucci.price}, a plain tee $${brandInfo.cheap.price}`);
     const p0 = await programs();
 
     // ---------------------------------------------------------------- Walmart: nothing at the door; the till sells food (into the bag) and a phone
@@ -128,7 +128,7 @@ try {
     const refused = await page.evaluate(() => window.__NH.stores.buy('walmart', 'chicken'));
     check(!refused, 'the old buy() without the till refuses');
     const w1 = await page.evaluate(() => { const g = window.__NH, r = g.stores.buy('walmart', 'chicken', { till: true }); return { r, money: g.money, health: g.loadouts[g.who].health, bag: g.shopping.bag.list().map((e) => e.id) }; });
-    check(w1.r && w1.money === 5000 - 8 && w1.bag.includes('chicken') && w1.health < 45, `a rotisserie chicken at the till: $${5000 - w1.money}, into the bag (${w1.bag.join(', ')}), eaten later (health still ${Math.round(w1.health)})`);
+    check(w1.r && w1.money === 5000 - 10 && w1.bag.includes('chicken') && w1.health < 45, `a rotisserie chicken at the till: $${5000 - w1.money}, into the bag (${w1.bag.join(', ')}), eaten later (health still ${Math.round(w1.health)})`);
     await page.evaluate(() => window.__NH.stores.buy('walmart', 'galaxy', { till: true }));
     const w2 = await state();
     check(w2.phone === 'galaxy' && w2.model === 'galaxy' && w2.money === w1.money - 799, `a Samsung Galaxy at the till: the phone's look is the new phone (${w2.model}), $${w1.money - w2.money}`);
@@ -150,7 +150,7 @@ try {
     const t0 = await state();
     await page.evaluate(() => window.__NH.stores.buy('target', 'cap', { till: true }));
     const t1 = await state();
-    check(t1.owned.includes('cap_black') && t1.money === t0.money - 12, `a cap from Target's till hangs in the wardrobe ($${t0.money - t1.money})`);
+    check(t1.owned.includes('cap_black') && t1.money === t0.money - 16, `a cap from Target's till hangs in the wardrobe ($${t0.money - t1.money})`);
     await page.evaluate(() => window.__NH.stores.buy('target', 'clothes', { till: true }));
     await waitFrames(3);
     const aisle = await page.evaluate(() => ({ modal: window.__NH.modal === window.__NH.style, title: document.getElementById('sttitle').textContent, items: [...document.querySelectorAll('#stbody button[data-do="item"]')].length }));
@@ -178,7 +178,7 @@ try {
     await shot('stores_nike_try');
     await click('#stfoot button[data-st="buy"]');
     const n1 = await page.evaluate(() => { const g = window.__NH; return { money: g.money, worn: g.style.cur.worn.shoes, owned: g.style.cur.owned.has('jordan4_red') }; });
-    check(n1.owned && n1.worn === 'jordan4_red' && n0.money - n1.money === 210, `Jordan 4 Retro bought at Nike: owned and on ($${n0.money - n1.money})`);
+    check(n1.owned && n1.worn === 'jordan4_red' && n0.money - n1.money === 275, `Jordan 4 Retro bought at Nike: owned and on ($${n0.money - n1.money})`);
     await click('#stfoot button[data-st="leave"]');
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { polling: 200, timeout: 60000 }).catch(() => {});
 

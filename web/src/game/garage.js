@@ -9,13 +9,19 @@ import { RIMS, SPECS, modelName } from '../vehicles/carmodels.js';
 import { RIM_NAMES } from '../vehicles/wheels.js';
 import { setFinish, FINISHES } from '../vehicles/carmaterial.js';
 import { showroomExtras } from '../vehicles/carprofiles.js';
+import { usd, carUsd, money as cash } from './prices.js';
 
+// (round 31: 2026 dollars, prices.js) paint, finishes, rims, tint, the upgrades and repairs: the garage's old figures x 'tuning';
+// the showroom's cars at their 2026 prices (carUsd)
+const $t = (v) => usd('tuning', v);
+const $map = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, $t(v)]));
+const PAINT_PRICE = $t(200), RIMCOL_PRICE = $t(150), REPAIR_FULL = $t(1200);
 const PAINTS = [0xc8102e, 0x0f3a8a, 0x111111, 0xf4f4f4, 0x9aa3ad, 0xffc837, 0x00abeb, 0x1f7a3a, 0xff6a13, 0x6a1b9a, 0x051a53, 0x8b5a2b];
-const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 };      // (round 19: candy and metal-flake finishes)
+const FIN_PRICE = $map({ gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 });      // (round 19: candy and metal-flake finishes)
 const RIM_MAKER = { five: 'Enkei', five2: 'Vossen', six: 'Method', seven: 'OZ', ten: 'Enkei', multi: 'Vossen', mesh: 'BBS', turbine: 'HRE', blade: 'Volk Racing', dish: 'Work', tele: 'OZ', minilite: 'Minilite', wire: 'Dayton', aero: 'Vossen', steel: 'Enkei', steelie: 'Method', cap: 'Enkei', truck: 'Alcoa' };
-const RIM_PRICE = { five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 };
+const RIM_PRICE = $map({ five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 });
 const RIM_COLORS = [[0xc8ccd0, 'silver'], [0x1a1a1a, 'black'], [0xc9a13a, 'gold'], [0xf2f2f2, 'white'], [0x4a4e54, 'gunmetal']];
-const TINTS = [[0.05, 'none', 0], [0.35, 'light', 100], [0.65, 'dark', 200], [0.9, 'limo', 300]];
+const TINTS = [[0.05, 'none', 0], [0.35, 'light', 100], [0.65, 'dark', 200], [0.9, 'limo', 300]].map(([v, n, p]) => [v, n, $t(p)]);
 const UPGRADES = [
     { key: 'engine', name: 'Engine', levels: ['Stock', 'Stage 1: ECU and Akrapovic exhaust', 'Stage 2: cams and intake', 'Stage 3: forged internals'], prices: [0, 1500, 3500, 7000] },
     { key: 'turbo', name: 'Turbo', levels: ['None', `${PARTS.turbo[0]} single`, `${PARTS.turbo[1]} twin`, `${PARTS.turbo[2]} big single`], prices: [0, 2500, 5000, 9000] },
@@ -25,8 +31,9 @@ const UPGRADES = [
     { key: 'suspension', name: 'Suspension', levels: ['Stock', `${PARTS.suspension[2]} sport`, `${PARTS.suspension[1]} coilovers`, `${PARTS.suspension[0]} racing`], prices: [0, 1000, 1800, 2400] },
     { key: 'armour', name: 'Armour', levels: ['None', 'Light (more weight)', 'Medium', 'Heavy'], prices: [0, 2000, 4000, 7000] },
 ];
-const SHOWROOM = [['saloon', 4000], ['hatch', 6000], ['van', 5000], ['suv', 9000], ['pickup', 11000], ['muscle', 18000], ['super', 60000]];
-// every other model in the catalogue that has a price, cheapest first
+for (const u of UPGRADES) u.prices = u.prices.map($t);
+const SHOWROOM = [['saloon', 4000], ['hatch', 6000], ['van', 5000], ['suv', 9000], ['pickup', 11000], ['muscle', 18000], ['super', 60000]].map(([k, p]) => [k, carUsd(k, p)]);
+// every other model in the catalogue that has a price, cheapest first (carprofiles.js gives them in 2026 dollars already)
 SHOWROOM.push(...showroomExtras(SHOWROOM.map((x) => x[0])));
 
 export class Garage {
@@ -101,18 +108,18 @@ export class Garage {
         const money = g.money;
         const btn = (id, val, label, price, on = false, extra = '') => {
             const cant = price > money && !on;
-            return `<button data-buy="${id}" data-val="${val}" class="${on ? 'on' : ''} ${cant ? 'cant' : ''}" ${extra}>${label}${price ? ` <small>$${price.toLocaleString('en-US')}</small>` : ''}</button>`;
+            return `<button data-buy="${id}" data-val="${val}" class="${on ? 'on' : ''} ${cant ? 'cant' : ''}" ${extra}>${label}${price ? ` <small>${cash(price)}</small>` : ''}</button>`;
         };
         let h = `<div class="stats">${this.stats()}<span style="margin-left:auto">Money: <b>$${Math.round(money).toLocaleString('en-US')}</b></span></div>`;
         const isMine = car === g.ownCar;
-        h += '<div class="group"><h3>Paint ($200)</h3><div class="opts">';
+        h += `<div class="group"><h3>Paint (${cash(PAINT_PRICE)})</h3><div class="opts">`;
         for (const c of PAINTS) h += `<button data-buy="paint" data-val="${c}" class="swatch ${cfg.paint === c && isMine ? 'on' : ''}" style="background:#${c.toString(16).padStart(6, '0')}" title="paint"></button>`;
         h += '</div><h3 style="margin-top:10px">Finish</h3><div class="opts">';
         for (const f of Object.keys(FINISHES)) h += btn('finish', f, f[0].toUpperCase() + f.slice(1), FIN_PRICE[f], cfg.finish === f && isMine);
         h += '</div></div>';
         h += '<div class="group"><h3>Wheels</h3><div class="opts">';
         for (const r of RIMS) h += btn('rim', r, `${RIM_MAKER[r]} ${RIM_NAMES[r]}`, RIM_PRICE[r], car.rim === r);
-        h += '</div><h3 style="margin-top:10px">Rim colour ($150)</h3><div class="opts">';
+        h += `</div><h3 style="margin-top:10px">Rim colour (${cash(RIMCOL_PRICE)})</h3><div class="opts">`;
         for (const [c, n] of RIM_COLORS) h += btn('rimColor', c, n, 0, car.rimColor === c);
         h += '</div><h3 style="margin-top:10px">Window tint</h3><div class="opts">';
         for (const [v, n, p] of TINTS) h += btn('tint', v, n, p, Math.abs((cfg.tint ?? 0.3) - v) < 0.01 && isMine);
@@ -123,7 +130,7 @@ export class Garage {
             u.levels.forEach((lv, i) => { h += btn('up_' + u.key, i, lv, i > (t[u.key] || 0) ? u.prices[i] : 0, (t[u.key] || 0) === i); });
             h += '</div></div>';
         }
-        const repair = Math.round(Math.min(1, car.damage / 1.5) * 1200);
+        const repair = Math.round(Math.min(1, car.damage / 1.5) * REPAIR_FULL);
         h += `<div class="group"><h3>Repairs</h3><div class="opts">${btn('repair', 1, repair ? 'Repair the body' : 'No damage', repair)}</div></div>`;
         h += '<div class="group" style="grid-column:1 / span 2"><h3>Showroom (swap your car)</h3><div class="opts" style="max-height:132px;overflow-y:auto">';
         for (const [k, p] of SHOWROOM) h += btn('swap', k, modelName(k), car.kind === k ? 0 : p, car.kind === k);
@@ -168,7 +175,7 @@ export class Garage {
         const cfg = g.carConfig;
         const t = car.tune;
         if (what === 'paint') {
-            if (!this.pay(200)) return;
+            if (!this.pay(PAINT_PRICE)) return;
             this.adopt();
             g.carConfig.paint = Number(val);
             car.material.userData.uPaint.value.setHex(Number(val));
@@ -184,7 +191,7 @@ export class Garage {
             car.setRims(val, car.rimColor);
             g.carConfig.rim = val;
         } else if (what === 'rimColor') {
-            if (!this.pay(150)) return;
+            if (!this.pay(RIMCOL_PRICE)) return;
             this.adopt();
             car.setRims(car.rim, Number(val));
             g.carConfig.rimColor = Number(val);
@@ -207,7 +214,7 @@ export class Garage {
             g.carConfig.tune = { ...t };
             if (lv < cur) g.ui.message('Part removed', 1.5);
         } else if (what === 'repair') {
-            const price = Math.round(Math.min(1, car.damage / 1.5) * 1200);
+            const price = Math.round(Math.min(1, car.damage / 1.5) * REPAIR_FULL);
             if (!price || !this.pay(price)) return;
             car.repair();
         } else if (what === 'own') {

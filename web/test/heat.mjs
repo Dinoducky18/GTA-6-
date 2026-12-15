@@ -43,7 +43,7 @@ async function unit() {
     check(!evidenceLeft({ witnesses: 0, cameras: 0, items: 0, car: { gone: true } }) && evidenceLeft({ witnesses: 1 }), 'no evidence left: nothing to build on');
     // a small game without a world: decay, lying low, cold, the bounty
     const msgs = [];
-    const g = { progress: {}, hour: 12, money: 50000, who: 0, state: 'playing', world: { countyAt: () => 1 }, playerPos: () => ({ x: 0, y: 0, z: 0 }), police: { wanted: 0 }, systems: [], vehicles: [], ui: { message: (t) => msgs.push(t), toast: (t) => msgs.push(t), big: () => {} } };
+    const g = { progress: {}, hour: 12, money: 500000, who: 0, state: 'playing', world: { countyAt: () => 1 }, playerPos: () => ({ x: 0, y: 0, z: 0 }), police: { wanted: 0 }, systems: [], vehicles: [], ui: { message: (t) => msgs.push(t), toast: (t) => msgs.push(t), big: () => {} } };
     const H = new Heat(g);
     H.add(0, 0, 40, 'a test');
     check(H.at(0, 0) === 40 && g.progress.heat.c[1] === 40, 'heat goes into the county where it happened');
@@ -60,7 +60,7 @@ async function unit() {
     check(Math.abs(c.progress - pace * 2) < 1e-6, `a case builds at its pace while the heat is fresh (${c.progress.toFixed(2)} % after two hours)`);
     H.hours(6); const a = c.progress; H.hours(1);
     check(Math.abs(c.progress - a - pace * K.lowKeyPace) < 1e-6, 'lying low: half the pace');
-    check(H.act(c.id, 'lawyer') === true && c.progress === Math.max(0, a + pace * K.lowKeyPace - K.lawyerCut) && g.money === 50000 - K.price.lawyer, 'the lawyer knocks it back once, for the price');
+    check(H.act(c.id, 'lawyer') === true && c.progress === Math.max(0, a + pace * K.lowKeyPace - K.lawyerCut) && g.money === 500000 - K.price.lawyer, 'the lawyer knocks it back once, for the price');
     check(H.act(c.id, 'lawyer') !== true, 'not twice');
     for (const w of ['witness', 'witness', 'footage', 'cleaner']) H.act(c.id, w);
     check(c.state === 'cold', 'witnesses bribed, footage wiped, items cleaned: the case goes cold');
@@ -220,7 +220,7 @@ try {
         return { acts, paid: m0 - g.money, progress: c.progress, p0 };
     }, evId);
     check(['witness', 'footage', 'car', 'cleaner', 'lawyer', 'detective'].every((a) => st.acts.includes(a)), `a case's page lists the evidence and what to do (${st.acts.join(', ')})`);
-    check(st.paid === 5000 && Math.abs(st.progress - 20) < 0.5, `the lawyer paid from the phone: -$${st.paid}, the case back to ${st.progress.toFixed(1)} %`);
+    check(st.paid === 40000 && Math.abs(st.progress - 20) < 0.5, `the lawyer paid from the phone: -$${st.paid}, the case back to ${st.progress.toFixed(1)} %`);
     await jpeg('heat_case');
     await ev(() => { window.__NH.phone.hide(); });
 

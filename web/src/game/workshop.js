@@ -27,6 +27,7 @@ import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { parsePrompt, computeEngine, encodeDesign, decodeDesign, cleanDesign, nameOf, LAYOUTS, FUELS, TURBO, BLOWER, stockDesign } from '../vehicles/enginedesign.js';
 import { PARTS, WEIGHT, AERO, TUNE_GOALS, blankBuild, cleanBuild, buildSpec, performance, makeTuner, tuneCost, tuneHours, enginePrice, stockEngine } from '../vehicles/carbuild.js';
 import { buildEngineMesh } from '../vehicles/enginemesh.js';
+import { usd } from './prices.js';
 import { makeLibrary, understand } from '../vehicles/enginelib.js';
 import { ENGINE_LIBRARY_CORE } from '../data/enginelib_core.js';
 import { askOnline } from '../vehicles/onlinedesigner.js';
@@ -561,6 +562,7 @@ export class Workshop {
     }
 
     // what the changes cost: each part that differs from what the car has (taking a part off is free)
+    // (round 31: 2026 dollars, prices.js: the parts are converted in carbuild.js; the labour lines here x 'tuning')
     bill() {
         const a = this.base, b = this.draft, out = [];
         if (!a || !b) return { items: out, total: 0 };
@@ -569,11 +571,11 @@ export class Workshop {
         for (const cat of Object.keys(PARTS)) if (a[cat] !== b[cat]) { const o = PARTS[cat].opts.find((x) => x[0] === b[cat]); if (o) out.push([`${PARTS[cat].name}: ${o[1]}`, o[2]]); }
         for (const w of b.weight || []) if (!(a.weight || []).includes(w)) { const o = WEIGHT.find((x) => x[0] === w); if (o) out.push([o[1], o[2]]); }
         for (const [id, name, pr] of AERO) if (b[id] && !a[id]) out.push([name, pr]);
-        if (JSON.stringify(a.ratios) !== JSON.stringify(b.ratios) || a.final !== b.final) out.push(['Gear ratios and final drive', 1500]);
-        if (a.ride !== b.ride || a.camber !== b.camber || a.toe !== b.toe || a.dampers !== b.dampers || a.arbF !== b.arbF || a.arbR !== b.arbR) out.push(['Suspension setup (ride height, alignment, dampers, bars)', 900]);
-        if (a.width !== b.width || a.profile !== b.profile || a.rimSize !== b.rimSize) out.push(['Tyre size', 400 + 250 * Math.abs(b.width || 0) + 300 * Math.max(0, b.rimSize || 0)]);
-        if ((b.nosShot || 0) > (a.nosShot || 0)) out.push([`Nitrous jets (${b.nosShot} hp shot)`, 900 + b.nosShot * 6]);
-        if (a.limiter !== b.limiter || a.tc !== b.tc || a.abs !== b.abs) out.push(['ECU and aids coding', 300]);
+        if (JSON.stringify(a.ratios) !== JSON.stringify(b.ratios) || a.final !== b.final) out.push(['Gear ratios and final drive', usd('tuning', 1500)]);
+        if (a.ride !== b.ride || a.camber !== b.camber || a.toe !== b.toe || a.dampers !== b.dampers || a.arbF !== b.arbF || a.arbR !== b.arbR) out.push(['Suspension setup (ride height, alignment, dampers, bars)', usd('tuning', 900)]);
+        if (a.width !== b.width || a.profile !== b.profile || a.rimSize !== b.rimSize) out.push(['Tyre size', usd('tuning', 400 + 250 * Math.abs(b.width || 0) + 300 * Math.max(0, b.rimSize || 0))]);
+        if ((b.nosShot || 0) > (a.nosShot || 0)) out.push([`Nitrous jets (${b.nosShot} hp shot)`, usd('tuning', 900 + b.nosShot * 6)]);
+        if (a.limiter !== b.limiter || a.tc !== b.tc || a.abs !== b.abs) out.push(['ECU and aids coding', usd('tuning', 300)]);
         return { items: out, total: out.reduce((s, x) => s + x[1], 0) };
     }
 

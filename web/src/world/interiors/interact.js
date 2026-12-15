@@ -10,15 +10,20 @@
 import { PROPS } from './props.js';
 import { usageOf } from './floorplan.js';
 import { btn } from '../../game/panel.js';
+import { COUNTER_LISTS } from '../../game/shop/goods.js';
+import { usd } from '../../game/prices.js';
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
+// (round 31: 2026 dollars, prices.js) the lists and their prices are game/shop/goods.js COUNTER_LISTS (already converted)
+const ROOM = usd('service', 80);       // a room for the night (a budget hotel)
+const DOCTOR = usd('service', 3);      // a doctor, per point of health
 const FOOD = {
-    buy: { title: 'At the counter', items: [['Sandwich', 6, 15], ['Chocolate bar', 2, 5], ['Bottle of water', 2, 6], ['Energy drink', 4, 10], ['First aid kit', 60, 100]] },
-    fuelshop: { title: 'Petrol station shop', items: [['Coffee', 3, 8], ['Hot dog', 4, 12], ['Crisps', 2, 4], ['Energy drink', 4, 10], ['First aid kit', 60, 100]] },
-    food: { title: 'Menu', items: [['Soup of the day', 7, 15], ['Burger and fries', 12, 30], ['Pasta', 14, 35], ['Steak', 28, 60], ['Coffee', 3, 6], ['Apple pie', 6, 12]] },
-    drink: { title: 'At the bar', items: [['Lemonade', 3, 6], ['Coffee', 3, 6], ['Peanuts', 2, 4], ['Bar meal', 11, 28]] },
-    drinks: { title: 'Cold drinks', items: [['Bottle of water', 2, 6], ['Cola', 2, 6], ['Orange juice', 3, 8], ['Energy drink', 4, 10]] },
-    vending: { title: 'Vending machine', items: [['Cola', 2, 6], ['Bottle of water', 2, 6], ['Chocolate bar', 2, 5], ['Crisps', 2, 4]] },
+    buy: { title: 'At the counter', items: COUNTER_LISTS.buy },
+    fuelshop: { title: 'Petrol station shop', items: COUNTER_LISTS.fuelshop },
+    food: { title: 'Menu', items: COUNTER_LISTS.food },
+    drink: { title: 'At the bar', items: COUNTER_LISTS.drink },
+    drinks: { title: 'Cold drinks', items: COUNTER_LISTS.drinks },
+    vending: { title: 'Vending machine', items: COUNTER_LISTS.vending },
 };
 
 export class Interact {
@@ -37,7 +42,7 @@ export class Interact {
             use: (it) => this.sit(it),
         };
         H.sleep = {
-            label: (it, o) => (this.mayUse(it, o) ? 'E: sleep until morning (your health comes back)' : it.cell ? 'E: lie down in the cell' : it.rented ? `E: sleep (a room costs $80 at the desk downstairs)` : 'E: sleep (not your bed)'),
+            label: (it, o) => (this.mayUse(it, o) ? 'E: sleep until morning (your health comes back)' : it.cell ? 'E: lie down in the cell' : it.rented ? `E: sleep (a room costs ${money(ROOM)} at the desk downstairs)` : 'E: sleep (not your bed)'),
             use: (it, o) => this.sleep(it, o),
         };
         H.fridge = {
@@ -60,7 +65,7 @@ export class Interact {
                     it.looked = true;
                     // now and then somebody has left money where they should not
                     const h = Math.abs(Math.sin(it.x * 12.9 + it.z * 78.2) * 43758.5) % 1;
-                    if (h < 0.18) { const c = 5 + Math.floor(h * 400); g.money += c; if (g.audio) g.audio.cash(); note(`${money(c)} tucked away at the back. It is yours now.`); if (g.police && it.o && g.progress.home !== it.o.id) g.police.crime('theft', g.player.pos); return; }
+                    if (h < 0.18) { const c = usd('reward', 5 + Math.floor(h * 400)); g.money += c; if (g.audio) g.audio.cash(); note(`${money(c)} tucked away at the back. It is yours now.`); if (g.police && it.o && g.progress.home !== it.o.id) g.police.crime('theft', g.player.pos); return; }
                 }
                 note(what === 'wardrobe' ? 'Coats, shirts, a box of old shoes' : what === 'cabinet' ? 'Folders, forms and a stapler' : 'Plates, tins and cleaning things');
             },
@@ -80,13 +85,13 @@ export class Interact {
             use: (it) => swap(it, 'tv', 'tvoff'),
         };
         for (const k of Object.keys(FOOD)) H[k] = { label: (it, o) => this.keeperGone(o) && k !== 'vending' && k !== 'drinks' ? null : `E: ${FOOD[k].title.toLowerCase()} (food and drink)`, use: (it, o) => this.menu(k, o) };
-        H.heal = { label: () => `E: see a doctor (${money(Math.ceil(100 - L().health) * 3)})`, use: () => { const need = Math.ceil(100 - L().health); if (need <= 0) { note('"Nothing wrong with you that a night\'s sleep will not fix."'); return; } if (g.money < need * 3) { note(`Not enough money: that costs ${money(need * 3)}`); return; } g.money -= need * 3; L().health = 100; if (g.audio) g.audio.cash(); note('Patched up: full health'); } };
+        H.heal = { label: () => `E: see a doctor (${money(Math.ceil(100 - L().health) * DOCTOR)})`, use: () => { const need = Math.ceil(100 - L().health); if (need <= 0) { note('"Nothing wrong with you that a night\'s sleep will not fix."'); return; } if (g.money < need * DOCTOR) { note(`Not enough money: that costs ${money(need * DOCTOR)}`); return; } g.money -= need * DOCTOR; L().health = 100; if (g.audio) g.audio.cash(); note('Patched up: full health'); } };
         H.rent = {
-            label: (it, o) => (this.rented(o) ? 'E: your room is paid for (any bed upstairs)' : 'E: rent a room for the night ($80)'),
+            label: (it, o) => (this.rented(o) ? 'E: your room is paid for (any bed upstairs)' : `E: rent a room for the night (${money(ROOM)})`),
             use: (it, o) => {
                 if (this.rented(o)) { note('Your room is paid for until tomorrow: take the stairs or the lift, any bed'); return; }
-                if (g.money < 80) { note('Not enough money: a room costs $80'); return; }
-                g.money -= 80; if (g.audio) g.audio.cash();
+                if (g.money < ROOM) { note(`Not enough money: a room costs ${money(ROOM)}`); return; }
+                g.money -= ROOM; if (g.audio) g.audio.cash();
                 g.progress.rent = { id: o.id, until: g.playTime + g.settings.dayMinutes * 60 };
                 note('A room for the night: take the stairs or the lift, any bed upstairs', 4);
                 g.save();
@@ -214,7 +219,7 @@ export class Interact {
         const g = this.game, pl = g.player, Lo = g.loadouts[g.who];
         if (g.police && g.police.wanted > 0) { g.ui.message('No sleeping with the police after you', 2.5); return; }
         if (!this.mayUse(it, o)) {
-            g.ui.message(it.rented ? 'The beds here are for guests: rent a room at the desk on the ground floor ($80)' : 'This is somebody else\'s bed. You can sleep at home (the green house on the map) or in a hotel room.', 4);
+            g.ui.message(it.rented ? 'The beds here are for guests: rent a room at the desk on the ground floor (' + money(ROOM) + ')' : 'This is somebody else\'s bed. You can sleep at home (the green house on the map) or in a hotel room.', 4);
             return;
         }
         // lie down, the screen goes dark, morning comes

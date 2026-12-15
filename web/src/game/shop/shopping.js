@@ -32,10 +32,12 @@ import { Bag } from './inventory.js';
 import { P } from '../figure.js';
 import { pickLook } from '../humanroster.js';
 import { PROP } from '../../world/lots.js';
+import { usd } from '../prices.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _y = new THREE.Vector3(0, 1, 0);
 const c01 = (x) => Math.max(0, Math.min(1, x)), ss = (x) => { x = c01(x); return x * x * (3 - 2 * x); };
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
+const CARD_FROM = usd('retail', 10);      // (round 31: 2026 dollars, prices.js) from this much the keeper expects a card
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 // the shelves you can take things from: shelf heights (m over the floor), how far in front of the
 // prop's middle the goods stand, whether both faces are shelves, the room for a row of goods
@@ -461,7 +463,7 @@ export class Shopping {
         if (this.cart.length && this.cartStore !== o.id) { g.ui.message('What you carry is from another shop: take it back there (or X to drop it)', 3); return; }
         const { C, list } = this.counterGoods(o, kind);
         const items = [];
-        if (this.cart.length) items.push({ id: 'pay', label: `Pay for ${this.cart.length === 1 ? this.cart[0].good.name : `${this.cart.length} things`}`, price: this.cartTotal(), sub: g.money >= this.cartTotal() ? (this.cartTotal() < 10 ? 'cash' : 'card') : 'not enough money', pay: true });
+        if (this.cart.length) items.push({ id: 'pay', label: `Pay for ${this.cart.length === 1 ? this.cart[0].good.name : `${this.cart.length} things`}`, price: this.cartTotal(), sub: g.money >= this.cartTotal() ? (this.cartTotal() < CARD_FROM ? 'cash' : 'card') : 'not enough money', pay: true });
         for (const gd of list) items.push({ id: gd.id, label: gd.kind === 'clothes' ? gd.name : `${C && C.use === 'restaurant' || kind === 'food' || kind === 'drink' ? 'Order' : 'Ask for'}: ${gd.name}`, price: gd.price, sub: gd.kind === 'service' ? 'done once paid' : gd.kind === 'clothes' ? 'walk through' : 'made for you', good: gd });
         if (!items.length) { g.ui.message('"Bring what you want to the till."', 2.5); return; }
         const F = this.frame(it, false);
@@ -488,7 +490,7 @@ export class Shopping {
         if (g.audio) g.audio.click();
         g.ui.message(`"${gd.kind === 'service' ? 'Sure, once it is paid for.' : 'Coming right up.'}"`, 1.6);
         // the list again, with "Pay" first
-        const pay = { id: 'pay', label: `Pay for ${this.cart.length === 1 ? this.cart[0].good.name : `${this.cart.length} things`}`, price: this.cartTotal(), sub: g.money >= this.cartTotal() ? (this.cartTotal() < 10 ? 'cash' : 'card') : 'not enough money', pay: true };
+        const pay = { id: 'pay', label: `Pay for ${this.cart.length === 1 ? this.cart[0].good.name : `${this.cart.length} things`}`, price: this.cartTotal(), sub: g.money >= this.cartTotal() ? (this.cartTotal() < CARD_FROM ? 'cash' : 'card') : 'not enough money', pay: true };
         if (c.items[0] && c.items[0].pay) c.items[0] = pay; else c.items.unshift(pay);
         c.sel = 0;
         this.showChoice();
@@ -512,7 +514,7 @@ export class Shopping {
         const spot = (k) => this.at(F, -0.15 - (k % 6) * 0.14, 1.0, 0.12 + Math.floor(k / 6) * 0.12, new THREE.Vector3());
         const scanP = this.at(F, 0.3, 1.02, 0.0), packP = this.at(F, -0.95, 1.0, -0.05);
         const reader = this.at(F, 0.62, 1.08, 0.22);
-        const total = this.cartTotal(), card = total >= 10;
+        const total = this.cartTotal(), card = total >= CARD_FROM;
         const items = this.cart.slice();
         const steps = [];
         let kAnim = 0;

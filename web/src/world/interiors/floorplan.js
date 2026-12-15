@@ -13,7 +13,11 @@
 import { Rng } from '../../core/rng.js';
 import { PROPS } from './props.js';
 import { WALL_T } from './layout.js';
-import { CHAINS } from '../../data/chains.js';     // (round 28: what kind of shop a chain's building is)
+import { CHAINS } from '../../data/chains.js';
+import { F as PF } from '../../game/prices.js';
+// (round 31) cash in tills, safes and on tables: the old amounts x the reward factor (2026 dollars, prices.js);
+// the random draws are the same, so every building holds what it held, only in today's money
+const CASH = (v) => Math.round(v * PF.reward);     // (round 28: what kind of shop a chain's building is)
 
 const TINTS = [0x8a3b32, 0x2f5f8a, 0x3c7a4a, 0xb8862a, 0x6a4a8a, 0x4a4e58, 0xb86a3a, 0x2a7a7a, 0x9a9488, 0x7a2a4a];
 const FLOORS = { wood: 0x9a7248, tile: 0xb9b4a8, carpet: 0x5a6672, concrete: 0x7c7a76, lino: 0xa8b0a4, dark: 0x4a3626, marble: 0xcfc8ba, plank: 0x7a5a3a };
@@ -262,7 +266,7 @@ const R = {
             F.seat('chair', dk, 0.75, { room: r, side: -0.4 }); F.seat('chair', dk, 0.75, { room: r, side: 0.4 });
         }
         F.wall(r, 'cabinet', { use: 'cabinet', clear: 0.6 });
-        if (F.rng.next() < 0.35) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 800 + F.rng.int(0, 2400) } });
+        if (F.rng.next() < 0.35) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: CASH(800 + F.rng.int(0, 2400)) } });
         if (F.opt(0.7)) F.wall(r, 'plant');
         if (F.opt(0.6)) F.wall(r, 'bookshelf', { clear: 0.5 });
         F.lamp(r);
@@ -301,7 +305,7 @@ const R = {
         F.lamp(r, 'striplamp');
     },
     store(F, r, o = {}) {
-        if (o.safe !== false) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 1500 + F.rng.int(0, 5000) } });
+        if (o.safe !== false) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: CASH(1500 + F.rng.int(0, 5000)) } });
         for (let i = 0; i < 5; i++) if (F.opt(0.9)) F.wall(r, i % 2 ? 'crates' : 'shelf', { tint: F.tint(), clear: 0.5 });
         F.lamp(r);
     },
@@ -347,7 +351,7 @@ const R = {
             const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
             if (b) {
                 b.use = 'drink';
-                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: 150 + F.rng.int(0, 500) });
+                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: CASH(150 + F.rng.int(0, 500)) });
                 F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper');
                 for (let i = -1; i <= 1; i++) F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint: 0x7a2a2a, pad: -0.3 });
             }
@@ -375,7 +379,7 @@ const R = {
             const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
             if (b) {
                 b.use = 'drink';
-                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: 400 + F.rng.int(0, 900) });
+                F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: CASH(400 + F.rng.int(0, 900)) });
                 F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper');
                 for (let i = -1; i <= 1; i++) F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint: 0x2a2a34, pad: -0.3 });
             }
@@ -403,10 +407,10 @@ const R = {
         F.lamp(r, 'striplamp');
     },
     vault(F, r) {
-        for (let i = 0; i < 4; i++) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 6000 + F.rng.int(0, 14000), hard: true } });
+        for (let i = 0; i < 4; i++) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: CASH(6000 + F.rng.int(0, 14000)), hard: true } });
         const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
         const tb = F.at('table', cx, cz, 0, { room: r });
-        if (tb) for (let i = -1; i <= 1; i++) F.items.push({ t: 'cash', x: tb.x + i * 0.45, y: F.y + 0.77, z: tb.z, rot: i * 0.3, use: 'cash', cash: 2500 + F.rng.int(0, 4000) });
+        if (tb) for (let i = -1; i <= 1; i++) F.items.push({ t: 'cash', x: tb.x + i * 0.45, y: F.y + 0.77, z: tb.z, rot: i * 0.3, use: 'cash', cash: CASH(2500 + F.rng.int(0, 4000)) });
         F.lamp(r, 'striplamp');
     },
     lobby(F, r) {
@@ -455,7 +459,7 @@ const R = {
         for (let i = 0; i < 8; i++) if (F.opt(0.9)) F.wall(r, ['crates', 'barrel', 'pallet', 'crates'][i % 4], { clear: 0.4 });
         const dk = F.wall(r, 'desk', { clear: 1.0 });
         if (dk) { const ch = F.seat('officechair', dk, 0.7, { room: r }); if (ch && F.rng.next() < 0.6) F.person(ch.x, ch.z, ch.rot, 'sit', 'worker', F.y + 0.48); }
-        if (F.rng.next() < 0.4) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: 1200 + F.rng.int(0, 4000) } });
+        if (F.rng.next() < 0.4) F.wall(r, 'safe', { use: 'safe', clear: 0.7, data: { cash: CASH(1200 + F.rng.int(0, 4000)) } });
         F.wall(r, 'locker', { use: 'cabinet', clear: 0.6 });
         F.lamp(r, 'striplamp');
     },
@@ -617,7 +621,7 @@ function vcounter(F, f, r, places, tint, cash) {
     const b = F.at('bar', back.x + fx * 1.45, back.z + fz * 1.45, back.rot, { room: r, force: true });
     if (!b) return null;
     b.use = 'vdrink';
-    F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash });
+    F.items.push({ t: 'till', x: b.x - fz * 0.8, y: F.y + 1.12, z: b.z + fx * 0.8, rot: back.rot + Math.PI, use: 'till', cash: CASH(cash) });
     F.person(back.x + fx * 0.72, back.z + fz * 0.72, back.rot, 'stand', 'keeper', undefined, { look: { shirt: 0x1d1f24, pants: 0x1d1f24, sleeves: 1 } });
     for (let i = -1; i <= 1; i++) {
         const st = F.at('stool', b.x + fx * 0.72 + fz * i * 0.75, b.z + fz * 0.72 - fx * i * 0.75, back.rot + Math.PI, { room: r, use: 'sit', tint, pad: -0.3 });
@@ -846,7 +850,7 @@ function fitShop(F, r, o, kind) {
 function counterTill(F, cnt, buy, role, cash) {
     const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot);
     const h = PROPS[cnt.t].size[2];
-    F.items.push({ t: 'till', x: cnt.x + fz * 0.7, y: F.y + h + 0.01, z: cnt.z - fx * 0.7, rot: cnt.rot + Math.PI, use: 'till', cash: cash ?? 120 + F.rng.int(0, 600) });
+    F.items.push({ t: 'till', x: cnt.x + fz * 0.7, y: F.y + h + 0.01, z: cnt.z - fx * 0.7, rot: cnt.rot + Math.PI, use: 'till', cash: CASH(cash ?? 120 + F.rng.int(0, 600)) });
     cnt.use = buy;
     F.person(cnt.x - fx * 0.78, cnt.z - fz * 0.78, cnt.rot, 'stand', role);
 }

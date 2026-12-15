@@ -295,7 +295,7 @@ try {
         await frames(4);
         const m1 = await ev(() => { const g = window.__NH, c = g.ownCar.group.position, p = g.player.pos, ph = g.phone; return { d: Math.hypot(c.x - p.x, c.z - p.z), money: g.money, msg: ph.messages[0], led: ph.ledger[0] }; });
         log(`the car was brought: ${JSON.stringify(m1)}`);
-        check(m1.d < 25 && paid(s0, m1, -90) && /Kerbside/.test(m1.msg.from) && m1.msg.kind === 'receipt' && m1.led.d === -90 && /Kerbside/.test(m1.led.why), `the mechanic did not bring the car for $90 with a receipt (${JSON.stringify(m1)})`);
+        check(m1.d < 25 && paid(s0, m1, -115) && /Kerbside/.test(m1.msg.from) && m1.msg.kind === 'receipt' && m1.led.d === -115 && /Kerbside/.test(m1.led.why), `the mechanic did not bring the car for $115 (round 31: 2026 dollars) with a receipt (${JSON.stringify(m1)})`);
         await pic('40_mechanic');
         // the ambulance: hurt, not wanted
         const s1 = await sum();
@@ -308,7 +308,7 @@ try {
         await fast(false);
         const a1 = await ev(() => { const g = window.__NH, ph = g.phone; return { health: g.weapons.health, money: g.money, msg: ph.messages[0].from, led: ph.ledger[0] }; });
         log(`the ambulance: ${JSON.stringify(a1)}`);
-        check(a1.health === 100 && paid(s1, a1, -150) && /Ambulance|Fire Rescue/.test(a1.msg) && a1.led.d === -150, `the ambulance did not heal for $150 (${JSON.stringify(a1)})`);
+        check(a1.health === 100 && paid(s1, a1, -195) && /Ambulance|Fire Rescue/.test(a1.msg) && a1.led.d === -195, `the ambulance did not heal for $195 (${JSON.stringify(a1)})`);
         // not hurt, and wanted: refused with the reason on screen
         await openApp('contacts');
         await key('ArrowDown', 5); await key('Enter');

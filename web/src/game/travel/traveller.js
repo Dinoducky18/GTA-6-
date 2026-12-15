@@ -11,8 +11,11 @@
 // The wallet: at most CAP dollars a flight; the fee is RATE of what is carried (at least MIN), paid on top by
 // the character who carries it.
 
+import { usd } from '../prices.js';
+
 export const TRAVEL_KEY = 'sbs.traveller.v1';
-export const WALLET = { cap: 25000, rate: 0.04, min: 20, steps: [0, 500, 1000, 2500, 5000, 10000, 25000] };
+// (round 31: 2026 dollars, prices.js) the cap and the steps scale with what the game pays ('reward'); the least fee is a bank fee ('service')
+export const WALLET = { cap: usd('reward', 25000), rate: 0.04, min: usd('service', 20), steps: [0, 500, 1000, 2500, 5000, 10000, 25000].map((n) => usd('reward', n)) };
 
 export const feeOf = (n) => (n > 0 ? Math.max(WALLET.min, Math.round(n * WALLET.rate)) : 0);
 // the most a character with `money` can carry (the amount and its fee must both be paid)

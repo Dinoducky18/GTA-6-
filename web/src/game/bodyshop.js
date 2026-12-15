@@ -27,6 +27,7 @@ import { CLASSES } from '../data/guns.js';
 import { gunMaterial } from './gunmesh.js';
 import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
 import { PLATE } from '../data/miami.js';
+import { usd } from './prices.js';
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -44,7 +45,9 @@ export const LOOK0 = {
     kit: { ...KIT_NONE }, grille: 'factory', grilleCol: 0x111111, mirrors: null, headTint: 'clear', tailTint: 'factory', neon: null, ride: 0, wheel: 0,
     trim: null, horn: 'factory', plate: '',
 };
-const FIN_PRICE = { gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 };      // (round 19: candy and metal-flake finishes)
+// (round 31: 2026 dollars, prices.js) the finishes and every change below: the old figures x 'tuning'
+const $map = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, usd('tuning', v)]));
+const FIN_PRICE = $map({ gloss: 0, metallic: 300, pearl: 600, matte: 500, satin: 550, chrome: 2500, carbon: 3000, candy: 1400, metalflake: 1800 });      // (round 19: candy and metal-flake finishes)
 const RIDE = { '-2': -0.045, '-1': -0.022, 0: 0, 1: 0.03, 2: 0.06 };
 const RIDE_NAME = { '-2': 'Slammed (4.5 cm lower)', '-1': 'Lowered (2 cm)', 0: 'Factory', 1: 'Lifted (3 cm)', 2: 'Lifted (6 cm)' };
 const RIM_K = { '-1': 0.92, 0: 1, 1: 1.1 };
@@ -55,7 +58,7 @@ const GRILLE_NAMES = { factory: 'Factory', colour: 'Painted', mesh: 'Mesh', blac
 const HEAD_NAMES = { clear: 'Clear', yellow: 'Yellow', blue: 'Ice blue', smoked: 'Smoked' };
 const TAIL_NAMES = { factory: 'Factory', dark: 'Tinted', smoked: 'Smoked' };
 // what each change costs (kits and liveries by their own prices)
-const PRICE = { paint: 400, pearl: 300, twoTone: 600, paint2: 250, stripes: 450, stripeCol: 120, livA: 150, livB: 150, livNum: 80, grille: 250, grilleCol: 100, mirrors: 180, headTint: 250, tailTint: 250, neon: 900, ride: 500, wheel: 700, trim: 500, horn: 300, plate: 350 };
+const PRICE = $map({ paint: 400, pearl: 300, twoTone: 600, paint2: 250, stripes: 450, stripeCol: 120, livA: 150, livB: 150, livNum: 80, grille: 250, grilleCol: 100, mirrors: 180, headTint: 250, tailTint: 250, neon: 900, ride: 500, wheel: 700, trim: 500, horn: 300, plate: 350 });
 const LABEL = { paint: 'Paint colour', finish: 'Finish', pearl: 'Pearl shimmer', twoTone: 'Two-tone', paint2: 'Second colour', stripes: 'Stripes', stripeCol: 'Stripe colour', livery: 'Wrap', livA: 'Wrap colour 1', livB: 'Wrap colour 2', livNum: 'Race number', grille: 'Grille', grilleCol: 'Grille colour', mirrors: 'Mirrors', headTint: 'Head lamp tint', tailTint: 'Tail lamp tint', neon: 'Neon underglow', ride: 'Ride height', wheel: 'Wheel size', trim: 'Interior trim', horn: 'Horn', plate: 'Number plate' };
 const TABS = [['paint', 'Paint'], ['wrap', 'Wraps and stripes'], ['kit', 'Body kit'], ['extras', 'Lights and extras'], ['inside', 'Interior and plate'], ['guns', 'Gun bench']];
 // where the camera looks for each kind of change (yaw from the nose, height)

@@ -6,7 +6,7 @@
 
 import { row, line, head, el, money, clock, ICON } from './kit.js';
 
-const AMOUNTS = [50, 100, 500, 1000, 5000];
+const AMOUNTS = [100, 500, 1000, 5000, 20000];      // (round 31: 2026 dollars: sums to match the 2026 cash a character has)
 
 export function bankApp(game, phone) {
     // send money to one of the other three

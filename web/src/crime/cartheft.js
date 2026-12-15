@@ -34,6 +34,7 @@ import { VARIANTS } from '../vehicles/carprofiles.js';
 import { SPECS, modelName } from '../vehicles/carmodels.js';
 import { bodyMatrix } from '../game/carseq.js';
 import { metaOf } from '../vehicles/vehiclemeta.js';
+import { usd } from '../game/prices.js';
 
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _l = new THREE.Vector3();
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
@@ -74,13 +75,15 @@ export function vehicleInfo(kind, car = null) {
 }
 
 // The tools of the trade (invented; each is good for so many cars).
+// (round 31: 2026 dollars, prices.js) the hardware shop's tools are old (about 2020) shop prices ('retail'); the
+// fence's are priced against what a stolen car brings ('reward')
 export const TOOLS = {
-    shim: { name: 'Door shim', uses: 10, price: 40, shop: 'hardware', blurb: 'Slips the door catch of an old car. E at its door.' },
-    driver: { name: 'Punch driver', uses: 6, price: 25, shop: 'hardware', blurb: 'Through the ignition cylinder of a keyed car. Loud.' },
-    bypass: { name: 'Bypass box', uses: 8, price: 600, shop: 'fence', blurb: 'Talks a keyed car into starting. Quiet.' },
-    cloner: { name: 'Signal cloner', uses: 10, price: 1500, shop: 'fence', blurb: 'Copies the key of a modern car from its owner: stand close and hold steady.' },
-    programmer: { name: 'Port programmer', uses: 8, price: 2500, shop: 'fence', blurb: 'Plugs in under the wheel of a modern car and writes itself a key.' },
-    master: { name: 'Master programmer', uses: 4, price: 9000, shop: 'fence', blurb: 'The same for supercars and armoured cars.' },
+    shim: { name: 'Door shim', uses: 10, price: usd('retail', 40), shop: 'hardware', blurb: 'Slips the door catch of an old car. E at its door.' },
+    driver: { name: 'Punch driver', uses: 6, price: usd('retail', 25), shop: 'hardware', blurb: 'Through the ignition cylinder of a keyed car. Loud.' },
+    bypass: { name: 'Bypass box', uses: 8, price: usd('reward', 600), shop: 'fence', blurb: 'Talks a keyed car into starting. Quiet.' },
+    cloner: { name: 'Signal cloner', uses: 10, price: usd('reward', 1500), shop: 'fence', blurb: 'Copies the key of a modern car from its owner: stand close and hold steady.' },
+    programmer: { name: 'Port programmer', uses: 8, price: usd('reward', 2500), shop: 'fence', blurb: 'Plugs in under the wheel of a modern car and writes itself a key.' },
+    master: { name: 'Master programmer', uses: 4, price: usd('reward', 9000), shop: 'fence', blurb: 'The same for supercars and armoured cars.' },
 };
 const START_SKILL = [0.3, 0.2, 0.1, 0.45];
 

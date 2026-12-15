@@ -11,9 +11,12 @@
 
 import { MiniGame } from './minigame.js';
 import { zoneOfBox, ZONE } from './places.js';
+import { usd, money } from '../game/prices.js';
 
-const HOUSE_LOOT = [['Jewellery', 420], ['A laptop', 380], ['A television', 260], ['Cash from a drawer', 0], ['A watch', 180], ['Silver cutlery', 150], ['A games console', 220], ['A painting', 600], ['A camera', 240]];
-const SHOP_LOOT = [['The float from the till', 0], ['Cartons of cigarettes', 200], ['Phones from the display', 450], ['Bottles of spirits', 160], ['Power tools', 300], ['A box of watches', 520]];
+// (round 31: 2026 dollars, prices.js) what the loot is worth to a fence, and the cash found: crime takings ('reward')
+const $r = (l) => l.map(([n, v]) => [n, usd('reward', v)]);
+const HOUSE_LOOT = $r([['Jewellery', 420], ['A laptop', 380], ['A television', 260], ['Cash from a drawer', 0], ['A watch', 180], ['Silver cutlery', 150], ['A games console', 220], ['A painting', 600], ['A camera', 240]]);
+const SHOP_LOOT = $r([['The float from the till', 0], ['Cartons of cigarettes', 200], ['Phones from the display', 450], ['Bottles of spirits', 160], ['Power tools', 300], ['A box of watches', 520]]);
 const BAG = 8;
 
 export class Burglary {
@@ -189,16 +192,16 @@ export class Burglary {
                 const it = table[Math.floor(Math.random() * table.length)];
                 s.found++;
                 if (it[1] === 0) {
-                    const cash = 60 + Math.floor(Math.random() * 260);
+                    const cash = usd('reward', 60 + Math.floor(Math.random() * 260));
                     g.money += cash; C.stats.takings = (C.stats.takings || 0) + cash;
                     if (g.audio) g.audio.cash();
-                    g.ui.message(`${it[0]}: $${cash}`, 2.2);
+                    g.ui.message(`${it[0]}: ${money(cash)}`, 2.2);
                 } else if (Math.random() < 0.08) {
                     // now and then, something for the next job: a car thief's tool in a drawer
                     const tool = ['shim', 'driver', 'bypass'][Math.floor(Math.random() * 3)];
                     C.theft.give(tool);
                     g.ui.message(`In a drawer: a ${C.theft.toolName(tool).toLowerCase()} (for cars)`, 3);
-                } else { this.swag.push([it[0], it[1]]); g.ui.message(`${it[0]} (worth about $${it[1]} to a fence)`, 2.2); }
+                } else { this.swag.push([it[0], it[1]]); g.ui.message(`${it[0]} (worth about ${money(it[1])} to a fence)`, 2.2); }
                 // does someone hear?
                 const day = !this.night();
                 const stealth = g.roster ? g.roster.skillMul('stealth', 0.5) : 1;

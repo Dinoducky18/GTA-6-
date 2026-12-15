@@ -12,8 +12,11 @@
 //   evading       losing the police goes on the record too
 
 import { VARIANTS } from '../vehicles/carprofiles.js';
+import { usd, money } from '../game/prices.js';
 
-const PRICE = { super: 9000, muscle: 4200, suv: 3400, pickup: 2900, saloon: 2200, van: 2000, hatch: 1500 };
+// (round 31: 2026 dollars, prices.js) what a chop shop gives, by price group: crime takings ('reward'); other plates are a paid favour ('service')
+const PRICE = Object.fromEntries(Object.entries({ super: 9000, muscle: 4200, suv: 3400, pickup: 2900, saloon: 2200, van: 2000, hatch: 1500 }).map(([k, v]) => [k, usd('reward', v)]));
+const PRICE_OTHER = usd('reward', 2400), PRICE_MIN = usd('reward', 150), PLATES = usd('service', 300);
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 
 export class CarCrime {
@@ -126,7 +129,7 @@ export class CarCrime {
                     if (v === game.ownCar || v.owned) this.chopOffer = { pri: 6, text: `${c.name}: they do not want your own car` };
                     else if (v.policeCar) this.chopOffer = { pri: 6, text: `${c.name}: "A patrol car? Get that away from here."` };
                     else if (pol && pol.wanted > 0) this.chopOffer = { pri: 6, text: `${c.name}: lose the police first` };
-                    else { const price = this.price(v); this.chopOffer = { pri: 6, text: `E: sell this ${v.name} to ${c.name} for $${price.toLocaleString('en-US')}${v.theft ? '   ·   G: other plates on it for $300' : ''}`, e: () => this.chop(c, v, price), g: v.theft ? () => this.plates(v) : null }; }
+                    else { const price = this.price(v); this.chopOffer = { pri: 6, text: `E: sell this ${v.name} to ${c.name} for ${money(price)}${v.theft ? `   ·   G: other plates on it for ${money(PLATES)}` : ''}`, e: () => this.chop(c, v, price), g: v.theft ? () => this.plates(v) : null }; }
                     break;
                 }
             }
@@ -149,10 +152,10 @@ export class CarCrime {
     // What the chop shop gives for it: by model, less for damage, and less for the same
     // model again on the same day.
     price(v) {
-        const base = PRICE[this.group[v.kind]] || 2400;
+        const base = PRICE[this.group[v.kind]] || PRICE_OTHER;
         const again = this.soldModels[v.kind] === this.crimes.day ? 0.5 : 1;
         const k = 0.9 + 0.2 * ((Math.sin(v.kind.length * 12.9 + v.kind.charCodeAt(0)) + 1) / 2);
-        return Math.max(150, Math.round(base * k * again * (1 - Math.min(0.75, (v.damage || 0) * 0.5)) / 10) * 10);
+        return Math.max(PRICE_MIN, Math.round(base * k * again * (1 - Math.min(0.75, (v.damage || 0) * 0.5)) / 10) * 10);
     }
     chop(c, v, price) {
         const g = this.game, C = this.crimes;
@@ -177,8 +180,8 @@ export class CarCrime {
     // Other plates: the car is no longer the one that was reported.
     plates(v) {
         const g = this.game;
-        if (g.money < 300) { g.ui.message('Other plates cost $300', 2); return; }
-        g.money -= 300; if (g.audio) g.audio.cash();
+        if (g.money < PLATES) { g.ui.message(`Other plates cost ${money(PLATES)}`, 2); return; }
+        g.money -= PLATES; if (g.audio) g.audio.cash();
         v.plate = null; this.plate(v);
         v.theft = null; this.chopOffer = null;
         g.ui.message(`Other plates (${v.plate}): nobody is looking for this car any more`, 3.5);

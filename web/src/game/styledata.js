@@ -23,6 +23,8 @@
 //   for       'f': cut for Mara and Lena only
 //   unlock    a key of UNLOCKS: on the shelf, but not sold until that is done
 
+import { usd, tidy, money, PRICE } from './prices.js';
+
 export const BANDS = [
     { id: 'discount', name: 'Penny Rack', kind: 'clothes shop: cheap basics', blurb: 'Basics by the bundle. Nothing costs much and nothing pretends to.' },
     { id: 'chain', name: 'Marlow Lane', kind: 'clothes shop: the high street', blurb: 'The high street: shirts, chinos, trainers, a decent jacket.' },
@@ -44,17 +46,19 @@ export const UNLOCKS = {
     heist: { text: 'pull off a heist', test: (g) => { const m = g.missions; if (!m || !m.state || !m.state.done || !m.defs) return false; for (const id of Object.keys(m.state.done)) { const d = m.defs.get(id); if (d && (d.kind === 'heist' || d.heist)) return true; } return false; } },
     robbery: { text: 'rob a till or a safe', test: (g) => { const s = g.crimes && g.crimes.stats; return !!s && ((s.robberies || 0) + (s.burglaries || 0)) >= 1; } },
     packages10: { text: 'find ten hidden packages', test: (g) => ((g.progress && g.progress.packages) || []).length >= 10 },
-    rich: { text: 'have $50,000 in hand', test: (g) => g.money >= 50000 },
+    rich: { text: `have ${money(usd('reward', 50000))} in hand`, test: (g) => g.money >= usd('reward', 50000) },      // (round 31: 2026 dollars, prices.js)
 };
 
-const T = (id, name, band, price, cut, color, o = {}) => ({ id, name, slot: 'top', cat: cut === 'jacket' || cut === 'suit' ? 'jackets' : 'tops', band, price, cut, color, ...o });
-const L = (id, name, band, price, cut, color, o = {}) => ({ id, name, slot: 'legs', cat: cut === 'trousers' ? 'trousers' : 'shorts', band, price, cut, color, ...o });
-const S = (id, name, band, price, mesh, color, o = {}) => ({ id, name, slot: 'shoes', cat: 'shoes', band, price, mesh, color, ...o });
-const H = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'hat', cat: 'hats', band, price, kind, c, ...o });
-const G = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'glasses', cat: 'glasses', band, price, kind, c, ...o });
-const B = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'bag', cat: 'bags', band, price, kind, c, ...o });
-const M = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'mask', cat: 'masks', band, price, kind, c, ...o });
-const V = (id, name, band, price, color, o = {}) => ({ id, name, slot: 'gloves', cat: 'gloves', band, price, color, ...o });
+// (round 31: 2026 dollars, prices.js) the catalogue's prices are about 2020 shop prices: each converts once here ('retail')
+const $ = (p) => usd('retail', p);
+const T = (id, name, band, price, cut, color, o = {}) => ({ id, name, slot: 'top', cat: cut === 'jacket' || cut === 'suit' ? 'jackets' : 'tops', band, price: $(price), cut, color, ...o });
+const L = (id, name, band, price, cut, color, o = {}) => ({ id, name, slot: 'legs', cat: cut === 'trousers' ? 'trousers' : 'shorts', band, price: $(price), cut, color, ...o });
+const S = (id, name, band, price, mesh, color, o = {}) => ({ id, name, slot: 'shoes', cat: 'shoes', band, price: $(price), mesh, color, ...o });
+const H = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'hat', cat: 'hats', band, price: $(price), kind, c, ...o });
+const G = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'glasses', cat: 'glasses', band, price: $(price), kind, c, ...o });
+const B = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'bag', cat: 'bags', band, price: $(price), kind, c, ...o });
+const M = (id, name, band, price, kind, c, o = {}) => ({ id, name, slot: 'mask', cat: 'masks', band, price: $(price), kind, c, ...o });
+const V = (id, name, band, price, color, o = {}) => ({ id, name, slot: 'gloves', cat: 'gloves', band, price: $(price), color, ...o });
 
 export const ITEMS = [
     // ---------------------------------------------------------------- Penny Rack (discount)
@@ -251,17 +255,23 @@ export const HAIR_NAMES = {
     short: 'Short', cropped: 'Cropped', buzz: 'Buzz cut', bald: 'Shaved head', receding: 'Swept back', afro: 'Afro', curls: 'Curls', long: 'Long', bob: 'Bob', fringe: 'Fringe',
     ponytail: 'Ponytail', bun: 'Bun', braids: 'Braids', dreads: 'Dreadlocks', mohawk: 'Mohawk', undercut: 'Undercut',
 };
-export const HAIR_PRICE = { short: 25, cropped: 20, buzz: 15, bald: 15, receding: 25, afro: 45, curls: 45, long: 40, bob: 40, fringe: 35, ponytail: 30, bun: 30, braids: 60, dreads: 80, mohawk: 50, undercut: 40 };
+// (round 31: 2026 dollars, prices.js) the barber's old figures scaled to the real 2026 prices of PRICE.barber:
+// a plain short cut (old $25) is PRICE.barber.cut, a plain colour (old $30) PRICE.barber.colour, a shave (old $10)
+// PRICE.barber.shave; the dearer cuts, colours and beards keep their share of those.
+const cut$ = (p) => tidy(p * PRICE.barber.cut / 25), col$ = (p) => tidy(p * PRICE.barber.colour / 30), shave$ = (p) => tidy(p * PRICE.barber.shave / 10);
+export const HAIR_PRICE = Object.fromEntries(Object.entries({ short: 25, cropped: 20, buzz: 15, bald: 15, receding: 25, afro: 45, curls: 45, long: 40, bob: 40, fringe: 35, ponytail: 30, bun: 30, braids: 60, dreads: 80, mohawk: 50, undercut: 40 }).map(([k, p]) => [k, cut$(p)]));
 export const HAIR_COLORS = [
     ['Black', 0x0c0a09, 30], ['Dark brown', 0x1f1610, 30], ['Brown', 0x3b2716, 30], ['Chestnut', 0x5a3418, 30], ['Auburn', 0x6e2c14, 30], ['Copper', 0x8a3212, 35],
     ['Sand', 0x8c6f44, 35], ['Blond', 0xb89455, 35], ['Ash blonde', 0xb4a684, 35], ['Platinum', 0xd8d2b8, 55], ['Grey', 0x8a8a88, 30], ['White', 0xd8d6d0, 40],
     ['Pink', 0xd85a8a, 70], ['Electric blue', 0x2a5ad8, 70], ['Green', 0x2a8a4a, 70], ['Purple', 0x6a3a9a, 70],
-];
+].map(([n, c, p]) => [n, c, col$(p)]);
 export const BEARDS = [
     ['none', 'Clean shaven', 10, 0], ['stubble1', 'Light stubble', 8, 0.4], ['stubble', 'Heavy stubble', 8, 0.8], ['moustache', 'Moustache', 15, 0.4],
     ['goatee', 'Goatee', 15, 0.4], ['shortbeard', 'Short beard', 20, 0.85], ['fullbeard', 'Full beard', 25, 0.85],
-];
-export const BROWS = [['0', 'Natural', 0], ['1', 'Arched', 12], ['2', 'Thin', 12], ['3', 'Heavy', 12]];
+].map(([id, n, p, d]) => [id, n, shave$(p), d]);
+export const BROWS = [['0', 'Natural', 0], ['1', 'Arched', 12], ['2', 'Thin', 12], ['3', 'Heavy', 12]].map(([id, n, p]) => [id, n, usd('retail', p)]);
+// what style.js charges when a cut, colour, beard or brow has no price of its own
+export const BARBER_DEFAULT = { cut: cut$(30), colour: col$(35), beard: shave$(10), brow: usd('retail', 12) };
 
 // ---------------------------------------------------------------------- names of the shops
 export const BARBER_NAMES = ['Clip Joint Barbers', 'The Fade Room', 'Razor & Tide', 'Harbor Cuts', 'Old Town Barbers', 'Short Back & Sides', 'The Chair', 'Comb & Collar', 'Brightwater Barbers', 'Cedar Fork Clippers', 'Sawdust Barbers'];

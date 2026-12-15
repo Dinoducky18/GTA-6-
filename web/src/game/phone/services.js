@@ -15,11 +15,16 @@ import { POLICE_NAME, CITY_NAME } from '../../data/cities/index.js';
 import { MissionCars } from '../missions/actors.js';
 import { nearestPlaces } from './map.js';
 import { row, line, dist, money, ICON } from './kit.js';
+import { usd, PRICE } from '../prices.js';
 
 const CAB = 'Harbor Cabs', MECH = 'Kerbside Recovery', AMB = CITY_NAME === 'Miami' ? 'Miami-Dade Fire Rescue' : `${CITY_NAME} Fire Rescue`;
-const FLAG = 10, PER_M = 0.03, SKIP_K = 1.5;      // a cab: $10 and $3 for every 100 m of road; skipping the ride costs half as much again
-const MECH_FEE = 90, AMB_FEE = 150;
+// (round 31: 2026 dollars, prices.js) a cab: the 2026 meter (PRICE.taxi): a flag fare, so much a mile and so much a
+// minute, never under the minimum fare; skipping the ride costs half as much again
+const SKIP_K = 1.5, MILE = 1609.34;
 const CAB_SPEED = 17;
+export const FLAG = PRICE.taxi.min;
+export function cabFare(m) { return Math.max(PRICE.taxi.min, Math.round(PRICE.taxi.base + m / MILE * PRICE.taxi.perMile + m / CAB_SPEED / 60 * PRICE.taxi.perMin)); }
+export const MECH_FEE = usd('service', 90), AMB_FEE = usd('service', 150);
 export const SERVICE_NAMES = { CAB, MECH, AMB };
 
 export class Services {
@@ -188,7 +193,7 @@ export class Services {
         let m = NaN;
         try { m = g.nav.routeTo(nr.x, nr.z); } catch (e) { m = NaN; }
         if (!(m > 0) || !Number.isFinite(m)) m = Math.hypot(nr.x - P.x, nr.z - P.z) * 1.3;
-        const fare = Math.round(FLAG + m * PER_M), skip = Math.round(fare * SKIP_K), mins = Math.max(1, Math.round(m / CAB_SPEED / 60));
+        const fare = cabFare(m), skip = Math.round(fare * SKIP_K), mins = Math.max(1, Math.round(m / CAB_SPEED / 60));
         const to = { x: nr.x, z: nr.z, label: dest.label, edge: nr.edge, t: nr.t };
         ph.push('Fare', (s) => {
             line(s, `To ${dest.label}: ${dist(m)} by road.`, 'ph-text');

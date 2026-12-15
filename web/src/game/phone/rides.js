@@ -12,6 +12,8 @@
 
 import { MissionCars } from '../missions/actors.js';
 import { row, line, head, el, money, dist, ICON } from './kit.js';
+import { cabFare } from './services.js';
+import { usd, PRICE } from '../prices.js';
 import { miniMap } from './minimap.js';
 
 // made-up first names for the drivers and couriers
@@ -33,7 +35,7 @@ export function uberApp(game, phone) {
         const sub = el('div', 'ph-note', '', card);
         const info = () => {
             const c = svc.cab;
-            if (!c) return 'A ride from the nearest kerb. $10 to start, $3 for every 100 m of road; skipping the ride costs half as much again.';
+            if (!c) return `A ride from the nearest kerb. ${money(PRICE.taxi.base)} to start, ${money(PRICE.taxi.perMile)} a mile and $${PRICE.taxi.perMin.toFixed(2)} a minute (at least ${money(PRICE.taxi.min)}); skipping the ride costs half as much again.`;
             const car = c.car, p = game.playerPos();
             if (!c.driver) c.driver = nameOf((game.realTime || 0) * 7 + (car ? car.group.position.x : 0));
             const d = car ? Math.hypot(car.group.position.x - p.x, car.group.position.z - p.z) : 0;
@@ -53,7 +55,7 @@ export function uberApp(game, phone) {
             r.dataset.act = 'ride';
         } else line(s, 'When the cab is at the kerb, walk up to it and press E. The phone then asks where to.');
         head(s, 'Prices');
-        line(s, '1 km of road: about $40. 3 km: about $100. Paid when you get out.');
+        line(s, `1 km of road: about ${money(cabFare(1000))}. 3 km: about ${money(cabFare(3000))}. 10 km: about ${money(cabFare(10000))}. Paid when you get out.`);
         let n = 0, had = !!cab;
         return { tick: () => {
             if (!!svc.cab !== had) { phone.render(); return; }
@@ -68,14 +70,15 @@ export function uberApp(game, phone) {
 }
 
 // ---------------------------------------------------------------- Uber Eats
+// (round 31: 2026 dollars, prices.js) the dishes at old (about 2020) prices x 'retail'; the delivery fee is a service
 const MENU = [
-    { id: 'burger', place: 'The Grill Shack', what: 'Double burger and fries', price: 14, hp: 40 },
-    { id: 'tacos', place: 'Taco Truck on 5th', what: 'Three tacos', price: 11, hp: 30 },
-    { id: 'bowl', place: 'Green Bowl', what: 'Grain bowl and a juice', price: 16, hp: 55 },
-    { id: 'pizza', place: 'Slice Corner', what: 'A whole pizza', price: 22, hp: 75 },
-    { id: 'cubano', place: 'Harbour Sandwich Co.', what: 'Pressed sandwich and coffee', price: 12, hp: 35 },
+    { id: 'burger', place: 'The Grill Shack', what: 'Double burger and fries', price: usd('retail', 14), hp: 40 },
+    { id: 'tacos', place: 'Taco Truck on 5th', what: 'Three tacos', price: usd('retail', 11), hp: 30 },
+    { id: 'bowl', place: 'Green Bowl', what: 'Grain bowl and a juice', price: usd('retail', 16), hp: 55 },
+    { id: 'pizza', place: 'Slice Corner', what: 'A whole pizza', price: usd('retail', 22), hp: 75 },
+    { id: 'cubano', place: 'Harbour Sandwich Co.', what: 'Pressed sandwich and coffee', price: usd('retail', 12), hp: 35 },
 ];
-const FEE = 4;
+const FEE = usd('service', 4);
 
 export class Eats {
     constructor(game, phone) { this.game = game; this.phone = phone; this.order = null; this.cars = null; }
