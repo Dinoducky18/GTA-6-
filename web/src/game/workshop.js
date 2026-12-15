@@ -148,11 +148,11 @@ export class Workshop {
         P.push(box(2 * W2 + 0.06, 0.5, 0.06, 0x2a2c30, 0, 0.25, -0.01, m));
         // yellow and black chevrons on the door's pillars
         for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) P.push(box(0.52, 0.22, 0.02, i % 2 ? 0x111111 : YELLOW, sx * half, 0.2 + i * 0.22, -0.03, m));
-        const geo = merge(P);
+        // (one mesh, one draw: the whole building; set into a city building it takes the front's geometry alone)
         const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
         const grp = new THREE.Group();
-        grp.add(new THREE.Mesh(geo, mat));
-        s.shellMesh = new THREE.Mesh(merge(Q), mat);
+        s.frontParts = P;
+        s.shellMesh = new THREE.Mesh(merge([...P, ...Q]), mat);
         grp.add(s.shellMesh);
         // the sign over the door and the long band across the top of the front (lit: shown full bright at night too)
         const tex = makeTextTexture(body ? 'BODY SHOP  ·  GARAGE' : 'TUNING GARAGE', { w: 1024, h: 128, bg: '#051a53', color: '#ffc837', size: 84 });
@@ -195,7 +195,14 @@ export class Workshop {
         if (K && K.addPads) {
             const pts = [[-DOOR_W / 2 - 1, -7], [DOOR_W / 2 + 1, -7], [DOOR_W / 2 + 1, 0], [-DOOR_W / 2 - 1, 0], [-W2, 0], [W2, D]];
             const wx = pts.map(([a, b]) => s.dx + s.oz * a + s.ox * b), wz = pts.map(([a, b]) => s.dz - s.ox * a + s.oz * b);
-            K.addPads([{ x0: Math.min(...wx.slice(0, 4)), z0: Math.min(...wz.slice(0, 4)), x1: Math.max(...wx.slice(0, 4)), z1: Math.max(...wz.slice(0, 4)), layer: 'asphalt' }]);
+            const pad = { x0: Math.min(...wx.slice(0, 4)), z0: Math.min(...wz.slice(0, 4)), x1: Math.max(...wx.slice(0, 4)), z1: Math.max(...wz.slice(0, 4)), layer: 'asphalt' };
+            K.addPads([pad]);
+            // (and the land already built: the trees standing there go now)
+            const city = this.world.city;
+            if (city && city.live && city.retree) for (const ch of city.live.values()) if (ch.x0 < pad.x1 + 2 && ch.x0 + ch.size > pad.x0 - 2 && ch.z0 < pad.z1 + 2 && ch.z0 + ch.size > pad.z0 - 2) {
+                city.retree(ch, (t) => !(t.x > pad.x0 - 1 && t.x < pad.x1 + 1 && t.z > pad.z0 - 1 && t.z < pad.z1 + 1 && K.test(t.x, t.z, t.y, 0.3 * (t.s || 1) + 0.05, 'tree')));
+                if (city.nature) { city.nature.removeChunk(ch); city.nature.addChunk(ch); }      // (its plants placed again, by the same rule)
+            }
         }
         this.clearSite(s);
         // (the parked cars keep clear of it)
@@ -214,7 +221,8 @@ export class Workshop {
         const city = this.world.city, I = this.game.interiors, S = s.shell;
         if (!city || !city.live || !S) return 0;
         const boxes = [];
-        for (const ch of city.live.values()) if (Math.hypot(ch.cx - S.x, ch.cz - S.z) < (ch.rad || 160) + 40) for (const b of ch.boxes || []) boxes.push(b);
+        const R2 = (Math.hypot(SHELL.w, SHELL.d) / 2 + 40) ** 2;
+        for (const ch of city.live.values()) if (Math.hypot(ch.cx - S.x, ch.cz - S.z) < (ch.rad || 160) + 40) for (const b of ch.boxes || []) if ((b.x - S.x) ** 2 + (b.z - S.z) ** 2 < R2 + (b.w * b.w + b.d * b.d) / 4) boxes.push(b);
         for (const b of (this.world.content && this.world.content.boxes) || []) if (Math.abs(b.x - S.x) < 80 && Math.abs(b.z - S.z) < 80) boxes.push(b);
         if (!boxes.length) return 0;
         // a box in the garage's frame: x across the front (from the door), z away from the road (from the door line)
@@ -244,7 +252,7 @@ export class Workshop {
                 const along = host.f.z0 - 0.06;
                 s.dx += ax * host.slide + s.ox * along; s.dz += az * host.slide + s.oz * along;
                 s.group.position.set(s.dx, s.y, s.dz);
-                s.shellMesh.visible = false;
+                s.shellMesh.geometry.dispose(); s.shellMesh.geometry = merge(s.frontParts);
                 if (s.cols) { const cols = this.world.colliders; cols.removeList ? cols.removeList(s.cols.slice(0, 1)) : (s.cols[0].alive = false); }
                 s.shell = { x: s.dx + s.ox * D / 2, z: s.dz + s.oz * D / 2, w: SHELL.w, d: D, h: Hs, yaw: S.yaw, host: { w: host.f.x1 - host.f.x0, d: host.f.z1 - host.f.z0, h: host.b.y0 + host.b.h - s.y } };
                 s.host = host.b;
@@ -277,7 +285,7 @@ export class Workshop {
         for (const s of this.sites) {
             const d = Math.hypot(P.x - s.dx, P.z - s.dz);
             if (d > 220) { if (s.door) { s.door = 0; s.doorGoal = 0; s.panel.position.y = 0; } continue; }
-            if ((s.clearT = (s.clearT || 0) - dt) <= 0) { s.clearT = 2; this.clearSite(s); }
+            if (!(s.hostDone && s.host) && (s.clearT = (s.clearT || 0) - dt) <= 0) { s.clearN = (s.clearN || 0) + 1; s.clearT = s.clearN < 30 ? 2 : 10; this.clearSite(s); }
             const want = car && d < 20 && Math.abs(P.y - s.y) < 6 && !(g.activities && g.activities.current) && !(g.police && g.police.wanted >= 3);
             s.doorGoal = want ? 1 : 0;
             this.moveDoor(s, dt, s.panel, true);

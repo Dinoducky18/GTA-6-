@@ -56,13 +56,13 @@ for (const id of CITIES) {
             if (!K) return null;
             const out = { trees: 0, props: 0, plants: 0, models: 0, bad: {} };
             const PR = [0.15, 0.35, 0.28, 0.15, null, 0.25, 0.5, null, 0.1, null, null, null, null, 0.45, null, null, 0.15, 0.15, null, null, 0.3, 0.4, 0.25, 0.3, 0.7, 0.45, 0.35, 0.12, 0.55, 0.1];
-            const no = (k) => { out.bad[k] = (out.bad[k] || 0) + 1; };
+            const o2 = {}, no = (k, x, z) => { out.bad[k] = (out.bad[k] || 0) + 1; if (!out.where) out.where = []; if (out.where.length < 5) { const W = window.__SBS_GARAGE; let gd = 1e9; if (W) for (const s of W.sites) gd = Math.min(gd, Math.hypot(s.dx - x, s.dz - z)); out.where.push(`${k} at (${Math.round(x)}, ${Math.round(z)}): ${['', 'roadway', 'junction', 'walking lane', 'drive or car park', 'rail'][o2.code || 0]} ${(o2.by || 0).toFixed(2)} m, ${Math.round(gd)} m from a garage door`); } };
             for (const ch of city.live.values()) {
-                for (const t of ch.trees || []) { out.trees++; if (K.test(t.x, t.z, t.y, 0.3 * (t.s || 1) + 0.05, 'tree')) no('tree'); }
-                for (const p of ch.props || []) { const r = PR[p.type]; if (r == null) continue; out.props++; if (K.test(p.x, p.z, p.y, r, p.type === 28 ? 'road' : p.type === 21 || p.type === 25 ? 'tree' : 'prop')) no(`prop ${p.type}`); }
+                for (const t of ch.trees || []) { out.trees++; if ((o2.code = K.test(t.x, t.z, t.y, 0.3 * (t.s || 1) + 0.05, 'tree', o2))) no('tree', t.x, t.z); }
+                for (const p of ch.props || []) { const r = PR[p.type]; if (r == null) continue; out.props++; if ((o2.code = K.test(p.x, p.z, p.y, r, p.type === 28 ? 'road' : p.type === 21 || p.type === 25 ? 'tree' : 'prop', o2))) no(`prop ${p.type}`, p.x, p.z); }
             }
             const N = city.nature;
-            if (N && N.chunks) for (const c of N.chunks.values()) for (const k of ['shrub', 'rosette', 'flower']) { const a = c.rec[k]; for (let i = 0; i < a.length; i += 9) { out.plants++; if (K.test(a[i], a[i + 2], a[i + 1], a[i + 3] * 0.45 - 0.08, 'tree')) no(`nature ${k}`); } }
+            if (N && N.chunks) for (const c of N.chunks.values()) for (const k of ['shrub', 'rosette', 'flower']) { const a = c.rec[k]; for (let i = 0; i < a.length; i += 9) { out.plants++; if ((o2.code = K.test(a[i], a[i + 2], a[i + 1], a[i + 3] * 0.45 - 0.08, 'tree', o2))) no(`nature ${k}`, a[i], a[i + 2]); } }
             return out;
         });
         // the round-22 sweep on the page's own plan and content
@@ -72,7 +72,7 @@ for (const id of CITIES) {
         const swBad = sw && sw.counts ? Object.values(sw.counts).reduce((a, b) => a + b, 0) : null;
         const errs = errors.filter((e) => !/net::|favicon/.test(e));
         rows.push({ id, ko, koBad, sw: sw && sw.counts, swBad, errs: errs.length });
-        console.log(`[glance] ${id}: ${ko ? `${ko.trees} trees, ${ko.props} street things, ${ko.plants} plants near: ${koBad} on a road${koBad ? ' ' + JSON.stringify(ko.bad) : ''}` : 'no keep-off rule in this build'}; sweep of 600 m round the start: ${sw && sw.counts ? (swBad ? JSON.stringify(sw.counts) : 'nothing wrong') : 'not run: ' + (sw && sw.error)}; page errors ${errs.length}${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`);
+        console.log(`[glance] ${id}: ${ko ? `${ko.trees} trees, ${ko.props} street things, ${ko.plants} plants near: ${koBad} on a road${koBad ? ' ' + JSON.stringify(ko.bad) + ' ' + (ko.where || []).join('; ') : ''}` : 'no keep-off rule in this build'}; sweep of 600 m round the start: ${sw && sw.counts ? (swBad ? JSON.stringify(sw.counts) : 'nothing wrong') : 'not run: ' + (sw && sw.error)}; page errors ${errs.length}${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`);
         if ((ko && koBad) || errs.length) code = 1;
     } catch (e) { console.log(`[glance] ${id} FAIL ${e.message}`); code = 1; }
     if (browser) await browser.close();
