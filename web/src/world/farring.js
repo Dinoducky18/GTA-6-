@@ -57,9 +57,11 @@ export function bakeFarFacade() {
     return tex;
 }
 
-// The tall buildings of the towered districts, from the generator that builds them (FarRing.skyline; round 31: also
-// the Optimization pack's tool, web/tools/packs/opt.mjs, which keeps the list so the game need not work it out).
-export function skylineItems(plan, C) {
+// The tall buildings of the towered districts, from the generator that builds them (FarRing.skyline). Round 31: in two
+// parts. skylineChunks() builds every chunk of every towered district (the costly part, 0.1 to 0.8 s of the start): the
+// Optimization pack keeps its answer (web/tools/packs/opt.mjs), and the game passes it in as `chunkPart`. The landmarks'
+// own and the Miami quarter's towers are added here every time (cheap, and the landmarks are made at each start).
+export function skylineChunks(plan, C) {
     const S = C.CHUNK, items = [];
     const c0x = Math.floor(WORLD.x0 / S), c1x = Math.ceil(WORLD.x1 / S), c0z = Math.floor(WORLD.z0 / S), c1z = Math.ceil(WORLD.z1 / S);
     for (let cj = c0z; cj < c1z; cj++) for (let ci = c0x; ci < c1x; ci++) {
@@ -69,6 +71,10 @@ export function skylineItems(plan, C) {
         while (!C.stepChunk(ch));
         for (const b of ch.boxes) if (b.h - b.bury >= TALL || b.y0 + b.h - plan.heightAt(b.x, b.z) >= TALL * 2) items.push(b);
     }
+    return items;
+}
+export function skylineItems(plan, C, chunkPart = null) {
+    const items = chunkPart ? chunkPart.slice() : skylineChunks(plan, C);
     for (const b of C.boxes) if (b.h - b.bury >= TALL) items.push(b);       // the landmarks' own
     // the Miami quarter's, from the map data: its towers (35 m and up; its many lower blocks would add
     // triangles to every view of the old city, where the quarter is seen far off across the strait)
@@ -202,7 +208,7 @@ export class FarRing {
         // (round 31: the Optimization pack has this map's list worked out already: world/optdata.js)
         const pre = OPT.sky ? decodeSky(OPT.sky, plan) : null;
         OPT.stats.skyUsed = !!pre;
-        const items = pre || skylineItems(plan, C);
+        const items = skylineItems(plan, C, pre);
         OPT.stats.skyMs = performance.now() - t0;
         OPT.stats.skyItems = items.length;
         this.count = items.length;
