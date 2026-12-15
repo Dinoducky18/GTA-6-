@@ -79,7 +79,7 @@ for (const [dir, budget] of [[path.join(web, 'assets', 'cars'), 34000], [path.jo
         if (P.police && !(codes.has(3) && codes.has(4))) bad(`${tag}: no sirens`);
         // the credit, in the file and in CREDITS.md
         const c = carCredits().find((x) => x.id === id);
-        if (!c || !c.title || !c.author || !/^https:\/\//.test(c.url) || !/CC BY/.test(c.licence)) bad(`${tag}: credit incomplete: ${JSON.stringify(c)}`);
+        if (!c || !c.title || !c.author || !/^https:\/\//.test(c.url) || !/CC BY|CC0/.test(c.licence)) bad(`${tag}: credit incomplete: ${JSON.stringify(c)}`);
         else if (!creditOf(id) || creditOf(id).url !== c.url || creditOf(id).author !== c.author) bad(`${tag}: no matching web/assets/cars/credits/${id}.json`);
         console.log(`[carglb] ${tag}: full ${full} triangles (wheels ${wheels}), mid ${tris(mid.geometry)}, ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m, lamp codes ${[...codes].sort((a, b) => a - b).join(' ')}`);
     }
