@@ -1058,6 +1058,20 @@ export function* planSteps(B, s, density = 1) {
         if (role === 'club' || role === 'vclub') plan.lampLevel = 0.3; else if (role === 'bar' || role === 'vbar' || role === 'varcade') plan.lampLevel = 0.6; else if (role === 'vhall') plan.lampLevel = 0.45;
         things += F.items.length - n0;
     }
+    // (round 31, hd look: nothing through the ceiling) a column reaches exactly to the ceiling; anything else taller than
+    // the room is drawn a little lower to fit under it (up to a quarter), or left out
+    {
+        let w = 0;
+        for (let i = 0; i < F.items.length; i++) {
+            const it = F.items[i];
+            if (it.h > 0 && it.y !== undefined && it.y < plan.ceil - 0.5) {
+                const room = plan.ceil - 0.01 - it.y;
+                if (it.t === 'column') { it.sy = room / it.h; it.h = room; } else if (it.h > room) { if (it.h > room * 1.25) continue; it.sy = room / it.h; it.h = room; }
+            }
+            F.items[w++] = it;
+        }
+        F.items.length = w;
+    }
     return plan;
 }
 

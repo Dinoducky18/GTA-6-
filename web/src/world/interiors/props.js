@@ -322,7 +322,7 @@ export class PropPools {
         const p = this.pool(LITE_KINDS ? FOLD[it.t] || it.t : it.t);
         if (!p || p.n >= p.cap) return;
         _q.setFromAxisAngle(_up, it.rot || 0);
-        _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc, it.sc) : _s.set(1, 1, 1));
+        _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc * (it.sy || 1), it.sc) : _s.set(1, it.sy || 1, 1));      // (round 31: sy, a piece fitted under a low ceiling)
         const i = p.n++;
         _m.toArray(p.mesh.instanceMatrix.array, i * 16);
         _c.setHex(it.tint === undefined || p.model ? 0xffffff : it.tint);
