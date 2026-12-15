@@ -25,6 +25,7 @@ const GRID_GAP = 9;             // metres between grid places
 const GRID_FIX_M = 6;           // further than this from the grid place: put back by the host
 const CP_REACH = 16;            // a checkpoint claim is good within this of the gate (the gate's radius is 9; a margin for the line)
 const COOP_MS = 6 * 60000;      // a co-op job's time
+const WAIT_MS = 1500;           // the longest a claim waits for the player's positions to come in
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s * 10) % 10)}`;
 
 // The cars a player may choose in the lobby: those this edition has (Mini: its four shared models)
@@ -143,9 +144,7 @@ export class Modes {
         } else if (o.m === 'coop' && o.state === 'on') {
             this.coop = { until: o.until, goal: o.goal, fares: new Map() };
             this.lastFares = 0;
-            const v = g.mode === 'drive' ? g.vehicle : null;
-            const car = v && v.type === 'car' ? v : this.carFor(null);
-            if (car && act) { if (act.current) act.endActivity(); act.startTaxi(); }
+            this.needJob = true;      // (started in update(), when the game is being played: a shift cannot start from a menu)
             g.ui.toast(`Co-op taxi job: ${o.goal} fares together in ${Math.round((o.until - o.at) / 60000)} minutes`, { kind: 'good', secs: 4 });
         } else if (o.m === 'coop' && o.state === 'done') {
             const ok = o.goal !== undefined && this.teamFares() >= o.goal;
@@ -153,6 +152,18 @@ export class Modes {
             this.endCoop();
         }
         this.mp.refreshSoon();
+    }
+
+    // The co-op taxi shift (the game's own, game/jobs.js), in a car that can take fares
+    startJob() {
+        const g = this.game, act = g.activities;
+        if (!act || !this.coop) return;
+        let v = g.mode === 'drive' ? g.vehicle : null;
+        if (!v || v.type !== 'car') v = this.carFor(null);
+        if (!v) return;
+        if (act.current) act.endActivity();
+        act.startTaxi();
+        this.jobStarted = !!act.current;
     }
 
     // This player in their lobby car (spawned beside them if they are not in it): the car, or null
@@ -182,6 +193,8 @@ export class Modes {
             A.onRaceFinished = (race, medal, t) => { if (prev) prev(race, medal, t); this.finished(race); };
         }
         if (this.fixing) this.easeFix(dt);
+        if (S.role === 'host') this.judgeClaims();
+        if (this.needJob && g.state === 'playing') { this.needJob = false; this.startJob(); }
         const R = this.race, act = g.activities;
         if (R && !R.watching) {
             const c = act && act.current;
@@ -215,16 +228,36 @@ export class Modes {
     teamFares() { let n = 0; if (this.coop) for (const v of this.coop.fares.values()) n += v; return n; }
 
     // ------------------------------------------------------------------ the host: checkpoint claims and standings
+    // A claim is judged once the host has that player's position for the moment claimed (their states come a little
+    // after their claims), or after WAIT_MS with what it has
     onClaim(m) {
         const S = this.S;
         if (m.t === 'jobp') { if (this.coop) this.coop.fares.set(m.id, m.n); return; }
         if (S.role !== 'host' || !this.race || m.t !== 'cp') return;
+        (this.pending || (this.pending = [])).push({ m, got: performance.now() });
+        this.judgeClaims();
+    }
+    judgeClaims() {
+        const S = this.S, P = this.pending;
+        if (!P || !P.length || !S) return;
+        const now = performance.now();
+        for (let i = 0; i < P.length; i++) {
+            const c = P[i];
+            if (S.hist.newest(c.m.id) < c.m.at && now - c.got < WAIT_MS) continue;
+            P.splice(i--, 1);
+            this.judge(c.m, c.got);
+        }
+    }
+    // (got: the host's time when the claim came in: how far back it reaches is measured from then)
+    judge(m, got) {
+        const S = this.S;
+        if (!this.race) return;
         const st = this.stand.get(m.id), race = this.race.race;
         if (!st || m.i !== st.idx || m.i >= race.checkpoints.length) { this.refused = (this.refused || 0) + 1; return; }
-        const cp = race.checkpoints[m.i], now = this.hostNow();
+        const cp = race.checkpoints[m.i];
         // lag compensation: where was the player at the moment claimed?
-        const r = S.hist.check(m.id, m.at, cp.x, cp.z, CP_REACH, now);
-        if (!r.ok && r.why !== 'unknown') { this.refused = (this.refused || 0) + 1; this.lastRefusal = r; return; }
+        const r = S.hist.check(m.id, m.at, cp.x, cp.z, CP_REACH, got);
+        if (!r.ok) { this.refused = (this.refused || 0) + 1; this.lastRefusal = r; return; }
         st.idx = m.i + 1;
         if (st.idx >= race.checkpoints.length) st.fin = Math.max(0, (m.at - this.race.at) / 1000);
         this.accepted = (this.accepted || 0) + 1;

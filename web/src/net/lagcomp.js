@@ -24,6 +24,8 @@ export class History {
         r.push(e);
     }
     drop(id) { this.rings.delete(id); }
+    // the host time of the newest position known for player id (-Infinity: none)
+    newest(id) { const r = this.rings.get(id); return r && r.length ? r[r.length - 1].t : -Infinity; }
 
     // Where player `id` was at host time t: fills out {x, y, z}; false when nothing is known for then
     at(id, t, out) {

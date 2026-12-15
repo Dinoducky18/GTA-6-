@@ -61,6 +61,7 @@ const HZ = MINI ? 10 : 15;
 export const STUN_SERVERS = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
 export const stunOn = (s) => s.mpStun !== false;
 const RIDE_REACH = 4.2;         // metres from a friend's car to ride in it
+const MINI_HOST_MAX = 4;        // (round 31) a session hosted on the Mini edition: the host and three friends (Needs Discussion)
 const REJOIN_MS = 60000;        // (round 31) how long a dropped joiner keeps trying to come back
 const MOVED_M = 15;             // (round 31) a jump this far between two of this player's states is a teleport (net/interp.js FLAG_MOVED)
 const SEATS = 3;                // passengers per car
@@ -223,7 +224,7 @@ export class Multiplayer {
         box.textContent = '';
         box.appendChild(el('h2', '', 'Multiplayer'));
         const S = this.session;
-        const intro = el('p', 'small', `Play with up to ${MAX_PLAYERS - 1} friends in your city: private sessions by invite only. Players see each other walk and drive, ride along (F at a friend's car), and send quick messages and emotes (F4). Mini, Light and the Windows app play together. Multiplayer version ${PROTO}.`);
+        const intro = el('p', 'small', `Play with up to ${(MINI ? MINI_HOST_MAX : MAX_PLAYERS) - 1} friends${MINI ? ` when you host on Mini (${MAX_PLAYERS - 1} in a friend's session)` : ''} in your city: private sessions by invite only. Players see each other walk and drive, ride along (F at a friend's car), and send quick messages and emotes (F4). Mini, Light and the Windows app play together. Multiplayer version ${PROTO}.`);
         box.appendChild(intro);
         if (!S || !S.active) {
             const r1 = el('div', 'mprow');
@@ -344,7 +345,7 @@ export class Multiplayer {
 
     renderHost(box) {
         const S = this.session;
-        box.appendChild(el('h3', '', `Your session (${S.count} of ${MAX_PLAYERS})`));
+        box.appendChild(el('h3', '', `Your session (${S.count} of ${S.max})`));
         if (this.roomCode) {
             const r = el('div', 'mpstep');
             const p = el('p'); p.innerHTML = 'Room code: <b class="mproom"></b>. Friends type it in <i>Join a session</i>. Up to 8 players; only people with the code can join, and you can remove anyone.';
@@ -466,7 +467,7 @@ export class Multiplayer {
             getState: () => this.getState(), getWorld: () => this.getWorld(),
             onEvent: (type, a, b, c) => this.onEvent(type, a, b, c),
             // (round 31) Mini: fewer entities in one update, and the traffic near
-            budget: MINI ? 16 : 40, trafficR: MINI ? 120 : TRAFFIC_R, shareR: SHARE_R,
+            max: MINI ? MINI_HOST_MAX : MAX_PLAYERS, budget: MINI ? 16 : 40, trafficR: MINI ? 120 : TRAFFIC_R, shareR: SHARE_R,
             getTraffic: s.mpShareTraffic === false ? null : () => this.shared.gather(),
         });
     }

@@ -73,6 +73,7 @@ export class Session {
         this.room = '';                // the room code, when there is one (given to joiners: a new host uses it)
         this.pingT = 0; this.acked = -1;
         this.budget = this.budget || 40;
+        this.max = Math.min(MAX_PLAYERS, this.max || MAX_PLAYERS);      // (round 31: a Mini host takes fewer players)
         this.trafficR = this.trafficR || TRAFFIC_R;
         this.netStats = { dBytes: 0, dMsgs: 0, fullEst: 0 };
     }
@@ -109,7 +110,7 @@ export class Session {
     async invite() {
         if (this.role !== 'host') throw new Error('not hosting');
         if (this.pending) { this.pending.peer.onclose = null; this.pending.peer.close('replaced'); this.pending = null; }
-        if (this.players.size >= MAX_PLAYERS) return { error: `This session is full (${MAX_PLAYERS} players).` };
+        if (this.players.size >= this.max) return { error: `This session is full (${this.max} players).` };
         const peer = new Peer(this.iceServers);
         const pend = this.pending = { peer, t: 0 };
         peer.onmessage = (m, fast) => this.hostGot(peer, m, fast);
@@ -133,7 +134,7 @@ export class Session {
     // game answers; everything after (hello, welcome) is the same. Returns { code } (the answer) or { error }.
     async acceptOffer(code) {
         if (this.role !== 'host') return { error: 'not hosting' };
-        if (this.players.size + this.opening.size >= MAX_PLAYERS) return { error: `This session is full (${MAX_PLAYERS} players).` };
+        if (this.players.size + this.opening.size >= this.max) return { error: `This session is full (${this.max} players).` };
         const peer = new Peer(this.iceServers);
         peer.onmessage = (m, fast) => this.hostGot(peer, m, fast);
         peer.onclose = (why) => this.hostLost(peer, why);
@@ -210,7 +211,7 @@ export class Session {
         const refuse = (why, extra) => { peer.send({ t: 'refuse', why, ...extra }); setTimeout(() => peer.close('refused'), 400); this.status(why === 'version' ? `A player with another version (${m.v}) tried to join: this game has version ${PROTO}.` : why === 'city' ? `A player in another city tried to join (they are in ${m.city}).` : 'The session is full.'); };
         if (m.v !== PROTO) return refuse('version', { v: PROTO });
         if (m.city !== this.city) return refuse('city', { city: this.city });
-        if (this.players.size >= MAX_PLAYERS) return refuse('full');
+        if (this.players.size >= this.max) return refuse('full');
         // (round 31) a player coming back with their token gets their number and colour back
         const back = m.tok && this.tokens.get(m.tok);
         let id = 1;
@@ -257,7 +258,7 @@ export class Session {
     // An AI player is a player of the session like any other, without a connection: the host's game moves it and its
     // states go out in the host's batches, so joiners see AI players exactly as they see people (with the AI mark).
     addBot(nick, col) {
-        if (this.role !== 'host' || this.players.size >= MAX_PLAYERS) return null;
+        if (this.role !== 'host' || this.players.size >= this.max) return null;
         let id = 1;
         while (this.players.has(id)) id++;
         const p = { id, nick: cleanNick(nick, `AI ${id + 1}`), col: col ?? COLOURS[id % COLOURS.length], ed: 'ai', ai: true, car: null, peer: null, heard: performance.now() };
