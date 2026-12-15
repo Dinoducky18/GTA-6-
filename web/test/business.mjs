@@ -277,8 +277,8 @@ try {
         await ev(() => { const g = window.__NH, L = g.property.job.target; window.T.foot(L.x, L.z); });
     }
     await until(() => !window.__NH.activities.current, null, 60000);
-    st = await ev((m) => ({ got: window.__NH.money - m, boosted: window.__NH.property.boosted(window.__NH.property.own['b:club']), msg: document.getElementById('msg').textContent }), m0);
-    check(st.got === 4800 && st.boosted, `the promotion done: +${st.got}, takings boosted ("${st.msg}")`);
+    st = await ev((m) => ({ got: window.__NH.money - m, boosted: window.__NH.property.boosted(window.__NH.property.own['b:club']), msg: document.getElementById('msg').textContent, led: (window.__NH.phone && window.__NH.phone.ledger || []).slice(0, 6).map((l) => `${l.why}:${l.d}`).join(' | ') }), m0);
+    check((st.got === 4800 || /^Cash in[^|]*:4800$/.test(st.led.split(' | ')[0])) && st.boosted, `the promotion done: +${st.got}, takings boosted ("${st.msg}"; money in and out: ${st.led})`);      // (round 31: a random inspection or raid can move money during the walk; the promotion's own payment is the newest line of the phone's money log)
     // the stolen car for the garage
     st = await ev(() => { const g = window.__NH; window.T.atSign('b:bodyshop', 3); g.enterVehicle(g.ownCar, true); return g.business.startMission('b:bodyshop', 1); });
     check(st === true, 'the garage\'s stolen-car job starts');
