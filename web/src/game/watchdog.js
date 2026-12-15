@@ -8,21 +8,24 @@
 //                                 inside something too (walking into a wall is not stuck)    ground near the same height)
 //   2  stuck in a door animation  the getting-in/out sequence (carseq.js) on one step for     that step is skipped; still on
 //                                 SEQ_STEP_S, or running for SEQ_ALL_S                       after SEQ_ALL_S: called off
-//   3  fallen under the map       on foot or in a car, more than UNDER_M under the ground    put back on the ground there, or
-//                                 there, or under FLOOR_Y                                    on the nearest road
+//   3  fallen under the map       on foot or in a car, more than UNDER_M under the land      put back on the ground there, or
+//                                 there, or a position that is not a number                  on the nearest road
 //   4  car on its roof or side    the car's up direction under FLIP_UP, slower than 1.5 m/s,  set back on its wheels where it is
 //                                 for FLIP_S                                                 (or the nearest free spot)
-//   5  car wedged                 the player's car, throttle or reverse held for WEDGE_S but  lifted out to the nearest free spot
-//                                 it moved under 1 m (both ways tried, or inside a solid      with the same heading
-//                                 thing)
-//   6  controls do nothing        on foot, "hands busy" (player.still) with nothing busy for  the flag let go
-//                                 STILL_S; no speed (speedMul 0); the pause state with no
+//   5  car wedged                 the player's car, throttle and reverse both tried within    lifted out to the nearest free spot
+//                                 WEDGE_S and it moved under 1 m, or its middle inside a     with the same heading
+//                                 solid thing (pushing into a wall in one gear is not stuck)
+//   6  controls do nothing        on foot, "hands busy" (player.still) with nothing busy, or  the flag let go, the action
+//                                 a shop's action on one step, for STILL_S; no speed;         called off; stood up
+//                                 seated and a step or key held SIT_S without getting up
+//                                 (a seated player is inside the furniture by design: 1 does not apply then)
+//                                 the pause state with no
 //                                 pause screen, or a window state with no window, for         back to play
 //                                 MENU_S
 //   7  traffic cars in each other two traffic cars closer than 1.6 m, both standing, for    one backs away; out of sight
 //                                 TRAFFIC_S                                                  after 3 tries: taken away
-//   8  a mission with no way      the mission's car is gone (wrecked, sunk, taken away) on a  back to the last checkpoint
-//      forward                    step that needs it, for MISSION_S
+//   8  a mission with no way      the step's place could not be found for MISSION_S (no      the mission ends as failed: its
+//      forward                    marker, no route, nothing to do)                           screen offers Retry or Quit
 //
 // Everything it does goes in watchdog.log (time, what, where) and in the performance report's notes; a short message
 // tells the player ("Freed: you were stuck in a table"). Settings, Gameplay: "Glitch watchdog" (on by default) turns
@@ -39,9 +42,9 @@ import { circleVs } from '../world/collision.js';
 
 export const WD = {
     CHECK: 0.25, STUCK_DEPTH: 0.12, EMBED_S: 1.0, TRAP_S: 1.5, PROBE: 0.6,
-    SEQ_STEP_S: 6, SEQ_ALL_S: 16, UNDER_M: 3, FLOOR_Y: -40,
-    FLIP_UP: 0.35, FLIP_S: 2.5, WEDGE_S: 3.5, STILL_S: 12, MENU_S: 3,
-    TRAFFIC_EVERY: 1, TRAFFIC_S: 6, MISSION_S: 8, LOG: 60,
+    SEQ_STEP_S: 6, SEQ_ALL_S: 16, UNDER_M: 3,
+    FLIP_UP: 0.35, FLIP_S: 2.5, WEDGE_S: 3.5, STILL_S: 12, SIT_S: 2.5, MENU_S: 3,
+    TRAFFIC_EVERY: 1, TRAFFIC_S: 6, MISSION_S: 60, LOG: 60,
 };
 
 const _hit = { nx: 0, nz: 0, depth: 0 };
@@ -119,7 +122,7 @@ export class Watchdog {
         this.embedT = 0; this.trapT = 0; this.wantT = 0; this.lastX = 0; this.lastZ = 0; this.movedRef = null;
         this.seqRunner = null; this.seqStep = -1; this.seqStepT = 0; this.seqAllT = 0;
         this.flipT = new Map(); this.wedge = { t: 0, fwd: 0, rev: 0, x: 0, z: 0 };
-        this.stillT = 0; this.menuT = 0; this.missionT = 0;
+        this.stillT = 0; this.menuT = 0; this.missionT = 0; this.actRef = null; this.actI = 0; this.actT = 0; this.sitT = 0;
         this.pairs = new Map();
         this.what = { c: null };
         this.enabled = true;
@@ -143,6 +146,8 @@ export class Watchdog {
         const step = this.acc; this.acc = 0;
         const g = this.game;
         if (!this.enabled || g.state !== 'playing') return;
+        const pp = g.mode === 'drive' && g.vehicle ? g.vehicle.pos : g.player && g.player.pos;      // (the last place that was a number)
+        if (pp && Number.isFinite(pp.x) && Number.isFinite(pp.z)) { this.goodX = pp.x; this.goodZ = pp.z; }
         if (g.mode === 'foot') this.checkFoot(step); else { this.embedT = 0; this.trapT = 0; this.wantT = 0; }
         this.checkSeq(step);
         this.checkUnder();
@@ -182,8 +187,30 @@ export class Watchdog {
         const busy = g.shopping && g.shopping.busy;
         if (p.still && !busy) { this.stillT += step; if (this.stillT > WD.STILL_S) { p.still = false; this.stillT = 0; this.note('still', 'Back in control: you were held in place with nothing to do'); } }
         else this.stillT = 0;
+        // ... or a shop's action (a shelf, the till, a bite: shop/shopping.js) stopped on one step: it holds the player
+        // still (player.still follows it) and nothing moves it on
+        const A = g.shopping && g.shopping.act;
+        if (A) {
+            if (A !== this.actRef || A.i !== this.actI) { this.actRef = A; this.actI = A.i; this.actT = 0; }
+            else if ((this.actT += step) > WD.STILL_S) { this.actT = 0; this.actRef = null; g.shopping.abort(); p.still = false; this.note('still', 'Back in control: an action at a shop had stopped halfway'); }
+        } else this.actRef = null;
         if (p.speedMul === 0) { p.speedMul = 1; this.note('still', 'Back in control: your walking speed had been set to nothing'); }
         if (p.knock > 8) p.knock = 0.5;
+        // seated or lying (a chair, a sofa, a bed: world/interiors/interact.js; a cinema seat: venues.js): the player is inside
+        // the furniture's box by design, so nothing below applies; but a step or a key held for SIT_S that does not get
+        // him up means getting up is broken: stood up here (and moved clear by the checks that follow, next look)
+        if (p.sitting || p.lying) {
+            this.embedT = 0; this.wantT = 0;
+            if (!want) { this.sitT = 0; return; }
+            if ((this.sitT += step) < WD.SIT_S) return;
+            this.sitT = 0;
+            const IA = g.interiors && g.interiors.interact;
+            try { if (IA && IA.stand) IA.stand(); } catch (e) { /* (its seat was gone: below) */ }
+            if (p.sitting || p.lying) { p.sitting = null; p.lying = false; if (IA) IA.seat = null; }
+            this.note('still', 'Back on your feet: you could not get up from the seat');
+            return;
+        }
+        this.sitT = 0;
         // 1: inside something
         this.what.c = null;
         const depth = embedDepth(cols, p.pos.x, p.pos.y, p.pos.z, p.radius || 0.35, this.what);
@@ -242,24 +269,30 @@ export class Watchdog {
         }
     }
 
-    // ---- 3: under the map
+    // ---- 3: under the map. The ground the world gives at a body's height (world.js groundAt: the land, and the decks,
+    // floors and platforms under that height) more than UNDER_M above the body means it has gone through the land itself
+    // (a tunnel's road is the land's own height there: no false alarm; a bridge deck above is not counted). A position
+    // that is not a number at all (a physics blow-up) counts too.
     checkUnder() {
         const g = this.game, w = g.world;
         if (g.mode === 'foot') {
-            const p = g.player.pos, gy = w.groundAt(p.x, p.z, p.y + 0.5), top = w.groundAt(p.x, p.z, 1e4);
-            // (under the ground at the feet and under the top surface: a cellar floor under a street is fine, the void is not)
-            const under = p.y < WD.FLOOR_Y || (p.y < gy - WD.UNDER_M && p.y < top - WD.UNDER_M);
-            if (!under) return;
-            const s = freeSpot(w.colliders, (x, z, y) => w.groundAt(x, z, y), null, p.x, top, p.z, 0.45, { maxR: 12, maxRise: 2 }) || this.roadSpot(p.x, p.z);
+            const p = g.player.pos;
+            const bad = !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z);
+            if (!bad && !(p.y < w.groundAt(p.x, p.z, p.y + 0.5) - WD.UNDER_M)) return;
+            const x = bad ? (this.goodX || 0) : p.x, z = bad ? (this.goodZ || 0) : p.z, top = w.groundAt(x, z, 1e4);
+            const s = freeSpot(w.colliders, (xx, zz, y) => w.groundAt(xx, zz, y), null, x, w.groundAt(x, z, bad ? top : p.y + 0.5), z, 0.45, { maxR: 12, maxRise: 2 }) || this.roadSpot(x, z);
             if (!s) return;
-            g.player.place(s.x, s.y, s.z, g.player.yaw);
+            g.player.place(s.x, s.y, s.z, Number.isFinite(g.player.yaw) ? g.player.yaw : 0);
             this.note('under', 'Back on the ground: you had fallen under the map', s.x, s.z);
         } else if (g.vehicle && g.vehicle.pos && g.vehicle.type !== 'plane' && g.vehicle.type !== 'heli' && g.vehicle.type !== 'boat') {
-            const v = g.vehicle, p = v.pos, top = w.groundAt(p.x, p.z, 1e4);
-            if (!(p.y < WD.FLOOR_Y || p.y < top - WD.UNDER_M - 2)) return;
-            const s = this.roadSpot(p.x, p.z);
+            const v = g.vehicle, p = v.pos;
+            const bad = !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z);
+            if (!bad && !(p.y < w.groundAt(p.x, p.z, p.y + 0.5) - WD.UNDER_M - 1)) return;
+            const s = this.roadSpot(bad ? (this.goodX || 0) : p.x, bad ? (this.goodZ || 0) : p.z);
             if (!s) return;
-            v.place(s.x, s.y, s.z, s.yaw ?? v.yaw);
+            v.place(s.x, s.y, s.z, Number.isFinite(s.yaw) ? s.yaw : 0);
+            if (v.vel) v.vel.set(0, 0, 0);
+            if (v.angVel) v.angVel.set(0, 0, 0);
             this.note('under', 'Back on the road: your car had fallen under the map', s.x, s.z);
         }
     }
@@ -285,14 +318,14 @@ export class Watchdog {
         const v = g.vehicle, W = this.wedge;
         if (!v || v.type !== 'car' || g.mode !== 'drive') { W.t = 0; return; }
         const c = v.controls || {};
-        const fwd = (c.throttle || 0) > 0.5, rev = (c.brake || 0) > 0.5 && (v.gear < 0 || v.forwardSpeed() < 0.3);
+        const fwd = (c.throttle || 0) > 0.5 && v.gear > 0, rev = (c.brake || 0) > 0.5 && v.gear < 0;      // (a brake held at a red light is neither)
         if (!fwd && !rev) { W.t = 0; W.fwd = 0; W.rev = 0; return; }
         if (W.t === 0) { W.x = v.pos.x; W.z = v.pos.z; }
         W.t += step; if (fwd) W.fwd += step; if (rev) W.rev += step;
         if (Math.hypot(v.pos.x - W.x, v.pos.z - W.z) > 1) { W.t = 0; W.fwd = 0; W.rev = 0; return; }
         if (W.t < WD.WEDGE_S) return;
         const hw = (v.hw || 0.9), inside = embedDepth(g.world.colliders, v.pos.x, v.pos.y - 0.4, v.pos.z, hw, null, 0.2, 1.2) > hw * 0.6;
-        if ((W.fwd > 1 && W.rev > 1) || inside || W.t > WD.WEDGE_S * 3) { W.t = 0; W.fwd = 0; W.rev = 0; this.rightCar(v, 'wedged', true, 1.2); }
+        if ((W.fwd > 1 && W.rev > 1) || inside) { W.t = 0; W.fwd = 0; W.rev = 0; this.rightCar(v, 'wedged', true, 1.2); }
     }
 
     // set a car on its wheels at the nearest free spot, its heading kept
@@ -341,19 +374,20 @@ export class Watchdog {
         for (const k of this.pairs.keys()) if (!seen.has(k)) this.pairs.delete(k);
     }
 
-    // ---- 8: a mission with no way forward
+    // ---- 8: a mission with no way forward: the step's place could not be found for MISSION_S (missions.js tries again
+    // every second; a place that never comes leaves no marker, no route and nothing to do). The mission is ended as
+    // failed, so its result screen offers Retry from the last checkpoint or Quit. (A mission's car that is lost already
+    // fails the mission by its own rule: missions/steps.js.)
     checkMission(step) {
         const g = this.game, M = g.missions, m = M && M.current;
-        if (!m || m.failed || !m.o) { this.missionT = 0; return; }
-        const type = m.o.def && m.o.def.type;
-        const needsCar = m.car && ['deliver', 'drive', 'goto', 'escape', 'chase', 'follow'].includes(type) && m.o.def.inCar !== false && m.o.def.car !== false;
-        const lost = needsCar && g.vehicles && !g.vehicles.includes(m.car);
+        if (!m || m.failed || !m.o || !m.o.def) { this.missionT = 0; return; }
+        const d = m.o.def;
+        const lost = d.at && !m.o.p && !['scene', 'switch', 'follow', 'chase', 'kill', 'escape'].includes(d.type);
         if (!lost) { this.missionT = 0; return; }
         this.missionT += step;
         if (this.missionT < WD.MISSION_S) return;
         this.missionT = 0;
-        if (m.cp && M.retry) { M.retry(); this.note('mission', 'The mission\'s car was lost with no way forward: back to the last checkpoint'); }
-        else if (M.fail) { M.fail('The mission\'s car was lost'); this.note('mission', 'The mission\'s car was lost with no way forward', 0, 0, false); }
+        if (M.fail) { M.fail('The way forward could not be found'); this.note('mission', 'Mission stuck: its next place could not be found, so you can retry or quit'); }
     }
 
     // ---- the pause menu's "Get unstuck": every fix at once; when nothing looks stuck, a short move to free ground
@@ -362,6 +396,8 @@ export class Watchdog {
         const seq = g.people && g.people.seq;
         if (seq && seq.player) { seq.player.finish(true); seq.player = null; }
         if (g.player) { g.player.still = false; if (g.player.speedMul === 0) g.player.speedMul = 1; g.player.knock = 0; }
+        if (g.player && (g.player.sitting || g.player.lying)) { const IA = g.interiors && g.interiors.interact; try { if (IA && IA.stand) IA.stand(); } catch (e) { /* below */ } g.player.sitting = null; g.player.lying = false; if (IA) IA.seat = null; }
+        if (g.shopping && g.shopping.act && g.shopping.abort) g.shopping.abort();
         if (g.slowmo && g.slowmo.on && g.slowmo.end) g.slowmo.end();
         if (g.mode === 'drive' && g.vehicle && g.vehicle.type === 'car') {
             const v = g.vehicle, nr = this.roadSpot(v.pos.x, v.pos.z);
@@ -372,8 +408,9 @@ export class Watchdog {
             const deep = embedDepth(w.colliders, p.pos.x, p.pos.y, p.pos.z, p.radius || 0.35, this.what);
             if (!this.free('manual', deep > 0.02 ? thingName(this.what.c) : 'where you stood', deep > 0.02 ? 0 : 1.2)) this.note('manual', 'Get unstuck: no free spot found near you');
         }
+        // (a mission waiting for a place that never came: ended now, with Retry and Quit)
         const M = g.missions, m = M && M.current;
-        if (m && !m.failed && m.car && g.vehicles && !g.vehicles.includes(m.car) && m.cp && M.retry) M.retry();
+        if (m && !m.failed && m.o && m.o.def && m.o.def.at && !m.o.p && m.o.t > 10 && M.fail) M.fail('The way forward could not be found');
         return this.log[this.log.length - 1] || null;
     }
 

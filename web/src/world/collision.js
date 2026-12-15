@@ -317,6 +317,7 @@ export function circleVs(c, x, z, r, out) {
 // Oriented box (car) against collider c, in 2D. The car: centre (x,z), forward unit
 // (fx,fz), half width hw, half length hl. Writes the push-out normal (pointing towards
 // the car), depth and the contact point. Returns true on contact.
+const _axes = new Float64Array(8);
 export function obbVs(c, x, z, fx, fz, hw, hl, out) {
     // Side axis s = (-fz, fx): with forward +z that is -x, the car's right.
     const sx = -fz, sz = fx;
@@ -344,7 +345,8 @@ export function obbVs(c, x, z, fx, fz, hw, hl, out) {
     // Box vs box (SAT on the four axes).
     let cax = 1, caz = 0, cbx = 0, cbz = 1;
     if (c.type === COL_OBB) { cax = c.cos; caz = c.sin; cbx = -c.sin; cbz = c.cos; }
-    const axes = [fx, fz, sx, sz, cax, caz, cbx, cbz];
+    const axes = _axes;      // (round 31: one array for every call: this ran for every car near a wall, every physics step)
+    axes[0] = fx; axes[1] = fz; axes[2] = sx; axes[3] = sz; axes[4] = cax; axes[5] = caz; axes[6] = cbx; axes[7] = cbz;
     const dx = c.x - x, dz = c.z - z;
     let minDepth = 1e9, nX = 0, nZ = 0;
     for (let k = 0; k < 4; k++) {
