@@ -38,7 +38,9 @@ try {
     page.on('pageerror', (e) => { console.error('[r29mini] page error', e.message); code = 1; });
     await page.addInitScript(SEED, {});
     const t0 = Date.now();
-    await page.goto(pathToFileURL(html).href + (look ? `?minilook=${look}` : ''));
+    // (round 31: NH_CITY=<id> plays the course in another city or a Content pack region, in a build that carries it)
+    const qs = [look ? `minilook=${look}` : '', process.env.NH_CITY && process.env.NH_CITY !== 'miami' ? `city=${process.env.NH_CITY}` : ''].filter(Boolean).join('&');
+    await page.goto(pathToFileURL(html).href + (qs ? `?${qs}` : ''));
     await page.waitForFunction(() => window.__NH_started && window.__NH && window.__NH.state === 'title', null, { timeout: 900000, polling: 500 });
     out.loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
     out.programsAtTitle = await page.evaluate(() => window.__NH.renderer.info.programs.length);

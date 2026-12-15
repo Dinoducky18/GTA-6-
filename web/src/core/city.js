@@ -50,7 +50,10 @@ export const PACK_CITIES = (() => {
 })();
 if (PACK_CITIES.length && typeof window !== 'undefined' && Array.isArray(window.__NH_CITIES)) for (const id of PACK_CITIES) if (!window.__NH_CITIES.includes(id)) window.__NH_CITIES.push(id);
 // can this edition leave Miami? (Full, HD and the tests' lite build; Light and Mini with the Content pack)
-export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite' || PACK_CITIES.length > 0 || storedRegions().length > 0; })();
+// (round 31: and Light and Mini with the Content pack's regions: known from the pack, or embedded in this page by
+// web/build.mjs --with-content, which lists them in window.__NH_CITIES)
+const embeddedRegions = () => { const l = typeof window !== 'undefined' && window.__NH_CITIES; return Array.isArray(l) && l.some((id) => REGION_IDS.includes(id)); };
+export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite' || PACK_CITIES.length > 0 || storedRegions().length > 0 || embeddedRegions(); })();
 
 function pick() {
     try {
