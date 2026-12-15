@@ -112,7 +112,7 @@ export class Workshop {
     buildFront(s) {
         const P = [], m = [0, 0.8, 0, 0];
         const body = s.kind === 'body';
-        const wall = body ? 0x3a2448 : 0x24324e, wall2 = body ? 0x4a3058 : 0x2e3e5e, trim = body ? 0xff6ad5 : SKY;
+        const wall = body ? 0x6a4a7e : 0x3e5a86, wall2 = body ? 0x7a5a90 : 0x4c6a96, trim = body ? 0xff6ad5 : SKY;
         const half = DOOR_W / 2 + 0.5, W2 = SHELL.w / 2, D = SHELL.d, Hs = SHELL.h;
         // the front, round the door: two piers to the corners, the band above the door to the roof
         const side = W2 - half;
@@ -120,19 +120,21 @@ export class Workshop {
         P.push(box(2 * half, Hs - DOOR_H, 0.4, wall, 0, DOOR_H + (Hs - DOOR_H) / 2, 0.2, m));
         // corrugated look: vertical ribs on the front piers and the sides
         for (let x = half + 0.6; x < W2 - 0.2; x += 0.7) for (const sx of [-1, 1]) P.push(box(0.12, Hs - 0.2, 0.05, wall2, sx * x, Hs / 2, -0.02, m));
-        // sides and back
-        P.push(box(0.4, Hs, D, wall, -W2 + 0.2, Hs / 2, D / 2, m), box(0.4, Hs, D, wall, W2 - 0.2, Hs / 2, D / 2, m), box(2 * W2, Hs, 0.4, wall, 0, Hs / 2, D - 0.2, m));
-        for (let z = 0.8; z < D - 0.4; z += 0.7) for (const sx of [-1, 1]) P.push(box(0.05, Hs - 0.2, 0.12, wall2, sx * (W2 + 0.02), Hs / 2, z, m));
+        // sides and back (in their own mesh: a garage set into a building that holds the hall has only its front)
+        const P0 = P, Q = [];
+        Q.push(box(0.4, Hs, D, wall, -W2 + 0.2, Hs / 2, D / 2, m), box(0.4, Hs, D, wall, W2 - 0.2, Hs / 2, D / 2, m), box(2 * W2, Hs, 0.4, wall, 0, Hs / 2, D - 0.2, m));
+        for (let z = 0.8; z < D - 0.4; z += 0.7) for (const sx of [-1, 1]) Q.push(box(0.05, Hs - 0.2, 0.12, wall2, sx * (W2 + 0.02), Hs / 2, z, m));
         // high strip windows down both sides (dark glass in a light frame)
-        for (const sx of [-1, 1]) { P.push(box(0.08, 0.9, D - 3, 0xd6dae0, sx * (W2 + 0.05), Hs - 1.6, D / 2, m)); P.push(box(0.1, 0.7, D - 3.2, 0x1b2a3a, sx * (W2 + 0.07), Hs - 1.6, D / 2, [0, 0.15, 0.6, 0])); }
+        for (const sx of [-1, 1]) { Q.push(box(0.08, 0.9, D - 3, 0xd6dae0, sx * (W2 + 0.05), Hs - 1.6, D / 2, m)); Q.push(box(0.1, 0.7, D - 3.2, 0x1b2a3a, sx * (W2 + 0.07), Hs - 1.6, D / 2, [0, 0.15, 0.6, 0])); }
         // roof and parapet, a cap in the trim colour
-        P.push(box(2 * W2, 0.3, D, 0x2a2e36, 0, Hs - 0.15, D / 2, m));
-        P.push(box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, 0.15, m), box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, D - 0.15, m));
-        for (const sx of [-1, 1]) P.push(box(0.3, 0.55, D, wall2, sx * (W2 - 0.1), Hs + 0.27, D / 2, m));
-        P.push(box(2 * W2 + 0.14, 0.1, 0.34, trim, 0, Hs + 0.58, 0.15, m));
+        Q.push(box(2 * W2, 0.3, D, 0x2a2e36, 0, Hs - 0.15, D / 2, m));
+        Q.push(box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, D - 0.15, m));
+        for (const sx of [-1, 1]) Q.push(box(0.3, 0.55, D, wall2, sx * (W2 - 0.1), Hs + 0.27, D / 2, m));
         // on the roof: two vent units and the spray booth's stack (a body shop) or an extractor (a tuning garage)
-        P.push(box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 3, Hs + 0.45, D * 0.6, m), box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 5.2, Hs + 0.45, D * 0.6, m));
-        P.push(cyl(0.35, body ? 2.6 : 1.4, 0x8a8f96, W2 - 3, Hs + (body ? 1.3 : 0.7), D * 0.7, m, 10));
+        Q.push(box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 3, Hs + 0.45, D * 0.6, m), box(1.6, 0.9, 1.2, 0x9aa0a6, -W2 + 5.2, Hs + 0.45, D * 0.6, m));
+        Q.push(cyl(0.35, body ? 2.6 : 1.4, 0x8a8f96, W2 - 3, Hs + (body ? 1.3 : 0.7), D * 0.7, m, 10));
+        // the front's parapet and its cap
+        P0.push(box(2 * W2 + 0.1, 0.55, 0.3, wall2, 0, Hs + 0.27, 0.15, m), box(2 * W2 + 0.14, 0.1, 0.34, trim, 0, Hs + 0.58, 0.15, m));
         // the canopy over the door, on two struts
         P.push(box(DOOR_W + 2.2, 0.16, 1.6, 0x2a2e36, 0, DOOR_H + 0.85, -0.8, m), box(DOOR_W + 2.2, 0.06, 0.06, trim, 0, DOOR_H + 0.76, -1.6, LAMP));
         // a person's door beside the roller door, with its step and a lamp over it
@@ -150,6 +152,8 @@ export class Workshop {
         const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
         const grp = new THREE.Group();
         grp.add(new THREE.Mesh(geo, mat));
+        s.shellMesh = new THREE.Mesh(merge(Q), mat);
+        grp.add(s.shellMesh);
         // the sign over the door and the long band across the top of the front (lit: shown full bright at night too)
         const tex = makeTextTexture(body ? 'BODY SHOP  ·  GARAGE' : 'TUNING GARAGE', { w: 1024, h: 128, bg: '#051a53', color: '#ffc837', size: 84 });
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_W + 1.2, 0.7), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
@@ -186,39 +190,78 @@ export class Workshop {
             s.cols = [cols.addOBB(bx, bz, W2, (D - 5.2) / 2, a, y0, y1)];
             for (const sx of [-1, 1]) { const [px, pz] = at(sx * (half + side / 2), 2.6); s.cols.push(cols.addOBB(px, pz, side / 2, 2.6, a, y0, y1)); }
         }
+        // (no tree or street furniture on the way in, nor in the building: world/keepoff.js, for the land built from now on)
+        const K = this.world.plan && this.world.plan.keepOff;
+        if (K && K.addPads) {
+            const pts = [[-DOOR_W / 2 - 1, -7], [DOOR_W / 2 + 1, -7], [DOOR_W / 2 + 1, 0], [-DOOR_W / 2 - 1, 0], [-W2, 0], [W2, D]];
+            const wx = pts.map(([a, b]) => s.dx + s.oz * a + s.ox * b), wz = pts.map(([a, b]) => s.dz - s.ox * a + s.oz * b);
+            K.addPads([{ x0: Math.min(...wx.slice(0, 4)), z0: Math.min(...wz.slice(0, 4)), x1: Math.max(...wx.slice(0, 4)), z1: Math.max(...wz.slice(0, 4)), layer: 'asphalt' }]);
+        }
         this.clearSite(s);
         // (the parked cars keep clear of it)
         if (this.game.parked && this.game.parked.clearAround) this.game.parked.clearAround(s.dx, s.dz, 6);
     }
-    // The city's buildings standing where a garage's shell stands are taken out of the city's mesh with their solid
-    // colliders (world/interiors keeps that by where each box stands, so a chunk built again keeps it out). Asked again
-    // now and then while the player is near: the buildings of a chunk arrive as the land is built.
+    // What stands where the garage stands, asked now and then while the player is near (the land's buildings arrive as it
+    // is built). (round 31) Either
+    //   a building of the city stands behind the door, square to the street, and can hold the hall (its ground floor at
+    //   least as wide, as deep and as tall as the hall and a wall): the garage is set into it, its front on that
+    //   building's face (the door slid along the face, up to 6 m, to the middle of the room there is), and only the front
+    //   is drawn; or
+    //   none can: the garage is its own building (the shell), and the city's low buildings it stands in (up to 14 m) are
+    //   taken out of the city's mesh with their solid colliders (world/interiors keeps that by where each box stands).
     clearSite(s) {
-        const I = this.game.interiors, reg = I && I.registry, S = s.shell;
-        if (!reg || !S) return 0;
-        const ids = reg.near(S.x, S.z, Math.hypot(S.w, S.d) / 2 + 30);
-        const ca = Math.cos(S.yaw), sa = Math.sin(S.yaw);
-        // separating axes: the shell (turned) against a box (axis-aligned, or turned by b.rot)
-        const hit = (b) => {
-            const R = [{ x: S.x, z: S.z, hx: S.w / 2 - 0.3, hz: S.d / 2 - 0.3, ux: ca, uz: -sa }, { x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, ux: Math.cos(-(b.rot || 0)), uz: Math.sin(-(b.rot || 0)) }];
-            for (const A of R) for (const [vx, vz] of [[A.ux, A.uz], [-A.uz, A.ux]]) {
-                const pr = (Q) => { const c = Q.x * vx + Q.z * vz, r = Math.abs(Q.hx * (Q.ux * vx + Q.uz * vz)) + Math.abs(Q.hz * (-Q.uz * vx + Q.ux * vz)); return [c - r, c + r]; };
-                const [a0, a1] = pr(R[0]), [b0, b1] = pr(R[1]);
-                if (Math.min(a1, b1) - Math.max(a0, b0) <= 0) return false;
-            }
-            return true;
+        if (s.host !== undefined && s.host !== null && s.hostDone) return 0;
+        const city = this.world.city, I = this.game.interiors, S = s.shell;
+        if (!city || !city.live || !S) return 0;
+        const boxes = [];
+        for (const ch of city.live.values()) if (Math.hypot(ch.cx - S.x, ch.cz - S.z) < (ch.rad || 160) + 40) for (const b of ch.boxes || []) boxes.push(b);
+        for (const b of (this.world.content && this.world.content.boxes) || []) if (Math.abs(b.x - S.x) < 80 && Math.abs(b.z - S.z) < 80) boxes.push(b);
+        if (!boxes.length) return 0;
+        // a box in the garage's frame: x across the front (from the door), z away from the road (from the door line)
+        const ax = s.oz, az = -s.ox, local = (x, z) => [(x - s.dx) * ax + (z - s.dz) * az, (x - s.dx) * s.ox + (z - s.dz) * s.oz];
+        const frame = (b) => {
+            const a = -(b.rot || 0), c = Math.cos(a), sn = Math.sin(a);
+            let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+            for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [lx, lz] = local(b.x + u * b.w / 2 * c - v * b.d / 2 * sn, b.z + u * b.w / 2 * sn + v * b.d / 2 * c); x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); z0 = Math.min(z0, lz); z1 = Math.max(z1, lz); }
+            // square to the street: the box's sides along the garage's axes (within 2 degrees)
+            const t = Math.atan2(az, ax) - a, sq = Math.abs(Math.sin(2 * t)) < 0.07;
+            return { x0, x1, z0, z1, sq };
         };
+        const W2 = SHELL.w / 2, D = SHELL.d, Hs = SHELL.h;
+        if (!s.hostDone) {
+            let host = null;
+            for (const b of boxes) {
+                const f = frame(b), g = this.world.groundAt(b.x, b.z), h = b.y0 + b.h - Math.max(g, s.y);
+                if (!f.sq || f.z0 < -0.8 || f.z0 > 4 || f.x0 > -1 || f.x1 < 1) continue;      // (its face near the door line, the door in front of it)
+                if (f.z1 - f.z0 < D || f.x1 - f.x0 < SHELL.w || h < Hs || b.y0 > s.y + 0.8) continue;
+                const lo = f.x0 + W2, hi = f.x1 - W2, slide = Math.max(lo, Math.min(hi, 0));
+                if (Math.abs(slide) > 6) continue;
+                if (!host || f.z0 < host.f.z0) host = { b, f, slide };
+            }
+            s.hostDone = true;
+            if (host) {
+                // the door onto the face (6 cm proud of it: no flicker where two walls meet), slid to the middle of the room
+                const along = host.f.z0 - 0.06;
+                s.dx += ax * host.slide + s.ox * along; s.dz += az * host.slide + s.oz * along;
+                s.group.position.set(s.dx, s.y, s.dz);
+                s.shellMesh.visible = false;
+                if (s.cols) { const cols = this.world.colliders; cols.removeList ? cols.removeList(s.cols.slice(0, 1)) : (s.cols[0].alive = false); }
+                s.shell = { x: s.dx + s.ox * D / 2, z: s.dz + s.oz * D / 2, w: SHELL.w, d: D, h: Hs, yaw: S.yaw, host: { w: host.f.x1 - host.f.x0, d: host.f.z1 - host.f.z0, h: host.b.y0 + host.b.h - s.y } };
+                s.host = host.b;
+                return 0;
+            }
+            s.host = null;
+        }
+        // the shell stands alone: the low buildings it stands in go
         let n = 0;
         s.cleared = s.cleared || new Set();
-        for (const id of ids) {
-            if (s.cleared.has(id)) continue;
-            const e = reg.byId.get(id);
-            if (!e || !e.b || !hit(e.b)) continue;
-            s.cleared.add(id);
-            for (const b of [e.b, ...(e.ups || []).map((u) => u.b)]) {
-                I.hideBox(b);
-                const c = reg.colliderOf ? reg.colliderOf(b, b.y0) : null; if (c) c.alive = false;
-            }
+        for (const b of boxes) {
+            if (s.cleared.has(b) || b.h - (b.bury || 0) > 14) continue;
+            const f = frame(b);
+            if (f.x1 <= -W2 + 0.3 || f.x0 >= W2 - 0.3 || f.z1 <= 0.3 || f.z0 >= D - 0.3) continue;
+            s.cleared.add(b);
+            if (I && I.hideBox) I.hideBox(b);
+            for (const c of this.world.colliders.query(b.x, b.z, 1)) if (Math.abs(c.x - b.x) < 0.05 && Math.abs(c.z - b.z) < 0.05 && !c.prop && Math.abs((c.hx || 0) - b.w / 2) < 0.05) c.alive = false;
             n++;
         }
         return n;

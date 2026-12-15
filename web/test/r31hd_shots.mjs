@@ -55,7 +55,7 @@ try {
     if (shop) {
         console.log(`[r31hd] shop: ${shop.name} (${shop.kind})`);
         await settle(20); await shot('02-shop-front');
-        await page.evaluate((id) => { const g = window.__NH; g.debugCam = null; const inf = g.interiors.info(id), d = inf.doors[0]; window.T.atDoor(id, -1.2); window.T.cam(d.x - d.nx * 1.0, inf.ground + 1.7, d.z - d.nz * 1.0, Math.atan2(-d.nx, -d.nz), -0.12); }, shop.id);
+        await page.evaluate((id) => { const g = window.__NH; g.debugCam = null; const inf = g.interiors.info(id), d = inf.doors[0]; window.T.atDoor(id, 3); window.T.cam(d.x - d.nx * 0.9, inf.ground + 2.3, d.z - d.nz * 0.9, Math.atan2(-d.nx, -d.nz), -0.22); }, shop.id);
         await settle(30); await shot('03-shop-inside');
     }
     // ---- the body shop: from the street, then its hall inside
@@ -65,25 +65,32 @@ try {
         const s = W.sites.find((x) => x.kind === 'body') || W.sites[0];
         const fwd = Math.atan2(s.ox, s.oz);
         window.T.foot(s.dx - s.ox * 9, s.dz - s.oz * 9, fwd);
-        const cx = s.dx - s.ox * 24 + s.oz * 9, cz = s.dz - s.oz * 24 - s.ox * 9;
+        const cx = s.dx - s.ox * 17 + s.oz * 8, cz = s.dz - s.oz * 17 - s.ox * 8;
         window.T.cam(cx, s.y + 4.5, cz, Math.atan2(s.dx + s.ox * 8 - cx, s.dz + s.oz * 8 - cz), -0.08);
         return { name: s.name, kind: s.kind, shell: s.shell || null };
     });
     console.log(`[r31hd] body shop: ${site.name} (${site.kind})`);
-    await settle(25); await shot('04-bodyshop-outside');
+    await settle(40); await shot('04-bodyshop-outside');
     if (TAG !== 'before') {
         const fit = await page.evaluate(() => {
             const W = window.__SBS_GARAGE, out = [];
-            for (const s of W.sites) out.push({ w: s.shell && s.shell.w, d: s.shell && s.shell.d, h: s.shell && s.shell.h, cx: s.shell && s.shell.x, cz: s.shell && s.shell.z, dx: s.dx, dz: s.dz, ox: s.ox, oz: s.oz });
+            for (const s of W.sites) {
+                // the city's buildings taken out for it: how far the farthest one's nearest edge is from the shell's middle
+                let far = 0, n = 0;
+                for (const b of s.cleared || []) { n++; far = Math.max(far, Math.max(0, Math.hypot(b.x - s.shell.x, b.z - s.shell.z) - Math.hypot(b.w, b.d) / 2)); }
+                out.push({ w: s.shell && s.shell.w, d: s.shell && s.shell.d, h: s.shell && s.shell.h, cx: s.shell && s.shell.x, cz: s.shell && s.shell.z, dx: s.dx, dz: s.dz, ox: s.ox, oz: s.oz, cleared: n, far, host: s.shell && s.shell.host, near: s.hostDone });
+            }
             return { sites: out, hall: W.constructor.HALL || null };
         });
         const { HALL, SHELL } = await import('../src/game/workshop.js').catch(() => ({}));
         void HALL; void SHELL;
         for (const s of fit.sites) {
-            check(s.w >= 20 + 0.6 && s.d >= 17 + 0.6 && s.h >= 6.4 + 0.6, `garage building ${s.w?.toFixed(1)} x ${s.d?.toFixed(1)} x ${s.h?.toFixed(1)} m holds the hall 20 x 17 x 6.4 m`);
+            if (s.host) check(s.host.w >= 20.6 && s.host.d >= 17.6 && s.host.h >= 7, `garage set into a building of the city ${s.host.w.toFixed(1)} x ${s.host.d.toFixed(1)} x ${s.host.h.toFixed(1)} m: it holds the hall 20 x 17 x 6.4 m`);
+            else check(s.w >= 20 + 0.6 && s.d >= 17 + 0.6 && s.h >= 6.4 + 0.6, `garage building of its own ${s.w?.toFixed(1)} x ${s.d?.toFixed(1)} x ${s.h?.toFixed(1)} m holds the hall 20 x 17 x 6.4 m${s.near ? '' : ' (not visited yet)'}`);
             // the door (dx, dz) is the middle of the front: the centre lies straight behind it, half the depth in
             const bx = s.dx + s.ox * s.d / 2, bz = s.dz + s.oz * s.d / 2;
             check(Math.hypot(bx - s.cx, bz - s.cz) < 0.05, 'its door is in the middle of its front, where the hall\'s door is');
+            check(s.far <= Math.hypot(s.w, s.d) / 2 + 0.5, `the ${s.cleared} city building(s) taken out for it all stood where it stands`);
         }
     }
     // inside: a car driven in through the door (as web/test/garage.mjs)
@@ -97,7 +104,12 @@ try {
         window.__crawl = setInterval(() => { const c = g.vehicle; if (g.state !== 'playing' || !c) { clearInterval(window.__crawl); return; } const f = c.forward(new c.pos.constructor()); c.vel.x = f.x * 3; c.vel.z = f.z * 3; }, 30);
     });
     const inside = await page.waitForFunction(() => window.__NH.state === 'workshop', null, { timeout: 120000, polling: 200 }).then(() => true, () => false);
-    if (inside) { await settle(30); await page.evaluate(() => { const g = window.__NH; g.ui.hideAll && g.ui.hideAll(); }); await settle(10); await shot('05-bodyshop-inside'); }
+    if (inside) {
+        await settle(30);
+        // the hall from a corner by the door, its whole length in view
+        await page.evaluate(() => { const g = window.__NH, H = g.workshop.hallPos; g.ui.hideAll && g.ui.hideAll(); g.debugCam = { x: H.x - 8.5, y: H.y + 4.2, z: H.z - 7.5, yaw: Math.atan2(8.5, 9), pitch: -0.28 }; });
+        await settle(10); await shot('05-bodyshop-inside');
+    }
     else console.log('[r31hd] (the car did not get into the garage in time: no inside picture)');
 } catch (e) { console.log(`[r31hd] FAIL ${e.message}`); fails++; }
 const errs = problems.filter((p) => !/network request/.test(p));
