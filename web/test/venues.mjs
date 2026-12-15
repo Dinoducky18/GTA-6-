@@ -281,7 +281,7 @@ try {
         if (kind === 'club') {
             // closed in the morning, a fee at night, nobody wanted comes in
             const s0 = await ev(() => { const g = window.__NH, v = g.venues, s = window.__T.sites('club')[0]; if (!s) return null; g.hour = 9; const closed = v.why(s); g.hour = 22; const fee = v.why(s); g.police.wanted = 2; const wanted = v.why(s); g.police.wanted = 0; g.hour = 17; const free = v.why(s); return { closed, fee, wanted, free }; });
-            if (s0) check('club: the door by the hour', /closed/.test(s0.closed) && /\$15/.test(s0.fee) && /police/.test(s0.wanted) && s0.free === '', `09:00 "${s0.closed}"; 22:00 "${s0.fee}"; wanted "${s0.wanted}"; 17:00 "${s0.free}"`);
+            if (s0) check('club: the door by the hour', /closed/.test(s0.closed) && /\$19/.test(s0.fee) && /police/.test(s0.wanted) && s0.free === '', `09:00 "${s0.closed}"; 22:00 "${s0.fee}"; wanted "${s0.wanted}"; 17:00 "${s0.free}"`);
             await draw(false);
             // at night: stand at the marker, the door is locked until the fee is paid with E
             let s = null;
@@ -311,7 +311,7 @@ try {
             await page.keyboard.press('KeyE');
             await waitFrames(8);
             const paid = await ev((id) => { const g = window.__NH, o = g.interiors.open.get(id); return { open: o.B.doors.every((d) => d.lock !== true), money: g.money }; }, s.bid);
-            check('club: E pays the $15 and the door opens', paid.open && m0 - paid.money === 15, `money ${m0} -> ${paid.money}`);
+            check('club: E pays the $19 and the door opens', paid.open && m0 - paid.money === 19, `money ${m0} -> ${paid.money}`);
             await page.keyboard.down('KeyW');
             const inside = await until(() => window.__NH.venues.info().inRoom, null, 90000);
             await page.keyboard.up('KeyW');
@@ -419,7 +419,7 @@ try {
                 if (panel) await page.click(`#ipanelbody button[data-do="film"][data-v="${film}"]`);
                 await until(() => window.__NH.state === 'playing', null, 20000);
                 const tk = await ev(() => { const t = window.__NH.venues.ticket; return t ? t.film : -1; });
-                check(`cinema: a ticket bought at the counter (film ${film + 1})`, panel && tk === film && m0 - (await money()) === 12, `money ${m0} -> ${await money()}`);
+                check(`cinema: a ticket bought at the counter (film ${film + 1})`, panel && tk === film && m0 - (await money()) === 16, `money ${m0} -> ${await money()}`);
                 // a seat in the hall
                 const seat = await ev((id) => { const g = window.__NH, R = g.venues.rooms.get(id), seats = R.F.items.filter((it) => it.use === 'cinemaseat'); if (!seats.length) return null; const it = seats[Math.floor(seats.length / 2)]; window.__T.face(it, 0.7); return { n: seats.length }; }, s.bid);
                 if (!seat) { check('cinema: seats in the hall', false, 'none'); break; }

@@ -4,9 +4,10 @@
 // the desert, round and back, each on dry land in the desert. Of the streets that leave town, the one whose
 // loop lies farthest from every road is taken. No coordinate is written here.
 import { DISTRICTS } from '../../../world/plan.js';
+import { usd } from '../../prices.js';
 
 const GATES = 8, OUT = 380, WIDE = 250, GATE_R = 16;
-const PAY = { GOLD: 3000, SILVER: 1800, BRONZE: 1000 };
+const PAY = { GOLD: usd('reward', 3000), SILVER: usd('reward', 1800), BRONZE: usd('reward', 1000) };      // (round 31: 2026 dollars, prices.js)
 const mmss = (s) => { const m = Math.floor(s / 60), ss = Math.floor(s % 60); return `${m}:${ss < 10 ? '0' : ''}${ss}`; };
 
 // the course: { start: { x, z, yaw } (the marker, in the lane), gates: [{ x, z }], labels, length, par } or null
@@ -75,7 +76,7 @@ export function desertDash(CG, game) {
                 if (g.audio) g.audio.beep(1);
                 if (s.i >= c.gates.length) {
                     const t = run.t, medal = cg.medal(t, [c.par, c.par * 1.3, c.par * 1.7], true);
-                    run.result = { score: t, unit: 's', low: true, pay: PAY[medal] || 400, medal, text: `${mmss(t)} over ${(c.length / 1000).toFixed(1)} km of desert (par ${mmss(c.par)})` };
+                    run.result = { score: t, unit: 's', low: true, pay: PAY[medal] || usd('reward', 400), medal, text: `${mmss(t)} over ${(c.length / 1000).toFixed(1)} km of desert (par ${mmss(c.par)})` };
                     return 'done';
                 }
             }

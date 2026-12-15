@@ -6,6 +6,7 @@
 
 import { toGame } from '../../../world/miami/consts.js';
 import { CITY_DEF } from '../../../data/cities/index.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js): the purse is a reward
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const PURSE = { GOLD: 1200, SILVER: 800, BRONZE: 450, none: 120 };
@@ -57,7 +58,7 @@ export function trailRun(CG, game) {
                 if (g.audio) g.audio.beep(2);
                 if (s.i >= G.length) {
                     const medal = CG.medal(s.t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: PURSE[medal || 'none'], medal, text: `${(G.len / 1000).toFixed(1)} km along the bayou in ${fmt(s.t)}` };
+                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: usd('reward', PURSE[medal || 'none']), medal, text: `${(G.len / 1000).toFixed(1)} km along the bayou in ${fmt(s.t)}` };
                     return 'done';
                 }
             }

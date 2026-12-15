@@ -19,6 +19,7 @@
 // objects), the HUD's text is rebuilt five times a second.
 
 import { clamp } from '../../core/rng.js';
+import { rate } from '../prices.js';
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 export const COURIER = { reach: 9, slow: 3, late: 60, crash: 4, fragileShare: 0.15, fragileMax: 0.6, baseClock: 40 };
@@ -31,7 +32,7 @@ export function courierRound(level) {
     return { n, fragile, rMin: 250, rMax, speed, payK: 1 + 0.1 * (level - 1) };
 }
 export function parcelPay(dist, fragile, hp, payK) {
-    const base = 60 + 0.12 * dist;
+    const base = rate('job', 60 + 0.12 * dist);      // (round 31: 2026 dollars, prices.js: courier pay is legal job pay)
     return Math.round(base * (fragile ? 1.6 * hp : 1) * payK);
 }
 
@@ -149,7 +150,7 @@ export class Courier {
         g.ui.message(broken ? `Parcel for ${p.where}: broken, nothing paid` : `Parcel for ${p.where} delivered${p.fragile ? (p.hp >= 0.999 ? ' (fragile, not a scratch)' : ` (fragile, ${Math.round(p.hp * 100)} % intact)`) : ''}: +${money(pay)}`, 3);
         if (c.parcels.every((q) => q.done)) {
             const left = Math.max(0, c.limit - c.time);
-            const bonus = left > 0 ? this.act.map.pay(Math.round(left * 4 * c.payK), 'courier') : 0;
+            const bonus = left > 0 ? this.act.map.pay(Math.round(rate('job', left * 4 * c.payK)), 'courier') : 0;
             c.earned += bonus; c.rounds++;
             st.lv = Math.max(st.lv, c.level); st.n++;
             this.hub.levelDone('courier', c.level);

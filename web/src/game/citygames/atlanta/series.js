@@ -12,6 +12,7 @@
 // and so does the first time all four are gold. The activity's score is the series' points.
 
 import { gatesThrough } from './roads.js';
+import { usd } from '../../prices.js';
 
 const RACES = [
     { name: 'Cobb Sprint', via: [{ district: 'village', county: 1 }, { landmark: 'city_atl_marietta' }] },
@@ -19,10 +20,11 @@ const RACES = [
     { name: 'Lake Run', via: [{ district: 'village', county: 1 }, { landmark: 'city_atl_allatoona' }, { landmark: 'city_atl_woodstock' }] },
     { name: 'Perimeter Grand Tour', via: [{ landmark: 'city_atl_gwinnett' }, { landmark: 'city_atl_allatoona' }, { landmark: 'city_atl_woodstock' }, { landmark: 'city_atl_marietta' }] },
 ];
-const PURSE = { GOLD: 1800, SILVER: 1100, BRONZE: 600, none: 200 };
+// (round 31: 2026 dollars, prices.js: purses and series bonuses are rewards)
+const PURSE = { GOLD: usd('reward', 1800), SILVER: usd('reward', 1100), BRONZE: usd('reward', 600), none: usd('reward', 200) };
 const POINTS = { GOLD: 5, SILVER: 3, BRONZE: 2 };
 const RANK = { GOLD: 3, SILVER: 2, BRONZE: 1 };
-const ALL_DONE = 2500, ALL_GOLD = 7500;
+const ALL_DONE = usd('reward', 2500), ALL_GOLD = usd('reward', 7500);
 const R_GATE = 10;
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');

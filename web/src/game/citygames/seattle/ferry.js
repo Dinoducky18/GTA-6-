@@ -10,6 +10,7 @@
 import { DISTRICTS } from '../../../world/plan.js';
 import { SEA_SITES } from '../../../world/cities/seattle/sites.js';
 import { Boat } from '../../../vehicles/boat.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js): the purse is a reward
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const PURSE = { GOLD: 2400, SILVER: 1500, BRONZE: 800, none: 250 };
@@ -102,7 +103,7 @@ export function ferryRace(CG, game) {
                     if (g.audio) g.audio.beep(2);
                     if (s.i >= G.length) {
                         const t = s.t, medal = CG.medal(t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: PURSE[medal || 'none'], medal, text: `round Harbor Island in ${fmt(t)}` };
+                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: usd('reward', PURSE[medal || 'none']), medal, text: `round Harbor Island in ${fmt(t)}` };
                         return 'done';
                     }
                 }

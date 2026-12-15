@@ -9,11 +9,12 @@
 // The marker stands at the kerb before the highest ramp of the hill districts (kinds 'villas' and 'civic'), so
 // the first jump is straight ahead; with no ramp there, in the highest of those districts that has a street.
 import { clock, wheels } from './util.js';
+import { usd } from '../../prices.js';
 
 const NEED = 5, LIMIT = 420;
 const MIN_AIR = 0.6, MIN_DIST = 5;
 const MARKS = [1100, 800, 500];
-const PAY = { GOLD: 1200, SILVER: 600, BRONZE: 250 };
+const PAY = { GOLD: usd('reward', 1200), SILVER: usd('reward', 600), BRONZE: usd('reward', 250) };      // (round 31: 2026 dollars, prices.js)
 const HILLS = { district: ['villas', 'civic'] };
 
 export function stunts(CG, game) {
@@ -86,7 +87,7 @@ export function stunts(CG, game) {
             if (!v) return 'fail:You left the car';
             if (s.n >= NEED) {
                 const left = Math.max(0, LIMIT - run.t), score = s.pts + Math.round(left);
-                const medal = CG.medal(score, MARKS, false), pay = 250 + Math.round(score / 10) * 10 + (PAY[medal] || 0);
+                const medal = CG.medal(score, MARKS, false), pay = usd('reward', 250 + Math.round(score / 10) * 10) + (PAY[medal] || 0);
                 run.result = { score, unit: 'pts', low: false, pay, medal, text: `${score} points (${NEED} jumps, the longest ${Math.round(s.far)} m, ${clock(left)} left)` };
                 return 'done';
             }

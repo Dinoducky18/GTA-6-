@@ -14,6 +14,7 @@
 
 import { gatesThrough, junctionAway } from '../atlanta/roads.js';
 import { chainOf, measure, along, NOLA_SITES } from '../../../world/cities/neworleans/sites.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js): the purses are rewards
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const wheels = (g) => { const v = g.mode === 'drive' ? g.vehicle : null; return v && (v.type === 'car' || v.type === 'bike') ? v : null; };
@@ -42,7 +43,7 @@ function footRun(CG, game, def, lay, purse, r = 6) {
                 if (g.audio) g.audio.beep(2);
                 if (s.i >= G.length) {
                     const medal = CG.medal(s.t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: purse[medal || 'none'], medal, text: `${(G.len / 1000).toFixed(1)} km in ${fmt(s.t)}` };
+                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: usd('reward', purse[medal || 'none']), medal, text: `${(G.len / 1000).toFixed(1)} km in ${fmt(s.t)}` };
                     return 'done';
                 }
             }
@@ -90,7 +91,7 @@ function driveRun(CG, game, def, lay, purse) {
                     if (g.audio) g.audio.beep(2);
                     if (s.i >= G.length) {
                         const t = s.t, medal = CG.medal(t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: purse[medal || 'none'], medal, text: `${(G.len / 1000).toFixed(1)} km in ${fmt(t)}` };
+                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: usd('reward', purse[medal || 'none']), medal, text: `${(G.len / 1000).toFixed(1)} km in ${fmt(t)}` };
                         return 'done';
                     }
                     s.note = '';

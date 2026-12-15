@@ -12,8 +12,11 @@
 // the shift as failed. On foot at the rank, the rank lends a yellow saloon.
 // The score is the dollars earned; the medals are shares of the most the shift's five fares could pay.
 
+import { usd, rate } from '../../prices.js';
+
 const FARES = 5, MISSES = 2;
-const FLAG = 25, PER_M = 0.15, PER_S = 1.5, BONUS_MAX = 90;
+// (round 31: 2026 dollars, prices.js: fares are legal job pay)
+const FLAG = usd('job', 25), PER_M = rate('job', 0.15), PER_S = rate('job', 1.5), BONUS_MAX = usd('job', 90);
 const SHARE = [0.9, 0.72, 0.55];           // gold, silver, bronze: of the most the shift could pay
 const YELLOW = 0xf2c200;
 const R_STOP = 8, OUT_SECS = 20;

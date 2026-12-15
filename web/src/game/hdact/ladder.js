@@ -13,19 +13,21 @@
 //
 // Nothing is made in a frame: the course and the rival's car are made at the start.
 
+import { usd } from '../prices.js';
+
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 
-// [name, car, top speed m/s, purse, part]
+// [name, car, top speed m/s, purse, part] (purse: round 31: 2026 dollars, prices.js, a reward)
 export const RIVALS = [
-    { name: 'Kip Marlowe', car: 'hatch', vmax: 19, purse: 1200, part: 'tyres' },
-    { name: 'Rosa "Ripcord" Vance', car: 'saloon', vmax: 21, purse: 1800, part: 'brakes' },
-    { name: 'Tobias Quell', car: 'wrx', vmax: 23, purse: 2600, part: 'engine' },
-    { name: 'Juno Hartigan', car: 'evo', vmax: 25, purse: 3600, part: 'suspension' },
-    { name: 'Marcus "Two-Step" Bell', car: 'mustang', vmax: 27, purse: 5000, part: 'turbo' },
-    { name: 'Ines Calloway', car: 'm3', vmax: 29, purse: 7000, part: 'nitrous' },
-    { name: 'Viktor Sable', car: 'supra', vmax: 31, purse: 9500, part: 'engine' },
-    { name: 'Augustin "The Regent" Pryce', car: 'super', vmax: 34, purse: 15000, part: 'turbo' },
+    { name: 'Kip Marlowe', car: 'hatch', vmax: 19, purse: usd('reward', 1200), part: 'tyres' },
+    { name: 'Rosa "Ripcord" Vance', car: 'saloon', vmax: 21, purse: usd('reward', 1800), part: 'brakes' },
+    { name: 'Tobias Quell', car: 'wrx', vmax: 23, purse: usd('reward', 2600), part: 'engine' },
+    { name: 'Juno Hartigan', car: 'evo', vmax: 25, purse: usd('reward', 3600), part: 'suspension' },
+    { name: 'Marcus "Two-Step" Bell', car: 'mustang', vmax: 27, purse: usd('reward', 5000), part: 'turbo' },
+    { name: 'Ines Calloway', car: 'm3', vmax: 29, purse: usd('reward', 7000), part: 'nitrous' },
+    { name: 'Viktor Sable', car: 'supra', vmax: 31, purse: usd('reward', 9500), part: 'engine' },
+    { name: 'Augustin "The Regent" Pryce', car: 'super', vmax: 34, purse: usd('reward', 15000), part: 'turbo' },
 ];
 export const REMATCH = 0.4;          // a rematch with the champion pays this share of the purse
 const SIDE = 2.6;                    // metres the rival's line is off the middle of the road

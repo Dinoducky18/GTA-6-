@@ -9,6 +9,7 @@
 //             leaves no record; the records come back after a save and a reload
 // The game is stepped by its own frame() (nothing drawn, a thirtieth of a second a frame).
 import { openCity, play, CITY } from './lib/city.mjs';
+import { usd } from '../src/game/prices.js';          // (round 31: the album's pay in 2026 dollars)
 
 const want = process.argv.slice(2);
 const log = (...a) => console.log(`[citygames ${CITY}]`, ...a);
@@ -102,12 +103,12 @@ await run('sights', 'the set: found by rule, all reachable, collected, counted, 
     if (r.unique !== r.total) return 'two cards share an id';
     if (r.bad.length) return `not reachable: ${r.bad.slice(0, 8).join('; ')}${r.bad.length > 8 ? ` (+${r.bad.length - 8})` : ''}`;
     if (!r.kinds.landmark || Object.keys(r.kinds).length < 3) return `too few kinds of place: ${JSON.stringify(r.kinds)}`;
-    if (!r.one.got || r.one.paid !== 150 || r.one.n !== 1) return `collecting a card: ${JSON.stringify(r.one)}`;
+    if (!r.one.got || r.one.paid !== usd('reward', 150) || r.one.n !== 1) return `collecting a card: ${JSON.stringify(r.one)}`;
     if (r.roof && !r.roof.got) return 'the roof card could not be collected from its roof';
     if (!/Sights\s*\d+\/\d+/.test(r.chip)) return `not counted on the map screen: "${r.chip}"`;
     if (r.album.rows !== r.total || r.album.pics !== r.total || !r.album.got) return `the album: ${JSON.stringify(r.album)}`;
     if (!r.app) return 'no City Guide on the phone';
-    if (r.full.n !== r.total || !r.full.flag || r.full.paid < 10000) return `the full set: ${JSON.stringify(r.full)}`;
+    if (r.full.n !== r.total || !r.full.flag || r.full.paid < usd('reward', 10000)) return `the full set: ${JSON.stringify(r.full)}`;
     if (r.wiped !== 0 || r.back !== r.total || !r.backFlag) return `save and reload: new game ${r.wiped}, loaded ${r.back}`;
     return null;
 });

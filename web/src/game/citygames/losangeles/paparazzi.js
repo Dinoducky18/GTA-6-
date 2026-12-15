@@ -6,12 +6,13 @@
 // car for 2 s, then the camera needs 4 s before the next. Every picture is sold as it is taken; five of them
 // before the car is at the hotel wins, and a quick set earns a bonus. Out of sight (150 m) for 15 s: lost.
 import { clock, cash, way } from './util.js';
+import { usd } from '../../prices.js';
 
 const SHOTS = 5, NEAR = 25, HOLD = 2, COOL = 4;
 const FAR = 150, LOSE = 15;
-const FEE = 250;                               // dollars a picture
+const FEE = usd('reward', 250);                // dollars a picture (round 31: 2026 dollars, prices.js)
 const MARKS = [60, 100, 160];                  // seconds to the fifth picture
-const PAY = { GOLD: 1500, SILVER: 900, BRONZE: 400 };
+const PAY = { GOLD: usd('reward', 1500), SILVER: usd('reward', 900), BRONZE: usd('reward', 400) };
 const HOTELS = { district: ['midtown', 'towers'] };
 
 export function paparazzi(CG, game) {
@@ -78,7 +79,7 @@ export function paparazzi(CG, game) {
                 game.ui.big(`PICTURE ${s.shots}/${SHOTS}`, 1.2);
                 if (game.audio) { game.audio.click(); game.audio.cash(); }
                 if (s.shots >= SHOTS) {
-                    const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, MARKS, true), pay = 500 + (PAY[medal] || 0);
+                    const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, MARKS, true), pay = usd('reward', 500) + (PAY[medal] || 0);
                     run.result = { score: t, unit: 's', low: true, pay, medal, text: `${SHOTS} pictures in ${clock(t)}, sold for ${cash(s.sold)}; bonus` };
                     return 'done';
                 }

@@ -51,9 +51,9 @@ class Table {
 
 // ---------------------------------------------------------------- craps
 const CRAPS_NAMES = { pass: 'Pass line', dont: "Don't pass", field: 'Field', seven: 'Any seven' };
-const CRAPS_STAKES = [10, 50, 250, 1000];
+const CRAPS_STAKES = [25, 100, 500, 2000];      // (round 31: 2026 dollars: a $25 table minimum, as on the Strip)
 class CrapsTable extends Table {
-    constructor(G) { super(G); this.title = 'Craps'; this.t = new RULES.Craps(G.rnd); this.stake = 50; this.last = null; }
+    constructor(G) { super(G); this.title = 'Craps'; this.t = new RULES.Craps(G.rnd); this.stake = 25; this.last = null; }
     enter() { this.last = null; }
     bet(kind, stake = this.stake) {
         if (!this.t.canBet(kind)) { this.note = 'The line bets are made before the come-out roll: the point is on.'; return false; }
@@ -101,10 +101,10 @@ class CrapsTable extends Table {
 }
 
 // ---------------------------------------------------------------- the sports book
-const BOOK_STAKES = [50, 250, 1000, 5000];
+const BOOK_STAKES = [20, 100, 500, 2500];      // (round 31: 2026 dollars: what a sports book's ticket window takes)
 const clock = (h) => `${h < 10 ? '0' : ''}${h}:00`;
 class BookTable extends Table {
-    constructor(G) { super(G); this.title = 'Sports book: the Sagebrush League'; this.day = -1; this.board = []; this.tickets = []; this.stake = 250; }
+    constructor(G) { super(G); this.title = 'Sports book: the Sagebrush League'; this.day = -1; this.board = []; this.tickets = []; this.stake = 100; }
     // today's board (a new one each in-game day); a fixture whose hour has come is played. True when something changed.
     refresh() {
         const d = this.G.day(), h = this.game.hour; let changed = false;
@@ -156,9 +156,10 @@ class BookTable extends Table {
 }
 
 // ---------------------------------------------------------------- the poker tournament
-const BUYINS = [250, 1000, 5000], PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
+// (round 31: 2026 dollars) buy-ins as in Las Vegas: a daily tournament $150 or $400, a series event $1,100
+const BUYINS = [150, 400, 1100], PLACE = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
 class PokerTable extends Table {
-    constructor(G) { super(G); this.title = "Poker: a hold'em tournament"; this.T = null; this.buyin = 1000; this.paid = true; this.result = null; this.story = null; }
+    constructor(G) { super(G); this.title = "Poker: a hold'em tournament"; this.T = null; this.buyin = 400; this.paid = true; this.result = null; this.story = null; }
     // the buy-in is paid and the first hand dealt (a tournament under way goes on)
     sit(buyin = this.buyin) {
         if (this.T && !this.paid) return this.T;

@@ -31,6 +31,7 @@ import { btn } from './panel.js';
 import { Darts, Pool, Rhythm, Bowling, RHYTHMS, BOARD, cameraRoom } from './venue_games.js';
 import { ArcadePlay, ARCADE, drawAttract } from './venue_arcade.js';
 import { FILMS, drawIdleScreen } from './venue_films.js';
+import { usd, money } from './prices.js';
 
 export const VENUE_KINDS = ['bar', 'club', 'gym', 'bowling', 'arcade', 'cinema'];
 // the smallest building that will do: [short side, long side, the floor area wanted]
@@ -38,8 +39,10 @@ const NEED = { bar: [7.5, 8.5, 120], club: [10, 10.5, 190], gym: [8.5, 9.5, 150]
 // opening hours [from, to) by the game's clock
 export const HOURS = { bar: [11, 2], club: [16, 5], gym: [6, 22], bowling: [10, 24], arcade: [10, 24], cinema: [11, 24] };
 const WHAT = { bar: 'bar: drinks, darts, pool', club: 'night club: the dance floor', gym: 'gym: weights, treadmill, punch bag', bowling: 'bowling alley', arcade: 'arcade: two games to play', cinema: 'cinema: three films' };
-const CLUB_FEE = 15, CLUB_STATION = 0;        // (Neon Daydream FM: dance-pop, 124 beats a minute)
-const DRINKS = [['Beer', 6, 1], ['Whisky', 9, 2], ['Rum and cola', 8, 1.5], ['Lemonade', 3, 0], ['Coffee', 3, -1]];
+// (round 31: 2026 dollars, prices.js: the door, drinks, tickets and games at venue prices, retail; the VIP room a service)
+const FEE = { darts: usd('retail', 5), pool: usd('retail', 5), bowl: usd('retail', 8), arcade: usd('retail', 2), ticket: usd('retail', 12), vip: usd('service', 150) };
+const CLUB_FEE = usd('retail', 15), CLUB_STATION = 0;        // (Neon Daydream FM: dance-pop, 124 beats a minute)
+const DRINKS = [['Beer', usd('retail', 6), 1], ['Whisky', usd('retail', 9), 2], ['Rum and cola', usd('retail', 8), 1.5], ['Lemonade', usd('retail', 3), 0], ['Coffee', usd('retail', 3), -1]];
 const hh = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:00`;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3(), _e = new THREE.Euler();
 const TILE_COLS = [0xff3fa4, 0x29d8ff, 0x9a4dff, 0xffd23f, 0x4dff9a, 0xff5a3a];
@@ -220,7 +223,7 @@ export class Venues {
     why(s) {
         if (!this.open(s.kind)) return `${s.name} is closed (open ${hh(HOURS[s.kind][0])} to ${hh(HOURS[s.kind][1])})`;
         if (s.kind === 'club' && this.wanted()) return 'The doorman shakes his head: not with the police looking for you';
-        if (this.feeDue(s)) return `E: pay $${CLUB_FEE} at the door of ${s.name}`;
+        if (this.feeDue(s)) return `E: pay ${money(CLUB_FEE)} at the door of ${s.name}`;
         return '';
     }
     // Four times a second: the doors of the open venues are locked to a player who may not come in.
@@ -238,17 +241,17 @@ export class Venues {
     }
     payFee(s) {
         const g = this.game;
-        if (g.money < CLUB_FEE) { g.ui.message(`The door is $${CLUB_FEE} tonight`, 2.5); return; }
+        if (g.money < CLUB_FEE) { g.ui.message(`The door is ${money(CLUB_FEE)} tonight`, 2.5); return; }
         g.money -= CLUB_FEE; if (g.audio) g.audio.cash();
         s.paid = g.playTime + g.settings.dayMinutes * 60 * 0.5;       // (good until the morning)
-        g.ui.message(`$${CLUB_FEE} paid: in you go`, 2.5);
+        g.ui.message(`${money(CLUB_FEE)} paid: in you go`, 2.5);
         this.fastT = 0;
     }
     // What the marker at the door says (activities_map.js asks while the player stands in it).
     doorHint(s) {
         const w = this.why(s);
         if (w) return w;
-        const vip = s.kind === 'club' && this.game.sidelife ? `  G: the VIP room (${this.game.sidelife.fame() >= 120 ? 'free for you' : '$150'})` : '';
+        const vip = s.kind === 'club' && this.game.sidelife ? `  G: the VIP room (${this.game.sidelife.fame() >= 120 ? 'free for you' : money(FEE.vip)})` : '';
         const known = s.kind === 'club' && this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.clubFree() ? ' The doorman knows your face.' : '';
         return `${s.name}: ${WHAT[s.kind]}. Walk in.${known}${vip}`;
     }
@@ -343,16 +346,16 @@ export class Venues {
             use: (d, o) => { const s = this.venueOf(o); if (s) this.doorKey(s); else lock0.use(d, o); },
         };
         H.vdrink = { label: () => 'E: order at the bar', use: (it, o) => this.bar(R(o)) };
-        H.darts = { label: (it, o) => `E: darts, 301 down ($5)${best(R(o).site, 'd', ' darts')}`, use: (it, o) => R(o).board && this.pay(5) && this.play(new Darts(this, R(o), R(o).board)) };
-        H.pool = { label: (it, o) => `E: a frame of pool ($5)${best(R(o).site, 'p', ' shots')}`, use: (it, o) => this.pay(5) && this.play(new Pool(this, R(o), it)) };
+        H.darts = { label: (it, o) => `E: darts, 301 down (${money(FEE.darts)})${best(R(o).site, 'd', ' darts')}`, use: (it, o) => R(o).board && this.pay(FEE.darts) && this.play(new Darts(this, R(o), R(o).board)) };
+        H.pool = { label: (it, o) => `E: a frame of pool (${money(FEE.pool)})${best(R(o).site, 'p', ' shots')}`, use: (it, o) => this.pay(FEE.pool) && this.play(new Pool(this, R(o), it)) };
         H.dance = { label: (it, o) => `E: dance${best(R(o).site, 'b', ' in tips')}`, use: (it, o) => this.play(new Rhythm(this, R(o), it, 'dance')) };
         H.dj = { label: () => `The DJ is playing ${STATIONS[CLUB_STATION].name}`, use: () => g.ui.message('"Requests? It is all one long tune tonight."', 3) };
-        for (const k of ['weights', 'treadmill', 'punchbag']) H[k] = { label: (it, o) => `E: ${RHYTHMS[k].offer} ($${RHYTHMS[k].cost})${best(R(o).site, RHYTHMS[k].field, RHYTHMS[k].unit)}`, use: (it, o) => this.pay(RHYTHMS[k].cost) && this.play(new Rhythm(this, R(o), it, k)) };
+        for (const k of ['weights', 'treadmill', 'punchbag']) H[k] = { label: (it, o) => `E: ${RHYTHMS[k].offer} (${money(RHYTHMS[k].cost)})${best(R(o).site, RHYTHMS[k].field, RHYTHMS[k].unit)}`, use: (it, o) => this.pay(RHYTHMS[k].cost) && this.play(new Rhythm(this, R(o), it, k)) };
         H.gymdesk = { label: () => `E: ask the trainer (your strength: ${this.strength()} of 10)`, use: () => g.ui.message(this.gainLeft() > 0 ? `"Finish a set cleanly and you get stronger: up to two points a day. You are at ${this.strength()} of 10."` : '"That is enough for today. Come back tomorrow."', 4.5) };
-        H.bowl = { label: (it, o) => `E: bowl ten frames on lane ${it.lane + 1} ($8)${best(R(o).site, 'b', ' points')}`, use: (it, o) => this.pay(8) && this.play(new Bowling(this, R(o), it)) };
-        H.arcade = { label: (it) => `E: play ${ARCADE[it.n].title} ($2)${this.hi(it.n).length ? ` (high score ${this.hi(it.n)[0]})` : ''}`, use: (it, o) => this.pay(2) && this.play(new ArcadePlay(this, R(o), it)) };
+        H.bowl = { label: (it, o) => `E: bowl ten frames on lane ${it.lane + 1} (${money(FEE.bowl)})${best(R(o).site, 'b', ' points')}`, use: (it, o) => this.pay(FEE.bowl) && this.play(new Bowling(this, R(o), it)) };
+        H.arcade = { label: (it) => `E: play ${ARCADE[it.n].title} (${money(FEE.arcade)})${this.hi(it.n).length ? ` (high score ${this.hi(it.n)[0]})` : ''}`, use: (it, o) => this.pay(FEE.arcade) && this.play(new ArcadePlay(this, R(o), it)) };
         H.arcadebusy = { label: () => 'Somebody is on this one (the two by the door are free)', use: () => {} };
-        H.ticket = { label: (it, o) => (this.ticket && this.ticket.site === R(o).site ? `Your ticket: "${FILMS[this.ticket.film].title}". Take a seat in the hall.` : 'E: buy a ticket ($12)'), use: (it, o) => this.tickets(R(o)) };
+        H.ticket = { label: (it, o) => (this.ticket && this.ticket.site === R(o).site ? `Your ticket: "${FILMS[this.ticket.film].title}". Take a seat in the hall.` : `E: buy a ticket (${money(FEE.ticket)})`), use: (it, o) => this.tickets(R(o)) };
         H.cinemaseat = {
             label: (it, o) => (g.player.sitting ? null : this.ticket && this.ticket.site === R(o).site ? `E: sit down and watch "${FILMS[this.ticket.film].title}"` : 'E: sit down (the film starts when you have a ticket from the counter)'),
             use: (it, o) => { this.I.interact.sit(it); const Rm = R(o); if (this.ticket && this.ticket.site === Rm.site && Rm.screen) this.startFilm(Rm, it); },
@@ -362,7 +365,7 @@ export class Venues {
     pay(n) {
         const g = this.game;
         if (g.state !== 'playing' || g.mode !== 'foot') return false;
-        if (g.money < n) { g.ui.message(`That costs $${n}`, 2); return false; }
+        if (g.money < n) { g.ui.message(`That costs ${money(n)}`, 2); return false; }
         g.money -= n;
         if (g.audio && n > 0) g.audio.cash();
         return true;
@@ -401,9 +404,9 @@ export class Venues {
         if (this.ticket && this.ticket.site === R.site) { g.ui.message('You have your ticket: take a seat in the hall', 2.5); return; }
         g.panel.open({
             title: R.site.name,
-            render: () => `<p>Three short films tonight. A ticket is $12; the film starts when you sit down in the hall, and two hours go by. Get up to leave at any time.</p><div class="opts">${FILMS.map((f, i) => btn('film', i, `${f.title} <small>${f.kind}</small>`, 12, g.money)).join('')}</div>`,
+            render: () => `<p>Three short films tonight. A ticket is ${money(FEE.ticket)}; the film starts when you sit down in the hall, and two hours go by. Get up to leave at any time.</p><div class="opts">${FILMS.map((f, i) => btn('film', i, `${f.title} <small>${f.kind}</small>`, FEE.ticket, g.money)).join('')}</div>`,
             act: (d) => {
-                if (!g.panel.pay(12)) return;
+                if (!g.panel.pay(FEE.ticket)) return;
                 this.ticket = { site: R.site, film: Number(d.v) };
                 g.panel.close();
                 g.ui.message(`A ticket for "${FILMS[this.ticket.film].title}": through the door to the hall, any seat`, 4);
@@ -665,7 +668,7 @@ export class Venues {
         const wait = async (fn, n) => { for (let k = 0; k < n; k++) { if (fn()) return true; await frames(4); } return fn(); };
         for (const s of list.slice(0, 5)) {
             g.hour = kind === 'club' ? 17 : 15; if (g.police) g.police.wanted = 0;
-            g.money = Math.max(g.money, 200);
+            g.money = Math.max(g.money, 500);
             if (g.mode === 'drive') { g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); await frames(30); if (g.people && g.people.seq && g.people.seq.player) g.people.seq.player.finish(true); await frames(3); }
             g.player.place(s.x, g.world.groundAt(s.x, s.z, 1e9), s.z, 0); this.timer = 0;
             if (!(await wait(() => !!s.venue, 60))) continue;
@@ -690,7 +693,7 @@ export class Venues {
                 }
                 await done();
                 const r = this.map.prog.acts[s.id];
-                return { ok: !this.cur && !!r && r.n > 0 && r.d > 0 && g.money > m0 - 5, note: `${s.name}: darts, ${r && r.d !== undefined ? `301 in ${r.d} darts` : 'not finished'}` };
+                return { ok: !this.cur && !!r && r.n > 0 && r.d > 0 && g.money > m0 - FEE.darts, note: `${s.name}: darts, ${r && r.d !== undefined ? `301 in ${r.d} darts` : 'not finished'}` };
             }
             if (kind === 'club' || kind === 'gym') {
                 const use = kind === 'club' ? 'dance' : 'weights', it = item(use); if (!it) continue;
@@ -718,7 +721,7 @@ export class Venues {
             if (kind === 'cinema') {
                 const seat = item('cinemaseat'); if (!seat || !R.screen) continue;
                 const h0 = g.hour;
-                this.ticket = { site: s, film: 0 }; g.money -= 12;
+                this.ticket = { site: s, film: 0 }; g.money -= FEE.ticket;
                 H.cinemaseat.use(seat, o);
                 const was = g.timeScale; g.timeScale = 4;
                 await wait(() => !this.film, 4000);

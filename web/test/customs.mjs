@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the body shop's prices in 2026 dollars)
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +69,7 @@ try {
     check(readout1 !== readout0 && /→/.test(readout1), `the read-out shows before and after (${readout1.slice(0, 120)})`);
     const cart = await page.evaluate(() => ({ items: window.__NH.bodyshop.cart().map((x) => `${x[1]} ${x[2]}`), total: window.__NH.bodyshop.total() }));
     check(cart.items.some((x) => /Tyres: Sport tyres \(your part\) 0$/.test(x)), `the tyre part fits free (${cart.items.join('; ')})`);
-    check(cart.total === 3500 + 2500 + 2500 + 2400 + 6000, `the cart adds up: $${cart.total}`);
+    check(cart.total === [3500, 2500, 2500, 2400, 6000].reduce((t, v) => t + usd('tuning', v), 0), `the cart adds up: $${cart.total}`);
     await click('#bsfoot button[data-bs="before"]');
     const sb = await spec();
     await click('#bsfoot button[data-bs="before"]');

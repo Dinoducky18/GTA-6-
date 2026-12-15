@@ -31,6 +31,12 @@ import { Atv, ATV_NAMES } from '../vehicles/atv.js';
 import { Car } from '../vehicles/car.js';
 import { setPartOpen } from '../vehicles/carparts.js';
 import { waveHeight } from '../world/water.js';
+import { usd, rate, money } from './prices.js';
+
+// what side life costs and pays (round 31: 2026 dollars, prices.js): rides and the car wash are services, the food
+// carts retail, the shifts (lifeguard, pizza, pools, valet) legal job pay, prizes, bets and takings the reward factor
+const COST = { parasail: usd('service', 60), carwash: usd('service', 15), cart: usd('retail', 5), food: usd('retail', 8), tip: usd('service', 5), vip: usd('service', 150) };
+const DRAG = usd('reward', 100);      // the stake a side; the winner takes both
 
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -38,12 +44,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // kind -> [legend category, icon, colour, name, what it is]
 const KINDS = {
     surf: ['beach', 'wave', '#3ad6ff', 'Surfing', 'beach: catch a wave, carve and do tricks (on foot)'],
-    parasail: ['beach', 'chute', '#ff7ab0', 'Parasailing', 'beach: a ride in the sky behind a boat ($60)'],
+    parasail: ['beach', 'chute', '#ff7ab0', 'Parasailing', `beach: a ride in the sky behind a boat (${money(COST.parasail)})`],
     volley: ['beach', 'ball', '#ffe066', 'Beach volleyball', 'beach: first to seven'],
     sunbathe: ['beach', 'sun', '#ffcf4a', 'Sun loungers', 'beach: lie in the sun while the hours pass'],
     lifeguard: ['beach', 'cross', '#ff4a4a', 'Lifeguard tower', 'beach: a lifeguard shift: swim out and bring swimmers back'],
     food: ['street', 'food', '#ffa94d', 'Food', 'street: eat to heal'],
-    carwash: ['street', 'drop', '#4ad8ff', 'Car wash', 'street: the dirt comes off ($15, drive in)'],
+    carwash: ['street', 'drop', '#4ad8ff', 'Car wash', `street: the dirt comes off (${money(COST.carwash)}, drive in)`],
     busker: ['street', 'note', '#c8a2ff', 'Street performer', 'street: tip, or take a turn yourself'],
     pickup: ['street', 'ball', '#ff9f43', 'Pick-up basketball', 'street: first to seven against a local'],
     pizza: ['oddjob', 'pizza', '#ff6a3a', 'Pizza delivery', 'odd job: deliveries on the scooter'],
@@ -209,13 +215,13 @@ export class SideLife {
         let hint;
         switch (s.kind) {
             case 'surf': hint = `E: go surfing${bs(' points')}`; break;
-            case 'parasail': hint = `E: parasailing ($60)${bs(' photos')}`; break;
+            case 'parasail': hint = `E: parasailing (${money(COST.parasail)})${bs(' photos')}`; break;
             case 'volley': hint = `E: beach volleyball, first to 7${bs(' points')}`; break;
             case 'sunbathe': hint = 'E: lie in the sun (two hours pass, health back)'; break;
             case 'lifeguard': hint = `E: a lifeguard shift${bs(' saved')}`; break;
-            case 'food': hint = `E: eat at ${s.name} ($${s.cart ? 5 : 8}, health)`; break;
-            case 'carwash': hint = `E: wash the ${v ? v.name : 'car'} ($15)`; break;
-            case 'busker': hint = `E: tip the performer ($5)  G: take a turn yourself${bs(' tips')}`; break;
+            case 'food': hint = `E: eat at ${s.name} (${money(s.cart ? COST.cart : COST.food)}, health)`; break;
+            case 'carwash': hint = `E: wash the ${v ? v.name : 'car'} (${money(COST.carwash)})`; break;
+            case 'busker': hint = `E: tip the performer (${money(COST.tip)})  G: take a turn yourself${bs(' tips')}`; break;
             case 'pickup': hint = `E: pick-up game, first to 7${bs(' points')}`; break;
             case 'pizza': hint = `E: a pizza delivery shift${bs(' delivered')}`; break;
             case 'poolclean': hint = `E: a round of pools to clean${bs(' pools')}`; break;
@@ -334,7 +340,7 @@ export class SideLife {
     }
     surfDone(c) {
         const s = c.site, sc = Math.round(c.score), rec = this.record(s, sc);
-        const pay = this.pay(Math.round(sc / 8), 'surf');
+        const pay = this.pay(rate('reward', sc / 8), 'surf');
         this.skill('stamina', 0.02); this.skill('lung', 0.01);
         this.end(c, `Surfing: ${sc} points${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
     }
@@ -342,8 +348,8 @@ export class SideLife {
     // ------------------------------------------------------------------ parasailing
     parasail(s) {
         const g = this.game, W = this.world, self = this;
-        if (g.money < 60) { g.ui.message('Parasailing is $60', 2); return; }
-        g.money -= 60;
+        if (g.money < COST.parasail) { g.ui.message(`Parasailing is ${money(COST.parasail)}`, 2); return; }
+        g.money -= COST.parasail;
         const wx = s.wx, wz = s.wz, cx = s.x + wx * 280, cz = s.z + wz * 280, R = 170;
         const a0 = Math.atan2(s.z - cz, s.x - cx);
         const c = this.begin(s, { photos: 0, cool: 0, sway: 0, update(dt) {
@@ -369,7 +375,7 @@ export class SideLife {
         c.cleanup = () => { self.hold = null; if (g.skills) g.skills.hold = null; g.player.place(s.x, W.groundAt(s.x, s.z, 1e9), s.z, s.yaw || 0); };
     }
     sailDone(c) {
-        const s = c.site, rec = this.record(s, c.photos), pay = this.pay(c.photos * 15, 'parasail');
+        const s = c.site, rec = this.record(s, c.photos), pay = this.pay(c.photos * usd('reward', 15), 'parasail');
         this.end(c, `A ride over the bay: ${c.photos} photos${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
     }
 
@@ -407,7 +413,7 @@ export class SideLife {
         setTimeout(() => { g.ui.fade(false); g.ui.message(`Two lazy hours in the sun. Health ${Math.round(hp)}.`, 3.5); }, 900);
     }
     eat(s) {
-        const g = this.game, cost = s.cart ? 5 : 8;
+        const g = this.game, cost = s.cart ? COST.cart : COST.food;
         if (g.money < cost) { g.ui.message(`$${cost}, please`, 2); return; }
         g.money -= cost; if (g.audio) g.audio.cash();
         const hp = this.health(s.cart ? 35 : 55);
@@ -417,13 +423,13 @@ export class SideLife {
     }
     tip(s) {
         const g = this.game;
-        if (g.money < 5) { g.ui.message('No change on you', 2); return; }
-        g.money -= 5;
+        if (g.money < COST.tip) { g.ui.message('No change on you', 2); return; }
+        g.money -= COST.tip;
         this.record(s, (this.best(s) || 0) + 1);
         this.data.respect += 0.2;
         const b = this.buskers.get(s.id);
         if (b) b.bow = 2.5;
-        g.ui.message(['"Thank you kindly!"', '"Much obliged, friend."', '"That one is for you."'][s.id % 3] + '  -$5', 2.5);
+        g.ui.message(['"Thank you kindly!"', '"Much obliged, friend."', '"That one is for you."'][s.id % 3] + `  -${money(COST.tip)}`, 2.5);
     }
 
     // ------------------------------------------------------------------ the lifeguard shift
@@ -444,7 +450,7 @@ export class SideLife {
                 this.target = { x: s.x, z: s.z };
                 const dry = !g.player.swimming && W.groundAt(P.x, P.z, 1e9) > W.waterLevelAt(P.x, P.z) - 0.2;
                 if (dry && Math.hypot(P.x - s.x, P.z - s.z) < 60) {
-                    this.saved++; const pay = self.pay(90 + Math.round(Math.max(0, this.left)), 'lifeguard');
+                    this.saved++; const pay = self.pay(rate('job', 90 + Math.max(0, this.left)), 'lifeguard');
                     g.ui.big('SAVED', 1.2); g.ui.message(`Brought back safe  +$${pay}`, 2.5);
                     self.skill('stamina', 0.012); self.skill('lung', 0.01);
                     this.next();
@@ -471,8 +477,8 @@ export class SideLife {
     // ------------------------------------------------------------------ the car wash
     carwash(s) {
         const g = this.game, v = g.vehicle, self = this;
-        if (g.money < 15) { g.ui.message('A wash is $15', 2); return; }
-        g.money -= 15; if (g.audio) g.audio.cash();
+        if (g.money < COST.carwash) { g.ui.message(`A wash is ${money(COST.carwash)}`, 2); return; }
+        g.money -= COST.carwash; if (g.audio) g.audio.cash();
         v.place(s.x, this.world.groundAt(s.x, s.z), s.z, s.yaw || 0); v.vel.set(0, 0, 0);
         this.washing = s;
         this.begin(s, { car: v, update(dt) {
@@ -529,7 +535,7 @@ export class SideLife {
         const s = c.site;
         if (kg) {
             kg = Math.round(kg * 10) / 10;
-            const rec = this.record(s, kg), pay = this.pay(Math.round(kg * 25), 'fish');
+            const rec = this.record(s, kg), pay = this.pay(rate('reward', kg * 25), 'fish');
             this.end(c, `You caught ${c.f[0]}, ${kg} kg  +$${pay}${rec ? '  (your best here)' : ''}`);
         } else { this.record(s); this.end(c, why); }
     }
@@ -540,11 +546,11 @@ export class SideLife {
         const pts0 = g.money;
         this.map.carMeet(s);
         if (g.money > pts0) {
-            const pts = this.best(s) !== before ? this.best(s) : Math.round((g.money - pts0) / 8);
+            const pts = this.best(s) !== before ? this.best(s) : Math.round((g.money - pts0) / rate('reward', 8));
             const stars = Math.max(1, Math.min(5, Math.round((pts || 20) / 20)));
             this.data.respect += stars * (NIGHT(g.hour) ? 2 : 1);
             this.skill('driving', 0.004);
-            if (NIGHT(g.hour)) g.ui.toast(`Respect ${Math.round(this.data.respect)}. G: challenge someone to a drag race ($100)`, { kind: 'info', icon: 'car', secs: 5 });
+            if (NIGHT(g.hour)) g.ui.toast(`Respect ${Math.round(this.data.respect)}. G: challenge someone to a drag race (${money(DRAG)})`, { kind: 'info', icon: 'car', secs: 5 });
         }
     }
     meetIdle(s) {
@@ -582,7 +588,7 @@ export class SideLife {
     }
     drag(s) {
         const g = this.game, W = this.world, v = g.vehicle, self = this;
-        if (g.money < 100) { g.ui.message('The stake is $100', 2); return; }
+        if (g.money < DRAG) { g.ui.message(`The stake is ${money(DRAG)}`, 2); return; }
         const L = this.dragLine(s);
         if (!L) { g.ui.message('No straight road here for a drag race', 2.5); return; }
         const at = (d, side) => {
@@ -593,7 +599,7 @@ export class SideLife {
         const kind = MEET_CARS[(s.id + Math.floor(g.playTime)) % MEET_CARS.length];
         const rival = g.spawnCar(kind, s.x, s.z, 0, { paint: [0xffd23a, 0x1a1a1a, 0xc8102e, 0x00abeb][s.id % 4], finish: 'metallic' });
         rival.mission = true; rival.awake = false;
-        g.money -= 100;
+        g.money -= DRAG;
         const p0 = at(5, 1.8), r0 = at(5, -1.8);
         v.place(p0.x, W.groundAt(p0.x, p0.z), p0.z, p0.yaw); v.vel.set(0, 0, 0);
         const skill = 0.9 + Math.min(0.15, this.data.respect / 400);
@@ -614,12 +620,12 @@ export class SideLife {
             const cm = self.act.checkpointMesh; cm.visible = true; cm.position.set(fin.x, W.groundAt(fin.x, fin.z), fin.z); cm.rotation.y = fin.yaw;
             this.target = fin;
             const p = g.vehicle.group.position, mine = Math.hypot(p.x - fin.x, p.z - fin.z) < 10, theirs = this.d >= L.len;
-            g.ui.mission(`Drag race<br><span style="font-size:28px">${fmt(Math.max(0, this.time))}</span><br><span style="font-size:14px">${Math.round(L.len)} m &middot; $100 a side &middot; X gives up</span>`);
+            g.ui.mission(`Drag race<br><span style="font-size:28px">${fmt(Math.max(0, this.time))}</span><br><span style="font-size:14px">${Math.round(L.len)} m &middot; ${money(DRAG)} a side &middot; X gives up</span>`);
             if (mine || theirs) {
                 const won = mine && !(theirs && this.dWas >= L.len);
-                if (won) { self.pay(200, 'drag'); self.data.respect += 3; self.skill('driving', 0.01); self.record(s, Math.round(this.time * 100) / 100, false); }
+                if (won) { self.pay(DRAG * 2, 'drag'); self.data.respect += 3; self.skill('driving', 0.01); self.record(s, Math.round(this.time * 100) / 100, false); }
                 else self.data.respect = Math.max(0, self.data.respect - 1);
-                self.end(this, won ? `You won the drag race in ${fmt(this.time)}  +$200` : 'They beat you to the line. -$100');
+                self.end(this, won ? `You won the drag race in ${fmt(this.time)}  +${money(DRAG * 2)}` : `They beat you to the line. -${money(DRAG)}`);
             }
             this.dWas = this.d;
         }, onEnd() { g.removeVehicle(rival); } }, 'Drag race');
@@ -643,8 +649,8 @@ export class SideLife {
             this.target = d;
             const p = v.group.position;
             if (Math.hypot(p.x - d.x, p.z - d.z) < 8 && v.speed < 4) {
-                const tip = Math.max(0, Math.round(this.left / 6));
-                this.earned += self.pay(20 + tip, 'pizza'); this.done++; this.k++;
+                const tip = Math.max(0, Math.round(rate('job', this.left / 6)));
+                this.earned += self.pay(usd('job', 20) + tip, 'pizza'); this.done++; this.k++;
                 g.ui.message(`Pizza delivered${tip ? `, a $${tip} tip` : ''}`, 2);
                 self.skill('driving', 0.006);
             }
@@ -673,7 +679,7 @@ export class SideLife {
                 if (g.input.consume('start')) { if (m >= lo && m <= hi) this.skim++; else this.miss++; this.mt = Math.random() * 2; }
                 if (this.skim >= 4 || this.miss >= 4) {
                     const clean = this.skim >= 4;
-                    if (clean) { this.done++; const pay = self.pay(70, 'pool'); g.ui.message(`Pool clean  +$${pay}`, 2); } else g.ui.message('A sloppy job: no pay for that one', 2);
+                    if (clean) { this.done++; const pay = self.pay(usd('job', 70), 'pool'); g.ui.message(`Pool clean  +$${pay}`, 2); } else g.ui.message('A sloppy job: no pay for that one', 2);
                     this.k++; this.skim = 0; this.miss = 0;
                 }
             }
@@ -705,8 +711,8 @@ export class SideLife {
                 self.scene.moving.push(['cone', b.x - 2, W.groundAt(b.x - 2, b.z), b.z, 0, 0xff6a10], ['cone', b.x + 2, W.groundAt(b.x + 2, b.z), b.z, 0, 0xff6a10]);
                 const p = v.group.position, d = Math.hypot(p.x - b.x, p.z - b.z);
                 if (d < 5 && v.speed < 1) {
-                    const dmg = Math.max(0, (v.damage || 0) - this.dmg0), tip = Math.max(0, Math.round(30 - dmg * 60 + this.left / 4));
-                    this.earned += self.pay(20 + tip, 'valet'); this.parked++;
+                    const dmg = Math.max(0, (v.damage || 0) - this.dmg0), tip = Math.max(0, Math.round(rate('job', 30 - dmg * 60 + this.left / 4)));
+                    this.earned += self.pay(usd('job', 20) + tip, 'valet'); this.parked++;
                     g.ui.message(`Parked${tip ? `: a $${tip} tip` : dmg > 0.2 ? ': no tip, and a look at the dent' : ''}`, 2.5);
                     if (g.vehicle === v) g.exitVehicle();
                     this.left_car = v; this.car = null; this.stage = 'back'; this.left = 60; this.k++;
@@ -799,15 +805,15 @@ export class SideLife {
             if (Math.hypot(P.x - s.cx, P.z - s.cz) > 260) { self.end(this, 'You rode out of the park'); return; }
             const left = 120 - this.t;
             g.ui.mission(`${s.name}: free ride<br><span style="font-size:26px">${this.score} points</span><br><span style="font-size:14px">${this.jumps} jumps &middot; ${this.last || 'hit the jumps'} &middot; ${Math.max(0, Math.ceil(left))} s &middot; X stops</span>`);
-            if (left <= 0) { const rec = self.record(s, this.score), pay = self.pay(Math.round(this.score / 10), 'freeride'); this.scored = true; self.end(this, `Free ride: ${this.score} points from ${this.jumps} jumps${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`); }
-        }, onEnd() { if (!this.scored) { this.scored = true; self.record(s, this.score); if (this.score) self.pay(Math.round(this.score / 10), 'freeride'); } } }, 'Free ride');
+            if (left <= 0) { const rec = self.record(s, this.score), pay = self.pay(rate('reward', this.score / 10), 'freeride'); this.scored = true; self.end(this, `Free ride: ${this.score} points from ${this.jumps} jumps${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`); }
+        }, onEnd() { if (!this.scored) { this.scored = true; self.record(s, this.score); if (this.score) self.pay(rate('reward', this.score / 10), 'freeride'); } } }, 'Free ride');
     }
 
     // ------------------------------------------------------------------ the club's door and VIP room (venues.js asks)
     clubFree() { return this.fame() >= 40; }
     vip(s) {
-        const g = this.game, famous = this.fame() >= 120, cost = famous ? 0 : 150;
-        if (g.money < cost) { g.ui.message(`The VIP room is $${cost} (or be better known)`, 2.5); return; }
+        const g = this.game, famous = this.fame() >= 120, cost = famous ? 0 : COST.vip;
+        if (g.money < cost) { g.ui.message(`The VIP room is ${money(cost)} (or be better known)`, 2.5); return; }
         g.money -= cost;
         g.ui.fade(true);
         g.hour = (g.hour + 2) % 24;
@@ -923,7 +929,7 @@ export class SideLife {
         const done = (extra = '') => { const r = this.prog.acts[s.id]; return { ok: !a.current && !!r && (r.n || 0) > rec0, note: `${s.name}: played ${r ? r.n : 0}, best ${r ? r.b : '-'}, money ${Math.round(g.money - m0)}${extra}` }; };
         const sk0 = g.skills ? g.skills.rows().map((r) => r.v) : [];
         const skillUp = () => (g.skills ? g.skills.rows().some((r, i) => r.v > sk0[i] + 1e-6) : false);
-        g.money += 500;
+        g.money += 5000;
         const P = g.player;
         if (kind === 'clubdoor') {
             const V = g.venues, club = this.map.sites.find((q) => q.kind === 'club');
@@ -946,7 +952,7 @@ export class SideLife {
             s.judged = 0; const r0 = this.data.respect; await press(); const resp = this.data.respect > r0;
             await frames(3); await press('act2', 3);
             const c = a.current; let won = false;
-            if (c && c.rival) { c.time = 0.01; for (let k = 0; k < 40 && a.current === c; k++) { const fin = c.target; if (fin) { g.vehicle.place(fin.x, W.groundAt(fin.x, fin.z), fin.z, 0); } await frames(2); } won = g.money > m0 + 400; }
+            if (c && c.rival) { c.time = 0.01; for (let k = 0; k < 40 && a.current === c; k++) { const fin = c.target; if (fin) { g.vehicle.place(fin.x, W.groundAt(fin.x, fin.z), fin.z, 0); } await frames(2); } won = g.money > m0 + 5000; }
             g.hour = h0;
             return { ok: scene >= 1 && resp && !!c, note: `${s.name}: ${scene} cars, ${crowd} people at night; respect ${Math.round(this.data.respect)}; drag race ${c ? (won ? 'won' : 'run') : 'not started'}` };
         }
@@ -1023,17 +1029,17 @@ const VOLLEY = { title: 'Beach volleyball', speed: 3.1, faster: 0.04, zone: (c) 
     count: (c) => `you ${c.me} : ${c.them} them, first to 7`,
     hit: (c, z, close) => { if (z && Math.random() < 0.8) { c.me++; return 'a kill at the net!'; } if (z || close > 0.6) { if (Math.random() < 0.5) { c.me++; return 'it drops in'; } c.them++; return 'dug out and put away'; } c.them++; return 'into the net'; },
     over: (c) => c.me >= 7 || c.them >= 7,
-    end: (c, self) => { const won = c.me > c.them, rec = self.record(c.site, c.me), pay = won ? self.pay(60, 'volley') : 0; self.skill('stamina', won ? 0.015 : 0.008); return `${won ? 'You won' : 'You lost'} ${c.me} : ${c.them}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`; } };
+    end: (c, self) => { const won = c.me > c.them, rec = self.record(c.site, c.me), pay = won ? self.pay(usd('reward', 60), 'volley') : 0; self.skill('stamina', won ? 0.015 : 0.008); return `${won ? 'You won' : 'You lost'} ${c.me} : ${c.them}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`; } };
 const PICKUP = { title: 'Pick-up basketball', speed: 3.3, faster: 0.03, zone: (c) => (c.n % 2 ? [0.6, 0.82] : [0.66, 0.82]),
     count: (c) => `${c.n % 2 ? 'defend: E to block' : 'your ball: E to shoot'} · you ${c.me} : ${c.them}`,
     hit: (c, z, close) => { if (c.n % 2 === 0) { if (z || close > 0.85) { c.me++; return 'buckets'; } return 'off the rim'; } if (z) return 'blocked!'; if (Math.random() < 0.6) { c.them++; return 'he scores'; } return 'he misses'; },
     over: (c) => c.me >= 7 || c.them >= 7,
-    end: (c, self) => { const won = c.me > c.them, rec = self.record(c.site, c.me), pay = won ? self.pay(50, 'pickup') : 0; self.skill('stamina', 0.012); self.skill('strength', 0.004); return `${won ? 'You won' : 'He won'} ${c.me} : ${c.them}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`; } };
+    end: (c, self) => { const won = c.me > c.them, rec = self.record(c.site, c.me), pay = won ? self.pay(usd('reward', 50), 'pickup') : 0; self.skill('stamina', 0.012); self.skill('strength', 0.004); return `${won ? 'You won' : 'He won'} ${c.me} : ${c.them}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`; } };
 const BUSK = { title: 'Busking: play to the beat', once: true, speed: 3.6, faster: 0.08, zone: () => [0.78, 0.96],
     count: (c) => `note ${c.n + 1} of 10 · $${c.me} in the hat`,
-    hit: (c, z, close) => { if (z) { c.me += 4; return 'the crowd claps'; } if (close > 0.6) { c.me += 1; return 'a bum note, but they stay'; } return 'someone walks off'; },
+    hit: (c, z, close) => { if (z) { c.me += usd('reward', 4); return 'the crowd claps'; } if (close > 0.6) { c.me += usd('reward', 1); return 'a bum note, but they stay'; } return 'someone walks off'; },
     over: (c) => c.n >= 10,
-    end: (c, self) => { c.site.lastBusk = self.game.playTime; const rec = self.record(c.site, c.me), pay = self.pay(c.me, 'busk'); self.data.respect += c.me / 40; return `You played for ten minutes: $${pay} in the hat${rec ? '  (your best here)' : ''}`; } };
+    end: (c, self) => { c.site.lastBusk = self.game.playTime; const rec = self.record(c.site, c.me), pay = self.pay(c.me, 'busk'); self.data.respect += c.me / rate('reward', 40); return `You played for ten minutes: $${pay} in the hat${rec ? '  (your best here)' : ''}`; } };
 
 export function installSideLife(game) {
     if (!game.activities || !game.activities.map || game.sidelife) return game.sidelife || null;

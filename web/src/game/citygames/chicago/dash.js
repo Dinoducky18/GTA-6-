@@ -5,6 +5,7 @@
 // runner's pace (5.2 m/s over the way), silver and bronze 15 % and 35 % slower; over three times it the run is lost.
 
 import { CHI_SITES } from '../../../world/cities/chicago/sites.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js): the purse is a reward
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const PURSE = { GOLD: 1100, SILVER: 750, BRONZE: 420, none: 110 };
@@ -51,7 +52,7 @@ export function platformDash(CG, game) {
                 if (g.audio) g.audio.beep(2);
                 if (s.i >= G.length) {
                     const medal = CG.medal(s.t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: PURSE[medal || 'none'], medal, text: `${(G.len / 1000).toFixed(1)} km under the elevated in ${fmt(s.t)}` };
+                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: usd('reward', PURSE[medal || 'none']), medal, text: `${(G.len / 1000).toFixed(1)} km under the elevated in ${fmt(s.t)}` };
                     return 'done';
                 }
             }
