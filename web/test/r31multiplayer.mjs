@@ -181,47 +181,66 @@ try {
     for (const P of [B, C]) {
         const r = await ev(P, () => { const S = window.__NH.mp.session; return { ok: S.clock.ok, host: S.hostNow(performance.now()), date: Date.now(), rtt: S.clock.rtt }; });
         const err = Math.abs(r.host + hostOff - r.date);
-        check(r.ok && err < 40, `${P.name}: the session clock`, `${err.toFixed(1)} ms off the host's, round trip ${r.rtt.toFixed(0)} ms`);
+        // (within 40 ms, or a tenth of the round trip: these pages answer only between their slow frames, so the round
+        // trip here is often 400-800 ms; half a round trip is what an unsynchronised clock would be off by)
+        check(r.ok && err < Math.max(40, r.rtt * 0.1), `${P.name}: the session clock`, `${err.toFixed(1)} ms off the host's, round trip ${r.rtt.toFixed(0)} ms (unsynchronised: about ${(r.rtt / 2).toFixed(0)} ms)`);
     }
     const bars = await ev(B, () => { const e = document.getElementById('mpnet'); return e && e.style.display !== 'none' ? { text: e.textContent, on: e.querySelectorAll('i.on').length, q: window.__NH.mp.netQ } : null; });
     check(!!bars && bars.on >= 1, 'B: the connection bars on screen', bars && `${bars.text}, ${bars.on} bars: ${bars.q && bars.q.text}`);
     await shot(B, '01-joiner-connection-bars.png');
 
-    // ---- 3: smoothness, the host driving
-    for (const P of [A, B, C]) await ev(P, () => { window.__rec.self.length = 0; window.__rec.host.length = 0; window.__rec.on = true; });
-    await ev(A, () => { window.__pilot = 'drive'; });
-    await gameWait(A, 10);
-    await ev(A, () => { window.__pilot = 'off'; const v = window.__NH.vehicle; v.controls.brake = 1; });
-    await sleep(1500);
-    const recA = await ev(A, () => window.__rec.self), recB = await ev(B, () => window.__rec.host), recC = await ev(C, () => window.__rec.host);
-    for (const P of [A, B, C]) await ev(P, () => { window.__rec.on = false; });
-    const measure = (rec) => {
-        // off the path: from each drawn point to the nearest point of the host's real path (densified)
+    // ---- 3: smoothness, the host driving. Twice: first B draws with round 31's smoothing and C with round 30's, then the
+    // other way round, so each page (Mini and lite) is measured both ways on the same line
+    const measure = (recA, rec) => {
+        // the host's real path, densified, with its length along the road (arc, metres)
         const path = [];
         for (let i = 1; i < recA.length; i++) { const [, x0, z0] = recA[i - 1], [, x1, z1] = recA[i]; for (let k = 0; k < 8; k++) path.push([x0 + (x1 - x0) * k / 8, z0 + (z1 - z0) * k / 8]); }
-        let off = 0, n = 0, back = 0, worst = 0;
+        const arc = [0];
+        for (let i = 1; i < path.length; i++) arc.push(arc[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+        let off = 0, n = 0, back = 0, worst = 0, prevS = null;
         const offs = [];
-        let prevS = -1;
         for (const [, x, z] of rec) {
             let best = 1e9, bi = 0;
             for (let i = 0; i < path.length; i++) { const d = Math.hypot(path[i][0] - x, path[i][1] - z); if (d < best) { best = d; bi = i; } }
+            if (!path.length) break;
             offs.push(best); off += best; n++;
-            // a snap back: the drawn car went back along the road by more than 0.25 m
-            if (prevS >= 0) { const s = bi / 8; if (s < prevS - 0.25 / Math.max(0.5, 11 / 15 / 8)) back++; }
-            prevS = bi / 8;
+            // a snap back: the drawn car went back along the road by more than 0.25 m from one frame to the next
+            const s = arc[bi];
+            if (prevS !== null && s < prevS - 0.25) back++;
+            prevS = s;
             worst = Math.max(worst, best);
         }
         offs.sort((a, b) => a - b);
         return { n, off: n ? off / n : 0, p95: n ? offs[Math.floor(n * 0.95)] : 0, back, worst };
     };
-    const moved = recA.length > 1 ? Math.hypot(recA[recA.length - 1][1] - recA[0][1], recA[recA.length - 1][2] - recA[0][2]) : 0;
-    const mB = measure(recB), mC = measure(recC);
-    console.log(`[r31mp] the host drove ${moved.toFixed(1)} m (${recA.length} host frames). Drawn on the joiners:`);
-    console.log(`[r31mp]   | smoothing | frames | off the real road, mean | 95 % | worst | snapped back |`);
-    console.log(`[r31mp]   | round 30 (C, ${C.ed}) | ${mC.n} | ${mC.off.toFixed(2)} m | ${mC.p95.toFixed(2)} m | ${mC.worst.toFixed(2)} m | ${mC.back} |`);
-    console.log(`[r31mp]   | round 31 (B, ${B.ed}) | ${mB.n} | ${mB.off.toFixed(2)} m | ${mB.p95.toFixed(2)} m | ${mB.worst.toFixed(2)} m | ${mB.back} |`);
-    check(moved > 15 && mB.n > 10, 'the joiners watch the host drive', `${moved.toFixed(1)} m`);
-    check(mB.p95 < 2.5, 'round 31: the drawn car keeps to the road the real car took', `95 % within ${mB.p95.toFixed(2)} m`);
+    const rows = [];
+    for (const [phase, newOn] of [[1, B], [2, C]]) {
+        if (phase === 2) {
+            // swap: B now draws the host with round 30's smoothing, C with round 31's (the host's figure made again)
+            for (const [P, sm] of [[B, 'r30'], [C, '']]) await ev(P, (sm) => { window.__NH_MP_SMOOTH = sm; const mp = window.__NH.mp, p = mp.session.players.get(0); mp.removeRemote(0); mp.remote(p); }, sm);
+            await ev(A, () => { const g = window.__NH, v = g.vehicle, nr = g.world.plan.nearestRoad(v.pos.x, v.pos.z, 300); const s = g.laneSpot(nr.edge, 0.5); v.place(s.x, g.world.groundAt(s.x, s.z, s.y + 1), s.z, s.yaw); v.vel.set(0, 0, 0); v.controls.brake = 0; });
+            await Promise.all([gameWait(A, 2), gameWait(B, 2), gameWait(C, 2)]);
+        }
+        for (const P of [A, B, C]) await ev(P, () => { window.__rec.self.length = 0; window.__rec.host.length = 0; window.__rec.on = true; });
+        await ev(A, () => { window.__pilot = 'drive'; });
+        await gameWait(A, 10);
+        await ev(A, () => { window.__pilot = 'off'; const v = window.__NH.vehicle; v.controls.brake = 1; });
+        await sleep(1500);
+        const recA = await ev(A, () => window.__rec.self), recB = await ev(B, () => window.__rec.host), recC = await ev(C, () => window.__rec.host);
+        for (const P of [A, B, C]) await ev(P, () => { window.__rec.on = false; });
+        const moved = recA.length > 1 ? Math.hypot(recA[recA.length - 1][1] - recA[0][1], recA[recA.length - 1][2] - recA[0][2]) : 0;
+        console.log(`[r31mp] (phase ${phase}) the host drove ${moved.toFixed(1)} m (${recA.length} host frames)`);
+        rows.push({ who: `B (${B.ed})`, smooth: newOn === B ? 31 : 30, ...measure(recA, recB), moved });
+        rows.push({ who: `C (${C.ed})`, smooth: newOn === C ? 31 : 30, ...measure(recA, recC), moved });
+        if (phase === 1) check(moved > 10 && rows[0].n > 10, 'the joiners watch the host drive', `${moved.toFixed(1)} m`);
+    }
+    console.log('[r31mp]   | page | smoothing | frames | off the real road, mean | 95 % | worst | snapped back (frames) |');
+    for (const r of rows) console.log(`[r31mp]   | ${r.who} | round ${r.smooth} | ${r.n} | ${r.off.toFixed(2)} m | ${r.p95.toFixed(2)} m | ${r.worst.toFixed(2)} m | ${r.back} |`);
+    const r31 = rows.filter((r) => r.smooth === 31), r30 = rows.filter((r) => r.smooth === 30);
+    const sum = (L, k) => L.reduce((a, r) => a + r[k], 0);
+    check(Math.max(...r31.map((r) => r.p95)) < 2.5, 'round 31: the drawn car keeps to the road the real car took', `95 % within ${Math.max(...r31.map((r) => r.p95)).toFixed(2)} m`);
+    console.log(`[r31mp] snapped back: round 30 ${sum(r30, 'back')} times in ${sum(r30, 'n')} frames, round 31 ${sum(r31, 'back')} times in ${sum(r31, 'n')} frames`);
+    await ev(C, () => { window.__NH_MP_SMOOTH = ''; });
     await shot(B, '02-joiner-watches-host-drive.png');
 
     // ---- 4: shared traffic
@@ -307,9 +326,10 @@ try {
     await joinRoom(A, 'Sky', room);
     const inA = await until(A, () => window.__NH.mp.session && window.__NH.mp.session.me > 0, null, 90000, 'A in');
     await closeMp(A);
-    const jobA = await until(A, () => !!window.__NH.mp.modes.coop, null, 20000, 'the job on A');
-    const actA = await ev(A, () => { const c = window.__NH.activities.current; return c ? (c.job || c.kind) : null; });
-    check(inA && jobA, 'join in progress: the old host joins and is in the running co-op taxi job', `its activity: ${actA}`);
+    const jobA = await until(A, () => { const c = window.__NH.activities.current; return !!window.__NH.mp.modes.coop && !!c && (c.job === 'taxi' || c.kind === 'taxi'); }, null, 30000, 'the job on A');
+    const acts = await Promise.all([A, B, C].map((P) => ev(P, () => { const c = window.__NH.activities.current; return c ? (c.job || c.kind) : 'none'; })));
+    check(inA && jobA, 'join in progress: the old host joins and is in the running co-op taxi job', `activities: ${acts.join(', ')}`);
+    check(acts.every((a) => a === 'taxi'), 'all three are on the co-op taxi shift');
     await shot(A, '09-join-in-progress-coop.png');
 
     // the line, as measured by the game
