@@ -8,7 +8,7 @@ The owner's request: *"for all people, make the starting cash 20k-100k based on 
 
 | # | Item | Result |
 |---|------|--------|
-| 1.1 | Starting cash | All **40** playable characters (4 in each of 10 cities) start with $20,000 to $85,000, each with a one-line reason (2.1). Multiplayer joiner and computer player default: $30,000 |
+| 1.1 | Starting cash | All **40** playable characters (4 in each of 10 cities) start with $20,000 to $100,000, each with a one-line reason (2.1). Multiplayer joiner and computer player default: $30,000 |
 | 1.2 | One price table | `web/src/game/prices.js`: every price in the game is read from it or converted by it (2.2, 2.6) |
 | 1.3 | Real 2026 prices | Cars, ammunition, homes, businesses, fuel, rent, fines, taxi fares, barber, tattoos, insurance and wages are real 2026 US figures; everything else is converted from its old figure with the US consumer price index (BLS CPI-U) or one balance factor (2.3, 2.4) |
 | 1.4 | Files changed | About 150 files: the price table, plus the call sites in shops, cars, guns, garage, jobs, missions, heists, story, crime, business, phone, casino and city games |
@@ -48,7 +48,7 @@ All starting cash is in `prices.js` `START_CASH`. Each figure there carries a co
 | 2.1.20 | Las Vegas | Theo Nakagawa | $2,400 | $62,000 | A graveyard-shift blackjack dealer who counted cards against the house |
 | 2.1.21 | Los Angeles | Marisol Quintero | $700 | $25,000 | A studio precision driver, written off by the insurers |
 | 2.1.22 | Los Angeles | Hector Villalobos | $1,000 | $33,000 | A lowrider builder whose shop is gone: his car and some savings |
-| 2.1.23 | Los Angeles | Eunji Bak | $2,600 | $85,000 | Has run her own karaoke bar for 20 years: the most of anyone |
+| 2.1.23 | Los Angeles | Eunji Bak | $2,600 | $100,000 | Has run her own karaoke bar for 20 years and owns it outright: the richest of all 40 (owner's decision: the top of the range) |
 | 2.1.24 | Los Angeles | Caleb Ashworth | $400 | $20,000 | An out-of-work actor and valet parker: the least anyone starts with |
 | 2.1.25 | New Orleans | Odalie Thibodeaux | $900 | $24,000 | A jitney van driver whose permits went to an app company |
 | 2.1.26 | New Orleans | Lazare Charbonnet | $1,300 | $37,000 | 30 years a piano mover and band musician |
