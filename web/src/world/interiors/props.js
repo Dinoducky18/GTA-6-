@@ -233,6 +233,8 @@ for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[
 // (every edition: the brand kinds folded into a few, world/brands/stock.js FOLD: each kind seen is a draw call, and the
 // many kinds cost Full's store views a fifth of their time; Full keeps its rounded products, Light and Mini have boxes)
 const LITE_KINDS = true;
+// (round 31) the Mini edition draws the new shop fittings with kinds a shop already has (no draw call more in a shop)
+const MINI_FOLD = { wallsign: 'neon', priceboard: 'menuboard', mannequin: 'clothesrail', productshelf: 'shelf' };
 let BRAND_MAT = null;
 const brandMat = () => BRAND_MAT || (BRAND_MAT = interiorMaterial(true, true));
 
@@ -321,7 +323,7 @@ export class PropPools {
 
     // item: { t, x, y, z, rot, tint, hidden }; lamp: 0 to 1, how lit the room is
     add(it, lamp) {
-        const p = this.pool(LITE_KINDS ? FOLD[it.t] || it.t : it.t);
+        const p = this.pool(LITE_KINDS ? FOLD[it.t] || (MINI && MINI_FOLD[it.t]) || it.t : it.t);
         if (!p || p.n >= p.cap) return;
         _q.setFromAxisAngle(_up, it.rot || 0);
         _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc * (it.sy || 1), it.sc) : _s.set(1, it.sy || 1, 1));      // (round 31: sy, a piece fitted under a low ceiling)
