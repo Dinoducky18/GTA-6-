@@ -134,15 +134,15 @@ export default {
         // ---- odd jobs
         {
             id: 'cp_gi_crabpots', name: 'Loose Floats', kind: 'job', who: null, giver: 'cp_gi_peg',
-            at: { district: 'port' },
+            at: { spot: 'boats' },
             blurb: 'The blow last night tore a string of the co-op\'s crab pots loose and the float is drifting off the beach. Take a boat and fetch it.',
             ring: 'Hon, the wind took a whole string of pots off the bar. Orange float, drifting off the pier. Take a boat from the dock and bring it home.',
             reward: { tier: 'small' },
             steps: [
                 sc([['cp_gi_peg', 'Boat is at the dock with the key in it. The float is off the fishing pier, if the gulls have not sunk it.'], ['me', 'And if they have?'], ['cp_gi_peg', 'Then you will be swimming, hon.']]),
-                { type: 'goto', at: { spot: 'boats', from: 'start', dist: [0, 400] }, text: 'Take a boat from the dock', boat: true, r: 60, checkpoint: true, label: 'Boats' },
-                { type: 'pickup', at: { water: true, landmark: 'city_gi_pier' }, item: 'parcel', text: 'Pick up the drifting float', label: 'Orange float' },
-                { type: 'deliver', at: { water: true, landmark: 'city_gi_dock' }, what: 'boat', r: 30, text: 'Bring it round to the fish dock', label: 'Fish dock' },
+                { type: 'goto', at: { spot: 'boats', from: 'start', dist: [0, 60] }, text: 'Take a boat from the dock', boat: true, r: 60, checkpoint: true, label: 'Boats' },
+                { type: 'pickup', at: { water: true, from: 'prev', dist: [150, 350] }, item: 'parcel', text: 'Pick up the drifting float off the beach', label: 'Orange float' },
+                { type: 'deliver', at: { water: true, from: 'start', dist: [0, 120] }, what: 'boat', r: 30, text: 'Bring it round to the fish dock', label: 'Fish dock' },
             ],
             outro: [{ lines: [['cp_gi_peg', 'Twelve pots and every one still has a crab in it. Supper is on me.']] }],
         },
