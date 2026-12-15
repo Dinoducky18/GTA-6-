@@ -592,6 +592,53 @@ export const CARS = {
             { m: /./, as: 'body', col: [0.03, 0.03, 0.03] },
         ],
     },
+
+    yaris: {
+        title: 'Toyota GR Yaris (2020–2024) – Detailed 3D Model', author: 'DaringStoat5066', uid: '42b33c55714145e5a5f6b49cec1c76d0',
+        url: 'https://sketchfab.com/3d-models/toyota-gr-yaris-20202024-detailed-3d-model-42b33c55714145e5a5f6b49cec1c76d0', licence: 'CC BY 4.0',
+        // (the 3-door GR Yaris where the game has the 2018 Yaris hatch)
+        nose: '+z', rules: [
+            { m: /_Wheel|_Calli/, as: 'wheel' },
+            { n: /Paint_Geo/, as: 'paint' },
+            { m: /^red_glass3$/, as: K.TAIL, col: LENS_R },
+            { n: /Light_Geo/, where: front(1.4), as: K.HEAD, col: LENS_W },
+            { n: /Light_Geo/, where: rear(-1.4), as: K.TAIL, col: LENS_R },
+            { m: /^glass_light$/, as: 'drop' },
+            { n: /LightEmissive|Badge_Geo|ManufacturerPla/, as: 'drop' },
+            { n: /WindowInsi/, as: 'drop' },
+            { n: /Window_Ge/, as: 'glass' },
+            { m: /./, as: 'body' },
+        ],
+    },
+    models: {
+        title: '2023 Tesla Model S Plaid', author: 'twr422', uid: '2f23bc6da9d84630997ae3927469b5ca',
+        url: 'https://sketchfab.com/3d-models/2023-tesla-model-s-plaid-2f23bc6da9d84630997ae3927469b5ca', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /^(Car_Wheel|Car_kq)$/, as: 'wheel' },
+            { m: /^Car_Paint$/, as: 'paint' },
+            { n: /Lamp_Int/, where: front(1.8), as: K.HEAD, col: LENS_W },
+            { n: /Lamp_Int/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /^BOLI$/, as: 'drop' },
+            { m: /^CarShadow/, as: 'drop' },
+            { m: /^Car_Glass(_10)?$/, as: 'glass' },
+        ],
+    },
+    typer: {
+        title: '2018 Honda Civic Type R', author: 'Bobby.2024', uid: '2ee2ba7574f94a5e81ced2cc369314c2',
+        url: 'https://sketchfab.com/3d-models/2018-honda-civic-type-r-2ee2ba7574f94a5e81ced2cc369314c2', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /_Wheel1A_3D|_Callipers/, as: 'wheel' },
+            { m: /Paint_Material$/, as: 'paint' },
+            { m: /^RED_GLASS$/, as: K.TAIL, col: LENS_R },
+            { m: /LightA_Material$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /LightA_Material$/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /BadgeA_Material$|ManufacturerPlateA/, as: 'drop' },
+            { n: /Kit0_WindowInsi/, as: 'drop' },
+            { m: /Window_Material$/, as: 'glass' },
+            // (the pictures' see-through parts: m: keeps them)
+            { m: /./, as: 'body' },
+        ],
+    },
 };
 
 // the taxi is the same Camry model as the saloon (the game paints it)
