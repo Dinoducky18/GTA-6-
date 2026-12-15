@@ -720,6 +720,49 @@ export const CARS = {
             { m: /./, as: 'body' },
         ],
     },
+    contgt: {
+        title: '2022 Bentley Continental GT Speed', author: 'tangwang920', uid: 'aa0e941c34f84bde87c5596d03d7d1ef',
+        url: 'https://sketchfab.com/3d-models/2022-bentley-continental-gt-speed-aa0e941c34f84bde87c5596d03d7d1ef', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { n: /polySurface/, where: ([x]) => Math.abs(x) > 0.45, as: 'wheel' },
+            { n: /Paint_Geo/, as: 'paint' },
+            { m: /^red_glass\d?$/, as: K.TAIL, col: LENS_R },
+            { m: /^orange_glass$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orange_glass$/, as: K.IND_R, col: LENS_A },
+            { n: /Light_Geo/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { n: /Light_Geo/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /^glass_light$/, as: 'drop' },
+            { n: /WindowInside|Badge_Geo|ManufacturerPlate|LightEmissive/, as: 'drop' },
+            { n: /Window_Geo/, as: 'glass' },
+            // (the pictures' see-through parts: m: keeps them)
+            { m: /./, as: 'body' },
+        ],
+    },
+    mx5: {
+        title: '2014 Mazda MX-5 (ND)', author: 'Res1n', uid: '35bd007e1bc549d580ccc208a6038ec1',
+        url: 'https://sketchfab.com/3d-models/2014-mazda-mx-5-nd-35bd007e1bc549d580ccc208a6038ec1', licence: 'CC BY 4.0',
+        nose: '+x', rules: [
+            { m: /^tire$/, as: 'tyre' },
+            { m: /^(material|brakedisk)$/, as: 'wheel' },
+            { m: /^carpaint$/, as: 'paint' },
+            { m: /^clearglass$/, where: ([, , z]) => Math.abs(z) > 1.55, as: 'drop' },
+            { m: /^chrome$/, where: ([, y, z]) => z > 1.7 && y > 0.5 && y < 0.85, as: K.HEAD, col: LENS_W },
+            { m: /^redglass$/, where: rear(-1.4), as: K.TAIL, col: LENS_R },
+            { m: /^orangeglass$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orangeglass$/, as: K.IND_R, col: LENS_A },
+        ],
+    },
+    mustang65: {
+        title: '1967 Ford Mustang Fastback - 4096px²', author: 'mark-peters', uid: '02933292f4d64a52a9bec5923e24b0af',
+        url: 'https://sketchfab.com/3d-models/1967-ford-mustang-fastback-4096px2-02933292f4d64a52a9bec5923e24b0af', licence: 'CC BY 4.0',
+        // (one textured material for the whole body: it keeps its own paint; the lamps are placed by hand)
+        nose: '+z', rules: [
+            { m: /^FordMustangWheels_MTL$/, as: 'wheel' },
+            { m: /^FordMustang_MTL$/, where: ([x, y, z]) => z > 2.1 && y > 0.6 && y < 0.9 && Math.abs(x) > 0.5, as: K.HEAD, col: LENS_W },
+            { m: /^FordMustang_MTL$/, where: ([x, y, z]) => z < -2.18 && y > 0.6 && y < 0.85 && Math.abs(x) > 0.15 && Math.abs(x) < 0.72, as: K.TAIL, col: LENS_R },
+            { m: /^FordMustangWindow_MTL$/, as: 'glass' },
+        ],
+    },
 };
 
 // the taxi is the same Camry model as the saloon (the game paints it)
