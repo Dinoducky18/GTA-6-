@@ -148,17 +148,19 @@ console.log('[watchdogs] 7. spikes: long frames coming often');
     ok(W.counts.spikes === 1 && /world chunk/.test(W.log[0].text), 'three in ten seconds: logged with the cause', W.log[0] && W.log[0].text);
 }
 
-console.log('[watchdogs] 8. gl: context lost, GL errors');
+console.log('[watchdogs] 8. gl: context lost, shader errors');
 {
-    const { g, W, by } = setup(); const d = by('gl');
-    let lost = false, err = 0;
-    g.renderer = { getContext: () => ({ isContextLost: () => lost, getError: () => { const e = err; err = 0; return e; } }) };
-    d.run(15);
+    const g = fakeGame(); let lost = false, getErrorCalls = 0;
+    g.renderer = { debug: {}, getContext: () => ({ isContextLost: () => lost, getError: () => { getErrorCalls++; return 0; }, getProgramInfoLog: () => 'test' }) };
+    const W = new Watchdog(g); const d = makeDogs(W, {}).find((x) => x.id === 'gl');
+    d.run(5);
     ok(W.log.length === 0, 'healthy: nothing');
-    err = 1282; d.run(15);
-    ok(W.counts.gl === 1 && /invalid operation/.test(W.log[0].text), 'a GL error: logged by name');
-    lost = true; d.run(15); d.run(15);
+    const ce = console.error; console.error = () => {}; g.renderer.debug.onShaderError(g.renderer.getContext(), {}, null, null); console.error = ce;
+    d.run(5);
+    ok(W.counts.gl === 1 && /shader error/.test(W.log[0].text), 'a shader that failed: logged');
+    lost = true; d.run(5); d.run(5);
     ok(W.counts.gl === 2, 'the context lost: logged once');
+    ok(getErrorCalls === 0, 'never gl.getError() (it would stall the graphics driver)');
 }
 
 console.log('[watchdogs] 9. save: a save that does not read back');

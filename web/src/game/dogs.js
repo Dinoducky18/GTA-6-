@@ -9,7 +9,7 @@
 //   tunnel      the player's car gone through a wall (its middle      lifted out to the nearest free spot
 //               inside a building) for TUNNEL_S
 //   ai          people and traffic cars with a position that is not   that one taken away (another comes)
-//               a number, or that jumped impossibly far
+//               a number, or that jumped 150 m (people) / 300 m (cars) between two looks
 //   input       keys held while the game's window has lost the focus  let go (as a real key-up would)
 //               or is hidden (a key-up the browser never sent)
 //   audio       the sound stopped by the browser (suspended) while     started again
@@ -17,7 +17,7 @@
 //   memory      memory and the drawing's geometries and textures       log only (which grows, how fast)
 //               growing every sample for two minutes
 //   spikes      three or more long frames in ten seconds               log only: how many, the most common cause
-//   gl          the graphics context lost, or a GL error               log only (main.js restores a lost context)
+//   gl          the graphics context lost, or a shader that failed      log only (main.js restores a lost context)
 //   save        a save just written that does not read back            written again once; log
 //   focus       a menu on screen with nothing focused, used from the  its first button focused
 //               keyboard or a pad (keys and the pad did nothing)
@@ -28,7 +28,7 @@
 // web/test/watchdogs.test.mjs makes each fault on purpose (node, fake game) and checks it is caught and fixed.
 
 
-export const DOG = { SPEED_CAR: 110, SPEED_AIR: 220, SPIN: 40, SPEED_FOOT: 60, TUNNEL_S: 0.5, JUMP_PED: 30, JUMP_CAR: 90, MEM_SAMPLES: 12, MEM_GROW_MB: 120, SPIKES: 3, SPIKE_WINDOW: 10, GROUND_S: 2, FOCUS_S: 2, AUDIO_S: 3 };
+export const DOG = { SPEED_CAR: 110, SPEED_AIR: 220, SPIN: 40, SPEED_FOOT: 60, TUNNEL_S: 0.5, JUMP_PED: 150, JUMP_CAR: 300, MEM_SAMPLES: 12, MEM_GROW_MB: 120, SPIKES: 3, SPIKE_WINDOW: 10, GROUND_S: 2, FOCUS_S: 2, AUDIO_S: 3 };
 
 const finite3 = (v) => !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 const len3 = (v) => Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -86,7 +86,7 @@ export function makeDogs(W, env = {}) {
         const peds = g.peds && g.peds.list;
         if (peds) for (let i = peds.length - 1; i >= 0; i--) {
             const p = peds[i], prev = last.get(p);
-            const bad = !Number.isFinite(p.x) || !Number.isFinite(p.z) || (prev && Math.hypot(p.x - prev.x, p.z - prev.z) > DOG.JUMP_PED * Math.max(step, 0.25));
+            const bad = !Number.isFinite(p.x) || !Number.isFinite(p.z) || (prev && Math.hypot(p.x - prev.x, p.z - prev.z) > DOG.JUMP_PED);      // (a jump of 150 m between two looks: no person runs that, a flung one included)
             if (bad) { if (g.peds.remove) g.peds.remove(i); else peds.splice(i, 1); this.faults++; W.note('ai', 'People: someone with an impossible position was taken away', 0, 0, false); continue; }
             if (prev) { prev.x = p.x; prev.z = p.z; } else last.set(p, { x: p.x, z: p.z });
         }
@@ -94,7 +94,7 @@ export function makeDogs(W, env = {}) {
         if (A) for (let i = 0; i < A.length; i++) {
             const a = A[i], prev = last.get(a);
             const jump = prev ? Math.hypot(a.x - prev.x, a.z - prev.z) : 0;
-            if (!Number.isFinite(a.x) || !Number.isFinite(a.z) || !Number.isFinite(a.v) || jump > DOG.JUMP_CAR * Math.max(step, 0.25)) {
+            if (!Number.isFinite(a.x) || !Number.isFinite(a.z) || !Number.isFinite(a.v) || jump > DOG.JUMP_CAR) {
                 if (!a.leave) { a.leave = true; this.faults++; W.note('ai', 'Traffic: a car with an impossible position or speed was taken away', 0, 0, false); }
                 continue;
             }
@@ -158,17 +158,17 @@ export function makeDogs(W, env = {}) {
         W.note('spikes', `Frames: ${sp.times.length} long frames in ${DOG.SPIKE_WINDOW} s, mostly ${top}`, 0, 0, false);
     } });
 
-    // ---- gl: the graphics context lost, GL errors (log only)
-    const gls = { lost: false, codes: new Set() };
-    dogs.push({ id: 'gl', job: 'graphics context lost or GL errors', every: 15, when: 'any', run() {
+    // ---- gl: the graphics context lost, shader errors (log only). Never gl.getError(): it makes the driver finish all its
+    // queued work first (a stall of milliseconds); three.js hands shader errors to renderer.debug.onShaderError instead.
+    const gls = { lost: false, shader: 0, told: 0 };
+    const dbg = g.renderer && g.renderer.debug;
+    if (dbg && !dbg.onShaderError) dbg.onShaderError = (gl, prog, vs, fs) => { gls.shader++; try { console.error('shader error', gl && prog ? gl.getProgramInfoLog(prog) : ''); } catch (e) { /* (logged by count) */ } };
+    dogs.push({ id: 'gl', job: 'graphics context lost or shader errors', every: 5, when: 'any', run() {
         const gl = g.renderer && g.renderer.getContext ? g.renderer.getContext() : null;
-        if (!gl) return;
-        const lost = gl.isContextLost && gl.isContextLost();
+        const lost = !!(gl && gl.isContextLost && gl.isContextLost());
         if (lost && !gls.lost) { this.faults++; W.note('gl', 'Graphics: the context was lost (the game restores it)', 0, 0, false); }
-        gls.lost = !!lost;
-        if (lost || !gl.getError) return;
-        const e = gl.getError();
-        if (e && !gls.codes.has(e)) { gls.codes.add(e); this.faults++; W.note('gl', `Graphics: GL error 0x${e.toString(16)} (${{ 1280: 'invalid enum', 1281: 'invalid value', 1282: 'invalid operation', 1285: 'out of memory', 1286: 'invalid framebuffer operation' }[e] || 'other'})`, 0, 0, false); }
+        gls.lost = lost;
+        if (gls.shader > gls.told) { this.faults++; W.note('gl', `Graphics: ${gls.shader - gls.told} shader error${gls.shader - gls.told > 1 ? 's' : ''} (a material may draw wrong; see the browser's console)`, 0, 0, false); gls.told = gls.shader; }
     } });
 
     // ---- save: a save just written reads back whole
