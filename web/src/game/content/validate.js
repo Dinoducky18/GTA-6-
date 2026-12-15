@@ -135,6 +135,8 @@ export function checkActivities(data) {
         if (typeof a.name !== 'string') errs.push(`${p}: no name`);
         place(a.at, `${p}.at`, errs);
         for (const [i, r] of (a.points || []).entries()) place(r, `${p}.points[${i}]`, errs);
+        if (a.spread && !(Number.isInteger(a.spread.count) && a.spread.count > 0 && a.spread.count <= 60)) errs.push(`${p}: spread.count must be 1 to 60`);
+        if (!(a.points || []).length && !a.spread) errs.push(`${p}: needs points or a spread`);
         if (a.reward && ('money' in a.reward)) errs.push(`${p}: no money in the data: the pay is a tier`);
         if (a.reward && !TIERS.includes(a.reward.tier)) errs.push(`${p}: reward.tier must be one of ${TIERS.join(', ')}`);
         if (CHILD.test(JSON.stringify(a))) errs.push(`${p}: reads as having a child in it (child safety)`);

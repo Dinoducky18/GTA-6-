@@ -32,6 +32,8 @@ import { tools, COL, FAC } from '../seattle/kit.js';
 const TAU = Math.PI * 2;
 const C = { white: 0xf0f0ea, red: 0xb83224, barnRed: 0x9a2a20, timber: 0x6a4a30, timberDark: 0x4a3222, stone: 0x8a8478, steel: 0x7a8088, chrome: 0xc8ccd0, roof: 0x3a3e44, roofGreen: 0x3a5a44, rock: 0xb0603a, rockLight: 0xc88050, rockDark: 0x8a4a2a, cream: 0xe8dcc0, yellow: 0xffc837, sky: 0x00abeb, navy: 0x051a53, glassLit: 0xffe8a0, sand: 0xd8c49a, water: 0x2a5a78, fence: 0xd8d0c0 };
 const signOf = (ctx, d) => (ctx.def && ctx.def.sign) || d;
+// a neon sign's coloured spill on the ground in front of it (world/city.js: a 'neon' light carries col [r, g, b] and the ground's height)
+const neon = (T, lx, y, lz, hex) => T.light(lx, y, lz, 'neon', { col: [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255], gy: T.H(lx, lz), r: 5 });
 
 export const REGION_BUILDERS = {
     lighthouse(ctx) {
@@ -43,7 +45,7 @@ export const REGION_BUILDERS = {
         for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; T.cyl(Math.cos(a) * 3.2, y + 28.4, Math.sin(a) * 3.2, 0.06, 1.1, C.roof, { kind: 3 }); }
         T.cyl(0, y + 28.4, 0, 1.6, 2.6, C.glassLit);
         T.dome(0, y + 31, 0, 1.9, 1.4, C.red, 4);
-        T.light(0, y + 29.6, 0, 'beacon', { color: 0xfff0c0, big: true });
+        T.light(0, y + 29.6, 0, 'beacon');
         T.fbox(9, 4, 8, 6, y, 3.4, FAC.HOUSE, { collide: true, name: ctx.def && ctx.def.name });
         T.G.gable(...T.at(9, 4), 6.6, 8.6, y + 3.4, 2.2, T.yaw, C.red);
         T.text(signOf(ctx, 'LIGHTHOUSE'), 0, y + 1.8, 4.35, 0.7, 0, 0, 8);
@@ -121,7 +123,7 @@ export const REGION_BUILDERS = {
         T.pbox(0, y + 17, 0, 7, 0.4, 7, C.roof);
         T.pbox(0, y + 17.4, 0, 3, 1, 3, C.roof);
         for (let k = 0; k < 7; k++) T.pbox(4, y + k * 2, -3 + k * 0.9, 1.2, 0.2, 1, C.steel);
-        T.light(0, y + 18.6, 0, 'beacon', { color: 0xff3030 });
+        T.light(0, y + 18.6, 0, 'beacon');
     },
     barn(ctx) {
         const T = tools(ctx), y = T.Y;
@@ -167,7 +169,7 @@ export const REGION_BUILDERS = {
         T.pbox(-9, y + 9, 12, 8, 3, 0.6, C.red);
         T.text(signOf(ctx, 'DINER'), -9, y + 10.5, 12.35, 1.8, 0, 1, 7.4);
         T.text('OPEN 24 HOURS', 0, y + 2.1, 4.7, 0.6, 0, 0, 10);
-        T.light(-9, y + 10.5, 12, 'neon', { color: 0xff3a3a });
+        neon(T, -9, y + 10.5, 14, 0xff3a3a);
     },
     motel(ctx) {
         const T = tools(ctx), y = T.Y;
@@ -180,7 +182,7 @@ export const REGION_BUILDERS = {
         T.pbox(-24, y + 8, 16, 7, 4, 0.8, C.navy);
         T.text(signOf(ctx, 'MOTEL'), -24, y + 10, 16.45, 2, 0, 1, 6.4);
         T.text('VACANCY', -24, y + 8.6, 16.45, 0.8, 0, 0, 6);
-        T.light(-24, y + 10, 16, 'neon', { color: 0xff4a8a });
+        neon(T, -24, y + 10, 18, 0xff4a8a);
     },
     gasstation(ctx) {
         const T = tools(ctx), y = T.Y;
@@ -260,8 +262,8 @@ export const REGION_BUILDERS = {
     radiotower(ctx) {
         const T = tools(ctx), y = T.Y, H = (ctx.def && ctx.def.height) || 70;
         for (let k = 0; k < H / 5; k++) { const w = 2.4 - k * 0.02; for (const [a, b] of [[-w / 2, -w / 2], [w / 2, -w / 2], [0, w / 2]]) T.pbox(a, y + k * 5, b, 0.12, 5.02, 0.12, k % 2 ? C.red : C.white); T.pbox(0, y + k * 5, 0, w, 0.1, w, C.steel); }
-        T.light(0, y + H, 0, 'beacon', { color: 0xff2020 });
-        T.light(0, y + H / 2, 0, 'beacon', { color: 0xff2020 });
+        T.light(0, y + H, 0, 'beacon');
+        T.light(0, y + H / 2, 0, 'beacon');
         T.fbox(5, 0, 5, 4, y, 3, FAC.CONCRETE, { collide: true });
     },
     grandstand(ctx) {
