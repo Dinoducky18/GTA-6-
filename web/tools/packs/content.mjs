@@ -12,6 +12,8 @@
 //   activities/<city>.json     collectables and sights to see (source: web/tools/content/activities/<city>.mjs)
 //   city/<region>.bin.gz       the map data of each new region (web/models/regions/<id>.bin.gz, made by
 //                              web/tools/city/synth.mjs and convert.mjs from web/tools/city/designs/<id>.mjs)
+//   anim/cmu/...               (integration) the everyday motion capture of sbs-r31-ai-anim (content_anim.mjs), in the room
+//                              left after the places and their voices
 //   Light and Mini also: what the Round 24-30 Content pack held, so nothing is lost when players move to the new packs
 //   (from the packs worker's example collector): city/<id>.bin.gz the other nine cities' map data, and people/<name>
 //   the realistic people when they were fetched and fit (read by src/assets/lookpack.js through lookFromPacks)
@@ -95,6 +97,17 @@ export async function collect({ edition = 'full', cap } = {}) {
         set.push({ path: `voices/${city}/clips.bin`, bytes: fs.readFileSync(path.join(dir, 'clips.bin')), kind: 'voices', city });
         const n = set.reduce((a, x) => a + x.bytes.length, 0);
         if (used + n <= room) { keep.push(...set); used += n; }
+    }
+    // (integration) the everyday motion capture (sbs-r31-ai-anim, web/tools/packs/content_anim.mjs; read by
+    // src/game/mocappack.js under anim/cmu/), in the room left after the places and their voices
+    {
+        const left = room - used - 64 * 1024;      // (content_anim counts its clips against the cap; its index and credits are small)
+        if (left > 0) {
+            const anim = await (await import('./content_anim.mjs')).collect({ edition: ed, cap: left });
+            const set = anim.map((x) => ({ path: x.path, bytes: x.bytes || fs.readFileSync(x.file), kind: 'anim' }));
+            const n = set.reduce((a, x) => a + x.bytes.length, 0);
+            if (set.length && used + n <= room) { keep.push(...set); used += n; }
+        }
     }
     const pplBytes = people.reduce((n, x) => n + x.bytes.length, 0);
     if (people.length && used + pplBytes <= room) { keep.push(...people); used += pplBytes; }
