@@ -39,6 +39,8 @@
 // it in the game by web/test/r31watchdog.mjs, which makes each situation on purpose.
 
 import { circleVs } from '../world/collision.js';
+import { WatchSet, WATCH } from '../core/watch.js';
+import { makeDogs } from './dogs.js';
 
 export const WD = {
     CHECK: 0.25, STUCK_DEPTH: 0.12, EMBED_S: 1.0, TRAP_S: 3, PROBE: 0.6,
@@ -139,6 +141,7 @@ export class Watchdog {
     }
 
     // ---- every frame (a system of game.systems: it runs only while playing; the menu checks run from game.frame)
+    // (the node tests: every check of this file, every CHECK seconds; the game runs them as dogs on the scheduler instead)
     update(dt) {
         this.t += dt;
         this.acc += dt;
@@ -146,8 +149,7 @@ export class Watchdog {
         const step = this.acc; this.acc = 0;
         const g = this.game;
         if (!this.enabled || g.state !== 'playing') return;
-        const pp = g.mode === 'drive' && g.vehicle ? g.vehicle.pos : g.player && g.player.pos;      // (the last place that was a number)
-        if (pp && Number.isFinite(pp.x) && Number.isFinite(pp.z)) { this.goodX = pp.x; this.goodZ = pp.z; }
+        this.trackGood();
         if (g.mode === 'foot') this.checkFoot(step); else { this.embedT = 0; this.trapT = 0; this.wantT = 0; }
         this.checkSeq(step);
         this.checkUnder();
@@ -155,6 +157,11 @@ export class Watchdog {
         this.checkMission(step);
         this.trafficAcc += step;
         if (this.trafficAcc >= WD.TRAFFIC_EVERY) { this.checkTraffic(this.trafficAcc); this.trafficAcc = 0; }
+    }
+
+    trackGood() {
+        const g = this.game, pp = g.mode === 'drive' && g.vehicle ? g.vehicle.pos : g.player && g.player.pos;      // (the last place that was a number)
+        if (pp && Number.isFinite(pp.x) && Number.isFinite(pp.z)) { this.goodX = pp.x; this.goodZ = pp.z; }
     }
 
     // a screen state with nothing on screen (called from game.frame in every state, cheap)
@@ -175,49 +182,73 @@ export class Watchdog {
         this.note('menu', 'Back in control: a screen had closed but the game was still waiting for it');
     }
 
-    // ---- 1 and 6: on foot
+    // ---- on foot: four dogs, each with one job (checkFoot runs them in order, for the node tests)
     checkFoot(step) {
-        const g = this.game, p = g.player, cols = g.world.colliders;
-        if (!p || !cols) return;
+        const p = this.game.player;
+        this.checkHeld(step);
+        if (p && (p.sitting || p.lying)) { this.checkSeat(step); return; }
+        this.sitT = 0;
+        if (this.checkEmbed(step)) return;
+        this.checkTrapped(step);
+    }
+    footReady() {
+        const g = this.game, p = g.player;
+        if (g.mode !== 'foot' || !p || !g.world.colliders) return null;
         const seq = g.people && g.people.seq;
-        if (seq && seq.active) { this.embedT = 0; this.trapT = 0; return; }
-        const s = g.input && g.input.state;
-        const want = s ? Math.hypot(s.moveX || 0, s.moveY || 0) > 0.4 : false;
-        // 6: the hands-busy flag held with nothing busy, a speed of nothing
+        if (seq && seq.active) { this.embedT = 0; this.trapT = 0; this.wantT = 0; return null; }
+        return p;
+    }
+    wantsToWalk() { const s = this.game.input && this.game.input.state; return s ? Math.hypot(s.moveX || 0, s.moveY || 0) > 0.4 : false; }
+
+    // dog 'held': controls do nothing on foot (the hands-busy flag with nothing busy, a shop's action stopped on one step,
+    // a walking speed of nothing, a knock-down that never ends)
+    checkHeld(step) {
+        const g = this.game, p = this.footReady();
+        if (!p) return;
         const busy = g.shopping && g.shopping.busy;
         if (p.still && !busy) { this.stillT += step; if (this.stillT > WD.STILL_S) { p.still = false; this.stillT = 0; this.note('still', 'Back in control: you were held in place with nothing to do'); } }
         else this.stillT = 0;
-        // ... or a shop's action (a shelf, the till, a bite: shop/shopping.js) stopped on one step: it holds the player
-        // still (player.still follows it) and nothing moves it on
         const A = g.shopping && g.shopping.act;
         if (A) {
             if (A !== this.actRef || A.i !== this.actI) { this.actRef = A; this.actI = A.i; this.actT = 0; }
             else if ((this.actT += step) > WD.STILL_S) { this.actT = 0; this.actRef = null; g.shopping.abort(); p.still = false; this.note('still', 'Back in control: an action at a shop had stopped halfway'); }
         } else this.actRef = null;
         if (p.speedMul === 0) { p.speedMul = 1; this.note('still', 'Back in control: your walking speed had been set to nothing'); }
-        if (p.knock > 8) p.knock = 0.5;
-        // seated or lying (a chair, a sofa, a bed: world/interiors/interact.js; a cinema seat: venues.js): the player is inside
-        // the furniture's box by design, so nothing below applies; but a step or a key held for SIT_S that does not get
-        // him up means getting up is broken: stood up here (and moved clear by the checks that follow, next look)
-        if (p.sitting || p.lying) {
-            this.embedT = 0; this.wantT = 0;
-            if (!want) { this.sitT = 0; return; }
-            if ((this.sitT += step) < WD.SIT_S) return;
-            this.sitT = 0;
-            const IA = g.interiors && g.interiors.interact;
-            try { if (IA && IA.stand) IA.stand(); } catch (e) { /* (its seat was gone: below) */ }
-            if (p.sitting || p.lying) { p.sitting = null; p.lying = false; if (IA) IA.seat = null; }
-            this.note('still', 'Back on your feet: you could not get up from the seat');
-            return;
-        }
+        if (p.knock > 8) { p.knock = 0.5; this.note('still', 'Back in control: a knock-down that would not end', p.pos.x, p.pos.z, false); }
+    }
+
+    // dog 'seat': seated or lying (a chair, a sofa, a bed: world/interiors/interact.js; a cinema seat: venues.js), a step or
+    // a key held for SIT_S without getting up: stood up (the dog 'embed' then moves him clear of the furniture). A seated
+    // player is inside the furniture's box by design: the other foot dogs leave him alone.
+    checkSeat(step) {
+        const g = this.game, p = this.footReady();
+        if (!p || !(p.sitting || p.lying)) { this.sitT = 0; return; }
+        this.embedT = 0; this.wantT = 0;
+        if (!this.wantsToWalk()) { this.sitT = 0; return; }
+        if ((this.sitT += step) < WD.SIT_S) return;
         this.sitT = 0;
-        // 1: inside something
+        const IA = g.interiors && g.interiors.interact;
+        try { if (IA && IA.stand) IA.stand(); } catch (e) { /* (its seat was gone: below) */ }
+        if (p.sitting || p.lying) { p.sitting = null; p.lying = false; if (IA) IA.seat = null; }
+        this.note('still', 'Back on your feet: you could not get up from the seat');
+    }
+
+    // dog 'embed': inside a solid thing (furniture, a wall) for EMBED_S
+    checkEmbed(step) {
+        const p = this.footReady();
+        if (!p || p.sitting || p.lying) { this.embedT = 0; return false; }
         this.what.c = null;
-        const depth = embedDepth(cols, p.pos.x, p.pos.y, p.pos.z, p.radius || 0.35, this.what);
+        const depth = embedDepth(this.game.world.colliders, p.pos.x, p.pos.y, p.pos.z, p.radius || 0.35, this.what);
         if (depth > WD.STUCK_DEPTH) this.embedT += step; else this.embedT = 0;
-        if (this.embedT >= WD.EMBED_S) { this.free('embed', thingName(this.what.c)); return; }
-        // ... or wanting to walk, not moving, and boxed in
-        if (want && !p.still && !(p.knock > 0)) {
+        if (this.embedT >= WD.EMBED_S) { this.free('embed', thingName(this.what.c)); return true; }
+        return false;
+    }
+
+    // dog 'trapped': wanting to walk for TRAP_S, not moving, and boxed in (every direction blocked: a wall ahead is not that)
+    checkTrapped(step) {
+        const p = this.footReady(), cols = this.game.world.colliders;
+        if (!p || p.sitting || p.lying) { this.wantT = 0; return; }
+        if (this.wantsToWalk() && !p.still && !(p.knock > 0)) {
             if (this.wantT === 0) { this.lastX = p.pos.x; this.lastZ = p.pos.z; }
             this.wantT += step;
             if (Math.hypot(p.pos.x - this.lastX, p.pos.z - this.lastZ) > 0.5) { this.wantT = 0; this.trapT = 0; return; }
@@ -297,8 +328,9 @@ export class Watchdog {
         }
     }
 
-    // ---- 4 and 5: cars on their roof, the player's car wedged
-    checkCars(step) {
+    // ---- 4 and 5: cars on their roof (dog 'flipped'), the player's car wedged (dog 'wedged')
+    checkCars(step) { this.checkFlipped(step); this.checkWedged(step); }
+    checkFlipped(step) {
         const g = this.game, vs = g.vehicles;
         if (!vs) return;
         const P = g.playerPos ? g.playerPos() : g.player.pos;
@@ -310,12 +342,14 @@ export class Watchdog {
             const q = v.quat, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
             if (upY < WD.FLIP_UP && v.speed < 1.5) {
                 const t = (this.flipT.get(v) || 0) + step;
-                if (t >= WD.FLIP_S) { this.flipT.delete(v); this.rightCar(v, v === g.vehicle ? 'flipped' : 'flipped', v === g.vehicle); }
+                if (t >= WD.FLIP_S) { this.flipT.delete(v); this.rightCar(v, 'flipped', v === g.vehicle); }
                 else this.flipT.set(v, t);
             } else if (this.flipT.size) this.flipT.delete(v);
         }
-        // the player's car: held throttle or reverse, no movement
-        const v = g.vehicle, W = this.wedge;
+    }
+    // the player's car: throttle AND reverse both tried, and it moved under 1 m (a car inside a wall is the dog 'tunnel')
+    checkWedged(step) {
+        const g = this.game, v = g.vehicle, W = this.wedge;
         if (!v || v.type !== 'car' || g.mode !== 'drive') { W.t = 0; return; }
         const c = v.controls || {};
         const fwd = (c.throttle || 0) > 0.5 && v.gear > 0, rev = (c.brake || 0) > 0.5 && v.gear < 0;      // (a brake held at a red light is neither)
@@ -324,8 +358,7 @@ export class Watchdog {
         W.t += step; if (fwd) W.fwd += step; if (rev) W.rev += step;
         if (Math.hypot(v.pos.x - W.x, v.pos.z - W.z) > 1) { W.t = 0; W.fwd = 0; W.rev = 0; return; }
         if (W.t < WD.WEDGE_S) return;
-        const hw = (v.hw || 0.9), inside = embedDepth(g.world.colliders, v.pos.x, v.pos.y - 0.4, v.pos.z, hw, null, 0.2, 1.2) > hw * 0.6;
-        if ((W.fwd > 1 && W.rev > 1) || inside) { W.t = 0; W.fwd = 0; W.rev = 0; this.rightCar(v, 'wedged', true, 1.2); }
+        if (W.fwd > 1 && W.rev > 1) { W.t = 0; W.fwd = 0; W.rev = 0; this.rightCar(v, 'wedged', true, 1.2); }
     }
 
     // set a car on its wheels at the nearest free spot, its heading kept
@@ -417,19 +450,49 @@ export class Watchdog {
     state() { return { enabled: this.enabled, counts: { ...this.counts }, log: this.log.slice(-10) }; }
 }
 
+// The dogs of this file, one job each, for the scheduler (core/watch.js). every: seconds between looks.
+Watchdog.prototype.dogs = function () {
+    const W = this, M = (fn) => fn.bind(W);
+    return [
+        { id: 'embed', job: 'player inside furniture or a wall', every: 0.25, run: M(W.checkEmbed) },
+        { id: 'trapped', job: 'player boxed in between objects', every: 0.25, run: M(W.checkTrapped) },
+        { id: 'seat', job: 'player cannot get up from a seat', every: 0.25, run: M(W.checkSeat) },
+        { id: 'held', job: 'controls do nothing on foot (held still, a stuck shop action)', every: 0.5, run: M(W.checkHeld) },
+        { id: 'cardoor', job: 'getting in or out of a car stuck', every: 0.25, run: M(W.checkSeq) },
+        { id: 'undermap', job: 'player or car under the map', every: 0.5, run: () => { W.trackGood(); W.checkUnder(); } },
+        { id: 'flipped', job: 'a car on its roof or side', every: 0.5, run: M(W.checkFlipped) },
+        { id: 'wedged', job: 'the player\'s car wedged', every: 0.25, run: M(W.checkWedged) },
+        { id: 'screen', job: 'a screen state with no screen', every: 0.5, when: 'any', run: (s) => { if (W.game.state !== 'playing') W.menuFrame(s); else W.menuT = 0; } },
+        { id: 'jam', job: 'traffic cars stuck in each other', every: 1, run: M(W.checkTraffic) },
+        { id: 'mission', job: 'a mission with no way forward', every: 1, run: M(W.checkMission) },
+    ];
+};
+
 // (for the in-game test: web/test/r31watchdog.mjs)
 Watchdog.lib = { embedDepth, freeSpot, boxedIn };
 
 // Into the game: the system, the setting, the pause menu's button (game.js calls this once, in every edition).
-export function installWatchdog(game) {
+export function installWatchdog(game, env = {}) {
     const W = new Watchdog(game);
     const s = game.settings;
     if (s.watchdog === undefined) s.watchdog = true;
     W.enabled = s.watchdog !== false;
     game.watchdog = W;
-    game.systems.push({ perfName: 'watchdog', update: (dt) => { W.enabled = s.watchdog !== false; W.update(dt); } });
+    // (round 31: the dogs, one job each, on the scheduler: staggered over the frames and the idle time, on a time budget)
+    const mini = !!env.mini;
+    const set = W.set = new WatchSet({ budget: mini ? WATCH.BUDGET_MINI : WATCH.BUDGET, mini });
+    const wrap = (d) => { const run = d.run; d.run = function (step) { W.enabled = s.watchdog !== false; if (W.enabled) run.call(this, step); }; return d; };
+    for (const d of W.dogs()) set.add(wrap(d));
+    for (const d of makeDogs(W, { loadGame: env.loadGame })) set.add(wrap(d));
+    game.watchSet = set;
+    // the time the watchdog keeps (for the logs' times): every frame of play
+    game.systems.push({ perfName: 'watchdog clock', update: (dt) => { W.t += dt; } });
+    if (typeof requestIdleCallback === 'function') {
+        const idle = (dl) => { if (!game.stopped) set.idle(() => dl.timeRemaining(), game.state === 'playing'); requestIdleCallback(idle, { timeout: 2000 }); };
+        requestIdleCallback(idle, { timeout: 2000 });
+    }
     if (game.ui && game.ui.addSettings) game.ui.addSettings(({ row, toggle }) => {
-        row('Glitch watchdog', toggle('watchdog'), 'Watches for you being stuck (in furniture or a wall, in a car door, under the map, a car on its roof or wedged, controls that do nothing, traffic stuck together, a mission with no way forward) and frees you gently. The pause menu\'s "Get unstuck" does it at once.');
+        row('Glitch watchdog', toggle('watchdog'), `${set.dogs.length} small watchdogs, each with one job: you stuck (in furniture or a wall, on a seat, in a car door, under the map), a car on its roof, wedged or through a wall, controls or keys that do nothing, a menu with nothing focused, traffic stuck together, a mission with no way forward, physics or people gone wrong, missing ground, the sound stopped, a save that does not read back; they fix it gently and log it (Performance report). The pause menu's "Get unstuck" does the fixes at once.`);
     });
     if (game.ui && game.ui.on) game.ui.on('unstuck', () => { game.resume(); W.unstuck(); });
     const menu = typeof document !== 'undefined' && document.getElementById('pausemenu');

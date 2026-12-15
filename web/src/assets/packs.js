@@ -7,10 +7,10 @@
 //
 // A pack is data only, never code. With no pack the game runs as before.
 //
-// (Tests only: a page may put files in globalThis.__NH_PACKS = { opt: { 'path': ArrayBuffer | Uint8Array } } before the game
+// (Tests only: a page may put files in globalThis.__NH_PACK_FILES = { opt: { 'path': ArrayBuffer | Uint8Array } } before the game
 // starts, to measure a feature with and without its pack's data. (Needs Discussion): the real module should keep that hook.)
 
-const hook = () => (typeof globalThis !== 'undefined' && globalThis.__NH_PACKS) || null;
+const hook = () => (typeof globalThis !== 'undefined' && globalThis.__NH_PACK_FILES) || null;
 
 export function hasPack(kind) {
     const h = hook();

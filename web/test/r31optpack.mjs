@@ -34,7 +34,7 @@ async function run(withPack) {
         await page.addInitScript(SEED, seedFor('low', { resScale: 0.4 }));
         if (withPack) await page.addInitScript((f) => {
             const u8 = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
-            globalThis.__NH_PACKS = { opt: { 'sky/miami.bin': u8(f.sky), 'bake/miami.bin': u8(f.bake) } };
+            globalThis.__NH_PACK_FILES = { opt: { 'sky/miami.bin': u8(f.sky), 'bake/miami.bin': u8(f.bake) } };
         }, b64);
         const t0 = Date.now();
         await page.goto(pathToFileURL(html).href);
