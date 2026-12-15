@@ -21,8 +21,45 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const luma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
+// (round 31) The 'city' look: a grade that follows the city and the hour, like a film's colourist would grade each
+// scene. Per city a small table of its light (CITY_GRADE: warmth, teal in the shadows, colour, contrast, lifted
+// blacks); per hour a bucket (dawn, day, golden hour, dusk, night) that mixes in the light of that time. The table is
+// built a few slices a frame (ColorLut.begin / step: never a whole 32^3 table in one frame) and only when the bucket or
+// the city changes: about 5 times a game day.
+export const CITY_GRADE = {
+    miami: { warm: 0.035, teal: 0.025, sat: 1.10, con: 0.16, lift: 0.010 },
+    newyork: { warm: -0.005, teal: 0.015, sat: 0.96, con: 0.20, lift: 0.015 },
+    atlanta: { warm: 0.020, teal: 0.010, sat: 1.04, con: 0.14, lift: 0.012 },
+    losangeles: { warm: 0.045, teal: 0.020, sat: 1.06, con: 0.12, lift: 0.020 },
+    lasvegas: { warm: 0.030, teal: 0.030, sat: 1.16, con: 0.22, lift: 0.005 },
+    houston: { warm: 0.030, teal: 0.008, sat: 1.02, con: 0.14, lift: 0.015 },
+    chicago: { warm: -0.010, teal: 0.020, sat: 0.94, con: 0.20, lift: 0.012 },
+    sanfrancisco: { warm: 0.005, teal: 0.025, sat: 0.98, con: 0.12, lift: 0.025 },
+    neworleans: { warm: 0.040, teal: 0.015, sat: 1.08, con: 0.16, lift: 0.018 },
+    seattle: { warm: -0.020, teal: 0.030, sat: 0.90, con: 0.12, lift: 0.025 },
+};
+// the hour's light: [warm, teal, sat, con] added to the city's
+const HOUR_GRADE = { dawn: [0.015, 0.010, -0.04, -0.02], day: [0, 0, 0, 0], golden: [0.045, -0.005, 0.06, 0.03], dusk: [0.010, 0.030, -0.02, 0.02], night: [-0.025, 0.035, -0.10, 0.04] };
+export function hourBucket(h) { return h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 16.5 ? 'day' : h >= 16.5 && h < 19 ? 'golden' : h >= 19 && h < 21 ? 'dusk' : 'night'; }
+export function cityLook(city, hour) { return `city:${CITY_GRADE[city] ? city : 'miami'}:${hourBucket(hour)}`; }
+function cityApply(look, r, g, b, out) {
+    const [, id, bucket] = look.split(':');
+    const C = CITY_GRADE[id] || CITY_GRADE.miami, H = HOUR_GRADE[bucket] || HOUR_GRADE.day;
+    const warm = C.warm + H[0], teal = C.teal + H[1], sat = C.sat + H[2], con = C.con + H[3];
+    let l = luma(r, g, b);
+    const sh = 1 - smooth(0, 0.45, l), hi = smooth(0.4, 1, l);
+    r += warm * hi - teal * 0.6 * sh; g += warm * 0.35 * hi + teal * 0.3 * sh; b += -warm * hi + teal * sh;
+    l = luma(r, g, b);
+    r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+    const S = (x) => { x = clamp01(x); return x + (x * x * (3 - 2 * x) - x) * con; };
+    r = C.lift + (1 - C.lift) * S(r); g = C.lift + (1 - C.lift) * S(g); b = C.lift + (1 - C.lift) * S(b);
+    out[0] = clamp01(r); out[1] = clamp01(g); out[2] = clamp01(b);
+    return out;
+}
+
 // One colour through a look; out: a 3-array that is filled.
 function apply(look, r, g, b, out) {
+    if (look.charCodeAt(0) === 99 && look.startsWith('city:')) return cityApply(look, r, g, b, out);
     let l = luma(r, g, b);
     if (look === 'miami') {
         // split toning: teal shadows, warm gold highlights; a little more saturation, a gentle S
@@ -89,6 +126,31 @@ export class ColorLut {
     }
 
     // How much of the table the shader takes (0: Natural, not read)
+    // (round 31) the same, a few slices a frame: begin(look), then step(n) every frame until it returns true; the table on
+    // the graphics chip stays the old one until the new one is whole
+    begin(look) {
+        if (look === this.look || (this.pending && this.pending.look === look)) return false;
+        this.pending = { look, bz: 0, data: this.pendingData || (this.pendingData = new Uint8Array(this.data.length)) };
+        return true;
+    }
+    step(slices = 4) {
+        const P = this.pending;
+        if (!P) return true;
+        const N = LUT_SIZE, d = P.data, c = this._c, k = 1 / (N - 1);
+        const end = Math.min(N, P.bz + slices);
+        for (let bz = P.bz; bz < end; bz++) {
+            let i = bz * N * N * 4;
+            for (let gy = 0; gy < N; gy++) for (let rx = 0; rx < N; rx++) {
+                apply(P.look, rx * k, gy * k, bz * k, c);
+                d[i++] = Math.round(c[0] * 255); d[i++] = Math.round(c[1] * 255); d[i++] = Math.round(c[2] * 255); d[i++] = 255;
+            }
+        }
+        P.bz = end;
+        if (end < N) return false;
+        this.data.set(d); this.look = P.look; this.pending = null; this.texture.needsUpdate = true;
+        return true;
+    }
+
     get strength() { return this.look === 'natural' ? 0 : 1; }
 
     dispose() { this.texture.dispose(); }

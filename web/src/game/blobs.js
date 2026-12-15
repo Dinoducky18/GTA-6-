@@ -52,7 +52,13 @@ export class Blobs {
         this.n = 0;
         this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
         this._f = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
+        this._cx = 0; this._cz = 0; this._bucket = null;
         this.on = false;
+    }
+
+    near(x, z) { const dx = x - this._cx, dz = z - this._cz; return dx * dx + dz * dz < BLOB_R * BLOB_R; }
+    people(list, size, downToo) {
+        if (list) for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.near(p.x, p.z) && !(downToo && p.down)) this.put(p.x, p.y, p.z, 0, size, size); }
     }
 
     // a flat oval: centre, ground height, yaw (forward = sin, cos), length and width in metres
@@ -68,13 +74,16 @@ export class Blobs {
         const want = !!q.plain && !q.shadows && g.state !== 'title';
         if (!want) { if (this.on) { this.on = false; this.mesh.visible = false; } return; }
         if (!this.on) { this.on = true; this.mesh.visible = true; }
-        const cam = g.camera.position, R2 = BLOB_R * BLOB_R, world = g.world;
-        const near = (x, z) => (x - cam.x) ** 2 + (z - cam.z) ** 2 < R2;
+        // (round 31: no closure, no iterator, no array made per frame: this ran every frame of the Mini edition and its
+        // loops over a Map and the lists made about 4 KB of garbage a frame)
+        const cam = g.camera.position, world = g.world;
+        this._cx = cam.x; this._cz = cam.z;
         this.n = 0;
         // cars with their own physics (the player's, the police's, the ones knocked about)
-        for (const v of g.vehicles || []) {
-            const p = v.group ? v.group.position : v.pos;
-            if (!p || !near(p.x, p.z) || (v.group && !v.group.visible)) continue;
+        const vs = g.vehicles;
+        if (vs) for (let i = 0; i < vs.length; i++) {
+            const v = vs[i], p = v.group ? v.group.position : v.pos;
+            if (!p || !this.near(p.x, p.z) || (v.group && !v.group.visible)) continue;
             const S = v.spec || SPECS[v.kind];
             if (!S || !S.L) continue;
             this._f.set(0, 0, 1).applyQuaternion(v.group.quaternion);
@@ -82,30 +91,28 @@ export class Blobs {
         }
         // the traffic
         const ag = g.traffic && g.traffic.agents;
-        if (ag) for (const a of ag) {
-            if (!near(a.x, a.z)) continue;        // (a car that became a physics car left the list: it is drawn above)
+        if (ag) for (let i = 0; i < ag.length; i++) {
+            const a = ag[i];
+            if (!this.near(a.x, a.z)) continue;        // (a car that became a physics car left the list: it is drawn above)
             const S = SPECS[a.kind] || PROFILES[a.kind];
             if (!S) continue;
             this.put(a.x, a.y, a.z, a.yaw, S.L * 1.08, S.W * 1.25);
         }
         // the parked cars round the camera
         const pk = g.parked && g.parked.buckets;
-        if (pk) for (const b of pk.values()) {
-            if (!b.length || !near(b[0].x, b[0].z)) continue;
-            for (const c of b) {
+        if (pk) pk.forEach(this._bucket || (this._bucket = (b) => {
+            if (!b.length || !this.near(b[0].x, b[0].z)) return;
+            for (let i = 0; i < b.length; i++) {
+                const c = b[i];
                 if (c.taken) continue;
                 const S = PROFILES[c.kind] || SPECS[c.kind];
                 if (S) this.put(c.x, c.y, c.z, c.rot || 0, S.L * 1.08, S.W * 1.25);
             }
-        }
-        // people on foot, the police on foot, the player
-        const peds = g.peds && g.peds.list;
-        if (peds) for (const p of peds) if (near(p.x, p.z) && !p.down) this.put(p.x, p.y, p.z, 0, 0.95, 0.95);
-        // (round 29: the children, smaller patches: game/kids.js)
-        const kids = g.kids && g.kids.list;
-        if (kids) for (const k of kids) if (near(k.x, k.z)) this.put(k.x, k.y, k.z, 0, 0.62, 0.62);
-        const off = g.officers && g.officers.list;
-        if (off) for (const p of off) if (near(p.x, p.z) && !p.down) this.put(p.x, p.y, p.z, 0, 0.95, 0.95);
+        }));
+        // people on foot, the police on foot, the player; (round 29: the children, smaller patches: game/kids.js)
+        this.people(g.peds && g.peds.list, 0.95, true);
+        this.people(g.kids && g.kids.list, 0.62, false);
+        this.people(g.officers && g.officers.list, 0.95, true);
         const pl = g.player;
         if (pl && pl.pos && !g.vehicle) this.put(pl.pos.x, world.groundAt(pl.pos.x, pl.pos.z, pl.pos.y + 0.5), pl.pos.z, 0, 0.95, 0.95);
         this.mesh.count = this.n;

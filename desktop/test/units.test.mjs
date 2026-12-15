@@ -134,6 +134,18 @@ eq(await list(from('app://hd/')), null, 'configured for the tests: the HD page i
 ok(Array.isArray(await list(from('app://mini/'))) && !oldsaves.servesPage('mini', '/_saves.html'), '... the stand-in may, and its own origin is not read');
 oldsaves.configure({ target: 'hd', old: ['full', 'light', 'mini'] });
 
+// ---- (round 31) desktop/hwmon.js: the hardware monitor answers the game's page only, with numbers or null
+{
+    const hwmon = require('../hwmon.js');
+    const handlers = {};
+    hwmon.install({ handle: (name, fn) => { handlers[name] = fn; } }, (event) => event.fromApp === true);
+    ok(typeof handlers['sbs:hw-read'] === 'function', 'hwmon: one call, sbs:hw-read');
+    ok((await handlers['sbs:hw-read']({ fromApp: false })) === null, 'hwmon: another page gets nothing');
+    const r = await handlers['sbs:hw-read']({ fromApp: true });
+    ok(r && r.cpu && typeof r.cpu.cores === 'number' && (r.gpu === null || typeof r.gpu === 'object'), 'hwmon: the game page gets the readings');
+    ok(!JSON.stringify(r).includes(require('node:path').sep + 'nvidia'), 'hwmon: no path in the answer');
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(failed ? `[desktop units] FAILED: ${failed} of ${n} checks` : `[desktop units] passed: ${n} checks`);
 process.exit(failed ? 1 : 0);

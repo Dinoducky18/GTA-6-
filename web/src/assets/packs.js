@@ -135,18 +135,35 @@ async function start() {
     PK.startMs = Date.now() - t0;
 }
 
+// TESTS ONLY (kept from the Round 31 feature branches' stand-ins so their tests run against this real module): a test page
+// may set, before the game starts, globalThis.__NH_PACK_FILES (optimize: web/test/r31optpack.mjs) or
+// window.__SBS_PACKS_TEST (hdlook: web/test/r31hd_pack.mjs) = { <kind>: { '<path>': ArrayBuffer | Uint8Array } }.
+// Nothing in the game sets either; a kind given there is read from it instead of an installed pack. Data only, as ever.
+function testFiles(kind) {
+    if (typeof globalThis === 'undefined') return null;
+    for (const h of [globalThis.__NH_PACK_FILES, globalThis.__SBS_PACKS_TEST]) if (h && typeof h === 'object' && h[kind] && typeof h[kind] === 'object') return h[kind];
+    return null;
+}
+function testFile(files, path) {
+    const f = Object.prototype.hasOwnProperty.call(files, path) ? files[path] : null;
+    if (f instanceof ArrayBuffer) return f;
+    if (f && ArrayBuffer.isView(f)) return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength);
+    return null;
+}
+
 // Is a good pack of this kind in use at this start? (false before packsStart() has finished)
-export function hasPack(kind) { return open.has(kind); }
+export function hasPack(kind) { return open.has(kind) || !!testFiles(kind); }
 
 // The paths a pack in use holds (for the older packs' bridge and the tests), or [].
 export function packPaths(kind) {
     const o = open.get(kind);
-    if (!o) return [];
+    if (!o) { const t = testFiles(kind); return t ? Object.keys(t) : []; }
     return o.desktop ? [...o.paths] : [...o.layout.keys()];
 }
 
 // One file of a pack: an ArrayBuffer, or null (no such pack, not listed, or it failed its check). Never throws.
 export async function packFile(kind, path) {
+    { const t = testFiles(kind); if (t) return typeof path === 'string' ? testFile(t, path) : null; }
     await packsStart();
     const o = open.get(kind);
     if (!o || typeof path !== 'string') return null;

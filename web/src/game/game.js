@@ -100,12 +100,16 @@ import { Background } from '../core/background.js';
 // (round 20: see updatePlay) the ambient simulations a long frame may put off by one frame, and after how many ms of the frame
 const SPREADABLE = new Set(['Peds', 'Animals', 'Parked', 'Places', 'WeatherGame', 'SwampFlora']);
 const SPREAD_MS = 7;      // round 20: the game in the background (hidden, unfocused)
+const READY_MS = 6;      // round 31: the parked cars' parts are readied only on a frame that has used less than this so far
 import { threads } from '../core/threads.js';     // PERF r12: the background threads' report (core/threads.js)
 import { installStory } from './story/index.js'; // WAVE C STORY: chapters after Last Light and the final heist (sbs-c1-story)
 import { miniOff, MINI } from '../core/edition.js';
 import { installKids } from './kids.js';
 import { MINI26_DAYNIGHT, MINI_LOOK, setMiniLook } from '../core/mini26.js';
 import { installMiniGuard } from '../core/miniguard.js';
+import { installWatchdog } from './watchdog.js';
+import { installHwMonitor } from '../core/hwmon.js';
+import { FB } from '../core/spread.js';
 import { installMiniBench } from './minibench.js';
 import { RecvShadowSweep } from '../render/recvshadow.js';
 import { installMiniEdge } from './miniedge.js';
@@ -423,6 +427,8 @@ export class Game {
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
         if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);
+        installWatchdog(this, { loadGame, mini: MINI });
+        installHwMonitor(this);      // (round 31) temperatures and clocks where the PC gives them, slowing down inferred, easing off when hot (core/hwmon.js)      // (round 31) the glitch watchdogs: a stuck player freed, in every edition (game/watchdog.js, dogs.js, core/watch.js)
         if (MINI) this.installBench();      // (round 29: the built-in benchmark, F9 or the pause menu: game/minibench.js)      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
@@ -1267,11 +1273,14 @@ export class Game {
     // stamp: the refresh's timestamp when the browser's loop calls (a test that steps frames by hand passes none)
     frame(stamp) {
         // the frame-rate limit, at an even pace (render/pacing.js): not this refresh
-        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, this.tuner ? this.tuner.cap(this) : this.settings.fpsCap > 0 ? this.settings.fpsCap : 0)) return;
+        const capNow = this.tuner ? this.tuner.cap(this) : this.settings.fpsCap > 0 ? this.settings.fpsCap : 0;
+        if (stamp !== undefined && this.pacing && !this.pacing.tick(stamp, capNow)) return;
         const t0 = performance.now();
         const P = this.perf;
         const interval = this.lastFrameAt ? t0 - this.lastFrameAt : 16.7;
         this.lastFrameAt = t0;
+        // (round 31: the frame budget, core/spread.js: how much of this frame the world's building work may take)
+        FB.begin(t0, capNow, interval);
         let pt = t0;
         if (this.pendingResize) { this.pendingResize = false; if (this.resize() !== false) P.note('picture resized'); }
         let dt = this.clock.getDelta();
@@ -1389,6 +1398,9 @@ export class Game {
         if (this.photo && this.state === 'photo') this.photo.afterDraw();      // PHOTO MODE: depth of field, look, frame (photomode.js)
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
+        FB.end(pt);
+        // (round 31: the watchdogs, a few a frame within their budget; none but an overdue one on a frame that is full already)
+        if (this.watchSet) { this.watchSet.frame(this.rawDt > 0.2 ? 0.2 : this.rawDt, playing, pt - t0 > 750 / (capNow > 0 ? capNow : 60)); pt = P.lap('watchdogs', pt); }
         input.endFrame();
         if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
         if (playing && this.report) this.report.ring.push(interval);      // (round 22: the last minute's frame times for the support report)
@@ -1506,7 +1518,9 @@ export class Game {
         // SOFT-BODY HOOK (optional, off unless settings.softBody): see web/src/physics/softbody_game.js
         pt = P.lap('controls', pt);
         if ((this.stats.frames % 20) === 7) { this.prewakeNear(); pt = P.lap('prewake', pt); }
-        if ((this.stats.frames % 4) === 3) { readyParked(this); pt = P.lap('ready parked', pt); }      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
+        // (round 31: and not on a frame that is heavy already: one of its steps, a wheel or a suspension, can take 15 ms on a slow
+        // processor, and on top of a crowd's or a crash's frame that made the worst frames of a drive; it waits, at most 4 turns)
+        if ((this.stats.frames % 4) === 3) { if (pt - this.lastFrameAt < READY_MS || (this._readyWait | 0) >= 4 || this.noSpread) { this._readyWait = 0; readyParked(this); pt = P.lap('ready parked', pt); } else this._readyWait = (this._readyWait | 0) + 1; }      // (round 26: the wheels and welds of the parked cars near, before one is hit: collide.js)      // (round 20: bodies of the cars ahead, grown in the worker before they are needed)
         softbodyFrame(this, dt);
         pt = P.lap('soft body', pt);
         // physics at a fixed rate

@@ -54,6 +54,8 @@ if (isLauncher) {
         },
         // (round 22: the optional HD texture pack; no call takes a path or a name: the app opens the file dialog
         // itself and checks the chosen file: desktop/hdpack.js)
+        // (round 31: the hardware monitor, read-only numbers or null where this PC does not give them: desktop/hwmon.js)
+        hw: { read: () => ipcRenderer.invoke('sbs:hw-read') },
         hdPack: {
             status: () => ipcRenderer.invoke('sbs:hd-pack-status'),
             choose: () => ipcRenderer.invoke('sbs:hd-pack-choose'),

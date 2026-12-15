@@ -539,7 +539,8 @@ export class Activities {
         const P = game.playerPos();
         // pulse the markers
         const k = 0.85 + 0.15 * Math.sin(game.realTime * 4);
-        if (this.beamMats) for (const m of this.beamMats.values()) m.uniforms.uK.value = 0.16 - 0.09 * game.world.sky.dusk;
+        // (round 31: no Map iterator made every frame)
+        if (this.beamMats) { this._beamK = 0.16 - 0.09 * game.world.sky.dusk; this.beamMats.forEach(this._beamFn || (this._beamFn = (m) => { m.uniforms.uK.value = this._beamK; })); }
         this.cullMarkers(dt, P);
         const on = this.markersOn !== false;
         for (const m of this.markers) {

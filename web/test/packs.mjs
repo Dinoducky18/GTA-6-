@@ -110,10 +110,11 @@ try {
     ok(!await fatal() && s1.kinds.content.on && s1.kinds.opt.on && s1.kinds.hd.on && !s1.kinds.mp.on, `after Restart now: the Content, HD and Optimization packs in use (${((Date.now() - t2) / 1000).toFixed(0)} s to the title screen)`);
     const r = await page.evaluate(async () => {
         const P = window.__NH_PACKS;
-        const a = await P.packFile('opt', 'opt/texture-tiers.json'), b = await P.packFile('opt', 'opt/nothing.json'), c = await P.packFile('mp', 'mp/quick-messages.json');
-        return { a: a ? JSON.parse(new TextDecoder().decode(a)).tiers.length : -1, b, c, has: [P.hasPack('content'), P.hasPack('opt'), P.hasPack('mp')] };
+        // (integration: the real Optimization collector, sbs-r31-optimize, puts Miami's far-skyline table first)
+        const a = await P.packFile('opt', 'sky/miami.bin'), b = await P.packFile('opt', 'opt/nothing.json'), c = await P.packFile('mp', 'mp/quick-messages.json');
+        return { a: a ? a.byteLength : -1, b, c, has: [P.hasPack('content'), P.hasPack('opt'), P.hasPack('mp')] };
     });
-    ok(r.a === 4 && r.b === null && r.c === null && r.has.join() === 'true,true,false', `packFile() reads a listed file (4 tiers), null for an unlisted file and a pack not installed; hasPack ${r.has.join(',')}`);
+    ok(r.a > 0 && r.b === null && r.c === null && r.has.join() === 'true,true,false', `packFile() reads a listed file (sky/miami.bin, ${r.a} bytes), null for an unlisted file and a pack not installed; hasPack ${r.has.join(',')}`);
     ok(s1.cp && s1.fromPack && s1.cities === 9 && s1.travel, `the Content pack's nine cities reach the game through the older loader: travel offered (${s1.cities} cities)`);
     await openPacks();
     const tc = await text('content');

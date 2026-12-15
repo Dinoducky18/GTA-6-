@@ -243,6 +243,8 @@ export class Stream {
         const want = this.want, st = this.stats, drop = this.drop;
         // after a jump: everything close by, now
         const near = jumped ? Math.min(full, 300) : -1;
+        // (round 31: the frame budget, core/spread.js, said this frame is heavy: the building work waits for the next one)
+        if (!(budget > 0) && !jumped) { st.last = 0; st.waited = (st.waited || 0) + 1; st.known = this.chunks.size; return; }
         let steps = 0;
         for (;;) {
             if (drop.length) {

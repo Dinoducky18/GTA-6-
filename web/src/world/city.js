@@ -21,7 +21,9 @@ import { PAINTED_STYLES } from './kit/r30.js';     // (round 30: the painted win
 // The Mini edition keeps its own.
 const POOL_K = MINI ? 1 : 1.7, SHOP_POOL = !MINI, SHOP_COL = [1.0, 0.72, 0.42];
 import { MINI_MODERN } from '../core/mini26.js';
-import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';     // (round 12)
+import { bakeChunk, BAKE_EXTRA, BAKE } from './bakelight.js';
+import { FB } from '../core/spread.js';     // (round 31: the frame budget)
+import { OPT, optBakeTable, applyBake } from './optdata.js';     // (round 31: the Optimization pack)     // (round 12)
 import { frontFace } from './interiors/layout.js';
 import { SignAtlas, miamiSignMaterial } from './miami/signs.js';
 import { FAR } from './pbr/far.js';
@@ -648,7 +650,8 @@ export class City {
         ch.silStep = (ch.silStep || 0) + 1;
         if (step === 'boxes') {
             // (round 12) bake the buildings' light once per chunk (street canyon, corners, ground, nearest lamp): world/bakelight.js
-            if (!C._baked) { C._baked = true; bakeChunk(this.plan, C, lampColour); }
+            // (round 31: from the Optimization pack when it has this chunk, the same numbers: world/optdata.js)
+            if (!C._baked) { C._baked = true; const T = optBakeTable(this.plan); if (T && applyBake(T, C)) OPT.stats.bakeHits++; else { const ms = bakeChunk(this.plan, C, lampColour); if (T) OPT.stats.bakeMiss++; OPT.stats.bakeMs = (OPT.stats.bakeMs || 0) + (ms || 0); OPT.stats.baked = (OPT.stats.baked || 0) + 1; } }
             F.boxes.add(key, chunkData(C.boxes, (b, m) => m.compose(_p.set(b.x, b.y0, b.z), b.rot ? _q.setFromAxisAngle(UP, b.rot) : _q.identity(), _s.set(b.w, b.h, b.d)), null, cx, cz, rad));
             F.gables.add(key, chunkData(C.gables, (b, m) => m.compose(_p.set(b.x, b.y, b.z), _q.setFromAxisAngle(UP, b.rot || 0), _s.set(b.w, b.h, b.d)), (b, c) => c.setHex(b.color), cx, cz, rad));
         } else if (step === 'tall') {
@@ -888,7 +891,9 @@ export class City {
             if (jumped) this.ancHold = 90;
             if (this.ancHold > 0) { this.ancHold--; this.stream.ensureGround(an.x, an.z); if (!this.ancHold) this.stream.keepOn = false; }
         }
-        this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality), undefined, view, fullFrontRadius(this.quality));
+        // (round 31: the building work's time follows the frame, core/spread.js: less on a heavy frame, more on a light one)
+        this.stream.update(fp.x, fp.z, fullRadius(this.quality), silRadius(this.quality), this.focus ? undefined : FB.streamBudget(this.stream.budget, performance.now()), view, fullFrontRadius(this.quality));
+        FB.streamDone(performance.now());
         if (P) pt = P.lap('streaming', pt);
         FADE.value[0] = silRadius(this.quality) - 60; FADE.value[1] = silRadius(this.quality) + 60;
         this.refreshFields(fp.x, fp.z);

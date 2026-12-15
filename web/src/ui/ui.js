@@ -17,6 +17,7 @@ import { nvSettingsRows } from '../audio/neuralvoice/ui.js';
 import { hdPackSettingsRows } from '../assets/hdpack.js';
 import { lookSettingsRows, lookInstall } from '../assets/lookpack.js';
 import { packsSettingsRows } from '../assets/packs.js';
+import { MINI } from '../core/edition.js';      // (round 31: the Lens row is not offered in Mini)
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf, qualityOf, AA_MODES } from '../core/settings.js';
 import { GFX_INFO, gfxNote } from './gfxinfo.js';
 import { WEATHERS } from '../world/sky.js';
@@ -386,8 +387,9 @@ export class UI {
             aiSettingsRows(row, select, (label, fn, cls) => this.button(label, fn, cls));
             // (round 22: the optional HD texture pack, src/assets/hdpack.js; HD edition only)
             hdPackSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls));
-            row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)']),
-                'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable.');
+            row('Colour', select('colorPreset', ['natural', 'miami', 'film', 'vivid', 'noir', 'city'], ['Natural', 'Warm "Miami"', 'Film', 'Vivid', 'Noir (black and white)', 'Graded by city and hour (like a film)']),
+                'A colour look over the whole picture. Natural is the game\'s own; the others are applied in the last pass and cost nothing noticeable. "Graded by city and hour" changes with the place and the time of day (golden hour, dusk, night), as a film is graded scene by scene.');
+            if (!MINI) row('Lens', toggle('lensFx'), 'The look of a real camera lens all the time: a soft darkening at the corners, a faint colour fringe at the edges, a little more glow round bright lights. Film grain is the row "Film grain".');
             row('Screen reflections', select('ssr', ['auto', 'on', 'off'], ['By quality (High and Ultra; on wet ground at Medium)', 'On', 'Off']),
                 'Car paint, windows, puddles and the sea reflect what is on screen; where they cannot, the sky and the local probe show instead.');
             row('Local reflection probe', select('localProbes', ['auto', 'on', 'off'], ['By quality (High and Ultra)', 'On', 'Off']),
