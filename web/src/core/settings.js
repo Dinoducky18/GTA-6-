@@ -239,6 +239,9 @@ export const DEFAULTS = {
     packPeople: 'auto',    // (round 24) the Content pack's realistic people: 'auto' (on in Light, off in Mini: +200 MB of memory there), 'on', 'off' (assets/lookpack.js)
     lensDrops: true,       // rain drops on the lens (where the quality level has them)
     grain: false,          // film grain
+    lensFx: false,         // round 31: Lens (a soft vignette, a faint edge fringe, a little more glow, all the time; never in Mini)
+    hwOverlay: false,      // round 31: the hardware monitor's line in the corner (core/hwmon.js)
+    hwEase: true,          // round 31: ease off (a smaller picture for a minute) when the PC is hot or slowing down
     frameFloor: 'gentle',  // the frame floor (core/floor.js): 'gentle' | 'strict' | 'off'
     floorTarget: 30,       // ... the frame rate it holds the slowest 1 % of frames at: 30 or 60
     fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
