@@ -104,7 +104,7 @@ export const START_CASH = {
     // Los Angeles
     la_sol: 25000,        // studio precision driver, written off by the insurers
     la_oso: 33000,        // lowrider builder, the shop gone: his car and some savings
-    la_june: 85000,       // has run her own karaoke bar for 20 years: the most of the LA four
+    la_june: 100000,      // has run her own karaoke bar for 20 years and owns the business outright: the richest of all 40 (owner's decision: top of the range)
     la_cal: 20000,        // out-of-work actor and valet parker: the least anyone starts with
     // New Orleans
     nola_dally: 24000,    // jitney van driver, permits went to an app company
