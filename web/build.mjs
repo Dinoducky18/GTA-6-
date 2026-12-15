@@ -625,6 +625,9 @@ async function contentBlocks(edition) {
     const { REGION_IDS } = await import(pathToFileURL(path.join(WEB, 'src', 'core', 'city.js')).href);
     const files = await collect({ edition: edition === 'mini' ? 'mini' : edition === 'light' ? 'light' : 'full' });
     for (const f of files) {
+        // The Full pack's car bodies come as { path, file } with no bytes; nothing reads embedded cars (assets/carpack.js
+        // reads only an installed pack), so they are left out of the page instead of 117 MB of unused base64.
+        if (!f.bytes) continue;
         out.html += `<script type="application/octet-stream" id="nh-content:${f.path}">${Buffer.from(f.bytes).toString('base64')}</script>\n`;
         out.bytes += f.bytes.length; out.files++;
         const m = /^city\/([a-z]+)\.bin\.gz$/.exec(f.path); if (m && REGION_IDS.includes(m[1])) out.regions.push(m[1]);
