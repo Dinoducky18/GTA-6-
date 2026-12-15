@@ -249,6 +249,10 @@ try {
         const v = g.vehicle; v.controls.handbrake = 0; v.controls.brake = 0; v.controls.throttle = 0; v.vel.set(0, 0, 0); if (v.angVel) v.angVel.set(0, 0, 0); if (v.gear !== undefined && v.gear < 1) v.gear = 1;
         const nr = g.world.plan.nearestRoad(v.pos.x, v.pos.z, 300);
         if (nr) { const s = g.laneSpot(nr.edge, 0.5); v.place(s.x, g.world.groundAt(s.x, s.z, s.y + 1), s.z, s.yaw); v.vel.set(0, 0, 0); }
+        // (and the road ahead clear for this step: a traffic car stopped in front (a queue at a light) held the host's car to
+        // 0.1 m/s in some runs, the same spot where other runs drove 30 m. The traffic comes back after the step.)
+        const tr = g.traffic;
+        if (tr) { for (const a of tr.agents) if (Math.hypot(a.x - v.pos.x, a.z - v.pos.z) < 150) a.leave = true; window.__trafficTarget = tr.target; tr.target = () => 0; }
     });
     await gameWait(A, 1);
     const ca = await self(A);
@@ -257,7 +261,8 @@ try {
     const rode = await ev(B, () => window.__NH.mp.rideKey());
     check(rode && await ev(B, () => !!window.__NH.mp.ride), 'joiner rides along in the host\'s car (F next to it)');
     await pilot(A, 'drive');
-    for (let k = 0; k < 7; k++) { await gameWait(A, 1); const d = await ev(A, () => { const v = window.__NH.vehicle; return v ? `${v.pos.x.toFixed(1)},${v.pos.z.toFixed(1)} v=${(v.speed || 0).toFixed(1)} gear=${v.gear}` : 'no car'; }); console.log(`[r30mp] (ride) host car ${d}`); }
+    for (let k = 0; k < 7; k++) { await gameWait(A, 1); const d = await ev(A, () => { const g = window.__NH, v = g.vehicle; if (!v) return 'no car'; const st = g.state; if (st !== 'playing') { try { while (g.ui.stack && g.ui.stack.length) g.ui.pop(); } catch (e) { /* none */ } if (g.resume) g.resume(); } let near = 1e9; for (const a of g.traffic.agents) near = Math.min(near, Math.hypot(a.x - v.pos.x, a.z - v.pos.z)); return `${v.pos.x.toFixed(1)},${v.pos.z.toFixed(1)} v=${(v.speed || 0).toFixed(1)} gear=${v.gear}, state ${st}, mode ${g.mode}, throttle ${(v.controls.throttle || 0).toFixed(1)}, nearest traffic car ${near < 1e8 ? near.toFixed(0) + ' m' : 'none'}`; }); console.log(`[r30mp] (ride) host car ${d}`); }
+    await ev(A, () => { const tr = window.__NH.traffic; if (tr && window.__trafficTarget) tr.target = window.__trafficTarget; });
     const [ra, rb, fr] = await Promise.all([self(A), self(B), friend(A)]);
     await pilot(A, 'stop');
     check(Math.hypot(ra.x - rb.x, ra.z - rb.z) < 12 && Math.hypot(ra.x - ca.x, ra.z - ca.z) > 3, 'the passenger is carried with the car', `car moved ${Math.hypot(ra.x - ca.x, ra.z - ca.z).toFixed(1)} m, passenger ${Math.hypot(ra.x - rb.x, ra.z - rb.z).toFixed(1)} m from it`);
