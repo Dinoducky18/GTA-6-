@@ -144,8 +144,10 @@ export const REGION_BUILDERS = {
         for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) T.pbox(a * (1 - 0), y, b, 0.2, 12, 0.2, C.steel, { collide: a < 0 && b < 0 });
         for (let k = 1; k < 4; k++) T.pbox(0, y + k * 3, 0, 3.4, 0.12, 3.4, C.steel);
         T.cyl(0, y + 12, 0, 0.4, 0.8, C.steel);
-        for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; T.pbox(Math.cos(a) * 1.6, y + 12.4 + Math.sin(a) * 1.6, 0.8, 0.5, 1.6, 0.06, C.white, { turn: a }); }
-        T.pbox(0, y + 12.2, -2.2, 0.1, 1.2, 2.6, C.red);
+        // the wheel of blades as one disc against the hub, the tail vane against its back (nothing apart from the tower)
+        T.pbox(0, y + 10.4, 0.45, 3.4, 3.4, 0.12, C.white);
+        T.pbox(0, y + 10.8, 0.52, 0.5, 2.6, 0.12, C.steel);
+        T.pbox(0, y + 12.1, -1.3, 0.1, 1.0, 2.6, C.red);
         T.cyl(5, y, 0, 2.4, 2.2, 0x8a9098, { collide: true });
     },
     church(ctx) {
