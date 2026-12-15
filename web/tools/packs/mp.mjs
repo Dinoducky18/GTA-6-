@@ -40,7 +40,7 @@ export async function collect({ edition = 'full', cap } = {}) {
         try { j = JSON.parse(bytes.toString('utf8')); } catch (e) { throw new Error(`mp pack: ${it.path} is not JSON: ${e.message}`); }
         if (!it.check(j)) throw new Error(`mp pack: ${it.path} does not have the expected shape`);
         if (total + bytes.length > limit) continue;
-        out.push({ path: it.path, bytes: new Uint8Array(bytes) });
+        out.push({ path: `mp/${it.path}`, bytes: new Uint8Array(bytes) });      // (integration: the pack container takes files inside a folder only: pack_format.js PATH_RE)
         total += bytes.length;
     }
     return out;

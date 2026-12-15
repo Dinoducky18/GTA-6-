@@ -267,7 +267,8 @@ async function olderHdItems() {
 
 export async function collect({ edition, cap, log = null }) {
     const out = await collectHdLook({ edition, cap, log });
-    if (out.length) return out;
+    // (an index alone, with no picture or model listed in it, is nothing to ship: the older packs' contents go in instead)
+    if (out.some((it) => !/(^|\/)index\.json$/.test(it.path))) return out;
     return edition === 'full' ? olderHdItems() : olderLookItems(cap);
 }
 

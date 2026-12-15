@@ -21,12 +21,12 @@ for (const ed of ['full', 'light', 'mini']) {
 }
 // a tiny cap keeps only what fits, most useful first
 const tiny = await collect({ edition: 'mini', cap: 8000 });
-check(tiny.length === 1 && tiny[0].path === 'emotes.json', 'a cap too small for both keeps the emotes (most useful) only');
+check(tiny.length === 1 && tiny[0].path === 'mp/emotes.json', 'a cap too small for both keeps the emotes (most useful) only');
 
 // the game's reader, on the pack's own files
 const items = await collect({ edition: 'full' });
 const files = Object.fromEntries(items.map((i) => [i.path, i.bytes.buffer.slice(i.bytes.byteOffset, i.bytes.byteOffset + i.bytes.byteLength)]));
-const pack = await loadMpPack(async (p) => files[p] || null);
+const pack = await loadMpPack(async (p) => files[`mp/${p}`] || null);      // (as multiplayer.js reads them: mp/<name> in the pack)
 check(pack.emotes.length === 16 && pack.outfits.length === 40, 'every emote and outfit is read', `${pack.emotes.length} emotes, ${pack.outfits.length} outfits`);
 let moving = 0, finite = true;
 for (const e of pack.emotes) {

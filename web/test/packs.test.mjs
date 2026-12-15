@@ -272,7 +272,9 @@ await throwsCode(() => headerLength(Buffer.from('NOTAPACK\0\0\0\0'), 100), 'not-
     const made = real.filter((x) => x.file);
     ok(made.length === 4 && made.every((x) => openPack(x.file, { edition: 'light' }).verify().ok && x.size <= PACK_CAPS.light[x.kind]), `the four example collectors build four Light packs: ${made.map((x) => `${x.kind} ${(x.size / 1e6).toFixed(2)} MB`).join(', ')}`);
     const content = openPack(made.find((x) => x.kind === 'content').file);
-    ok([...content.layout.keys()].filter((k) => k.startsWith('city/')).length === 9, 'the Light Content pack carries the nine other cities (as the older pack did)');
+    // (integration: the Content pack's regions are under city/ too: count the nine older cities, lookpack_format.js CONTENT_CITIES)
+    const { CONTENT_CITIES } = await import('../src/assets/lookpack_format.js');
+    ok(CONTENT_CITIES.length === 9 && CONTENT_CITIES.every((c) => content.layout.has(`city/${c}.bin.gz`)), 'the Light Content pack carries the nine other cities (as the older pack did)');
     const hdp = openPack(made.find((x) => x.kind === 'hd').file);
     const lix = JSON.parse(hdp.read('look/index.json').toString());
     ok(Array.isArray(lix.sets) && lix.cars.length > 0 && lix.cars.every((c) => hdp.layout.has(`look/ao/${c}.ao`)), `the Light HD pack carries the older Look pack's index and files (${lix.sets.length} texture sets, ${lix.cars.length} car shadings here)`);

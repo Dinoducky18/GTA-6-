@@ -132,7 +132,7 @@ export class Multiplayer {
         this.rejoin = null;               // { code, until, tries } while coming back after a drop, or to a new host
         this.quickPage = 0;
         this.lastSent = null;             // this player's last state sent (for the teleport flag)
-        if (hasPack('mp')) loadMpPack((p) => packFile('mp', p)).then((d) => { this.pack = d; }, () => {});
+        if (hasPack('mp')) loadMpPack((p) => packFile('mp', `mp/${p}`)).then((d) => { this.pack = d; }, () => {});
         const ui = game.ui;
         if (!ui) return;
         ui.screens.push('mp');

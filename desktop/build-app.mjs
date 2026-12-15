@@ -123,7 +123,7 @@ function copyDir(src, dst) {
 }
 
 // (round 31) the app's own scripts, and the files shared with the game that are staged beside them (name in the app -> source)
-export const APP_FILES = ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js', 'hdtex.js', 'packs.js'];
+export const APP_FILES = ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js', 'hdtex.js', 'packs.js', 'hwmon.js'];      // (round 31 integration: hwmon.js, the optimize branch's hardware monitor)
 export const APP_SHARED = { 'pack_format.mjs': path.join(DESKTOP, '..', 'web', 'src', 'assets', 'pack_format.js') };
 // Every local file a staged script loads: require('./x.js'), and (round 31) the modules it imports by file name
 // (path.join(__dirname, 'x.mjs') handed to import(): desktop/packs.js)
