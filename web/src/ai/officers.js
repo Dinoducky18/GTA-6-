@@ -10,6 +10,8 @@
 //   pinned    an officer who has just been hit, or whose partner has, keeps down a moment longer
 //   flank     when one of a pair has had no clear shot for a few seconds he works round to the side from which he has
 //             one (if the way there is clear), fires from there, and goes back to the car with the other
+// ROUND 31: an officer running (round to the side, back to the car) no longer runs through walls, posts or parked cars:
+// he is kept out of them as the people on the street are (solid()), and turns at a running pace instead of at once.
 
 import * as THREE from 'three';
 import { makeCrowd, setLook, lookDirty, gunHand } from '../game/characters.js';
@@ -18,6 +20,8 @@ import { gunOf } from '../game/weapondata.js';
 import { wrapAngle } from '../core/rng.js';
 import { AI } from './tuning.js';
 import { P as POSE } from '../game/figure.js';
+import { circleVs } from '../world/collision.js';
+const _hit = { nx: 0, nz: 0, depth: 0 };
 
 const MAX = 8;
 const SKINS = [0xf1c8a8, 0xe0ac86, 0xc68c64, 0x9a6a46, 0x6e4a32];
@@ -29,6 +33,25 @@ const between = (r) => r[0] + Math.random() * (r[1] - r[0]);
 const CROUCH = (o) => { o[POSE.Y] -= 0.42; o[POSE.LHP] += 1.05; o[POSE.RHP] += 0.75; o[POSE.LK] += 1.75; o[POSE.RK] += 1.9; o[POSE.SP] += 0.22; o[POSE.PITCH] += 0.06; };
 
 export class Officers {
+    // (round 31) out of walls, posts and cars (all but the one he is going back to)
+    solid(o, own) {
+        for (const c of this.world.colliders.query(o.x, o.z, 1.2)) {
+            if (c.y1 < o.y + 0.4 || c.y0 > o.y + 1.8) continue;
+            if (circleVs(c, o.x, o.z, 0.32, _hit)) { o.x += _hit.nx * _hit.depth; o.z += _hit.nz * _hit.depth; }
+        }
+        for (const v of this.game.vehicles) {
+            if (v === own) continue;
+            const g = v.group.position, dx = o.x - g.x, dz = o.z - g.z;
+            if (dx * dx + dz * dz > 25) continue;
+            const yaw = v.yaw || 0, fx = Math.sin(yaw), fz = Math.cos(yaw), a = dx * fx + dz * fz, b = -dx * fz + dz * fx;
+            const hl = (v.hl || 2.3) + 0.3, hw = (v.hw || 0.95) + 0.3;
+            if (Math.abs(a) < hl && Math.abs(b) < hw) {
+                if (hl - Math.abs(a) < hw - Math.abs(b)) { const m = (Math.sign(a) || 1) * hl - a; o.x += fx * m; o.z += fz * m; }
+                else { const m = (Math.sign(b) || 1) * hw - b; o.x -= fz * m; o.z += fx * m; }
+            }
+        }
+    }
+
     constructor(game) {
         this.game = game;
         this.world = game.world;
@@ -171,7 +194,8 @@ export class Officers {
                 const bx = o.hx - o.x, bz = o.hz - o.z, bd = Math.hypot(bx, bz);
                 if (bd < 0.5 || o.timer > 6 || gone) { this.board(o, i); continue; }
                 o.x += bx / bd * 4.5 * dt; o.z += bz / bd * 4.5 * dt;
-                o.yaw = Math.atan2(bx, bz); o.cur = 4.5; o.phase += dt * 10; o.pitch = -0.9;
+                if (bd > 1.5) this.solid(o, u && !gone ? u.car : null);
+                o.yaw += wrapAngle(Math.atan2(bx, bz) - o.yaw) * Math.min(1, dt * 10); o.cur = 4.5; o.phase += dt * 10; o.pitch = -0.9;
                 o.y = this.world.groundAt(o.x, o.z, o.y + 1);
                 continue;
             }
@@ -205,6 +229,7 @@ export class Officers {
             else {
                 const st = Math.min(bd, CB.flankSpeed * dt);
                 o.x += bx / bd * st; o.z += bz / bd * st;
+                this.solid(o, null);
                 o.yaw += wrapAngle(Math.atan2(bx, bz) - o.yaw) * Math.min(1, dt * 8);
                 o.cur = CB.flankSpeed; o.phase += dt * 9; o.pitch += (-0.7 - o.pitch) * Math.min(1, dt * 5);
                 o.y = this.world.groundAt(o.x, o.z, o.y + 1);

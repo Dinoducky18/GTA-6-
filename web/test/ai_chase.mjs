@@ -61,7 +61,7 @@ try {
             v.vel.set(Math.sin(p.yaw) * rail.speed, 0, Math.cos(p.yaw) * rail.speed); v.speed = rail.speed;
         };
         let busts = 0; pol.bust = () => { busts++; pol.bustTimer = 0; };
-        const R = { frames: 0, jumps: 0, worstJump: 0, maxSpeed: 0, minDist: 1e9, seenFrames: 0, roles: [0, 0, 0, 0, 0], unitsMax: 0, withWay: 0, unitFrames: 0, spawnsSeen: 0, spawns: 0 };
+        const R = { rams: 0, ramAt: new Map(), weaves: 0, weave: new Map(), unitSecs: 0, frames: 0, jumps: 0, worstJump: 0, maxSpeed: 0, minDist: 1e9, seenFrames: 0, roles: [0, 0, 0, 0, 0], unitsMax: 0, withWay: 0, unitFrames: 0, spawnsSeen: 0, spawns: 0 };
         const last = new Map();
         const cam = g.camera, fwd = { x: 0, y: 0, z: 0 };
         const frame = g.frame.bind(g);
@@ -89,6 +89,17 @@ try {
                 if (u.car.speed > R.maxSpeed) R.maxSpeed = u.car.speed;
                 if (u.dist < R.minDist) R.minDist = u.dist;
                 if (u.planned) { R.roles[u.role]++; R.unitFrames++; if (u.pathLen > 0 || u.sees) R.withWay++; }
+                // (round 31) a ram: within 4.5 m of his car and closing on it at over 5 m/s; a weave: the steer thrown from one
+                // side to the other (over half each way) within half a second at over 12 m/s
+                const pc = g.vehicle;
+                if (pc && pc !== u.car) {
+                    const q = pc.group.position, dx = q.x - p.x, dz = q.z - p.z, dd = Math.hypot(dx, dz);
+                    const closing = ((u.car.vel.x - pc.vel.x) * dx + (u.car.vel.z - pc.vel.z) * dz) / Math.max(0.1, dd);
+                    if (dd < 4.5 && closing > 5) { const was = R.ramAt.get(u) || -1e9; if (g.realTime - was > 1) R.rams++; R.ramAt.set(u, g.realTime); }
+                }
+                const st = u.car.controls.steer, W = R.weave.get(u) || { s: 0, t: -1e9 };
+                if (Math.abs(st) > 0.5 && u.car.speed > 12) { const sg = Math.sign(st); if (W.s && sg !== W.s && g.realTime - W.t < 0.5) R.weaves++; if (sg !== W.s) { W.s = sg; W.t = g.realTime; } }
+                R.weave.set(u, W); R.unitSecs += dt;
             }
         };
         const c0 = { ...pol.counts }, t0 = { ...g.traffic.counts };
@@ -99,10 +110,11 @@ try {
         const ms = window.aiMs(window.__AI_PARTS);
         window.__chase = { frame, last, R };
         const d = (a, b) => { const o = {}; for (const k in a) o[k] = a[k] - (b[k] || 0); return o; };
-        return { ...R, counts: d(pol.counts, c0), yielded: g.traffic.agents.length ? pol.counts.yielded - c0.yielded : 0, busts, ms, threads: g.threads.report(), speed: g.vehicle ? g.vehicle.speed : 0, plansPerSec: (pol.counts.plans - c0.plans) / secs, sight: { ...g.ai.sight.stats } };
+        return { ...R, ramAt: null, weave: null, counts: d(pol.counts, c0), yielded: g.traffic.agents.length ? pol.counts.yielded - c0.yielded : 0, busts, ms, threads: g.threads.report(), speed: g.vehicle ? g.vehicle.speed : 0, plansPerSec: (pol.counts.plans - c0.plans) / secs, sight: { ...g.ai.sight.stats } };
     }, secs);
     console.log(`[ai_chase] the chase: ${chase.frames} frames, up to ${chase.unitsMax} patrol cars, seen ${(chase.seenFrames / chase.frames * 100).toFixed(0)} % of the time; plan ${chase.plansPerSec.toFixed(1)} a second (${chase.threads['ai planning'].mode}); parts follow/cut off/box/search ${chase.roles.slice(0, 4).join('/')}; AI ${chase.ms.sum} ms a frame`);
     console.log(`[ai_chase] counts: ${JSON.stringify(chase.counts)}; sight lines: ${JSON.stringify(chase.sight)}`);
+    console.log(`[ai_chase] (round 31) the driving: ${chase.rams} rams of his car (closing over 5 m/s within 4.5 m), ${chase.weaves} weaves (steer thrown side to side at speed) in ${chase.unitSecs.toFixed(0)} patrol-car seconds; stuck: ${chase.counts.rounds || 0} ways round, ${chase.counts.wedged || 0} wedged`);
     ok(chase.unitsMax >= 2, 'patrol cars come', `(up to ${chase.unitsMax})`);
     ok(chase.spawnsSeen === 0, 'none is put down where the camera sees the spot', `(${chase.spawnsSeen} of ${chase.spawns})`);
     ok(chase.plansPerSec > 1.2, 'the plan comes about twice a second', `(${chase.plansPerSec.toFixed(2)} a second)`);

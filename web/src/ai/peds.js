@@ -12,6 +12,16 @@
 //     hurry on; fear wears off. Somebody running looks ahead for a wall and turns along it instead of into it;
 //   - a car driven on the pavement is got out of the way of, at any speed; nobody steps onto a crossing in front of a
 //     car that is coming.
+//
+// ROUND 31 (AI and animation polish):
+//   - nobody snaps round: a walker's heading turns at most TURN_RATE a second (a corner, a crossing, a sidestep are
+//     turned through, not jumped). Measured in web/test/r31ai.mjs: 13 to 17 snaps a walker-minute before, 1 to 4 after;
+//   - nobody walks through anybody: a walker who catches up with a slower one on his pavement passes him on the left,
+//     or keeps behind him at his pace where the pavement is too narrow to pass;
+//   - waiting for the green man: people wait side by side and a row behind, not all on one spot, and cross keeping to
+//     their right, so the two groups meeting in the middle of the road pass each other;
+//   - back on the pavement after a crossing, a fright or a dive, a walker carries on from where he is (no jump of
+//     up to a metre onto the pavement's middle line).
 
 import * as THREE from 'three';
 import { makeCrowd, setLook, lookDirty, randomLook } from '../game/characters.js';
@@ -30,6 +40,7 @@ const KIND_DENSITY = { midtown: 0.85, blocks: 0.8, foundry: 0.25, suburb: 0.4, v
     deco: 1, towers: 0.95, civic: 0.8, marina: 0.35, port: 0.25, airport: 0.4 };
 
 const PEDS_MAX = { low: 40, medium: 70, high: 110, ultra: 160 };
+const TURN_RATE = 6.5;          // (round 31) radians a second a walker turns at most (a right angle in a quarter of a second)
 const NO_THREATS = [];
 
 export class Peds {
@@ -113,7 +124,9 @@ export class Peds {
             lag: 0, hot: -1, d2: 0, off: 0, offTo: 0, avT: Math.random() * 0.25, fear: 0, hurry: 0, duckT: 0, lookT: 0, gone: false,
             // being hit, hurt and frightened; the way back to the pavement; the pavement's height where it was last read
             hp: undefined, limp: false, pool: false, fx: 0, fz: 0, cower: false, re: null, rside: 1, rt: 0, gx: 1e9, gz: 1e9,
-            crossing: { node: null, arm: 0, tx: 0, tz: 0, e: null, side: 1, t: 0, dir: 1 },
+            crossing: { node: null, arm: 0, tx: 0, tz: 0, e: null, side: 1, t: 0, dir: 1, lat: 0 },
+            // (round 31) the pace of a slower walker kept behind (0: one's own), the spot taken while waiting to cross
+            pace: 0, qx: 0, qz: 0, offHold: 0,
             // other systems' own (crime/, game/encounters.js, game/events/, game/jobkit.js, game/deaths.js, world/animals/,
             // game/weather/, game/social/, game/ordnance.js, audio/life.js)
             mission: undefined, fair: undefined, fighting: undefined, witness: undefined, calling: undefined, keeper: undefined, keeperOfJob: undefined, nature: undefined, wallet: undefined,
@@ -322,7 +335,18 @@ export class Peds {
         return v._or;
     }
 
+    // (round 31) one step, then the heading eased: a walker turns at most TURN_RATE radians a second (a runner faster)
     step(p, threats, game) {
+        const y0 = p.yaw, m0 = p.mode;
+        this.stepMode(p, threats, game);
+        const m = p.mode;
+        if (m === m0 && (m === 'walk' || m === 'cross' || m === 'return' || m === 'wait')) {
+            const d = wrapAngle(p.yaw - y0), lim = (p.cur > 3 ? TURN_RATE * 1.8 : TURN_RATE) * this.sdt;
+            if (d > lim) p.yaw = y0 + lim; else if (d < -lim) p.yaw = y0 - lim;
+        }
+    }
+
+    stepMode(p, threats, game) {
         const dt = this.sdt;
         if (p.mode === 'dead') {
             // fallen: slides to a stop and lies there
@@ -436,10 +460,11 @@ export class Peds {
             const e = p.re, side = p.rside, t = p.rt;
             const tgt = this.pave(e, side, t, this.tgt || (this.tgt = { x: 0, z: 0 }));
             const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
-            if (d < 0.6) { p.mode = 'walk'; p.e = e; p.side = side; p.t = t; p.dir = Math.random() < 0.5 ? 1 : -1; p.re = null; return; }
+            if (d < 0.6) { this.joinWalk(p, e, side, t, Math.random() < 0.5 ? 1 : -1); p.re = null; return; }
             // (round 20: still shaken, back to the pavement at a brisk walk)
             const rs = p.hurry > 0 && !p.limp ? 2.4 : 1.6, st = Math.min(d, rs * dt);
             p.x += dx / d * st; p.z += dz / d * st;
+            p.timer -= dt; if (p.d2 < 95 * 95 && p.timer > -6) this.collide(p);          // (round 31: not through a wall or a post on the way back; after 6 s held up, as before)
             p.yaw = Math.atan2(dx, dz); p.phase += dt * 7 * (rs / 1.6); p.cur = rs;
             this.ground(p);
             return;
@@ -456,17 +481,20 @@ export class Peds {
             return;
         }
         if (p.mode === 'wait') {
-            p.cur = 0;
-            const c = p.cross;
-            if (this.canCross(c.node, c.arm)) { p.mode = 'cross'; }
+            // (round 31) to the spot taken in the group at the kerb (side by side, a row behind), then facing the road
+            const c = p.cross, qx = p.qx - p.x, qz = p.qz - p.z, qd = Math.hypot(qx, qz);
+            if (qd > 0.05) { const st = Math.min(qd, 1.1 * dt); p.x += qx / qd * st; p.z += qz / qd * st; p.yaw = Math.atan2(qx, qz); p.phase += dt * 6; p.cur = 1.1; }
+            else { p.cur = 0; p.yaw = Math.atan2(c.tx - p.x, c.tz - p.z); }
+            if (this.canCross(c.node, c.arm)) this.startCross(p);
             return;
         }
         if (p.mode === 'cross') {
             const c = p.cross;
             const dx = c.tx - p.x, dz = c.tz - p.z, d = Math.hypot(dx, dz);
             const sp = this.net.walk(c.node, c.arm) ? 1.5 : 2.6;
-            if (d < 0.3) { p.mode = 'walk'; p.e = c.e; p.side = c.side; p.t = c.t; p.dir = c.dir; p.cross = null; return; }
-            p.x += dx / d * sp * dt; p.z += dz / d * sp * dt;
+            if (d < 0.3) { this.joinWalk(p, c.e, c.side, c.t, c.dir); p.cross = null; return; }
+            const st = Math.min(d, sp * dt);
+            p.x += dx / d * st; p.z += dz / d * st;
             p.yaw = Math.atan2(dx, dz); p.phase += dt * (sp > 2 ? 10 : 7.5); p.cur = sp;
             return;
         }
@@ -476,6 +504,7 @@ export class Peds {
         let speed = p.speed;
         if (p.fear > 0) p.fear = Math.max(0, p.fear - dt / AI.peds.calm);
         if (p.hurry > 0) { p.hurry -= dt; if (!p.limp) speed = Math.max(speed, 2.3); }
+        if (p.pace > 0 && p.pace < speed) speed = p.pace;          // (round 31) behind a slower walker, at his pace
         p.t += p.dir * speed * dt;
         p.cur = speed;
         p.phase += dt * 7 * (speed / 1.3);
@@ -488,9 +517,11 @@ export class Peds {
             const ox = p.x, oz = p.z;
             this.pave(p.e, p.side, p.t, p);
             // (round 20) a step aside for whoever is coming the other way or standing in the way, and back
+            if (p.offHold > 0) p.offHold -= dt;
             if (p.d2 < 95 * 95) { p.avT -= dt; if (p.avT <= 0) { p.avT = 0.25; this.avoid(p); } } else p.offTo = 0;
             if (p.off || p.offTo) {
-                const st = AI.peds.avoidSpeed * dt;
+                // (round 31: sideways at most half the walking pace: a sidestep veered a walker 40 degrees off his way)
+                const st = Math.min(AI.peds.avoidSpeed, 0.45 * speed + 0.1) * dt;
                 p.off = Math.abs(p.offTo - p.off) <= st ? p.offTo : p.off + Math.sign(p.offTo - p.off) * st;
                 const e = p.e, A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
                 const wx = (B.x - A.x) / e.len * p.dir, wz = (B.z - A.z) / e.len * p.dir;
@@ -528,7 +559,8 @@ export class Peds {
         const e = p.e, A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
         const wx = (B.x - A.x) / e.len * p.dir, wz = (B.z - A.z) / e.len * p.dir;
         const k = ai.pedsNear(p.x, p.z, PD.avoidRange), near = ai.near, ref = ai.pedRef, R2 = PD.avoidRange * PD.avoidRange;
-        let to = 0;
+        let to = 0, pace = 0;
+        const room = Math.max(0, ROAD_BY_ID[e.cls].walk * 0.5 - 0.3);
         for (let i = 0; i < k; i++) {
             const q = ref[near[i]];
             if (q === p || q.gone) continue;
@@ -537,20 +569,37 @@ export class Peds {
             const dx = q.x - p.x, dz = q.z - p.z;
             if (dx * dx + dz * dz > R2) continue;
             const ahead = dx * wx + dz * wz;
+            if (walking && q.e === e && q.dir === p.dir && ahead > -0.6 && ahead < 0.6 && Math.abs(-dx * wz + dz * wx) < 0.45 && q.slot < p.slot && !to) {
+                // (round 31) two going the same way at the same pace, one in the other: the one behind, or the later one
+                // beside, steps over and drops back a little
+                to = room >= 0.3 ? (-dx * wz + dz * wx > 0 ? -PD.avoidShift : PD.avoidShift) : 0; pace = q.speed * 0.85;
+                continue;
+            }
             if (ahead < 0.15) continue;
-            // (someone walking the same way is followed or passed without fuss)
-            if (walking && (q.e !== e || q.dir === p.dir)) continue;
             const lat = -dx * wz + dz * wx;          // (to this walker's right when positive)
+            if (walking && q.e === e && q.dir === p.dir) {
+                // (round 31) someone ahead going the same way, slower: pass him (on the left) where there is room, else
+                // keep a step behind him at his pace (they used to walk through each other)
+                const qs = q.pace > 0 ? Math.min(q.pace, q.speed) : q.speed;
+                if (ahead > 1.6 || Math.abs(lat) > 0.6 || qs >= p.speed * 0.97) continue;
+                if (room >= 0.35 && !to) { to = lat < -0.1 ? PD.avoidShift : -PD.avoidShift; continue; }      // (on his free side, the left by choice)
+                if (!to && ahead < 1.2) pace = qs;
+                continue;
+            }
+            if (walking && q.e !== e) continue;
             if (Math.abs(lat) > 0.75) continue;
             to = !walking && lat > 0.15 ? -PD.avoidShift : PD.avoidShift;
             break;
         }
         if (to) {
-            const room = Math.max(0, ROAD_BY_ID[e.cls].walk * 0.5 - 0.3);
             to = Math.max(-room, Math.min(room, to));
             if (to && !p.offTo) this.counts.sidesteps++;
         }
-        p.offTo = to;
+        // (round 31) a sidestep taken is held a moment (0.8 s), and never thrown to the other side meanwhile: the choice
+        // made again four times a second had walkers wobbling from side to side
+        if (p.offHold > 0 && p.offTo && (!to || Math.sign(to) !== Math.sign(p.offTo))) to = p.offTo;
+        else if (to && to !== p.offTo) p.offHold = 0.8;
+        p.offTo = to; p.pace = pace;
     }
 
     // Arrived at a corner of the junction at the end of the pavement: choose what next.
@@ -596,7 +645,52 @@ export class Peds {
         const c = p.crossing;
         c.node = N; c.arm = armCrossed; c.tx = pk.x; c.tz = pk.z; c.e = edge; c.side = pk.side; c.t = pk.t; c.dir = pk.dir;
         p.cross = c;
-        p.mode = this.canCross(N, armCrossed) ? 'cross' : 'wait';
+        if (this.canCross(N, armCrossed)) this.startCross(p);
+        else { p.mode = 'wait'; this.queueSpot(p, N, armCrossed); }
+    }
+
+    // (round 31) Waiting at the kerb: the first free spot of a small grid there (three side by side, rows 0.65 m apart,
+    // stepping back from the kerb), not the corner itself for everybody.
+    queueSpot(p, N, arm) {
+        const c = p.cross, ex = c.tx - p.x, ez = c.tz - p.z, el = Math.hypot(ex, ez) || 1;
+        const fx = ex / el, fz = ez / el, rx = -fz, rz = fx;          // (towards the far kerb, and to its right)
+        const room = Math.max(0.3, Math.min(0.6, ROAD_BY_ID[p.e.cls].walk * 0.3));
+        const ai = this.game.ai, k = ai ? ai.pedsNear(p.x, p.z, 4) : 0, near = ai ? ai.near : null, ref = ai ? ai.pedRef : null;
+        p.qx = p.x; p.qz = p.z;
+        for (let i = 0; i < 9; i++) {
+            const col = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : -1, row = Math.floor(i / 3);
+            const x = p.x + rx * col * room - fx * row * 0.65, z = p.z + rz * col * room - fz * row * 0.65;
+            let free = true;
+            for (let j = 0; j < k && free; j++) { const q = ref[near[j]]; if (q !== p && !q.gone && q.mode === 'wait' && (q.qx - x) ** 2 + (q.qz - z) ** 2 < 0.45 * 0.45) free = false; }
+            // (not in a wall, a post or a bin: on a narrow pavement the rows behind would be in the building's front)
+            if (free && i) for (const cl of this.world.colliders.query(x, z, 0.8)) { if (cl.y1 < p.y + 0.4 || cl.y0 > p.y + 1.8) continue; if (circleVs(cl, x, z, 0.3, hit)) { free = false; break; } }
+            if (free) { p.qx = x; p.qz = z; c.lat = col * room; break; }
+        }
+    }
+    // (round 31) Onto the crossing, keeping to the right of the way over (the two groups meeting in the middle pass each
+    // other), as far to the side as where one stood at the kerb
+    startCross(p) {
+        const c = p.cross, ex = c.tx - p.x, ez = c.tz - p.z, el = Math.hypot(ex, ez) || 1;
+        const rx = -ez / el, rz = ex / el;
+        // (as far to the side as one stood in the group at the kerb, so the group does not close up into one file)
+        const sh = 0.35 + (c.lat || 0);
+        c.tx += rx * sh; c.tz += rz * sh; c.lat = 0;
+        p.mode = 'cross';
+    }
+    // (round 31) Back on a pavement (after a crossing, a fright): carry on from where one is. The way along the pavement
+    // takes up the distance ahead or behind, the sidestep the distance across (eased off as a sidestep is): no jump
+    // onto the pavement's middle line.
+    joinWalk(p, e, side, t, dir) {
+        p.mode = 'walk'; p.e = e; p.side = side; p.dir = dir; p.pace = 0;
+        const q = this.pave(e, side, t, this.jq || (this.jq = { x: 0, z: 0 }));
+        const A = this.plan.nodes[e.a], B = this.plan.nodes[e.b];
+        const ux = (B.x - A.x) / e.len, uz = (B.z - A.z) / e.len, dx = p.x - q.x, dz = p.z - q.z;
+        const i0 = this.inset0(e), i1 = this.inset1(e);
+        p.t = clamp(t + dx * ux + dz * uz, i0, i1);
+        // (the walker's right is (-wz, wx) for his way (wx, wz) = dir * (ux, uz))
+        const wx = ux * dir, wz = uz * dir, lat = -dx * wz + dz * wx;
+        const room = Math.max(0, ROAD_BY_ID[e.cls].walk * 0.5 - 0.2);
+        p.off = clamp(lat, -room, room); p.offTo = 0;
     }
     // side and travel direction on edge so that the pavement passes corner (wantQx, wantQz) of N and leads away from it (into out)
     pickSide(edge, N, wantQx, wantQz, out) {
