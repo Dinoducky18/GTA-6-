@@ -298,7 +298,7 @@ try {
             await waitFrames(8);
             const locked = await ev((id) => { const g = window.__NH, o = g.interiors.open.get(id); return { locked: o.B.doors.every((d) => d.lock === true), hint: document.getElementById('hint').textContent, doorman: !!g.venues.rooms.get(id).doorman, music: g.venues.music.level, muffle: g.venues.music.muffle }; }, s.bid);
             await pic('club_door_at_night');
-            check('club: at night the door is shut until the fee is paid', locked.locked && /\$15/.test(locked.hint), `hint "${locked.hint}"; a doorman outside: ${locked.doorman}`);
+            check('club: at night the door is shut until the fee is paid', locked.locked && /\$19/.test(locked.hint), `hint "${locked.hint}"; a doorman outside: ${locked.doorman}`);
             check('club: its tune is heard muffled outside', locked.music > 0 && locked.muffle === 1, `level ${locked.music.toFixed(2)}, muffled ${locked.muffle}`);
             // a wanted player is refused
             const ref = await ev(() => { const g = window.__NH; g.police.wanted = 1; g.venues.fastT = 0; return true; });
