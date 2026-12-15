@@ -1,0 +1,341 @@
+{
+ "html": "Mini-content.html",
+ "window": "1366 x 768",
+ "fixed": 30,
+ "live": false,
+ "loadSeconds": 11.5,
+ "programsAtTitle": 105,
+ "playSeconds": 12.6,
+ "ownBench": true,
+ "cpu": {
+  "n": 2131,
+  "median": 3.1,
+  "p95": 4.4,
+  "p99": 6.4,
+  "max": 29.4,
+  "mean": 3.24
+ },
+ "hitches": {
+  "over2_5xMedian": 1,
+  "over37": 0,
+  "over50": 0,
+  "ratioMaxToMedian": 9.5
+ },
+ "garbage": {
+  "kbPerFrame": 237.9,
+  "collections": 111,
+  "collectedMB": 471.1
+ },
+ "draw": {
+  "callsMean": 54,
+  "callsMax": 77,
+  "trisMeanK": 102,
+  "programsAtStart": 107,
+  "programsAtEnd": 107,
+  "newPrograms": [],
+  "newTextures": 0,
+  "newGeometries": 28
+ },
+ "stream": {
+  "longestStep": 1.4,
+  "longestKind": "state 3, step 0/1/0",
+  "max": 2.6,
+  "over": 0,
+  "kinds": [
+   [
+    "ground first: cells",
+    35,
+    11.4,
+    2
+   ],
+   [
+    "silhouette: boxes",
+    18,
+    6,
+    1.4
+   ],
+   [
+    "ground first: roads",
+    77,
+    10.7,
+    1.3
+   ],
+   [
+    "full: on",
+    13,
+    4.4,
+    0.8
+   ],
+   [
+    "plant",
+    16,
+    2.4,
+    0.7
+   ],
+   [
+    "release: full detail",
+    12,
+    2.1,
+    0.6
+   ],
+   [
+    "cells",
+    124,
+    13.4,
+    0.5
+   ],
+   [
+    "full: small",
+    13,
+    1.2,
+    0.3
+   ],
+   [
+    "release: off screen",
+    14,
+    1,
+    0.2
+   ],
+   [
+    "full: colliders",
+    13,
+    0.6,
+    0.2
+   ],
+   [
+    "silhouette: treesFar",
+    18,
+    0.4,
+    0.1
+   ],
+   [
+    "silhouette: ground",
+    18,
+    0.1,
+    0.1
+   ]
+  ]
+ },
+ "listeners": [
+  {
+   "n": 13,
+   "max": 0.1,
+   "sum": 0.2,
+   "src": "(ch) => this.attach(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0.1,
+   "sum": 0.6,
+   "src": "(ch) => { if (ch.key !== 'static') add(ch); }"
+  },
+  {
+   "n": 13,
+   "max": 0.4,
+   "sum": 1.6,
+   "src": "(ch) => this.addChunk(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0.7,
+   "sum": 1.3,
+   "src": "(ch) => this.addChunk(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0,
+   "sum": 0,
+   "src": "(ch) => {\nif (!this.boxState.size || !ch.boxes) return;\nfor "
+  },
+  {
+   "n": 13,
+   "max": 0.1,
+   "sum": 0.2,
+   "src": "(ch) => { const l = spotsOf(ch.boxes); if (l.length) { byChu"
+  }
+ ],
+ "bench": {
+  "pass": false,
+  "frames": 2131,
+  "fps": 16.197760350087922,
+  "low1": 9.402283508037247,
+  "low01": 8.568980515428049,
+  "worst": 116.69999694824219,
+  "p99": 100,
+  "late": 2053,
+  "late50": 1413,
+  "cpuAvg": 3.2424213975206446,
+  "cpu99": 6.400000095367432,
+  "per": {
+   "drive": {
+    "n": 1140,
+    "avgMs": 69.48552515130294,
+    "fps": 14.391486540866257,
+    "low1": 8.917713987928881,
+    "low01": 8.568980515428049,
+    "worst": 116.69999694824219,
+    "p99": 100,
+    "late": 1140,
+    "late50": 1068,
+    "cpu": 3.4986842101080375
+   },
+   "crash": {
+    "n": 211,
+    "avgMs": 54.499999349151174,
+    "fps": 18.348624072333585,
+    "low1": 10.9051253182121,
+    "low01": 10,
+    "worst": 100,
+    "p99": 66.69999694824219,
+    "late": 207,
+    "late50": 87,
+    "cpu": 2.821327016251912
+   },
+   "walk": {
+    "n": 780,
+    "avgMs": 52.36974321023012,
+    "fps": 19.094995291186684,
+    "low1": 11.997600150445981,
+    "low01": 11.990407454485494,
+    "worst": 83.4000015258789,
+    "p99": 83.30000305175781,
+    "late": 706,
+    "late50": 258,
+    "cpu": 2.9817948694412526
+   }
+  },
+  "canvas": [
+   1280,
+   720
+  ],
+  "window": [
+   1366,
+   768
+  ],
+  "drawnEnd": [
+   640,
+   360
+  ],
+  "drawnMin": [
+   640,
+   360
+  ],
+  "minScale": 1,
+  "scaleEnd": 1,
+  "floorMax": 0,
+  "floorEnd": 0,
+  "look": "classic",
+  "crashes": 0,
+  "hz": 59.93999999999999,
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "log": [
+   "crash at the kerb side"
+  ],
+  "edition": "mini",
+  "others": [],
+  "retroPicked": true,
+  "text": "SBS Mini benchmark - FAIL vs 30 fps average and 27 fps 1% low - classic look\nAverage 16.2 fps | 1% low 9.4 fps | 0.1% low 8.6 fps | worst frame 116.7 ms\nFrames 2131, late (over 37 ms) 2053, over 50 ms 1413; CPU per frame 3.2 ms avg, 6.4 ms 99th\nInternal resolution 640 x 360 at the end, lowest 640 x 360 (canvas 1280 x 720, window 1366 x 768, screen 60 Hz)\nFrame guard: lowest scale 100 %, quality steps taken 0 (at the end 0); look classic; crash no\nBy part:\n  drive   14.4 fps avg, 1% low   8.9, worst  116.7 ms, late 1140\n  crash   18.3 fps avg, 1% low  10.9, worst  100.0 ms, late 207\n  walk    19.1 fps avg, 1% low  12.0, worst   83.4 ms, late 706\n1% low under 27: the Retro look is chosen for the next start (reload the page to use it, then run the benchmark again)\nGraphics: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\nBrowser: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36"
+ },
+ "heapMB": 350,
+ "slow": [
+  {
+   "phase": "drive",
+   "t": 3.1,
+   "cpu": 13.2,
+   "parts": [
+    [
+     "instances",
+     6.1
+    ],
+    [
+     "draw",
+     2.7
+    ],
+    [
+     "streaming",
+     2.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 3.5,
+   "cpu": 19.6,
+   "parts": [
+    [
+     "Fleet",
+     15.5
+    ],
+    [
+     "draw",
+     2.2
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 3.8,
+   "cpu": 14.9,
+   "parts": [
+    [
+     "Fleet",
+     7.2
+    ],
+    [
+     "ready parked",
+     3.3
+    ],
+    [
+     "draw",
+     2.5
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 5.8,
+   "cpu": 12.8,
+   "parts": [],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 16.5,
+   "cpu": 29.4,
+   "parts": [
+    [
+     "Traffic",
+     25.4
+    ]
+   ],
+   "note": "traffic: driving (a car woken into physics) 25 ms"
+  },
+  {
+   "phase": "walk",
+   "t": 0.6,
+   "cpu": 13.6,
+   "parts": [
+    [
+     "People",
+     10.1
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "walk",
+   "t": 24.9,
+   "cpu": 18.3,
+   "parts": [
+    [
+     "draw",
+     16.8
+    ]
+   ],
+   "note": ""
+  }
+ ]
+}
