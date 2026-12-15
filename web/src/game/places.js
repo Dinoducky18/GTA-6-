@@ -143,12 +143,12 @@ export class Places {
         const lit = (k) => { const r = ((k >> 16) & 255) / 255, g = ((k >> 8) & 255) / 255, b = (k & 255) / 255, m = Math.max(r, g, b, 0.01), f = Math.min(1, 0.85 / m); return (Math.round(r * f * 255) << 16) | (Math.round(g * f * 255) << 8) | Math.round(b * f * 255); };
         const W = 4.4, m = [0, 0.8, 0, 0], P = [], G = [];
         // the awning: a sloped canopy with stripes, its valance, two arms to the wall
-        P.push(box(W, 0.05, 1.45, c, 0, 2.95, 0.68, m, 0.3, 0, 0));
-        for (let i = 0; i < 6; i++) P.push(box(W / 12, 0.02, 1.46, 0xf4f4f0, -W / 2 + W / 12 * (2 * i + 1.5), 2.985, 0.68, m, 0.3, 0, 0));
-        P.push(box(W, 0.26, 0.03, c, 0, 2.6, 1.38, m), box(W, 0.04, 0.035, 0xf4f4f0, 0, 2.6, 1.39, m));
-        for (const sx of [-1, 1]) P.push(box(0.04, 0.04, 1.5, 0x23262b, sx * (W / 2 - 0.1), 2.85, 0.7, m, 0.62, 0, 0));
+        P.push(box(W, 0.05, 1.45, c, 0, 2.62, 0.68, m, 0.3, 0, 0));
+        for (let i = 0; i < 6; i++) P.push(box(W / 12, 0.02, 1.46, 0xf4f4f0, -W / 2 + W / 12 * (2 * i + 1.5), 2.655, 0.68, m, 0.3, 0, 0));
+        P.push(box(W, 0.26, 0.03, c, 0, 2.27, 1.38, m), box(W, 0.04, 0.035, 0xf4f4f0, 0, 2.27, 1.39, m));
+        for (const sx of [-1, 1]) P.push(box(0.04, 0.04, 1.5, 0x23262b, sx * (W / 2 - 0.1), 2.52, 0.7, m, 0.62, 0, 0));
         // lamps either side of the door: a dark housing, a warm glow
-        for (const sx of [-1, 1]) { P.push(box(0.18, 0.3, 0.14, 0x23262b, sx * (W / 2 + 0.35), 2.3, 0.07, m)); G.push(box(0.12, 0.18, 0.02, 0xfff0c8, sx * (W / 2 + 0.35), 2.33, 0.15, m)); }
+        for (const sx of [-1, 1]) { P.push(box(0.18, 0.3, 0.14, 0x23262b, sx * (W / 2 + 0.35), 2.05, 0.07, m)); G.push(box(0.12, 0.18, 0.02, 0xfff0c8, sx * (W / 2 + 0.35), 2.08, 0.15, m)); }
         // the sign box standing out from the wall on a bracket: the shop's colour, a white border, lit
         const sx = W / 2 + 1.0;
         P.push(box(0.05, 0.05, 1.25, 0x23262b, sx, 3.95, 0.62, m), box(0.05, 0.05, 1.25, 0x23262b, sx, 3.15, 0.62, m));

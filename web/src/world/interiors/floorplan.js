@@ -144,6 +144,23 @@ class Fit {
         }
         return -1;
     }
+    // the walls of a shop dressed all round: skirting, a band in its colour, a chrome line (not where a door is: a band is
+    // left out where it would cross one)
+    wallBands(room, tint) {
+        if (MINI) return;
+        const L = [room.x1 - room.x0, room.z1 - room.z0];
+        for (const side of [0, 1, 2, 3]) {
+            const len = side === 0 || side === 2 ? L[0] : L[1], n = Math.floor(len / 3.0), o = (len - n * 3.0) / 2;
+            for (let i = 0; i < n; i++) {
+                const a = o + 1.5 + i * 3.0;
+                let x, z, rot;
+                if (side === 0) { x = room.x0 + a; z = room.z0 + 0.03; rot = 0; } else if (side === 2) { x = room.x0 + a; z = room.z1 - 0.03; rot = Math.PI; } else if (side === 3) { x = room.x0 + 0.03; z = room.z0 + a; rot = HALF; } else { x = room.x1 - 0.03; z = room.z0 + a; rot = -HALF; }
+                let door = false;
+                for (const d of this.doors || []) if (Math.abs(d.x - x) < 2.6 && Math.abs(d.z - z) < 2.6) { door = true; break; }
+                if (!door) this.items.push({ t: 'wallband', x, y: this.y, z, rot, tint, rect: [x, z, x, z], h: 0 });
+            }
+        }
+    }
     brandSign(room, tint, sides) { return this.wall(room, 'wallsign', { tint, clear: 0.0, gap: 0.0, ghost: true, sides }); }
     // a lit price board on the wall behind a counter (a counter stands `gap` from its wall, its keeper between)
     priceBoard(cnt, tint, gap = 1.0) {
@@ -553,7 +570,18 @@ const R = {
         // (round 31) target posters, the store's lit sign and a price board behind the counter, the ceiling, the mat
         for (let i = 0; i < 2; i++) F.wall(r, 'targetposter', { tint: 0xffc837, clear: 0.0, gap: 0.0, ghost: true });
         F.brandSign(r, 0x051a53); F.priceBoard(cnt, 0xffc837);
-        F.ceilGrid(r); F.doorMats(r, 0x051a53);
+        F.ceilGrid(r); F.doorMats(r, 0x051a53); F.wallBands(r, 0x051a53);
+        // the floor of a big store: islands of glass cases and racks of accessories, rows with aisles between
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        if (w > 9 && d > 9) {
+            const nx = Math.floor((w - 5) / 3.6), nz = Math.floor((d - 5) / 3.4);
+            for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+                if (!F.opt(MINI ? 0.4 : 0.85)) continue;
+                const x = r.x0 + 2.5 + (i + 0.5) * (w - 5) / nx, z = r.z0 + 2.5 + (j + 0.5) * (d - 5) / nz;
+                const g = F.at((i + j) % 3 === 2 ? 'gondola' : 'guncase', x, z, alongX ? 0 : HALF, { room: r, tint: 0x2a2c30, pad: 0.6 });
+                if (g && g.t === 'guncase') { g.use = 'guncase'; g.n = (i + j) % 3; }
+            }
+        }
     },
     // clothes shops, barbers and tattoo parlours (game/style.js opens its screen from the
     // counter, the rails, the mirror and the chairs)
@@ -581,7 +609,7 @@ const R = {
             for (let i = 0; i < 2; i++) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true });
         }
         F.brandSign(r, brand);
-        F.ceilGrid(r); F.doorMats(r, brand);
+        F.ceilGrid(r); F.doorMats(r, brand); F.wallBands(r, 0xffc837);
     },
     barbershop(F, r) {
         const cnt = F.wall(r, 'shopcounter', { tint: 0xb0121a, gap: 1.0, clear: 1.3 });
@@ -600,7 +628,7 @@ const R = {
         for (let i = 0; i < (MINI ? 1 : 2); i++) F.wall(r, 'productshelf', { clear: 0.6 });
         if (!MINI) { for (let i = 0; i < 2; i++) F.wall(r, 'chair', { use: 'sit', tint: 0x2f5f8a, clear: 0.5 }); for (let i = 0; i < 2; i++) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true }); }
         F.brandSign(r, 0xb0121a);
-        F.ceilGrid(r); F.doorMats(r, 0xb0121a);
+        F.ceilGrid(r); F.doorMats(r, 0xb0121a); F.wallBands(r, 0xb0121a);
     },
     tattooshop(F, r) {
         const cnt = F.wall(r, 'shopcounter', { tint: 0x1a1a1e, gap: 1.0, clear: 1.3 });
@@ -907,7 +935,7 @@ function fitShop(F, r, o, kind) {
     // (round 31) the brand's lit sign, a price board over the till, the ceiling, the mats; an electronics shop's window stands
     F.brandSign(r, brand);
     F.priceBoard(cnt, brand);
-    F.ceilGrid(r); F.doorMats(r, brand);
+    F.ceilGrid(r); F.doorMats(r, brand); F.wallBands(r, brand);
     if (tech && !MINI) { const ds = F.doorSide(r); for (let i = 0; i < 2; i++) F.wall(r, 'winpodium', { tint: brand, clear: 0.4, sides: ds >= 0 ? [ds] : undefined }); }
 }
 

@@ -65,7 +65,7 @@ function sourcesOf(t) {
     const e = JSON.parse(fs.readFileSync(ent, 'utf8'));
     if (e.source === 'Poly Haven') {
         const local = (re) => { const u = (e.files || []).map((f) => f.url).filter((u2) => re.test(u2)).sort((a, b) => (/_2k|_4k/.test(b) ? 1 : 0) - (/_2k|_4k/.test(a) ? 1 : 0))[0]; const p = u && path.join(SRC, 'ph', path.basename(u)); return p && fs.existsSync(p) ? p : null; };
-        const j = { col: local(/_diff_/), nor: local(/_nor_gl_/), arm: local(/_arm_/), ao: local(/_ao_/), rough: local(/_rough_/) };
+        const j = { col: local(/_diff(use)?_/), nor: local(/_nor_gl_/), arm: local(/_arm_/), ao: local(/_ao_/), rough: local(/_rough_/) };
         return j.col && j.nor ? { ...j, meta: e } : null;
     }
     for (const tag of ['4K', '2K']) {
@@ -198,8 +198,15 @@ export async function collect({ edition, cap, log = null }) {
         let bytes = pano ? fs.statSync(pano.file).size : 0;
         const HEADER_ROOM = 32 * 1024;
         for (const s of order) { const b = s.files.reduce((n, f) => n + fs.statSync(f).size, 0); if (bytes + b + HEADER_ROOM > cap) continue; bytes += b; keep.push(s); }
-        const { ix } = lookIndex(edition, keep, pano);
-        out.push({ path: 'look/index.json', bytes: Buffer.from(JSON.stringify(ix)) });
+        // (the index itself counts: the last-chosen sets give way until everything fits)
+        let ib;
+        for (;;) {
+            ib = Buffer.from(JSON.stringify(lookIndex(edition, keep, pano).ix));
+            const total = ib.length + (pano ? fs.statSync(pano.file).size : 0) + keep.reduce((n, s) => n + s.files.reduce((m, f) => m + fs.statSync(f).size, 0), 0);
+            if (total <= cap || !keep.length) break;
+            keep.pop();
+        }
+        out.push({ path: 'look/index.json', bytes: ib });
         if (pano) out.push({ path: `look/sky/${path.basename(pano.file)}`, file: pano.file });
         for (const s of keep) for (const f of s.files) out.push({ path: `look/tex/${path.basename(f)}`, file: f });
     }
@@ -209,7 +216,7 @@ export async function collect({ edition, cap, log = null }) {
 }
 
 // ---- by hand: what would go in
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] !== 'credits') {
     const edition = process.argv[2] || 'full';
     const ci = process.argv.indexOf('--cap');
     const cap = ci > 0 ? Number(process.argv[ci + 1]) : edition === 'full' ? 395000000 : edition === 'light' ? 23000000 : 8000000;
@@ -219,3 +226,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const sets = new Set(items.map((it) => /tex\/(.+)_(col|nor|ar)\.webp$/.exec(it.path)).filter(Boolean).map((m) => m[1]));
     console.log(`hd pack (${edition}): ${items.length} files, ${sets.size} texture sets${items.some((it) => /sky\//.test(it.path)) ? ' and the sky' : ''}, ${total} bytes (${(total / 1e6).toFixed(1)} MB of ${(cap / 1e6).toFixed(1)} MB)`);
 }
+
+// ---- the credits of every picture the pack can hold (docs/credits/HD-PACK.md, committed): node web/tools/packs/hd.mjs credits
+export function credits() {
+    const rows = [];
+    const hd = JSON.parse(fs.readFileSync(path.join(ASSETS, 'MANIFEST-HD.json'), 'utf8'));
+    const byId = new Map((hd.assets || []).filter((a) => a.type === 'texture').map((a) => [a.id, a]));
+    for (const t of TEXTURES) { const a = byId.get(t.id); if (a) rows.push([t.id, a.name || t.id, a.source, a.page, (a.authors || []).join(', '), a.licence || 'CC0 1.0']); }
+    const full = JSON.parse(fs.readFileSync(path.join(ASSETS, 'MANIFEST.json'), 'utf8'));
+    const p = (full.assets || []).find((a) => a.type === 'panorama' && a.id === PANORAMA.id);
+    if (p) rows.push([p.id, p.name, p.source, p.page, (p.authors || []).join(', '), p.licence || 'CC0 1.0']);
+    const md = ['# HD pack: credits', '', 'Every picture in the HD pack (all editions, web/tools/packs/hd.mjs) is made from these originals. All are CC0 1.0 (public domain): no credit is required, it is given here anyway. Sources and SHA-256 of each download: web/assets/MANIFEST-HD.json, web/assets/MANIFEST-HDPACK.json, web/assets/MANIFEST.json.', '',
+        '| # | Id | Name | Source | Page | Author(s) | Licence |', '|---|----|------|--------|------|-----------|---------|',
+        ...rows.map((r, i) => `| ${i + 1} | ${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} | ${r[4]} | ${r[5]} |`), ''];
+    const out = path.join(WEB, '..', 'docs', 'credits', 'HD-PACK.md');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, md.join('\n'));
+    return { file: out, rows: rows.length };
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === 'credits') console.log(credits());
