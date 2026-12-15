@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { fbm2, hash2 } from '../../core/rng.js';
 import { domeAt, sloughAt } from '../../world/everglades/swamp.js';
 import { fmt } from '../activities.js';
+import { usd, rate, money } from '../prices.js';      // (round 31: 2026 dollars: the tour and the python bounty are honest job pay, races, catches and finds rewards)
 
 const TOUR_LINES = [
     'Welcome aboard. This is the river of grass: a sheet of water a hand deep, moving south a few hundred metres a day.',
@@ -163,12 +164,12 @@ export function installSwampActivities(game, EV) {
     function finish(c) {
         const d = c.def, t = c.time;
         if (d.kind === 'tour') {
-            const pay = 450 + Math.max(0, Math.round(300 - t * 0.6));
+            const pay = Math.round(rate('job', 450 + Math.max(0, 300 - t * 0.6)));
             game.money += pay; prog().tours = (prog().tours || 0) + 1;
             game.ui.big('TOUR DONE', 3); game.ui.message(`${d.name}: the passengers paid $${pay} (tips included)`, 5);
         } else {
             const medal = t <= d.par ? 'GOLD' : t <= d.par * 1.15 ? 'SILVER' : t <= d.par * 1.3 ? 'BRONZE' : null;
-            const pay = medal === 'GOLD' ? 1500 : medal === 'SILVER' ? 900 : medal === 'BRONZE' ? 500 : 150;
+            const pay = usd('reward', medal === 'GOLD' ? 1500 : medal === 'SILVER' ? 900 : medal === 'BRONZE' ? 500 : 150);
             game.money += pay;
             const best = game.progress.races[d.id], record = !best || t < best;
             if (record) game.progress.races[d.id] = Math.round(t * 100) / 100;
@@ -218,7 +219,7 @@ export function installSwampActivities(game, EV) {
                 game.ui.mission(`Fishing<br><span style="font-size:14px">E, again and again: reel it in (${c.reel}/8)</span>`);
                 if (c.reel >= 8) {
                     const list = FISH[c.coast ? 'coast' : 'fresh'], f = list[Math.floor(Math.random() * list.length)];
-                    const kg = Math.round((f[1] + Math.random() * (f[2] - f[1])) * 10) / 10, pay = Math.round(kg * f[3]);
+                    const kg = Math.round((f[1] + Math.random() * (f[2] - f[1])) * 10) / 10, pay = Math.round(rate('reward', kg * f[3]));
                     game.money += pay; prog().fish = (prog().fish || 0) + 1;
                     act.endActivity(`You caught ${f[0]}, ${kg} kg: +$${pay}`);
                     S.caught = (S.caught || 0) + 1;
@@ -250,7 +251,7 @@ export function installSwampActivities(game, EV) {
             if (p) { p.hunt = true; list.push(p); }
         }
         const c = { kind: 'python', list, taken: 0, pay: 0, t: 600 };
-        const take = (p, how) => { const len = Math.round(p.scale * 3.2 * 10) / 10, pay = 150 + Math.round(len * 60); c.pay += pay; c.taken++; prog().pythons = (prog().pythons || 0) + 1; game.money += pay; game.ui.message(`Python ${how}: ${len} m, +$${pay}`, 3); if (game.audio) game.audio.cash(); };
+        const take = (p, how) => { const len = Math.round(p.scale * 3.2 * 10) / 10, pay = Math.round(rate('job', 150 + len * 60)); c.pay += pay; c.taken++; prog().pythons = (prog().pythons || 0) + 1; game.money += pay; game.ui.message(`Python ${how}: ${len} m, +$${pay}`, 3); if (game.audio) game.audio.cash(); };
         c.update = (dt) => {
             c.t -= dt;
             const P = game.playerPos();
@@ -310,8 +311,8 @@ export function installSwampActivities(game, EV) {
             if (d2 > 160 * 160) continue;
             if (d2 < 3.2 * 3.2 && Math.abs(P.y - q.y) < 3) {
                 got.push(q.id);
-                game.money += 500;
-                game.ui.message(`Hidden package ${got.length} of ${pk.length} found in the Everglades: +$500`, 4);
+                game.money += usd('reward', 500);
+                game.ui.message(`Hidden package ${got.length} of ${pk.length} found in the Everglades: +${money(usd('reward', 500))}`, 4);
                 if (game.audio) game.audio.cash();
                 continue;
             }

@@ -30,6 +30,7 @@ import * as THREE from 'three';
 import { DISTRICTS, COUNTIES, ROAD } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
 import { planSites, FOOT } from './actsites.js';
+import { usd, rate, money } from './prices.js';
 // (minutes:seconds.hundredths, as activities.js shows times; not imported from there: no import cycles)
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; }
 import { ICONS as MAP_ICONS } from '../ui/maps.js';
@@ -42,6 +43,8 @@ import { CITYMAP } from '../core/city.js';
 
 // kind -> what the maps say: legend category, icon, colour, name, what it is
 export const TEST_KINDS = ['card', 'package', 'stunt', 'gym', 'hoops', 'golf', 'tennis', 'bowling', 'arcade', 'bar', 'club', 'fishing', 'cinema', 'hunt', 'bounty', 'robbery', 'rampage', 'sprint', 'circuit', 'trial', 'drag', 'offroad', 'dirtbike', 'boatrace', 'airrace', 'flight', 'tow', 'ambulance', 'fire', 'meet', 'lift', 'chase', 'taxi', 'rubbish', 'bus', 'police', 'breakdown', 'drunk', 'fight', 'lostdog', 'loose'];
+// what the walk-in games cost (round 31: 2026 dollars, prices.js: tickets and games at venue prices, retail)
+const FEE = { gym: usd('retail', 10), golf: usd('retail', 10), bowling: usd('retail', 8), arcade: usd('retail', 2), bar: usd('retail', 8), club: usd('retail', 15), cinema: usd('retail', 12) };
 export const MAPKIND = {
     sprint: ['race', 'flag', '#ff8a3c', 'Street race', 'activity: street race through checkpoints (a car or a motorbike)'],
     circuit: ['race', 'flag', '#ff9a52', 'Circuit race', 'activity: circuit race, back to the start (a car or a motorbike)'],
@@ -76,9 +79,9 @@ export const MAPKIND = {
     golf: ['sport', 'flag', '#9aff9a', 'Pitch and putt', 'sport: six shots at the pin'],
     tennis: ['sport', 'ball', '#d4ff4a', 'Tennis courts', 'sport: keep the rally going'],
     bowling: ['sport', 'pin', '#ffd1f0', 'Bowling alley', 'sport: ten frames of bowling (walk in)'],
-    arcade: ['sport', 'star', '#7dfcff', 'Arcade', 'sport: two cabinets to play, $2 a game (walk in)'],
+    arcade: ['sport', 'star', '#7dfcff', 'Arcade', `sport: two cabinets to play, ${money(FEE.arcade)} a game (walk in)`],
     bar: ['night', 'glass', '#ffb3e6', 'Bar', 'nightlife: drinks, darts and pool (walk in)'],
-    club: ['night', 'note', '#e07bff', 'Night club', 'nightlife: the dance floor (walk in; $15 at the door at night)'],
+    club: ['night', 'note', '#e07bff', 'Night club', `nightlife: the dance floor (walk in; ${money(FEE.club)} at the door at night)`],
     cinema: ['night', 'film', '#ffe9a8', 'Cinema', 'nightlife: three short films (walk in; two hours pass)'],
     fishing: ['outdoors', 'fish', '#6fd3ff', 'Fishing spot', 'outdoors: cast and reel (on foot)'],
     hunt: ['hunting', 'antlers', '#d9a35b', 'Hunting stand', 'hunting stand: rifle hunts, sell what you bag here'],
@@ -372,17 +375,17 @@ export class MapActivities {
             case 'delivery': return `E: ${s.name}: deliveries`;
             case 'bounty': return `E: take the contract (${s.name.replace('Bounty: ', '')})`;
             case 'rampage': return `E: rampage${score(b, ' down')}`;
-            case 'meet': return `E: show your car to the judges${score(b, ' points')}${this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.dragLine(s) ? '  G: drag race ($100)' : ''}`;
+            case 'meet': return `E: show your car to the judges${score(b, ' points')}${this.game.sidelife && (this.game.hour >= 20 || this.game.hour < 5) && this.game.sidelife.dragLine(s) ? `  G: drag race (${money(usd('reward', 100))})` : ''}`;
             case 'range': return 'E: shooting range (sixty seconds)';
-            case 'gym': return `E: work out ($10)${score(b, ' reps')}`;
+            case 'gym': return `E: work out (${money(FEE.gym)})${score(b, ' reps')}`;
             case 'hoops': return `E: ten free throws${score(b, ' baskets')}`;
-            case 'golf': return `E: pitch and putt ($10)${score(b, ' points')}`;
+            case 'golf': return `E: pitch and putt (${money(FEE.golf)})${score(b, ' points')}`;
             case 'tennis': return `E: tennis${score(b, ' returns')}`;
-            case 'bowling': return `E: bowling ($8)${score(b, ' points')}`;
-            case 'arcade': return `E: play ($2)${score(b, ' points')}`;
-            case 'bar': return `E: a drink and darts ($8)${score(b, ' points')}`;
-            case 'club': return `E: dance ($15 at the door)${score(b, ' tips')}`;
-            case 'cinema': return 'E: see a film ($12)';
+            case 'bowling': return `E: bowling (${money(FEE.bowling)})${score(b, ' points')}`;
+            case 'arcade': return `E: play (${money(FEE.arcade)})${score(b, ' points')}`;
+            case 'bar': return `E: a drink and darts (${money(FEE.bar)})${score(b, ' points')}`;
+            case 'club': return `E: dance (${money(FEE.club)} at the door)${score(b, ' tips')}`;
+            case 'cinema': return `E: see a film (${money(FEE.cinema)})`;
             case 'fishing': return `E: fish${b !== undefined ? ` (best ${b} kg)` : ''}`;
             case 'hunt': { const H = this.game.hunting; return H && H.bag.length ? `E: sell ${H.bagText()}` : H && H.active ? 'E: call off the hunt' : 'E: hunt deer and boar with a rifle'; }
             default: return r ? `E: ${s.name}` : `E: ${s.name}`;
@@ -403,19 +406,19 @@ export class MapActivities {
     gotCard(c) {
         const g = this.game, got = this.prog.postcards;
         got.push(c.id);
-        this.pay(100, 'postcard');
+        this.pay(usd('reward', 100), 'postcard');   // (round 31: 2026 dollars, prices.js: finds, series, medals and meets are rewards)
         const total = this.totalCards();
         g.ui.big('POSTCARD', 1.8);
-        g.ui.message(`${DISTRICTS[c.district] ? DISTRICTS[c.district].name : 'Postcard'}: ${got.length}/${total} found  +$100`, 3.5);
+        g.ui.message(`${DISTRICTS[c.district] ? DISTRICTS[c.district].name : 'Postcard'}: ${got.length}/${total} found  +${money(usd('reward', 100))}`, 3.5);
         this.nearT = 0;
     }
     totalCards() { return 40 + (this.act.county ? this.act.county.cards.length : 0) + this.cards.length; }
     gotPackage(k) {
         const g = this.game, have = this.prog.packages;
         have.push(k.id);
-        let pay = 250;
+        let pay = usd('reward', 250);
         const all = have.length === this.packages.length;
-        if (all) pay += 25000;
+        if (all) pay += usd('reward', 25000);
         this.pay(pay, 'package');
         g.ui.big('HIDDEN PACKAGE', 2);
         g.ui.message(`${have.length}/${this.packages.length} hidden packages  +$${pay}${all ? '  (all of them!)' : ''}`, 4);
@@ -539,7 +542,7 @@ export class MapActivities {
         if (!list.includes(s.id)) list.push(s.id);
         const all = this.series[c].length, n = list.filter((id) => this.series[c].includes(id)).length;
         const name = `${COUNTIES[c].name.replace(' County', '')} Race Series`;
-        if (n === all) { this.pay(10000, 'series'); this.game.ui.toast(`${name} complete: a medal in all ${all} races! *+$10,000*`, { kind: 'mission', icon: 'check', secs: 6 }); }
+        if (n === all) { this.pay(usd('reward', 10000), 'series'); this.game.ui.toast(`${name} complete: a medal in all ${all} races! *+${money(usd('reward', 10000))}*`, { kind: 'mission', icon: 'check', secs: 6 }); }
         else this.game.ui.toast(`${name}: a medal in ${n} of ${all} races`, { kind: 'mission', icon: 'check', secs: 4 });
     }
 
@@ -610,7 +613,7 @@ export class MapActivities {
         const g = this.game, a = this.act, s = c.site, t = c.time;
         a.checkpointMesh.scale.setScalar(1); a.nextGate.scale.setScalar(1);
         const medal = t <= c.par ? 'GOLD' : t <= c.par * 1.2 ? 'SILVER' : t <= c.par * 1.45 ? 'BRONZE' : null;
-        const pay = (medal === 'GOLD' ? 1200 : medal === 'SILVER' ? 700 : medal === 'BRONZE' ? 400 : 100) * (s.kind === 'airrace' ? 1.5 : 1);
+        const pay = usd('reward', (medal === 'GOLD' ? 1200 : medal === 'SILVER' ? 700 : medal === 'BRONZE' ? 400 : 100) * (s.kind === 'airrace' ? 1.5 : 1));
         let note = '';
         if (s.kind === 'flight') {
             const r = this.prog.acts[s.id] || (this.prog.acts[s.id] = { n: 0 });
@@ -619,7 +622,7 @@ export class MapActivities {
             else if (!medal) note = '  Again, a little quicker, to pass.';
             r.n++;
         } else if (this.record(s, t, false)) note = '  (new best)';
-        this.pay(pay + (note.includes('licence') ? 5000 : 0), 'flight');
+        this.pay(pay + (note.includes('licence') ? usd('reward', 5000) : 0), 'flight');
         g.ui.big(medal ? `${medal}!` : 'DONE', 2.5);
         a.endActivity(`${c.title}: ${fmt(t)}  +$${Math.round(pay)}${note}`);
         if (g.audio) g.audio.fanfare();
@@ -680,15 +683,15 @@ export class MapActivities {
         const dmg = Math.min(30, (v.damage || 0) * 25);
         const score = Math.max(5, Math.min(100, Math.round(pw * 0.22 + tune * 4 + finish + this.rng.float(0, 12) - dmg)));
         const stars = Math.max(1, Math.min(5, Math.round(score / 20)));
-        const pay = this.pay(score * 8, 'meet');
+        const pay = this.pay(rate('reward', score * 8), 'meet');
         const rec = this.record(s, score);
         g.ui.big(`${'*'.repeat(stars)} ${score} POINTS`, 2.5);
         g.ui.message(`The judges: ${score >= 80 ? '"A proper machine."' : score >= 55 ? '"Nice build."' : score >= 30 ? '"It goes, I suppose."' : '"Did you drive it through a hedge?"'}  +$${pay}${rec ? ' (your best here)' : ''}`, 4.5);
     }
     cinema(s) {
         const g = this.game;
-        if (g.money < 12) { g.ui.message('A ticket is $12', 2); return; }
-        g.money -= 12;
+        if (g.money < FEE.cinema) { g.ui.message(`A ticket is ${money(FEE.cinema)}`, 2); return; }
+        g.money -= FEE.cinema;
         const film = FILMS[(s.id + Math.floor(g.hour)) % FILMS.length];
         g.ui.fade(true);
         g.hour = (g.hour + 2) % 24;
@@ -708,8 +711,8 @@ export class MapActivities {
     // A bar runs up and down; E stops it. Where it stops against the green part scores.
     minigame(s) {
         const g = this.game, self = this, a = this.act;
-        const cost = { gym: 10, golf: 10, bowling: 8, arcade: 2, bar: 8, club: 15 }[s.kind] || 0;
-        if (g.money < cost) { g.ui.message(`That costs $${cost}`, 2); return; }
+        const cost = FEE[s.kind] || 0;
+        if (g.money < cost) { g.ui.message(`That costs ${money(cost)}`, 2); return; }
         g.money -= cost;
         const cfg = GAMES[s.kind];
         if (!cfg) return;
@@ -740,7 +743,7 @@ export class MapActivities {
             c.t = this.rng.float(0, 2);
             if (c.over || c.n >= cfg.rounds) {
                 const r = cfg.end(c, this.rng), rec = this.record(s, r.score);
-                const pay = this.pay(r.pay, s.kind);
+                const pay = this.pay(r.pay, s.kind);      // (each game's pay below is in 2026 dollars: rate('reward', ...))
                 if (s.kind === 'gym') { const L = g.loadouts && g.loadouts[g.who]; if (L) L.health = 100; this.prog.fitness = (this.prog.fitness || 0) + r.score; if (g.body) g.body.workout('weights', Math.min(1, r.score / 12)); }
                 if (s.kind === 'club') g.hour = (g.hour + 1) % 24;
                 a.endActivity(`${r.text}${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
@@ -857,11 +860,11 @@ const GAMES = {
     gym: { title: 'Bench press', rounds: 12, speed: 3.2, faster: 0.15, zone: (c) => [0.7 + c.n * 0.012, 0.95], count: (c) => `rep ${c.n + 1} of 12 · ${c.score} done`,
         hit: (c, z) => { if (z) { c.score++; return 'up!'; } c.over = true; return 'the bar wins'; }, end: (c) => ({ score: c.score, pay: 0, text: `${c.score} reps. Health restored.` }) },
     hoops: { title: 'Free throws', rounds: 10, speed: 3.4, zone: () => [0.62, 0.8], count: (c) => `shot ${c.n + 1} of 10 · ${c.score} in`,
-        hit: (c, z, close) => { if (z || close > 0.85) { c.score++; return 'swish'; } return 'off the rim'; }, end: (c) => ({ score: c.score, pay: c.score * 10, text: `${c.score} of 10 baskets` }) },
+        hit: (c, z, close) => { if (z || close > 0.85) { c.score++; return 'swish'; } return 'off the rim'; }, end: (c) => ({ score: c.score, pay: rate('reward', c.score * 10), text: `${c.score} of 10 baskets` }) },
     golf: { title: 'Pitch and putt', rounds: 6, speed: 2.9, zone: () => [0.74, 0.86], count: (c) => `ball ${c.n + 1} of 6 · ${c.score} points`,
-        hit: (c, z, close) => { const p = Math.round(close * 10); c.score += p; return z ? `${(1 + (1 - close) * 3).toFixed(1)} m from the pin` : `${Math.round(8 + (1 - close) * 30)} m off`; }, end: (c) => ({ score: c.score, pay: Math.max(0, c.score - 25) * 6, text: `${c.score} points` }) },
+        hit: (c, z, close) => { const p = Math.round(close * 10); c.score += p; return z ? `${(1 + (1 - close) * 3).toFixed(1)} m from the pin` : `${Math.round(8 + (1 - close) * 30)} m off`; }, end: (c) => ({ score: c.score, pay: rate('reward', Math.max(0, c.score - 25) * 6), text: `${c.score} points` }) },
     tennis: { title: 'Tennis rally', rounds: 30, speed: 3.0, faster: 0.12, zone: (c) => [0.68 + Math.min(0.15, c.n * 0.01), 0.95], count: (c) => `${c.score} returns`,
-        hit: (c, z) => { if (z) { c.score++; return 'good return'; } c.over = true; return 'into the net'; }, end: (c) => ({ score: c.score, pay: c.score * 8, text: `A rally of ${c.score}` }) },
+        hit: (c, z) => { if (z) { c.score++; return 'good return'; } c.over = true; return 'into the net'; }, end: (c) => ({ score: c.score, pay: rate('reward', c.score * 8), text: `A rally of ${c.score}` }) },
     bowling: { title: 'Bowling', rounds: 10, speed: 3.0, zone: () => [0.78, 0.9], count: (c) => `frame ${Math.floor(c.n / 2) + 1} of 5 · ${c.score} points`,
         hit: (c, z, close, m, rng) => {
             const first = c.n % 2 === 0;
@@ -871,20 +874,20 @@ const GAMES = {
             if (first && c.left === 0) { c.n++; c.score += 5; return 'STRIKE!'; }
             if (!first && c.left === 0) { c.score += 3; return 'spare'; }
             return `${pins} pin${pins === 1 ? '' : 's'}`;
-        }, end: (c) => ({ score: c.score, pay: Math.max(0, c.score - 40) * 4, text: `${c.score} points` }) },
+        }, end: (c) => ({ score: c.score, pay: rate('reward', Math.max(0, c.score - 40) * 4), text: `${c.score} points` }) },
     arcade: { title: 'Arcade: Star Courier', rounds: 10, speed: 3.0, faster: 0.35, zone: (c) => [0.55 + c.n * 0.015, 0.8 - c.n * 0.01], count: (c) => `level ${c.n + 1} · ${c.score} points`,
-        hit: (c, z, close) => { if (z) { c.score += 100 * (c.n + 1); return 'level clear'; } c.over = true; return 'GAME OVER'; }, end: (c) => ({ score: c.score, pay: Math.round(c.score / 50), text: `${c.score} points (tickets swapped for cash)` }) },
+        hit: (c, z, close) => { if (z) { c.score += 100 * (c.n + 1); return 'level clear'; } c.over = true; return 'GAME OVER'; }, end: (c) => ({ score: c.score, pay: rate('reward', c.score / 50), text: `${c.score} points (tickets swapped for cash)` }) },
     bar: { title: 'Darts', rounds: 9, speed: 3.6, zone: () => [0.46, 0.54], count: (c) => `dart ${c.n + 1} of 9 · ${c.score}`,
-        hit: (c, z, close) => { const p = z ? 50 : Math.round(close * 40) ; c.score += p; return z ? 'BULLSEYE' : `${p}`; }, end: (c) => ({ score: c.score, pay: Math.max(0, c.score - 180) * 2, text: `${c.score} with nine darts` }) },
+        hit: (c, z, close) => { const p = z ? 50 : Math.round(close * 40) ; c.score += p; return z ? 'BULLSEYE' : `${p}`; }, end: (c) => ({ score: c.score, pay: rate('reward', Math.max(0, c.score - 180) * 2), text: `${c.score} with nine darts` }) },
     club: { title: 'On the dance floor', rounds: 12, speed: 4.2, zone: () => [0.85, 1.0], count: (c) => `beat ${c.n + 1} of 12 · $${c.score} in tips`,
-        hit: (c, z, close) => { if (z) { c.score += 12; return 'the crowd loves it'; } if (close > 0.6) { c.score += 4; return 'not bad'; } return 'off the beat'; }, end: (c) => ({ score: c.score, pay: c.score, text: `Danced for an hour: $${c.score} in tips` }) },
+        hit: (c, z, close) => { if (z) { c.score += usd('reward', 12); return 'the crowd loves it'; } if (close > 0.6) { c.score += usd('reward', 4); return 'not bad'; } return 'off the beat'; }, end: (c) => ({ score: c.score, pay: c.score, text: `Danced for an hour: $${c.score} in tips` }) },
     fishing: { title: 'Fishing: cast, then reel', rounds: 6, speed: 2.6, zone: (c) => (c.n === 0 ? [0.82, 1.0] : [0.4, 0.62]), count: (c) => (c.n === 0 ? 'cast as far as you can' : `reel ${c.n} of 5`),
         hit: (c, z, close, m) => { if (c.n === 0) { c.cast = m; return `cast ${Math.round(8 + m * 40)} m`; } if (z) { c.score++; return 'reel in'; } c.slack = (c.slack || 0) + 1; if (c.slack >= 2) c.over = true; return 'the line slackens'; },
         end: (c, rng) => {
             if (c.score < 3) return { score: undefined, pay: 0, text: 'It got away' };
             const fish = c.cast > 0.85 ? ['a striped bass', 'a red snapper', 'a pike'] : ['a perch', 'a mackerel', 'a trout'];
             const kg = Math.round((0.6 + c.cast * 3 + c.score * 0.6) * (0.7 + rng.next() * 0.6) * 10) / 10;
-            return { score: kg, pay: Math.round(kg * 30), text: `You caught ${fish[Math.floor(rng.next() * fish.length)]}, ${kg} kg` };
+            return { score: kg, pay: rate('reward', kg * 30), text: `You caught ${fish[Math.floor(rng.next() * fish.length)]}, ${kg} kg` };
         } },
 };
 

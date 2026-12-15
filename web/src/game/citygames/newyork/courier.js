@@ -7,9 +7,10 @@
 // The score is the time of the whole run (lower is better); the medals are set by the length of the run.
 
 import { DISTRICTS } from '../../../world/plan.js';
+import { usd, rate } from '../../prices.js';
 
 const DROPS = 6, KINDS = ['towers', 'midtown'];
-const FEE = 80, PER_S = 2, BONUS_MAX = 60;
+const FEE = usd('job', 80), PER_S = rate('job', 2), BONUS_MAX = usd('job', 60);      // (round 31: 2026 dollars, prices.js: courier pay is legal job pay)
 const PACE = [6.0, 5.0, 4.2];              // gold, silver, bronze: metres a second over the run's length
 const R_FOOT = 4.5, R_BIKE = 6.5;
 

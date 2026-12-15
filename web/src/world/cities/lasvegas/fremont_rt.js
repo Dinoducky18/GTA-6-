@@ -13,6 +13,7 @@
 // Cost when far: beyond 1.5 km the canopy is not drawn and nothing here runs but a distance check; the crowd is
 // made only within 170 m and sent away beyond 200 m. Nothing is made per frame.
 import * as THREE from 'three';
+import { usd, money } from '../../../game/prices.js';
 
 const VERT = /* glsl */`
     varying vec2 vUv;
@@ -89,7 +90,7 @@ const PAL = [
 ];
 export const FREMONT_SHOWS = ['colour waves', 'shooting stars', 'under the sea', 'desert sunset', 'diamonds', 'fireworks'];
 const SHOW_SECS = 36, CROSS = 2.5;
-const RIDE_SECS = 26, FARE = 20;
+const RIDE_SECS = 26, FARE = usd('service', 20);      // (round 31: 2026 dollars, prices.js: a ride, a service)
 const _v = new THREE.Vector3();
 
 export class FremontScene {
@@ -133,7 +134,7 @@ export class FremontScene {
     startRide() {
         const g = this.game;
         if (this.ride || g.mode !== 'foot') return false;
-        if (g.money < FARE) { g.ui.message(`The zip line is $${FARE}`, 3); return false; }
+        if (g.money < FARE) { g.ui.message(`The zip line is ${money(FARE)}`, 3); return false; }
         g.money -= FARE; if (g.ui.setMoney) g.ui.setMoney(g.money);
         this.ride = { t: 0 };
         g.ui.message('Hold on: the Skyline Zip Line, the whole length of Fremont Street', 4);
@@ -234,7 +235,7 @@ export class FremontScene {
         if ((this._sec = (this._sec || 0) - dt) <= 0) { this._sec = 1; this.tickCrowd(P, dp); }
         // the zip line's start: on foot at the foot of the tower
         if (!this.ride && g.state === 'playing' && g.mode === 'foot' && (P.x - this.start.x) ** 2 + (P.z - this.start.z) ** 2 < 3.2 * 3.2 && Math.abs(P.y - g.world.groundAt(this.start.x, this.start.z)) < 2) {
-            g.ui.hint(`E: ride the Skyline Zip Line ($${FARE})`);
+            g.ui.hint(`E: ride the Skyline Zip Line (${money(FARE)})`);
             if (g.input.consume('start')) this.startRide();
         }
     }

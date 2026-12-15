@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { DISTRICTS, ROAD, ROAD_BY_ID } from '../world/plan.js';
 import { Rng } from '../core/rng.js';
 import { MINI } from '../core/edition.js';
+import { usd, rate, money } from './prices.js';
 
 
 const K = {
@@ -307,7 +308,8 @@ export class CountyActivities {
         const p = v.group.position, d = Math.hypot(p.x - c.drop.x, p.z - c.drop.z), left = c.limit - c.time;
         a.gpsTarget = c.drop; a.gpsLabel = `Delivery: ${c.where}`;
         if (d < 8 && v.speed < 2.5) {
-            const pay = Math.round(80 + c.dist * 0.09 + Math.max(0, left) * 2), dmg = v.damage ? Math.round(Math.min(0.6, v.damage) * pay) : 0;
+            const pay = Math.round(rate('job', 80 + c.dist * 0.09 + Math.max(0, left) * 2)),   // (round 31: 2026 dollars, prices.js: courier pay)
+                dmg = v.damage ? Math.round(Math.min(0.6, v.damage) * pay) : 0;
             g.money += pay - dmg;
             if (g.audio) g.audio.cash();
             g.autosaveSoon('delivery');
@@ -322,7 +324,7 @@ export class CountyActivities {
     makeMinigames() {
         const places = this.world.content.places || [];
         const club = places.find((p) => p.name === 'clubhouse');
-        if (club) { const s = this.act.kerbSpot(club.x, club.z); if (s) this.footMarker('range', s, 'Brightwater Greens driving range', 'E: driving range ($20, five balls)', () => this.startRange()); }
+        if (club) { const s = this.act.kerbSpot(club.x, club.z); if (s) this.footMarker('range', s, 'Brightwater Greens driving range', `E: driving range (${money(usd('retail', 20))}, five balls)`, () => this.startRange()); }
         const cb = DISTRICTS[30];
         // on the sand above the water line
         for (let z = cb.seed[1]; z < cb.seed[1] + 600; z += 4) {
@@ -353,15 +355,16 @@ export class CountyActivities {
     }
     startRange() {
         const g = this.game;
-        if (g.money < 20) { g.ui.message('A bucket of balls is $20', 2); return; }
-        g.money -= 20;
+        const fee = usd('retail', 20);   // (round 31: 2026 dollars, prices.js: the bucket retail, the prize a reward)
+        if (g.money < fee) { g.ui.message(`A bucket of balls is ${money(fee)}`, 2); return; }
+        g.money -= fee;
         this.meter('DRIVING RANGE', 5, (m, c) => { const d = Math.round(60 + 220 * Math.pow(m, 2.2) * (0.92 + 0.08 * this.rng.next())); c.total += d; return `${d} m`; },
-            (c) => { const pay = Math.round(Math.max(0, c.total - 600) * 0.6); g.money += pay; if (pay && g.audio) g.audio.cash(); return `Five balls, ${c.total} m in all${pay ? `: +$${pay}` : ''}`; });
+            (c) => { const pay = Math.round(rate('reward', Math.max(0, c.total - 600) * 0.6)); g.money += pay; if (pay && g.audio) g.audio.cash(); return `Five balls, ${c.total} m in all${pay ? `: +$${pay}` : ''}`; });
     }
     startVolley() {
         const g = this.game;
         this.meter('BEACH VOLLEYBALL', 12, (m, c) => { if (m > 0.72) { c.total++; return 'good dig'; } c.n = 99; return 'missed'; },
-            (c) => { const pay = c.total * 15; g.money += pay; if (pay && g.audio) g.audio.cash(); return `A rally of ${c.total}${pay ? `: +$${pay}` : ''}`; });
+            (c) => { const pay = c.total * usd('reward', 15); /* (round 31: 2026 dollars, prices.js) */ g.money += pay; if (pay && g.audio) g.audio.cash(); return `A rally of ${c.total}${pay ? `: +$${pay}` : ''}`; });
     }
 
     // ------------------------------------------------------------------ postcards
@@ -403,12 +406,12 @@ export class CountyActivities {
             c.mesh.position.y = c.y + Math.sin(t * 2 + c.id) * 0.15;
             if (Math.abs(P.x - c.x) < 3.2 && Math.abs(P.z - c.z) < 3.2 && Math.abs(P.y - c.y) < 4) {
                 got.push(c.id);
-                g.money += 100;
+                g.money += usd('reward', 100);   // (round 31: 2026 dollars, prices.js)
                 const inD = this.cards.filter((k) => k.district === c.district), n = inD.filter((k) => got.includes(k.id)).length;
                 const all = this.cards.filter((k) => got.includes(k.id)).length;
                 g.ui.big('POSTCARD', 1.8);
-                g.ui.message(`${DISTRICTS[c.district].name}: ${n}/${inD.length}  (${all}/${this.cards.length} in the counties)  +$100${n === inD.length ? '  District complete! +$300' : ''}`, 3.5);
-                if (n === inD.length) g.money += 300;
+                g.ui.message(`${DISTRICTS[c.district].name}: ${n}/${inD.length}  (${all}/${this.cards.length} in the counties)  +${money(usd('reward', 100))}${n === inD.length ? `  District complete! +${money(usd('reward', 300))}` : ''}`, 3.5);
+                if (n === inD.length) g.money += usd('reward', 300);
                 if (g.audio) g.audio.cash();
                 g.autosaveSoon('postcard');
             }

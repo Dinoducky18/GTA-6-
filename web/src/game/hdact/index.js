@@ -29,6 +29,7 @@ import { Income, HOME_UPS, rentRate, INSPECT } from './income.js';
 import { addAchievements, addStats, achFmt } from '../achieve.js';
 import { row, line, head, dist, money as pmoney } from '../phone/kit.js';
 import { APP_META, GLYPH } from '../phone/icons.js';
+import { usd, rate } from '../prices.js';
 
 // the two apps' tiles on the home screen (our own drawings)
 const gl = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -278,11 +279,11 @@ export class SideJobs {
         };
         const HOW = {
             taxi: ['Take a taxi at a rank (or any car at a rank\'s marker), E. Pick up the fare at the kerb, drive smoothly to where they say.', 'Fare by distance, a tip for a smooth and quick ride; +12 % pay a level, the clock tightens.'],
-            courier: ['Any car or van at a courier depot, E. A round of parcels for kerbs round the town; stop beside each drop.', 'A parcel: $60 + 12 cents a metre, fragile ones x 1.6 but they lose value in crashes; $4 a second to spare; +10 % a level, more parcels and more fragile ones.'],
-            tow: ['Take the wrecker at a tow yard, E. Back up to the broken-down car, E hooks it, take it to the yard, E sets it down.', 'Distance and time left, less $600 for each unit of damage on the way.'],
+            courier: ['Any car or van at a courier depot, E. A round of parcels for kerbs round the town; stop beside each drop.', `A parcel: ${money(usd('job', 60))} + ${Math.round(rate('job', 12))} cents a metre, fragile ones x 1.6 but they lose value in crashes; ${money(rate('job', 4))} a second to spare; +10 % a level, more parcels and more fragile ones.`],
+            tow: ['Take the wrecker at a tow yard, E. Back up to the broken-down car, E hooks it, take it to the yard, E sets it down.', `Distance and time left, less ${money(rate('job', 600))} for each unit of damage on the way.`],
             ambulance: ['Take an ambulance at a hospital or paramedic station, E. Reach the patient, then the hospital before their health runs out (the siren is on).', 'Pay grows with the health left at the hospital.'],
             fire: ['Take the fire engine at a fire station, E. Hold the fire button to aim the water cannon with the camera; put the fire out before it spreads.', 'Pay by the fire and the time it took; fifteen burning spots end the shift.'],
-            ladder: ['Drive to a street-racing meet, E. Race the next rival along the roads; first to the last gate wins.', 'A purse of $1,200 to $15,000 and a car part (a free upgrade level, fitted at a body shop). Rematches with the champion: 40 %.'],
+            ladder: ['Drive to a street-racing meet, E. Race the next rival along the roads; first to the last gate wins.', `A purse of ${money(RIVALS[0].purse)} to ${money(RIVALS[RIVALS.length - 1].purse)} and a car part (a free upgrade level, fitted at a body shop). Rematches with the champion: 40 %.`],
         };
         ph.addApp({ id: 'sidejobs', name: 'Side Jobs', icon: 'briefcase', open: (el) => {
             head(el, `Side jobs: ${money(self.earnedAll())} earned`);

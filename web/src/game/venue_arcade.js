@@ -1,3 +1,4 @@
+import { usd, F } from './prices.js';     // (round 31: 2026 dollars)
 // The two games on the arcade's cabinets, both made for this game: Dockside Dash (a
 // drive down a busy quay road seen from above) and Star Courier (a small ship against
 // waves of drones). Each is drawn on a canvas of 256 by 192 that is the cabinet's screen
@@ -175,7 +176,7 @@ export class ArcadePlay {
     finish() {
         const V = this.V, s = this.R.site, sc = Math.floor(this.g.score);
         const top = V.addHi(this.n, sc), rec = V.map.record(s, sc);
-        const pay = V.win(s, Math.min(40, Math.round(sc / 50)), 'arcade');
+        const pay = V.win(s, Math.min(usd('reward', 40), Math.round(sc * F.reward / 50)), 'arcade');
         this.paid = true;
         V.quit(`${ARCADE[this.n].title}: ${sc} points${top ? ', the high score' : ''}${pay ? `  (tickets swapped for $${pay})` : ''}${rec ? '  (your best here)' : ''}`);
     }

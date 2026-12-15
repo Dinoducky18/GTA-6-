@@ -12,11 +12,12 @@
 
 import { hash } from '../../missions/where.js';
 import { gatesThrough, junctionAway } from './roads.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js: a take's pay is film-set work, legal job pay)
 
 const TAKES = [
-    { len: [220, 300], pace: 10, tol: 6, dent: 0.3, pay: 400 },
-    { len: [320, 420], pace: 13, tol: 4.5, dent: 0.22, pay: 700 },
-    { len: [420, 540], pace: 16, tol: 3.5, dent: 0.15, pay: 1100 },
+    { len: [220, 300], pace: 10, tol: 6, dent: 0.3, pay: usd('job', 400) },
+    { len: [320, 420], pace: 13, tol: 4.5, dent: 0.22, pay: usd('job', 700) },
+    { len: [420, 540], pace: 16, tol: 3.5, dent: 0.15, pay: usd('job', 1100) },
 ];
 const LEAD = 3;                 // seconds from "action" before the first window could open (the car starts from rest)
 const PAUSE = 3;                // seconds between takes, back at one

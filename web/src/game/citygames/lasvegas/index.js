@@ -60,10 +60,10 @@ export default function install(CG, game) {
             },
         }));
         CG.add(atTable(G, {
-            id: 'lv_poker', name: "Hold'em Tournament", blurb: 'Six players, one table, prizes for the first three', color: 0x5aa0ff, floor: 0, slot: 1, table: G.poker, marks: [2000, 800, 200],
+            id: 'lv_poker', name: "Hold'em Tournament", blurb: 'Six players, one table, prizes for the first three', color: 0x5aa0ff, floor: 0, slot: 1, table: G.poker, marks: [800, 320, 80],      // (round 31: 1st, 2nd and 3rd from the $400 buy-in)
             auto(t) {
                 // a seat (the smallest buy-in if that is all the money allows), a few moves by hand, the rest played out
-                if (!t.sit(1000) && !t.sit(250)) return;
+                if (!t.sit(400) && !t.sit(150)) return;
                 for (let i = 0; i < 6 && !t.paid; i++) { const T = t.T; if (T.state === 'wait') { const a = t.hint(); t.move(a.kind, a.to); } else t.deal(); }
                 t.finish();
             },

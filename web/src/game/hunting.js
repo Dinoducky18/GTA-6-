@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { DISTRICTS } from '../world/plan.js';
 import { part, merge, BOX } from '../core/geom.js';
+import { rate } from './prices.js';
 
 const COLOR = 0xd9a35b;
 
@@ -146,7 +147,7 @@ export class Hunting {
     bagged(a, head) {
         const sp = a.sp;
         if (!sp.game || !sp.wild) return;
-        const pay = Math.round(sp.game * (head ? 1.2 : 1));
+        const pay = Math.round(rate('reward', sp.game * (head ? 1.2 : 1)));      // (round 31: 2026 dollars, prices.js: species.js keeps the old figure)
         this.bag.push({ name: sp.name, key: sp.key, pay });
         const ui = this.game.ui;
         if (ui) ui.toast(`${sp.name.charAt(0).toUpperCase() + sp.name.slice(1)} bagged${head ? ' (clean shot)' : ''}: *$${pay}* at a hunting cabin`, { kind: 'mission', icon: 'check', secs: 4, key: 'hunt' });

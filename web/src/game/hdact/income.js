@@ -22,6 +22,8 @@
 // A save without it loads with no rent collected yet (rent starts from the clock at load).
 // Cost: nothing per frame; once a second a comparison of the clock, a few sums on a change.
 
+import { usd } from '../prices.js';      // (round 31: the consultant's least fee, a service; rent follows the 2026 home prices)
+
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);
@@ -229,7 +231,7 @@ export class Income {
         if (g.phone && g.phone.notify) { try { g.phone.notify({ from: 'City Inspections', text: `Nobody was at ${site.name} for the inspection. A fine of ${money(d)} has been taken.` }); } catch (e) { /* the phone's */ } }
         else g.ui.toast(`Missed the inspection at ${site.name}: fined ${money(d)}`, { kind: 'bad', secs: 6 });
     }
-    consultantCost() { const s = this.st, site = s.pend && this.P.byId.get(s.pend.id); return site ? Math.max(200, Math.round(this.dayOf(site) * INSPECT.consultant)) : 0; }
+    consultantCost() { const s = this.st, site = s.pend && this.P.byId.get(s.pend.id); return site ? Math.max(usd('service', 200), Math.round(this.dayOf(site) * INSPECT.consultant)) : 0; }
     payConsultant() {
         const s = this.st, g = this.game, site = s.pend && this.P.byId.get(s.pend.id);
         if (!site) return 'No inspection is due';

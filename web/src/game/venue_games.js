@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 
 import { keyLine } from '../ui/padui.js';
+import { usd, rate } from './prices.js';
 // The face of the dartboard (metres from the bull; venues.js draws it with the same numbers).
 export const BOARD = { order: [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], bull: 0.016, outer: 0.038, t0: 0.175, t1: 0.192, d0: 0.283, d1: 0.3, size: 0.8 };
 
@@ -111,7 +112,7 @@ export class Darts {
         if (won) {
             const best = rec.d === undefined || n < rec.d;
             if (best) rec.d = n;
-            const pay = V.win(s, n <= 12 ? 80 : n <= 18 ? 50 : n <= 27 ? 30 : 15, 'darts');
+            const pay = V.win(s, usd('reward', n <= 12 ? 80 : n <= 18 ? 50 : n <= 27 ? 30 : 15), 'darts');   // (round 31: 2026 dollars, prices.js)
             msg = `301 in ${n} darts  +$${pay}${best ? '  (your best here)' : ''}`;
             if (V.game.audio) V.game.audio.fanfare();
         } else msg = `Out of turns with ${this.rem} to go`;
@@ -244,7 +245,7 @@ export class Pool {
         if (!won) { V.quit(`Thirty shots and ${6 - this.potted} still on the table`); return; }
         const best = rec.p === undefined || n < rec.p;
         if (best) rec.p = n;
-        const pay = V.win(s, n <= 7 ? 60 : n <= 10 ? 35 : n <= 14 ? 20 : 10, 'pool');
+        const pay = V.win(s, usd('reward', n <= 7 ? 60 : n <= 10 ? 35 : n <= 14 ? 20 : 10), 'pool');   // (round 31: 2026 dollars, prices.js)
         if (V.game.audio) V.game.audio.fanfare();
         V.quit(`Table cleared in ${n} shots  +$${pay}${best ? '  (your best here)' : ''}`);
     }
@@ -276,11 +277,12 @@ export class Pool {
 // (the controller's buttons for a lane, by the lane's letter: the d-pad, and the face button on that side)
 const PAD_LANE = { A: [14, 2], W: [12, 3], S: [13, 0], D: [15, 1], Space: [0] };
 const L4 = [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
+// (round 31: 2026 dollars, prices.js) cost: a gym machine at venue prices (retail)
 export const RHYTHMS = {
     dance: { title: 'On the dance floor', lanes: L4, n: 28, lead: 1.5, keys: 'A, W, S, D (or the arrows) as each note meets the line   {KeyX}: stop', pad: '{b14} {b12} {b13} {b15} (or {b2} {b3} {b0} {b1}) as each note meets the line   {b9}: stop' },
-    weights: { title: 'Bench press', offer: 'the bench press', cost: 10, field: 'b', unit: ' reps', what: 'reps', lanes: [['Space', 'Space']], n: 12, lead: 1.4, gap: (i) => 1.5 - i * 0.04, use: 9, miss: 14, keys: 'Space (or click) as each note meets the line: one rep   {KeyX}: stop', pad: '{b0} as each note meets the line: one rep   {b1h}: stop' },
-    treadmill: { title: 'Treadmill', offer: 'the treadmill', cost: 10, field: 'r', unit: ' steps', what: 'steps', lanes: [L4[0], L4[3]], n: 40, lead: 1.2, gap: (i) => 0.52 - i * 0.004, use: 3.2, miss: 7, keys: 'A and D in turn, as each note meets the line   {KeyX}: stop', pad: '{b14} and {b15} (or {b2} and {b1}) in turn, as each note meets the line   {b9}: stop' },
-    punchbag: { title: 'Punch bag', offer: 'the punch bag', cost: 10, field: 'h', unit: ' hits', what: 'hits', lanes: [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['D', 'KeyD', 'ArrowRight']], n: 24, lead: 1.3, gap: (i) => (i % 4 === 3 ? 0.95 : 0.56), use: 4.5, miss: 8, keys: 'A: left   W: straight   D: right, as each note meets the line   {KeyX}: stop', pad: '{b14} (or {b2}): left   {b12} (or {b3}): straight   {b15} (or {b1}): right, as each note meets the line   {b9}: stop' },
+    weights: { title: 'Bench press', offer: 'the bench press', cost: usd('retail', 10), field: 'b', unit: ' reps', what: 'reps', lanes: [['Space', 'Space']], n: 12, lead: 1.4, gap: (i) => 1.5 - i * 0.04, use: 9, miss: 14, keys: 'Space (or click) as each note meets the line: one rep   {KeyX}: stop', pad: '{b0} as each note meets the line: one rep   {b1h}: stop' },
+    treadmill: { title: 'Treadmill', offer: 'the treadmill', cost: usd('retail', 10), field: 'r', unit: ' steps', what: 'steps', lanes: [L4[0], L4[3]], n: 40, lead: 1.2, gap: (i) => 0.52 - i * 0.004, use: 3.2, miss: 7, keys: 'A and D in turn, as each note meets the line   {KeyX}: stop', pad: '{b14} and {b15} (or {b2} and {b1}) in turn, as each note meets the line   {b9}: stop' },
+    punchbag: { title: 'Punch bag', offer: 'the punch bag', cost: usd('retail', 10), field: 'h', unit: ' hits', what: 'hits', lanes: [['A', 'KeyA', 'ArrowLeft'], ['W', 'KeyW', 'ArrowUp'], ['D', 'KeyD', 'ArrowRight']], n: 24, lead: 1.3, gap: (i) => (i % 4 === 3 ? 0.95 : 0.56), use: 4.5, miss: 8, keys: 'A: left   W: straight   D: right, as each note meets the line   {KeyX}: stop', pad: '{b14} (or {b2}): left   {b12} (or {b3}): straight   {b15} (or {b1}): right, as each note meets the line   {b9}: stop' },
 };
 const WIN_GOOD = 0.17, WIN_PERFECT = 0.085, WIN_LATE = 0.22;
 export class Rhythm {
@@ -406,7 +408,7 @@ export class Rhythm {
         if (e) { e.remove(); this.els[i] = null; }
         if (q > 0) {
             this.hits++; if (q === 2) this.perfect++;
-            this.score += this.dance ? (q === 2 ? 6 : 3) : 1;
+            this.score += this.dance ? usd('reward', q === 2 ? 6 : 3) : 1;      // (dance tips in 2026 dollars, prices.js)
             this.last = q === 2 ? 'Perfect' : 'Good';
             if (!this.dance) this.st -= c.use;
             this.anim = 0.5;
@@ -618,7 +620,7 @@ export class Bowling {
     }
     finish() {
         const V = this.V, s = this.R.site, sc = this.total();
-        const rec = V.map.record(s, sc), pay = V.win(s, Math.max(0, sc - 70) * 1.5, 'bowling');
+        const rec = V.map.record(s, sc), pay = V.win(s, rate('reward', Math.max(0, sc - 70) * 1.5), 'bowling');   // (round 31: 2026 dollars, prices.js)
         if (sc >= 120 && V.game.audio) V.game.audio.fanfare();
         V.quit(`Ten frames: ${sc} points${pay ? `  +$${pay}` : ''}${rec ? '  (your best here)' : ''}`);
     }

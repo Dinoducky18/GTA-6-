@@ -264,7 +264,7 @@ if (process.argv.indexOf('--node') < 0) {
                     if ((k === 'dont' && i % 3) || (k === 'seven' && i % 2)) continue;
                     const m = g.money, can = t.t.canBet(k);
                     if (!click(`[data-do="bet"][data-v="${k}"]`)) out.bad.push(`no ${k} button`);
-                    if (m - g.money !== (can ? 50 : 0)) out.bad.push(`a ${k} bet of $50 took ${m - g.money} (${can ? 'allowed' : 'not allowed'})`);
+                    if (m - g.money !== (can ? 25 : 0)) out.bad.push(`a ${k} bet of $25 (the table's least, round 31) took ${m - g.money} (${can ? 'allowed' : 'not allowed'})`);
                 }
                 const m1 = g.money, on = t.t.onTable;
                 if (!click('[data-do="roll"]')) out.bad.push('no Roll button');
@@ -296,7 +296,7 @@ if (process.argv.indexOf('--node') < 0) {
                 const i = +b.dataset.i, side = b.dataset.side, m0 = g.money;
                 b.click();
                 const tk = t.tickets[t.tickets.length - 1];
-                if (!tk || tk.fx.i !== i || tk.side !== side || m0 - g.money !== 250 || tk.back !== -1) { out.bad.push(`the ticket: ${JSON.stringify({ i, side, took: m0 - g.money })}`); continue; }
+                if (!tk || tk.fx.i !== i || tk.side !== side || m0 - g.money !== 100 || tk.back !== -1) { out.bad.push(`the ticket: ${JSON.stringify({ i, side, took: m0 - g.money })}`); continue; }
                 const now = document.querySelector(`#ipanel [data-do="now"][data-i="${i}"]`); if (!now) { out.bad.push('no Play it now button'); continue; }
                 const m1 = g.money; now.click();
                 const want = tk.fx.result && tk.fx.result.winner === side ? Math.round(250 * x.rules.linePaysBack(tk.fx.odds[side])) : 0;
@@ -344,9 +344,9 @@ if (process.argv.indexOf('--node') < 0) {
         });
         end = await left('lv_poker');
         console.log(`[lasvegas_casino] poker: buy-in $${pk.buyin}, ${pk.moves} moves and ${pk.deals} deals by the buttons, then played to the end: ${pk2.hands} hands, place ${pk2.result && pk2.result.place} of 6, prize $${pk2.result && pk2.result.prize}; $${Math.round(pk.before)} -> $${Math.round(end.money)}; panel: "${pk.html}"`);
-        ok(pk.buyin === 1000 && pk.moves + pk.deals > 5 && (pk2.auto || pk2.over), `the poker table: ${JSON.stringify(pk)}`); for (const b of pk.bad.slice(0, 3)) fail(`poker: ${b}`);
-        ok(pk2.over && pk2.paid && pk2.chips === 9000 && pk2.places.length === 6 && pk2.places.reduce((a, p) => a + p.prize, 0) === 6000 && pk2.result && pk2.result.prize === (pk2.places.find((p) => p.seat === 0) || {}).prize && pk2.again, `the tournament's end: ${JSON.stringify(pk2)}`);
-        ok(Math.abs(end.money - (pk.before - 1000 + (pk2.result ? pk2.result.prize : 0))) < 1e-6, `the prize is not what moved the money: ${pk.before} -> ${end.money}, prize ${pk2.result && pk2.result.prize}`);
+        ok(pk.buyin === 400 && pk.moves + pk.deals > 5 && (pk2.auto || pk2.over), `the poker table: ${JSON.stringify(pk)}`); for (const b of pk.bad.slice(0, 3)) fail(`poker: ${b}`);
+        ok(pk2.over && pk2.paid && pk2.chips === 9000 && pk2.places.length === 6 && pk2.places.reduce((a, p) => a + p.prize, 0) === 2400 && pk2.result && pk2.result.prize === (pk2.places.find((p) => p.seat === 0) || {}).prize && pk2.again, `the tournament's end: ${JSON.stringify(pk2)}`);
+        ok(Math.abs(end.money - (pk.before - 400 + (pk2.result ? pk2.result.prize : 0))) < 1e-6, `the prize is not what moved the money: ${pk.before} -> ${end.money}, prize ${pk2.result && pk2.result.prize}`);
         ok(end.last && end.last.id === 'lv_poker' && end.last.pass && end.last.score === Math.round(end.money - pk.before) && !end.run && end.state === 'playing', `leaving the poker table: ${JSON.stringify(end)}`);
 
         // winnings open the high-roller room: a number comes up at the roulette table

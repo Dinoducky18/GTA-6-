@@ -6,10 +6,11 @@
 // are laid along it every 150 m; the last one is on the road below the dome. The score is the time; the
 // medals are set by the length of the way found.
 import { clock, wheels, way, along } from './util.js';
+import { usd } from '../../prices.js';
 
 const TOP = { landmark: 'city_la_observatory', road: 'lane' };
 const GAP = 150;                 // metres between gates
-const PAY = { GOLD: 2000, SILVER: 1300, BRONZE: 800 };
+const PAY = { GOLD: usd('reward', 2000), SILVER: usd('reward', 1300), BRONZE: usd('reward', 800) };      // (round 31: 2026 dollars, prices.js)
 
 export function hillclimb(CG, game) {
     let course = null;           // { gates, len, marks: [gold, silver, bronze], limit }: made at the first start
@@ -78,7 +79,7 @@ export function hillclimb(CG, game) {
             s.i++;
             if (game.audio) game.audio.beep(last ? 1 : 2);
             if (s.i < s.n) { s.note = words(s); return undefined; }
-            const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, course.marks, true), pay = 400 + (PAY[medal] || 0);
+            const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, course.marks, true), pay = usd('reward', 400) + (PAY[medal] || 0);
             run.result = { score: t, unit: 's', low: true, pay, medal, text: `${clock(t)} to the Observatory${medal ? '' : ` (bronze is ${clock(course.marks[2])})`}` };
             return 'done';
         },

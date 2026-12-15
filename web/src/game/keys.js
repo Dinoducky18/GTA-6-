@@ -33,6 +33,7 @@ import { Rng } from '../core/rng.js';
 import { Boat } from '../vehicles/boat.js';
 import { Plane } from '../vehicles/plane.js';
 import { merge, box } from '../core/geom.js';
+import { usd, money } from './prices.js';
 
 const KIND = {
     race: { cat: 'race', icon: 'flag', color: '#ff8a3c', name: 'Race', kind: 'activity: race' },
@@ -46,10 +47,12 @@ const KIND = {
 };
 const COL = { race: 0xff8a1a, boatrace: 0x2ad8c8, rental: 0x2ad8c8, charter: 0x3cc8ff, seaplane: 0xf0f0ff, smuggle: 0xc9a227, snorkel: 0x7dffe0, view: 0xffd27a };
 export const KEYS_RACE0 = 700;
+// (round 31: 2026 dollars, prices.js) rentals, the charter, the seaplane and the lighthouse are services; catches, runs and races rewards
+const COST = { jetski: usd('service', 40), boat: usd('service', 90), charter: usd('service', 200), seaplane: usd('service', 150), lighthouse: usd('service', 5) };
 const FISH = [
-    { name: 'mahi-mahi', w: [8, 18], pay: 180, speed: 1.9, need: 5, keep: true },
-    { name: 'tarpon', w: [30, 70], pay: 350, speed: 2.5, need: 6, keep: false },
-    { name: 'blue marlin', w: [120, 300], pay: 900, speed: 3.2, need: 8, keep: false },
+    { name: 'mahi-mahi', w: [8, 18], pay: usd('reward', 180), speed: 1.9, need: 5, keep: true },
+    { name: 'tarpon', w: [30, 70], pay: usd('reward', 350), speed: 2.5, need: 6, keep: false },
+    { name: 'blue marlin', w: [120, 300], pay: usd('reward', 900), speed: 3.2, need: 8, keep: false },
 ];
 
 export class KeysActivities {
@@ -124,7 +127,7 @@ export class KeysActivities {
         return v;
     }
     pay(n, why) { const g = this.game; g.money += n; if (g.audio && g.audio.cash) g.audio.cash(); g.autosaveSoon && g.autosaveSoon(why || 'keys'); return n; }
-    charge(n) { const g = this.game; if (g.money < n) { g.ui.message(`That costs $${n}`, 2.5); return false; } g.money -= n; return true; }
+    charge(n) { const g = this.game; if (g.money < n) { g.ui.message(`That costs ${money(n)}`, 2.5); return false; } g.money -= n; return true; }
     begin(c, title) { const a = this.act; a.current = c; a.setMarkersVisible(false); if (title) this.game.ui.big(title, 1.8); return c; }
 
     // ------------------------------------------------------------ races on the road
@@ -201,7 +204,7 @@ export class KeysActivities {
             const land = { x: s.x - o[0] * 6, z: s.z - o[1] * 6 };
             const water = this.open(s.x, s.z, o, -1.4, 200);
             if (!water) continue;
-            this.footMarker('rental', land.x, land.z, `${name} boat rental`, `E: ${name} rentals: jet ski $40, ${BIG[big]} $90 (E again within 2 s for the ${BIG[big]})`, () => this.rent(water, o, big, BIG[big]));
+            this.footMarker('rental', land.x, land.z, `${name} boat rental`, `E: ${name} rentals: jet ski ${money(COST.jetski)}, ${BIG[big]} ${money(COST.boat)} (E again within 2 s for the ${BIG[big]})`, () => this.rent(water, o, big, BIG[big]));
         }
     }
     rent(at, o, big = 1, label = 'speedboat') {
@@ -209,11 +212,11 @@ export class KeysActivities {
         // E once: the jet ski; E twice quickly: the speedboat
         const second = this.lastRent && now - this.lastRent < 2;
         this.lastRent = now;
-        if (second && this.rentT) { clearTimeout(this.rentT); this.rentT = null; if (!this.charge(90)) return; this.spawn(new Boat(this.world, big), at.x, at.z, Math.atan2(o[0], o[1]), 0.3); g.ui.message(`${label[0].toUpperCase() + label.slice(1)} rented: bring it back when you are done`, 3); return; }
+        if (second && this.rentT) { clearTimeout(this.rentT); this.rentT = null; if (!this.charge(COST.boat)) return; this.spawn(new Boat(this.world, big), at.x, at.z, Math.atan2(o[0], o[1]), 0.3); g.ui.message(`${label[0].toUpperCase() + label.slice(1)} rented: bring it back when you are done`, 3); return; }
         if (this.rentT) return;
         this.rentT = setTimeout(() => {
             this.rentT = null;
-            if (!this.charge(40)) return;
+            if (!this.charge(COST.jetski)) return;
             this.spawn(new Boat(this.world, 0), at.x, at.z, Math.atan2(o[0], o[1]), 0.3);
             g.ui.message('Jet ski rented', 2.5);
         }, 450);
@@ -225,14 +228,14 @@ export class KeysActivities {
         if (!p) return;
         const o = this.waterDir(p);
         this.charterAt = { x: p.x, z: p.z, o };
-        this.footMarker('charter', p.x - o[0] * 6, p.z - o[1] * 6, 'Islamorada fishing charters', 'E: deep-sea fishing charter ($200)', () => this.startCharter());
+        this.footMarker('charter', p.x - o[0] * 6, p.z - o[1] * 6, 'Islamorada fishing charters', `E: deep-sea fishing charter (${money(COST.charter)})`, () => this.startCharter());
     }
     startCharter() {
         const g = this.game, C = this.charterAt;
-        if (!this.charge(200)) return;
+        if (!this.charge(COST.charter)) return;
         const s = this.shore(C.x, C.z, C.o, 120) || { x: C.x, z: C.z };
         const water = this.open(s.x, s.z, C.o, -1.6, 300);
-        if (!water) { g.money += 200; g.ui.message('The boats are all out', 2); return; }
+        if (!water) { g.money += COST.charter; g.ui.message('The boats are all out', 2); return; }
         // (the charter boat: the sport-fishing yacht, boat.js type 3)
         const boat = this.spawn(new Boat(this.world, 3), water.x, water.z, Math.atan2(C.o[0], C.o[1]), 0.3);
         // the grounds: deep water past the reef on the ocean side (east of Islamorada)
@@ -293,7 +296,7 @@ export class KeysActivities {
         const s = this.shore(p.x, p.z, o, 150) || p;
         this.seaWater = this.open(s.x, s.z, o, -1.4, 300);
         if (!this.seaWater) return;
-        this.footMarker('seaplane', p.x - o[0] * 4, p.z - o[1] * 4, 'Marathon seaplane base', 'E: seaplane hop to Key West ($150)  -  E twice: the Seaplane Race', () => this.seaplaneMenu(o));
+        this.footMarker('seaplane', p.x - o[0] * 4, p.z - o[1] * 4, 'Marathon seaplane base', `E: seaplane hop to Key West (${money(COST.seaplane)})  -  E twice: the Seaplane Race`, () => this.seaplaneMenu(o));
         // Key West's harbour: where the hop ends (on the water off the sunset pier)
         const kw = this.places.kw_sunset;
         this.kwWater = kw ? this.open(kw.x, kw.z - 60, [0, -1], -2, 500) : null;
@@ -326,7 +329,7 @@ export class KeysActivities {
     startHop(o) {
         const g = this.game;
         if (!this.kwWater) { g.ui.message('No flights today', 2); return; }
-        if (!this.charge(150)) return;
+        if (!this.charge(COST.seaplane)) return;
         const v = this.spawn(this.seaplane(o), this.seaWater.x, this.seaWater.z, Math.atan2(o[0], o[1]));
         const dest = this.kwWater, self = this;
         const c = {
@@ -338,7 +341,7 @@ export class KeysActivities {
                 const p = v.group.position, d = Math.hypot(p.x - dest.x, p.z - dest.z);
                 a.gpsTarget = dest; a.gpsLabel = 'Key West harbour';
                 gg.ui.mission(`Seaplane hop to Key West<br><span style="font-size:14px">${(d / 1000).toFixed(1)} km &middot; land on the water and stop</span>`);
-                if (d < 160 && v.onGround && v.speed < 3) { self.prog.hops++; const pay = self.pay(400, 'seaplane'); a.endActivity(`Landed in Key West harbour  +$${pay}`); }
+                if (d < 160 && v.onGround && v.speed < 3) { self.prog.hops++; const pay = self.pay(usd('reward', 400), 'seaplane'); a.endActivity(`Landed in Key West harbour  +$${pay}`); }
             },
             blips(out) { out.push({ x: dest.x, z: dest.z, color: '#f0f0ff', size: 7, edge: true, cat: 'objective', label: 'Key West harbour', kind: 'land on the water here' }); },
         };
@@ -372,7 +375,7 @@ export class KeysActivities {
                         m.scale.setScalar(1);
                         const rec = !self.prog.seaRace || this.t < self.prog.seaRace;
                         if (rec) self.prog.seaRace = Math.round(this.t * 100) / 100;
-                        const pay = self.pay(this.t < 200 ? 1500 : this.t < 260 ? 900 : 400, 'race');
+                        const pay = self.pay(usd('reward', this.t < 200 ? 1500 : this.t < 260 ? 900 : 400), 'race');
                         a.endActivity(`Seaplane Race: ${fmt(this.t)}${rec ? ' (new best)' : ''}  +$${pay}`);
                     }
                 }
@@ -421,7 +424,7 @@ export class KeysActivities {
                     if (gg.audio) gg.audio.beep(2);
                     if (this.stage === 1 && gg.police) { gg.police.raise(2, 2, p); gg.ui.message('A patrol saw you: lose them and get to the cove', 3); }
                 }
-                if (this.stage === 2 && d < 25 && boat.speed < 4) { self.prog.runs++; const pay = self.pay(2500, 'smuggle'); a.endActivity(`The bales are ashore  +$${pay}`); }
+                if (this.stage === 2 && d < 25 && boat.speed < 4) { self.prog.runs++; const pay = self.pay(usd('reward', 2500), 'smuggle'); a.endActivity(`The bales are ashore  +$${pay}`); }
             },
             blips(out) { const tgt = this.stage < 2 ? this.bales.find((b) => !b.got) : this.cove; if (tgt) out.push({ x: tgt.x, z: tgt.z, color: '#c9a227', size: 7, edge: true, cat: 'objective', label: this.stage < 2 ? 'Bale' : 'The cove', kind: 'night run' }); },
         };
@@ -461,7 +464,7 @@ export class KeysActivities {
                     return;
                 }
                 const b = this.buoys.find((q) => !q.seen);
-                if (!b) { self.prog.reef++; const pay = self.pay(300, 'reef'); a.endActivity(`You saw the reef  +$${pay}`); return; }
+                if (!b) { self.prog.reef++; const pay = self.pay(usd('reward', 300), 'reef'); a.endActivity(`You saw the reef  +$${pay}`); return; }
                 const d = Math.hypot(P.x - b.x, P.z - b.z);
                 a.gpsTarget = b; a.gpsLabel = 'Reef buoy';
                 g.ui.mission(`Reef trip<br><span style="font-size:14px">buoy ${this.buoys.filter((q) => q.seen).length + 1}/${this.buoys.length} &middot; ${Math.round(d)} m</span>`);
@@ -482,11 +485,11 @@ export class KeysActivities {
             if (s) this.footMarker('view', s.x, s.z + 4, 'Sunset pier', 'E: watch the sunset from the pier', () => this.startView('sunset', s.x, s.z - 55, 3.4, -Math.PI / 2 - 0.3, 0.02));
         }
         const lh = this.places.kw_lighthouse;
-        if (lh) this.footMarker('view', lh.x + 4.5, lh.z, 'Key West lighthouse', 'E: climb the lighthouse ($5)', () => this.startView('lighthouse', lh.x, lh.z, 26, 0, -0.18));
+        if (lh) this.footMarker('view', lh.x + 4.5, lh.z, 'Key West lighthouse', `E: climb the lighthouse (${money(COST.lighthouse)})`, () => this.startView('lighthouse', lh.x, lh.z, 26, 0, -0.18));
     }
     startView(which, x, z, h, yaw, pitch) {
         const g = this.game, self = this;
-        if (which === 'lighthouse' && !this.charge(5)) return;
+        if (which === 'lighthouse' && !this.charge(COST.lighthouse)) return;
         const y0 = Math.max(this.world.groundAt(x, z), 0) + h;
         // the sunset: time runs on to it
         const target = 18.25, dur = which === 'sunset' ? 12 : 14;      // (the sun is down at about 18.5 on this map's clock)
@@ -507,7 +510,7 @@ export class KeysActivities {
                     gg.debugCam = null;
                     const P = self.prog, first = !P[which];
                     P[which] = (P[which] || 0) + 1;
-                    a.endActivity(first ? `${which === 'sunset' ? 'Sunset at the pier' : 'The lighthouse climb'}: seen  +$${self.pay(100, 'view')}` : null);
+                    a.endActivity(first ? `${which === 'sunset' ? 'Sunset at the pier' : 'The lighthouse climb'}: seen  +$${self.pay(usd('reward', 100), 'view')}` : null);
                 }
             },
             onEnd() { self.game.debugCam = null; },

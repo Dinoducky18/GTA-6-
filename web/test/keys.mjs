@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the rental in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -324,7 +325,7 @@ try {
             return { name: v.name, paid: before - g.money, moved: Math.round(Math.hypot(p1.x - p0.x, p1.z - p0.z)), y: Math.round(p1.y * 10) / 10, sea: Math.round(g.world.plan.heightAt(p1.x, p1.z) * 10) / 10 };
         });
         log(`jet ski: ${JSON.stringify(j)}`);
-        check(!j.err && /Sea-Doo/.test(j.name) && j.paid === 40 && j.moved > 25, `a jet ski rented at the Marathon marina ($${j.paid}), ridden ${j.moved} m over the flats in 200 frames`);
+        check(!j.err && /Sea-Doo/.test(j.name) && j.paid === usd('service', 40) && j.moved > 25, `a jet ski rented at the Marathon marina ($${j.paid}), ridden ${j.moved} m over the flats in 200 frames`);
     }
     check(errors.length === 0, `no errors on the page (${errors.slice(0, 3).join(' | ')})`);
 } catch (e) {

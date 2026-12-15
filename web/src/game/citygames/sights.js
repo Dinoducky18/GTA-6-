@@ -22,8 +22,9 @@ import { DISTRICTS, ROAD_BY_ID } from '../../world/plan.js';
 import { SIGHT_LINES } from './sightlines.js';
 import { circleVs } from '../../world/collision.js';
 import { row, line, head, el } from '../phone/kit.js';
+import { usd } from '../prices.js';
 
-export const SET = 40, EACH = 150, FULL = 10000;
+export const SET = 40, EACH = usd('reward', 150), FULL = usd('reward', 10000);      // (round 31: 2026 dollars, prices.js)
 const PIC_KEY = `sbs.album.v1.${CITY}`;
 const KIND_NAME = { landmark: 'Landmark', roof: 'Rooftop', bridge: 'Bridge', view: 'Viewpoint', pier: 'Waterfront', flight: 'Flight point', district: 'District' };
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');

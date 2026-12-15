@@ -87,7 +87,9 @@ export class Blackjack {
 export const rules = { SYMBOLS, spinSlots, spinRoulette, roulettePays, pocketName, pocketColor, handValue, Blackjack };
 
 // ---------------------------------------------------------------- the tables in the world
-const STAKES = { slots: [5, 25, 100, 500], roulette: [10, 50, 250, 1000], blackjack: [20, 100, 500, 2000] };
+// (round 31: 2026 dollars) stakes as a Las Vegas floor has them in 2026: slots $1 to $5 a spin (up to $100 in the
+// high-limit row), table minimums $25 for roulette and blackjack; the odds (what comes back) are unchanged
+const STAKES = { slots: [1, 5, 25, 100], roulette: [25, 100, 500, 2000], blackjack: [25, 100, 500, 2500] };
 const LABEL = { slots: 'the slot machine', roulette: 'roulette', blackjack: 'blackjack' };
 const css = 'display:inline-block;min-width:3.2rem;text-align:center;padding:0.5rem 0.4rem;margin:0.15rem;border-radius:0.5rem;font-size:1.9rem;font-weight:800;background:#11132c;border:2px solid #ffc837;';
 
@@ -101,7 +103,7 @@ export class Casino {
         this.floors = this.spots.filter((p) => p.kind === 'casino');
         this.tables = this.spots.filter((p) => p.kind !== 'casino');
         this.near = null; this.t = 0;
-        this.stake = { slots: 25, roulette: 50, blackjack: 100 };
+        this.stake = { slots: 5, roulette: 25, blackjack: 25 };
         this.stats = { played: 0, staked: 0, won: 0 };
         this.bj = null; this.last = null; this.rbet = 'red';
     }
