@@ -16,7 +16,7 @@ export const urlOf = (city) => pathToFileURL(HTML).href + (city && city !== 'mia
 export async function openCity(city = CITY, opts = {}) {
     if (!fs.existsSync(HTML)) { console.error(`${HTML} is missing: node web/build.mjs --lite`); process.exit(2); }
     const playwright = require('playwright');
-    const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(opts.launchArgs || [])] });
     const ctx = await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } });
     const page = await ctx.newPage();
     page.setDefaultNavigationTimeout(600000);      // (round 23: the Full edition's 126 MB page can take longer than 30 s to load on a busy machine)

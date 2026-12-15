@@ -20,7 +20,9 @@ import { sweepCore } from './lib/sweep_core.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (p) => pathToFileURL(path.join(here, '..', 'src', p)).href;
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true) : def; };
-const CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle', 'miami'];
+const CITIES = ['newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle', 'miami',
+    // (round 31) the Content pack's regions (their map data in web/models/regions/; a region not made yet is skipped by the child)
+    'pinecrest', 'redmesa', 'gullisles', 'millbrook', 'capeharbor'];
 
 // What is left on purpose, per kind: { max: n, why }. Anything over `max` fails.
 export const ALLOWED = {

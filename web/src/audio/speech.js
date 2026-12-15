@@ -37,7 +37,9 @@
 import { Deck } from './deck.js';
 import { speakable, chunks, pauseAfter, estimate, EMOTIONS, AGES, TYPES, moodOf, chooseVoice, ACCENT, hashStr, isFemaleVoice, isMaleVoice } from './speechtext.js';
 import { NeuralVoice, NV } from './neuralvoice/index.js';
-import { nvAgeClass } from './neuralvoice/voices.js';
+import { nvAgeClass, nvVoiceFor } from './neuralvoice/voices.js';
+import { loadBaked, bakedOn, bakedFor, BAKED } from './baked.js';      // (round 31: the Content pack's lines, baked)
+import { CITY } from '../core/city.js';
 
 // Round 22, the neural voices: how long a line's turn waits for its first piece (seconds; a story line longer: its
 // speaker should not change voice), how its pieces are cut (shorter than for the browser's voices: the first words
@@ -154,6 +156,9 @@ export class Speech {
         this.murmurVoice = null;
         // (round 22) the neural voices: o.nv a stand-in or null (the tests); else where there is a browser to run them
         this.nv = o.nv !== undefined ? o.nv : (typeof window !== 'undefined' && typeof Worker !== 'undefined' && A && A.settings ? new NeuralVoice(() => A.settings || {}) : null);
+        // (round 31) the Content pack's baked lines: their list is read once (nothing without the pack)
+        if (typeof window !== 'undefined') { try { loadBaked(); } catch (e) { /* no pack */ } }
+        this.baked = BAKED;
     }
 
     // Let go of the one listener (the page is going away, or a test is done).
@@ -291,6 +296,14 @@ export class Speech {
     // worker while the line waits its turn). Nothing happens where the neural voices are not running.
     nvAsk(line) {
         const nv = this.nv, s = this.A.settings || {};
+        // (round 31) a story line the Content pack has baked in this speaker's voice: its clip, in every edition
+        if (s.speech !== false && line.kind === 'story' && bakedOn() && this.A.ctx) {
+            try {
+                const p = line.prof || (line.prof = this.profile(line.who, line.female, undefined));
+                const voice = nvVoiceFor(line.who, p.female, undefined, CITY, false), e = bakedFor(voice.id, line.text, this.A.ctx);
+                if (e) { line.nv = { voice, baked: true, parts: [{ text: line.text, pause: 0, e }] }; return; }
+            } catch (e) { /* the usual ways */ }
+        }
         if (!nv || !nv.ready || s.speech === false) return;
         try {
             const p = line.prof || (line.prof = this.profile(line.who, line.female, line.age === 'elder' || line.age === 'child' ? line.age : undefined));
@@ -334,7 +347,7 @@ export class Speech {
     // The line's turn has come: does it wait a moment longer for its neural voice?
     nvHold(line, now) {
         const e = line.nv && line.nv.parts[0].e;
-        if (!e || e.state !== 'pending' || !this.nv || !this.nv.ready) return false;
+        if (!e || e.state !== 'pending' || (!line.nv.baked && (!this.nv || !this.nv.ready))) return false;
         if (line.nvDue === undefined) line.nvDue = now;
         return now - line.nvDue < (line.cls >= 3 ? NV_HOLD_STORY : NV_HOLD);
     }
@@ -560,7 +573,7 @@ export class Speech {
         let neural = false;
         if (line.nv) {
             const first = line.nv.parts[0].e;
-            neural = !!(this.nv && this.nv.ready && s.speech !== false && first && first.state === 'ready' && A.ctx && A.space);
+            neural = !!((line.nv.baked || (this.nv && this.nv.ready)) && s.speech !== false && first && first.state === 'ready' && A.ctx && A.space);
             if (neural) {
                 // (how it is played: the voice's own pitch, the mood, and a nudge from a pitch given with the line)
                 line.nvRate = line.nv.voice.rate * (NV_EMO_RATE[line.emo || line.mood && EMOTIONS[line.mood] && line.mood || moodOf(line.text)] || 1)
@@ -591,7 +604,7 @@ export class Speech {
         if (vol <= 0.001) { this.timed(line, est, true); return; }          // silent: the line still takes its time (and its subtitle)
         if (neural) {
             line.neural = true;
-            if (this.nvPlay(line, 0)) { this.stats.neural = (this.stats.neural || 0) + 1; NV.stats.played++; return; }
+            if (this.nvPlay(line, 0)) { this.stats.neural = (this.stats.neural || 0) + 1; NV.stats.played++; if (line.nv && line.nv.baked) BAKED.played++; return; }
             line.neural = false; line.nv = null; NV.stats.fellBack++;
         }
         if (this.hasVoice() && p.voice && s.speech !== false && this.Utterance) {

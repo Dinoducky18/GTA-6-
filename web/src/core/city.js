@@ -13,8 +13,20 @@
 // This file imports nothing (core/settings.js and the workers read it).
 
 // every city the game knows, in the order the chooser shows them (data/cities/<id>.js describes each)
-export const CITY_IDS = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle'];
+// (round 31) the regions of the Content pack (data/cities/<id>.js describes each; the map data is in the pack only):
+// listed after the cities, offered when the pack carries them
+export const REGION_IDS = ['pinecrest', 'redmesa', 'gullisles', 'millbrook', 'capeharbor'];
+export const CITY_IDS = ['miami', 'newyork', 'atlanta', 'losangeles', 'lasvegas', 'houston', 'chicago', 'sanfrancisco', 'neworleans', 'seattle', ...REGION_IDS];
 const KEY = 'sbs.city';
+// (round 31) the regions the Content pack carried when it was last read (assets/content.js writes it; the same key)
+const REGIONS_KEY = 'sbs.packs.regions';
+function storedRegions() {
+    try {
+        if (typeof window !== 'undefined' && window.localStorage) { const v = JSON.parse(window.localStorage.getItem(REGIONS_KEY) || '[]'); return Array.isArray(v) ? v.filter((id) => REGION_IDS.includes(id)) : []; }
+        if (typeof self !== 'undefined' && self.__NH_CITY && REGION_IDS.includes(self.__NH_CITY)) return [String(self.__NH_CITY)];
+    } catch (e) { /* storage refused: no regions */ }
+    return [];
+}
 
 function edition() {
     return (typeof window !== 'undefined' && window.__NH_EDITION) || (typeof self !== 'undefined' && self.__NH_EDITION) || 'full';
@@ -38,7 +50,10 @@ export const PACK_CITIES = (() => {
 })();
 if (PACK_CITIES.length && typeof window !== 'undefined' && Array.isArray(window.__NH_CITIES)) for (const id of PACK_CITIES) if (!window.__NH_CITIES.includes(id)) window.__NH_CITIES.push(id);
 // can this edition leave Miami? (Full, HD and the tests' lite build; Light and Mini with the Content pack)
-export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite' || PACK_CITIES.length > 0; })();
+// (round 31: and Light and Mini with the Content pack's regions: known from the pack, or embedded in this page by
+// web/build.mjs --with-content, which lists them in window.__NH_CITIES)
+const embeddedRegions = () => { const l = typeof window !== 'undefined' && window.__NH_CITIES; return Array.isArray(l) && l.some((id) => REGION_IDS.includes(id)); };
+export const CITIES_ON = (() => { const e = edition(); return e === 'full' || e === 'hd' || e === 'lite' || PACK_CITIES.length > 0 || storedRegions().length > 0 || embeddedRegions(); })();
 
 function pick() {
     try {
@@ -56,13 +71,15 @@ function carried(id) {
     if (id === 'miami') return true;
     if (typeof globalThis !== 'undefined' && globalThis.__NH_FORCE_CITY) return true;
     const list = (typeof window !== 'undefined' && window.__NH_CITIES) || (typeof self !== 'undefined' && self.__NH_CITIES);
-    return (Array.isArray(list) && list.includes(id)) || PACK_CITIES.includes(id);
+    return (Array.isArray(list) && list.includes(id)) || PACK_CITIES.includes(id) || (REGION_IDS.includes(id) && storedRegions().includes(id));
 }
 export const cityCarried = carried;
 const asked = pick();
 export const CITY = CITY_IDS.includes(asked) && carried(asked) ? asked : 'miami';
 // true in every city but Miami: the world is that city's own map (world/plan.js), nothing of the Miami land
 export const CITYMAP = CITY !== 'miami';
+// (round 31) a region of the Content pack: its map data comes from the pack (world/miami/data.js)
+export const PACK_REGION = REGION_IDS.includes(CITY);
 // the end of every saved game's key (core/settings.js): Miami's saves keep the keys they always had
 export const SAVE_SUFFIX = CITYMAP ? '.' + CITY : '';
 

@@ -118,7 +118,7 @@ try {
     ok(s1.cp && s1.fromPack && s1.cities === 9 && s1.travel, `the Content pack's nine cities reach the game through the older loader: travel offered (${s1.cities} cities)`);
     await openPacks();
     const tc = await text('content');
-    ok(/Installed and in use: .*MB, 9 files, made for round 31 \(build test\), from this browser/.test(tc), `Settings shows size, files, version and build ("${tc.slice(0, 160)}")`);
+    ok(/Installed and in use: .*MB, \d+ files, made for round 31 \(build test\), from this browser/.test(tc), `Settings shows size, files, version and build ("${tc.slice(0, 160)}")`);
     await page.screenshot({ path: path.join(shots, `r31-packs-${ed}-installed.png`) });
     await page.evaluate(() => document.getElementById('pack-content-remove').click());
     await page.waitForFunction(() => /removed/.test(document.getElementById('packs-msg').textContent), null, { timeout: 60000 });

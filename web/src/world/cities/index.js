@@ -10,6 +10,11 @@ import chicago from './chicago/index.js';
 import sanfrancisco from './sanfrancisco/index.js';
 import neworleans from './neworleans/index.js';
 import seattle from './seattle/index.js';
+import pinecrest from './pinecrest/index.js';
+import redmesa from './redmesa/index.js';
+import gullisles from './gullisles/index.js';
+import millbrook from './millbrook/index.js';
+import capeharbor from './capeharbor/index.js';
 
-const ALL = { newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle };
+const ALL = { newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle, pinecrest, redmesa, gullisles, millbrook, capeharbor };
 export const CITY_WORLD = ALL[CITY] || { landmarks: {} };
