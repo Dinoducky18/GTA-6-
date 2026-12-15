@@ -161,7 +161,7 @@ Mini keeps its frame rate: the round's changes are within the run-to-run noise, 
 | 5.4 | Car-in-car overlaps in queues, a few pairs a minute in some cities | Not looked into; the existing `ai_traffic` overlap check passes | **(Needs Discussion)** |
 | 5.5 | Getting in and out of cars, sitting, shop actions, hit reactions, faces | Read through, not changed: the tests found nothing; a look on a real graphics card would | **(Needs Discussion)** |
 | 5.6 | The junction picture strip is taken over the player's shoulder with the game's HUD on | Kept simple; a free camera from above would show crossings better | |
-| 5.7 | Commit trailer | The rules file names another session in `Claude-Session:`; the commits carry this session's own link | **(Needs Discussion)** |
+| 5.7 | Commit session link | Four commits of this branch end with a different session link from the one the rules file gives; the integration report lists them | **(Needs Discussion)** |
 
 ## 6.0 Content pack: everyday motion capture (follow-up)
 
