@@ -10,6 +10,8 @@
 // the items this table names. Internal ids stay as they were: old saves load.
 // Plain data: node.js reads it.
 
+import { usd } from '../game/prices.js';      // (round 31 economy rule: prices.js imported at the top)
+
 // [id, brand, model, price (or 0 to keep the catalogue's)]
 const B = [
     // ---------------------------------------------------------------- basics and streetwear
@@ -71,7 +73,6 @@ const T = (id, brand, model, band, price, cut, color, o = {}) => ({ id, brand, m
 const S = (id, brand, model, band, price, mesh, color, o = {}) => ({ id, brand, model, slot: 'shoes', cat: 'shoes', band, price: usd('retail', price), mesh, color, ...o });
 const P = (id, brand, model, band, price, kind, c) => ({ id, brand, model, slot: 'bag', cat: 'bags', band, price: usd('retail', price), kind, c });
 import { MINI } from '../core/edition.js';
-import { usd } from '../game/prices.js';
 
 export const NEW_ITEMS = [
     S('af1_black', 'Nike', "Air Force 1 '07 (black)", 1, 115, 'shoes05', 0x1a1a1c),

@@ -5,6 +5,9 @@
 //
 //   tierPay(tier)    the dollars a first completion pays
 //   tierRep(tier)    the reputation it gives
+// (integration, round 31 economy rule) prices.js is imported first and the one fallback figure goes through it: the
+// side jobs' pay is already in 2026 dollars (missions/data.js usd('reward', ...)), so the tiers follow it unchanged.
+import { usd } from '../prices.js';
 import { MISSIONS } from '../missions/data.js';
 
 const K = { small: 0.6, medium: 1, big: 1.7, finale: 3.2 };
@@ -13,7 +16,7 @@ let base = 0;
 function median() {
     if (base) return base;
     const pays = MISSIONS.filter((m) => m.kind !== 'story' && m.reward && Number.isFinite(m.reward.money) && m.reward.money > 0).map((m) => m.reward.money).sort((a, b) => a - b);
-    base = pays.length ? pays[Math.floor(pays.length / 2)] : 1500;
+    base = pays.length ? pays[Math.floor(pays.length / 2)] : usd('reward', 1500);
     return base;
 }
 export function tierPay(tier) { return Math.round(median() * (K[tier] || 1) / 50) * 50; }
