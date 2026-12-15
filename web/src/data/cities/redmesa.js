@@ -66,7 +66,8 @@ export default {
     biome: { trees: 'desert', ground: 'red desert and caliche', beyond: 'the painted desert', canopy: 0.6,
         treeMap: { BROAD: 'CACTUS', PINE: 'CACTUS', CYPRESS: 'CYPRESS', MANGROVE: 'CACTUS', BALDCYPRESS: 'CACTUS', LIVEOAK: 'BROAD', SABAL: 'PALM' },
         groundColors: { villas: [182, 128, 88], old: [176, 134, 100], midtown: [168, 132, 104], civic: [176, 142, 98], industry: [158, 124, 98], foundry: [156, 126, 102], marina: [178, 136, 96], blocks: [172, 128, 94], forest: [188, 124, 82], woods: [184, 128, 88], farm: [182, 140, 96] },
-        grounds: { dirt: [178, 112, 74], path: [196, 160, 124], gravel: [160, 140, 124] }, scree: [40, 75] },
+        // (round 31: the yards and verges the lots lay as 'lawn' are gravel and dust here, as in Las Vegas's xeriscape, not green grass)
+        grounds: { dirt: [178, 112, 74], path: [196, 160, 124], gravel: [160, 140, 124], lawn: [176, 138, 96], green: [150, 140, 92], fairway: [140, 136, 90] }, scree: [40, 75] },
     // hot and dry: dust storms in spring, summer monsoon cloudbursts that flood the wash in minutes, cold clear winter nights
     weather: { climate: 'desert', rain: 0.18, tmeanYear: 15, tswing: 11, snow: false, hurricanes: false, tornado: false, quake: false, wildfire: true, flood: true, dust: true, cloudburst: true, hotWind: true,
         seasons: { leaf: 0, snow: 0, light: true } },

@@ -27,7 +27,7 @@ const WEB = path.join(HERE, '..', '..');
 const SRC = (p) => pathToFileURL(path.join(WEB, 'src', p)).href;
 export const CAPS = { full: 395_000_000, light: 23_000_000, mini: 8_000_000 };
 // the regions Mini carries (measured on the Mini build: REPORT-sbs-r31-content.md 3.0); the others are Light and Full only
-export const MINI_REGIONS = ['pinecrest', 'millbrook'];
+export const MINI_REGIONS = ['pinecrest', 'millbrook', 'redmesa', 'gullisles', 'capeharbor'];
 // the step kinds the game's missions system knows in every city (missions/steps.js, story/city/steps.js, game/content/steps.js)
 export const STEP_KINDS = ['scene', 'goto', 'enter', 'pickup', 'follow', 'chase', 'escape', 'defend', 'kill', 'steal', 'photo', 'plant', 'hack', 'crack', 'deliver', 'lose', 'survive', 'wait', 'switch', 'choice', 'race', 'dash', 'table', 'trial', 'hunt', 'stunt'];
 
@@ -80,9 +80,21 @@ export async function collect({ edition = 'full', cap } = {}) {
         } catch (e) { /* no people fetched on this machine */ }
     }
     // fit under the cap: the index is written last, with only what went in (and its own size kept back)
-    const keep = [], room = cap - 4096;
+    const keep = [], room = cap - 96 * 1024;      // (room for the container's own header and index)
     let used = 0;
     for (const it of [...items, ...legacy, ...regions]) { if (used + it.bytes.length > room) continue; keep.push(it); used += it.bytes.length; }
+    // the baked voices of the pack lines (web/tools/content/voices/bake.mjs; git-ignored output: made on the machine that
+    // builds the packs), each city whole or not at all; a region's only where the region itself went
+    const VO = path.join(HERE, '..', 'content', 'voices', 'out');
+    const placed = new Set(keep.filter((k) => k.kind === 'missions').map((k) => k.city));
+    for (const city of fs.existsSync(VO) ? fs.readdirSync(VO).filter((d) => !d.startsWith('.')).sort() : []) {
+        const dir = path.join(VO, city), ixf = path.join(dir, 'index.json');
+        if (!placed.has(city) || !fs.existsSync(ixf) || (REGION_IDS.includes(city) && !keep.some((k) => k.kind === 'region' && k.city === city))) continue;
+        const ix = JSON.parse(fs.readFileSync(ixf, 'utf8')), set = [{ path: `voices/${city}/index.json`, bytes: fs.readFileSync(ixf), kind: 'voices', city }];
+        for (const e of ix.lines) { const f = path.join(dir, e.f); if (fs.existsSync(f)) set.push({ path: `voices/${city}/${e.f}`, bytes: fs.readFileSync(f), kind: 'voices', city }); }
+        const n = set.reduce((a, x) => a + x.bytes.length, 0);
+        if (used + n <= room) { keep.push(...set); used += n; }
+    }
     const pplBytes = people.reduce((n, x) => n + x.bytes.length, 0);
     if (people.length && used + pplBytes <= room) { keep.push(...people); used += pplBytes; }
     // (a region's missions and activities only go where the region itself went)

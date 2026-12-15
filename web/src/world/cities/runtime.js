@@ -12,6 +12,7 @@ import neworleans from './neworleans/runtime.js';
 import newyork from './newyork/runtime.js';
 import sanfrancisco from './sanfrancisco/runtime.js';
 import seattle from './seattle/runtime.js';
+import regions from './regions/runtime.js';      // (round 31: the Content pack regions share one: chairlift cables)
 
-const ALL = { chicago, lasvegas, losangeles, neworleans, newyork, sanfrancisco, seattle };
+const ALL = { chicago, lasvegas, losangeles, neworleans, newyork, sanfrancisco, seattle, pinecrest: regions, redmesa: regions, gullisles: regions, millbrook: regions, capeharbor: regions };
 export const CITY_RUNTIME = ALL[CITY] || null;

@@ -618,11 +618,12 @@ async function contentBlocks(edition) {
     const out = { html: '', bytes: 0, regions: [], files: 0 };
     if (!process.argv.includes('--with-content')) return out;
     const { collect } = await import(pathToFileURL(path.join(WEB, 'tools', 'packs', 'content.mjs')).href);
+    const { REGION_IDS } = await import(pathToFileURL(path.join(WEB, 'src', 'core', 'city.js')).href);
     const files = await collect({ edition: edition === 'mini' ? 'mini' : edition === 'light' ? 'light' : 'full' });
     for (const f of files) {
         out.html += `<script type="application/octet-stream" id="nh-content:${f.path}">${Buffer.from(f.bytes).toString('base64')}</script>\n`;
         out.bytes += f.bytes.length; out.files++;
-        const m = /^city\/([a-z]+)\.bin\.gz$/.exec(f.path); if (m) out.regions.push(m[1]);
+        const m = /^city\/([a-z]+)\.bin\.gz$/.exec(f.path); if (m && REGION_IDS.includes(m[1])) out.regions.push(m[1]);
     }
     return out;
 }
