@@ -6,12 +6,15 @@
 //   node web/tools/packs/content.mjs [--edition full] [--out <folder>]           the list and the sizes; --out writes them
 //
 // What is in it (DATA ONLY: map data, JSON; never code). The game's code for all of it is in the game:
-//   index.json                 the list of what this pack carries (regions, and the cities with missions or activities)
+//   meta/index.json            the list of what this pack carries (regions, and the cities with missions or activities)
 //   missions/<city>.json       story chains, side jobs, races, odd jobs, set-ups for each city and region
 //                              (source: web/tools/content/missions/<city>.mjs, checked by web/src/game/content/validate.js)
 //   activities/<city>.json     collectables and sights to see (source: web/tools/content/activities/<city>.mjs)
 //   city/<region>.bin.gz       the map data of each new region (web/models/regions/<id>.bin.gz, made by
 //                              web/tools/city/synth.mjs and convert.mjs from web/tools/city/designs/<id>.mjs)
+//   Light and Mini also: what the Round 24-30 Content pack held, so nothing is lost when players move to the new packs
+//   (from the packs worker's example collector): city/<id>.bin.gz the other nine cities' map data, and people/<name>
+//   the realistic people when they were fetched and fit (read by src/assets/lookpack.js through lookFromPacks)
 // The order (most valuable first): the index, every city's missions and activities (small, and they give every city
 // more to do), then the regions, smallest first in Mini (each is a whole new place, but Mini keeps only what measured
 // cheap enough: MINI_REGIONS). Nothing is padded: the pack is as big as what is really in it.
@@ -65,15 +68,31 @@ export async function collect({ edition = 'full', cap } = {}) {
         regions.push({ path: `city/${id}.bin.gz`, bytes: fs.readFileSync(f), city: id, kind: 'region' });
     }
     regions.sort((a, b) => a.bytes.length - b.bytes.length);
+    // (Light and Mini: the other cities first, as the older pack had them; the people last, all or nothing)
+    const legacy = [], people = [];
+    if (ed !== 'full') {
+        const { CONTENT_CITIES } = await import(SRC('assets/lookpack_format.js'));
+        for (const id of CONTENT_CITIES) { const f = path.join(WEB, 'models', 'cities', `${id}.bin.gz`); if (fs.existsSync(f)) legacy.push({ path: `city/${id}.bin.gz`, bytes: fs.readFileSync(f), city: id, kind: 'city' }); }
+        try {
+            const { planContentPack } = await import(pathToFileURL(path.join(HERE, '..', 'lookpack.mjs')).href);
+            const ppl = planContentPack({ parts: ['people'], cap: 1e9, gzipBin: true });
+            for (const x of ppl.list) people.push({ path: x.path, bytes: fs.readFileSync(x.from), kind: 'people' });
+        } catch (e) { /* no people fetched on this machine */ }
+    }
     // fit under the cap: the index is written last, with only what went in (and its own size kept back)
     const keep = [], room = cap - 4096;
     let used = 0;
-    for (const it of [...items, ...regions]) { if (used + it.bytes.length > room) continue; keep.push(it); used += it.bytes.length; }
+    for (const it of [...items, ...legacy, ...regions]) { if (used + it.bytes.length > room) continue; keep.push(it); used += it.bytes.length; }
+    const pplBytes = people.reduce((n, x) => n + x.bytes.length, 0);
+    if (people.length && used + pplBytes <= room) { keep.push(...people); used += pplBytes; }
     // (a region's missions and activities only go where the region itself went)
     const inRegions = new Set(keep.filter((k) => k.kind === 'region').map((k) => k.city));
-    const files = keep.filter((k) => k.kind === 'region' || !REGION_IDS.includes(k.city) || inRegions.has(k.city));
+    const files = keep.filter((k) => k.kind !== 'missions' && k.kind !== 'activities' || !REGION_IDS.includes(k.city) || inRegions.has(k.city));
     const index = { format: 1, edition: ed, regions: [...inRegions], missions: files.filter((k) => k.kind === 'missions').map((k) => k.city), activities: files.filter((k) => k.kind === 'activities').map((k) => k.city) };
-    return [{ path: 'index.json', bytes: json(index) }, ...files.map(({ path: p, bytes }) => ({ path: p, bytes }))];
+    const out = [{ path: 'meta/index.json', bytes: json(index) }, ...files.map(({ path: p, bytes }) => ({ path: p, bytes }))];
+    // (every path must be one the pack container takes: src/assets/pack_format.js PATH_RE; a refused one is an error here, not a file lost)
+    try { const { PATH_RE } = await import(SRC('assets/pack_format.js')); const bad = out.filter((f) => !PATH_RE.test(f.path)); if (bad.length) throw new Error(`content pack: paths the container refuses: ${bad.map((f) => f.path).join(', ')}`); } catch (e) { if (/refuses/.test(e.message)) throw e; }
+    return out;
 }
 
 // node web/tools/packs/content.mjs [--edition full|light|mini] [--out <folder>]

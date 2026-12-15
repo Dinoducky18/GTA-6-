@@ -20,7 +20,7 @@ export function installContent(game) {
     const steps = installContentSteps();
     C.loading = (async () => {
         try {
-            const idx = await contentJSON('index.json');
+            const idx = await contentJSON('meta/index.json');
             const had = contentRegions().join(',');
             C.regions = idx && Array.isArray(idx.regions) ? idx.regions.filter((id) => REGION_IDS.includes(id)) : [];
             if (idx || !contentThere()) rememberRegions(C.regions);

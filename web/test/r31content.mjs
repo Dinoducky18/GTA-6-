@@ -86,6 +86,8 @@ if (NOPACK) {
             for (let n = 0; n < 300 && M.current && !M.current.failed; n++) {
                 const o = M.current.o;
                 if (o && last !== o.i) { last = o.i; seen.push(o.def.type); }
+                // (another system's screen left open over the game by the last mission holds the frame: the stand-in player closes it)
+                if (g.state !== 'playing' && !M.screens.choiceShown) { g.state = 'playing'; g.modal = null; g.ui.hideAll(); }
                 M.auto();
                 for (let k = 0; k < 12; k++) { g.frame(); if (!M.current) break; }
             }

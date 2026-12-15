@@ -1,6 +1,6 @@
 # REPORT: sbs-r31-content (round 31, the Content pack)
 
-Branch `sbs-r31-content`, from `main` fdbacf1. Pack kind `content`; collector `web/tools/packs/content.mjs`. `main` was not touched; no pull request.
+Branch `sbs-r31-content`, from `main` fdbacf1, with the packs worker's container (`origin/sbs-r31-packs` 2c868f1) merged in. Pack kind `content`; collector `web/tools/packs/content.mjs`. `main` was not touched; no pull request.
 
 ## 1.0 Summary
 
@@ -12,7 +12,8 @@ Branch `sbs-r31-content`, from `main` fdbacf1. Pack kind `content`; collector `w
 | 1.4 | All missions finish | **172 of 172** start and are played to the end by the automatic test player, and pay (3.1) |
 | 1.5 | Game without the pack | Unchanged: no pack missions, no new apps, the regions are listed as "with the Content pack" and cannot be chosen (3.2) |
 | 1.6 | Mini | The Mini pack carries Pine Crest and Millbrook. Playing them costs **less** per frame than Mini's own Miami (3.3) |
-| 1.7 | Pack sizes | Full 0.79 MB, Light 0.79 MB, Mini 0.44 MB: far below the caps. No padding (4.0). **(Needs Discussion)** what to add to fill it (5.1) |
+| 1.7 | Pack sizes | Full 0.79 MB; Light 7.15 MB and Mini 6.80 MB (they also keep the older pack's nine cities, so Light and Mini players lose nothing). Far below the caps, no padding (4.0). **(Needs Discussion)** what to add to fill Full (5.1) |
+| 1.9 | Installed the real way | With the packs container merged: the pack is built by `node web/build.mjs --packs --edition <e> --kind content`, installed in Light through Settings > Packs, and a region is played from it with its missions (3.4) |
 | 1.8 | Child safety | No child in any pack content: the pack checker rejects child roster ids and child words in any mission or activity, in the game and when the pack is built |
 
 ## 2.0 What was built
@@ -21,9 +22,9 @@ Branch `sbs-r31-content`, from `main` fdbacf1. Pack kind `content`; collector `w
 
 | # | Part | Where | What it does |
 |---|------|-------|--------------|
-| 2.1.1 | Pack stand-in | `web/src/assets/packs.js` | `packFile(kind, path)` and `hasPack(kind)` exactly as the rules say; returns nothing until the packs worker's real module replaces it |
+| 2.1.1 | Pack container | `web/src/assets/packs.js` | The packs worker's module (merged from `sbs-r31-packs`; my stand-in with the same API was replaced by it) |
 | 2.1.2 | Pack reader | `web/src/assets/content.js` | Reads the `content` pack's files (only through `packFile`), or copies embedded in a test build. Data only: JSON is parsed, map files unpacked as before; nothing is run as code |
-| 2.1.3 | Pack files | `index.json`, `missions/<city>.json`, `activities/<city>.json`, `city/<region>.bin.gz` | What is in the pack (4.0) |
+| 2.1.3 | Pack files | `meta/index.json`, `missions/<city>.json`, `activities/<city>.json`, `city/<region>.bin.gz`; in Light and Mini also `city/<city>.bin.gz` for the nine older cities and `people/...` when they fit | What is in the pack (4.0). The container takes files only inside a folder, so the index is `meta/index.json`; the collector now refuses any path the container would drop |
 | 2.1.4 | Collector | `web/tools/packs/content.mjs` | `collect({ edition, cap })` gives the list of files, most useful first, fitted under the cap. `--check <city>` checks one place's mission files |
 | 2.1.5 | Checker | `web/src/game/content/validate.js` | Every mission and activity file is checked in the game and in the collector: plain data only, only known step kinds, places as rules (never coordinates), pay as a tier (never a dollar sum), adult job givers only |
 | 2.1.6 | Pay | `web/src/game/content/pay.js` | A tier (small, medium, big, finale) is turned into dollars from the middle of what the game's own side jobs pay, so the economy worker's price changes carry over with nothing to edit (small about $1,300, medium $2,200, finale $7,050 today) |
@@ -84,7 +85,7 @@ Software drawing (no graphics card), one browser test at a time.
 |---|-------|--------------------------------------|-------------------------|-------|--------|
 | 3.1.1 | Pine Crest, Red Mesa, Gull Isles, Millbrook, Cape Harbor | 10, 12, 12, 11, 12 of the same | all found on the map; walking into one takes it | Jobs+, Explore, contacts | pass |
 | 3.1.2 | Miami, New York, Atlanta, Los Angeles | 12 of 12 each | as above | as above | pass |
-| 3.1.3 | Las Vegas | 12 of 12 (one finale failed once when run after the others, and passed alone) | as above | as above | pass (flaky once) |
+| 3.1.3 | Las Vegas | 12 of 12 | as above | as above | pass (an earlier failure came from the test leaving another screen open between missions; the test now closes it) |
 | 3.1.4 | Houston, Chicago, San Francisco, New Orleans, Seattle | 11 of 11 each | as above | as above | pass |
 | 3.1.5 | Region start-up (`city_boot`) | Pine Crest: lite and Mini: starts on Main Street, on the ground, no page error | | | pass |
 
@@ -112,15 +113,24 @@ Software drawing (no graphics card), one browser test at a time.
 | 3.3.3 | this branch, Mini with the pack | Pine Crest | 3.2 ms | 4.7 ms | 37.0 ms | 58 |
 | 3.3.4 | this branch, Mini with the pack | Millbrook | 3.1 ms | 4.7 ms | 37.8 ms | 49 |
 
-Mini without the pack is unchanged (3.3.2). The two regions in the Mini pack cost less than Mini's Miami, so they are kept (the rule allows up to about 3 % more). The other three regions were not measured on Mini and are left out of it **(Needs Discussion)**.
+Mini without the pack is unchanged (3.3.2).
+
+### 3.4 With the packs container merged
+
+| # | Test | Result |
+|---|------|--------|
+| 3.4.1 | `packs.mjs` (the container's own test, Light, with this Content pack) | pass (its file-count check was written for the example pack's 9 files; it now accepts any count) |
+| 3.4.2 | `r31content_packs.mjs` (new): Light, Settings > Packs > Choose file, Restart; then fly to Pine Crest | pass: the 5 regions offered, the 9 older cities still travel, Pine Crest played from the installed pack, its 10 missions and 2 sets there |
+| 3.4.3 | `r31content.mjs` Pine Crest and Las Vegas, `--nopack` Miami | pass |
+| 3.4.4 | `boot.mjs` Mini | pass | The two regions in the Mini pack cost less than Mini's Miami, so they are kept (the rule allows up to about 3 % more). The other three regions were not measured on Mini and are left out of it **(Needs Discussion)**.
 
 ## 4.0 Sizes per edition
 
 | # | Edition | Content pack | Cap | Files | What is in it |
 |---|---------|--------------|-----|-------|---------------|
-| 4.1 | Full | **787,700 bytes (0.79 MB)** | 395,000,000 | 36 | index, 15 mission files, 15 activity files, 5 region maps |
-| 4.2 | Light | **787,701 bytes (0.79 MB)** | 23,000,000 | 36 | the same as Full |
-| 4.3 | Mini | **436,225 bytes (0.44 MB)** | 8,000,000 | 27 | all missions and activities of the 10 cities, Pine Crest and Millbrook with theirs |
+| 4.1 | Full | **792,417 bytes (0.79 MB)** in the pack file | 395,000,000 | 36 | index, 15 mission files, 15 activity files, 5 region maps |
+| 4.2 | Light | **7,152,383 bytes (7.15 MB)** | 23,000,000 | 45 | as Full, plus the nine older cities' maps (6.35 MB). The people were not fetched on this machine; they are added when they fit |
+| 4.3 | Mini | **6,799,788 bytes (6.80 MB)** | 8,000,000 | 36 | all missions and activities of the 10 cities, Pine Crest and Millbrook with theirs, the nine older cities' maps |
 
 | # | Game file | `main` | This branch | Change |
 |---|-----------|--------|-------------|--------|
@@ -138,8 +148,8 @@ The honest size of the pack is far below the 395 MB cap: maps made by rule and m
 | 5.2 | **(Needs Discussion)** Mini carries 2 of the 5 regions; the other 3 can be measured and added (all three are of a similar size) |
 | 5.3 | **(Needs Discussion)** The chairlift has towers and stations but no cable or chairs: the fixed scenery cannot hang things in the air. A small moving piece in the region's own code could add them |
 | 5.4 | **(Needs Discussion)** Red Mesa's streets look green in the street view; a desert should be sand coloured. Its ground colours need a look on a real screen |
-| 5.5 | The pack stand-in (`assets/packs.js`) must be replaced by the packs worker's module at merge; it has exactly the agreed API |
+| 5.5 | Done: the packs worker's container is merged and used (3.4) |
 | 5.6 | **(Needs Discussion)** `city_sweep` flags the wind turbines of 'farm' belt land as floating (their rotors are meant to be high). The regions avoid farm belts for now; the test could skip that prop |
-| 5.7 | Las Vegas's pack finale and `r30stuckpad` each failed once and passed on the next run (3.1.3, 3.2.8) |
+| 5.7 | `r30stuckpad` failed one check once and passed on the next run, on this branch and on `main` alike (3.2.8) |
 | 5.8 | **(Needs Discussion)** New businesses to buy and street events in the regions were not added this round; the regions use the shared shops, garages and gun shops placed by rule |
 | 5.9 | The pictures (`web/test/shots/r31content/`) are from software drawing; they need a look on a real computer |

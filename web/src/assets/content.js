@@ -60,7 +60,7 @@ export async function contentJSON(path) {
 // is there any Content pack to read from? (the installed one, or an embedded copy in this page)
 export function contentThere() {
     try { if (hasPack('content')) return true; } catch (e) { /* no */ }
-    return typeof document !== 'undefined' && !!document.getElementById('nh-content:index.json');
+    return typeof document !== 'undefined' && !!document.getElementById('nh-content:meta/index.json');
 }
 
 export function contentRegions() {
