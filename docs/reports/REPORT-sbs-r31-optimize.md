@@ -11,6 +11,7 @@ Branch `sbs-r31-optimize`, from `main` fdbacf1. Pack kind `opt`, collector `web/
 | 1.3 | A glitch watchdog: stuck in furniture, in a car door, under the map, car on its roof or wedged, controls that do nothing, traffic stuck together, a mission with no way forward | Built, in every edition, with a Settings switch ("Glitch watchdog", on by default) and a **"Get unstuck"** button in the pause menu. Every case is made on purpose in a test and fixed (3.3) |
 | 1.4 | The Optimization pack: real data that makes the game faster | Two kinds of data for every city: the far skyline worked out ahead (start-up) and every chunk's baked building light (driving). Measured with and without (3.4). Honest size: **Full 23.8 MB, Light 22.5 MB, Mini 7.0 MB** (4.0) |
 | 1.5 | Numbers against `main` | 3.0 (software drawing here: compare builds, not absolute frame rates) |
+| 1.6 | Scope addition A to D (6.0) | A: 24 one-job watchdogs on a staggered, budgeted scheduler, about 0.03 ms a frame. B: hardware monitor with honest limits, easing off when hot. C: new Lens and city-and-hour colour options, costs measured (within noise), off on Mini. D: pack kept at its honest size |
 
 ## 2.0 What was built
 
@@ -137,6 +138,9 @@ These are real but modest gains (a fraction of a second at start-up on Full, a f
 | 3.5.7 | `watchdog.test.mjs`, `spread.test.mjs`, `optpack.test.mjs` (node) | | all pass | new |
 | 3.5.8 | `r31watchdog.mjs`, `r31optpack.mjs` (browser) | lite, Mini | all pass | new |
 | 3.5.9 | `floor30.test.mjs`, `dynres.test.mjs` (the governors the budget sits under) | node | both pass | |
+| 3.5.10 | (6.0) `watchdogs.test.mjs`, `hwmon.test.mjs`, `desktop/test/units.test.mjs` (73 checks) | node | all pass | new |
+| 3.5.11 | (6.0) `r31look.mjs` | lite, Light, Mini | all pass | new |
+| 3.5.12 | (6.0) final build: boot Mini (11.0 s) and Light (23.1 s), `mini.mjs`, `r30stuckpad.mjs` (now waits for 40 game frames: 43), `r31watchdog.mjs`, `r31optpack.mjs`, `firstdrive.mjs` (first drive avg 10.9 ms, 1 % low 79.9 ms: still under `main`'s 12.6 / 91.6) | | all pass | |
 
 ## 4.0 Sizes per edition
 
@@ -162,3 +166,101 @@ The Full pack is far under its 395 MB: there is no more real data of this kind (
 | 5.5 | The car physics step and the weather simulation are still the largest makers of garbage on Mini (2.1); worth a round of their own |
 | 5.6 | One step of readying a parked car's wheel can still take up to 25 ms on this machine (now kept off heavy frames, not made shorter) |
 | 5.7 | Numbers are from software drawing; the owner's Chromebook (F9 benchmark) is the real judge of Mini |
+| 5.8 | `assets/packs.js` stand-in: its test hook is now `globalThis.__NH_PACK_FILES` (the packs branch uses `window.__NH_PACKS` for its status). On merge, keep the packs branch's module and give it a way to hand files to `r31optpack.mjs`; the packs branch's 9-line `opt.mjs` is replaced by this one |
+| 5.9 | Hardware monitor: Windows does not give the CPU temperature or live boost clock without administrator rights; AMD/Intel GPUs give nothing without their own tools. Shown as "not available", never guessed |
+| 5.10 | Look filters' cost is measured on software drawing only (all within noise) |
+| 5.11 | The watchdog setting switches all 24 dogs together; per-dog switches were not added |
+
+## 6.0 Scope addition (the owner's items A to D, relayed by the parent session)
+
+### 6.1 Was it already done? (one line each)
+
+| # | Item | Before this addition | Now |
+|---|---|---|---|
+| 6.1.1 | A. 10-20 independent watchdogs on a budget | Partly: one watchdog object with 8 checks, all run together every 0.25 s | Done: **24 dogs**, one job each, on a staggered, budgeted scheduler (6.2) |
+| 6.1.2 | B. Hardware monitor | Not done | Done with honest limits (6.3) |
+| 6.1.3 | C. Look filters, cost measured, off on Mini | Partly: film grain, speed vignette and fringes, the sharpness slider and five colour looks already existed | Done: added "Lens" and "Graded by city and hour"; all measured on lite, Light, Mini (6.4) |
+| 6.1.4 | D. Grow the opt pack with real data | Done at the honest size (4.0) | Kept at the honest size: nothing more of real gain found (6.5) |
+
+### 6.2 A. The watchdogs
+
+The scheduler (`core/watch.js`): every dog has its own period; at most 3 run in a frame, the ones waiting longest first; a frame stops running them once 0.3 ms (Mini 0.15 ms) is spent; on a frame that is already full only a dog four periods overdue runs; between frames (requestIdleCallback) the dogs due soon run in the idle time instead. Every fix is logged in one plain line (the performance report's notes; a short message only when the player should know).
+
+| # | Dog | Its one job | Fix | Test |
+|---|---|---|---|---|
+| 6.2.1 | embed | player inside furniture or a wall | nearest free spot | watchdog.test, r31watchdog |
+| 6.2.2 | trapped | player boxed in between objects | nearest free spot | watchdog.test, r31watchdog |
+| 6.2.3 | seat | can't get up from a seat | stood up, moved clear | watchdog.test, r31watchdog |
+| 6.2.4 | held | controls do nothing on foot (held still, a stuck shop action, speed 0) | let go / action called off | watchdog.test, r31watchdog |
+| 6.2.5 | cardoor | getting in/out of a car stuck | step skipped / called off | watchdog.test, r31watchdog |
+| 6.2.6 | undermap | player or car under the land | back on the ground / road | watchdog.test, r31watchdog |
+| 6.2.7 | flipped | a car on its roof or side | back on its wheels | watchdog.test, r31watchdog |
+| 6.2.8 | wedged | the player's car stuck both ways | lifted to a free spot | watchdog.test |
+| 6.2.9 | screen | a screen state with no screen | back in play | watchdog.test, r31watchdog |
+| 6.2.10 | jam | traffic cars stuck in each other | one backs away, then removed | watchdog.test |
+| 6.2.11 | mission | a mission's place never found | ended with Retry / Quit | watchdog.test |
+| 6.2.12 | physics | not-a-number or exploding speed, spin, turn (cars, the player) | calmed down / back on the road | watchdogs.test |
+| 6.2.13 | tunnel | the player's car gone through a wall | lifted out | watchdogs.test |
+| 6.2.14 | ai | people or traffic at not-a-number, or teleported 150 m / 300 m | that one removed | watchdogs.test |
+| 6.2.15 | input | keys held after the window lost the focus | let go | watchdogs.test (also `r30stuckpad`: a pad held from the start) |
+| 6.2.16 | audio | sound stopped by the browser while playing | started again | watchdogs.test |
+| 6.2.17 | memory | memory or GPU objects growing every sample for 2 min | log only | watchdogs.test |
+| 6.2.18 | spikes | 3+ long frames in 10 s | log only (with the cause) | watchdogs.test |
+| 6.2.19 | gl | graphics context lost, shader errors | log only (never `getError`: it stalls the driver) | watchdogs.test |
+| 6.2.20 | save | a save that does not read back | written again once | watchdogs.test |
+| 6.2.21 | focus | a menu with nothing focused (keys, pad dead) | first button focused | watchdogs.test |
+| 6.2.22 | ground | no ground built under the player for 2 s | built now | watchdogs.test |
+| 6.2.23 | camera | the view not-a-number or 400 m from the player | put back behind him | watchdogs.test |
+| 6.2.24 | slowmo | slow motion on for 15 s | ended | watchdogs.test |
+
+Gaps found and filled while testing: the seat (a seated player is inside the furniture by design: the embed dog must leave him), the shop action, the camera, slow motion. A first version of the AI dog removed two people on a normal Light drive (false alarms): it now acts only on real teleports. A first version of the GL dog called `gl.getError()` and made a 4.7 ms frame: replaced by three.js's shader-error callback.
+
+**Cost (all 24 dogs, measured in the game):**
+
+| # | Edition | Watchdogs, mean ms a frame | Worst frame | Share of the game's own time a frame | Target |
+|---|---|---|---|---|---|
+| 6.2.25 | Light (40 s drive) | 0.031 | 0.9 ms (one dog's first run) | 0.3 % (of 9.5 ms) | under 0.3 ms |
+| 6.2.26 | Mini (40 s drive) | 0.008 | 0.3 ms | 0.2 % (of 3.9 ms) | under 0.15 ms |
+| 6.2.27 | Hardware monitor (its own part) | 0.007 to 0.013 | | | |
+| 6.2.28 | lite, in `r31watchdog.mjs` (8 faults made and fixed) | 0.051 | 5.0 ms: a fix itself (the car put back on its wheels searches for a free spot; a garbage collection can land in any dog's look); looks that find nothing stay under 0.3 ms | | |
+
+Mini's whole main thread on its F9 course with everything of 6.0 in (`r29mini.mjs`, final build, 2 runs): mean 4.04 and 3.96 ms against `main`'s 4.02 and 4.09, and 3.76 to 3.93 for this branch before 6.0. The new parts cost about 0.015 ms a frame as measured; Mini is still no dearer than `main` (rule 7), but part of the 5 % gain of 3.1 is given back or lost in the noise **(Needs Discussion)**: Mini could run a smaller set of dogs.
+
+### 6.3 B. The hardware monitor
+
+| # | Where | What it shows | What it cannot show (and says so: "not available on this PC") |
+|---|---|---|---|
+| 6.3.1 | Windows app (Full) | CPU load; CPU clock as Windows reports it (labelled "base clock"); GPU temperature, clock, max clock, load **only when NVIDIA's `nvidia-smi` is already on the PC** | CPU temperature and the live boost clock (Windows gives them only with administrator rights or a driver); AMD and Intel GPU readings |
+| 6.3.2 | Linux app | the same, plus the CPU temperature (`/sys/class/thermal`) | |
+| 6.3.3 | Browser (Light, Mini) | nothing from the hardware | everything: "not available in a browser" |
+| 6.3.4 | Everywhere | **Slowing down inferred** from the frames: the same work taking 30 % more for two minutes at the same settings; labelled "inferred" | |
+
+How: `desktop/hwmon.js` answers one call (`sbs:hw-read`, only to the game's page), read-only, no administrator rights, nothing installed, no new npm package, `nvidia-smi` run directly (no shell) at most every 3 s and never again if it fails. In the game (`core/hwmon.js`): Settings "Hardware monitor" (an overlay line, off by default) and "Ease off when hot" (on): GPU 85 °C or more, CPU 92 °C or more, or slowing down inferred lowers the dynamic resolution's ceiling to 80 % for a minute (the mechanism dynamic resolution uses itself); nothing else is changed; with dynamic resolution off, nothing is eased. Tests: `hwmon.test.mjs` (no made-up numbers in a browser, real ones labelled, hot, inferred slowing, the desktop half on this machine), `desktop/test/units.test.mjs` (73 checks: only the game's page is answered, no path in the answer). **(Needs Discussion)**: not tried on a real Windows PC with an NVIDIA card here.
+
+### 6.4 C. The look filters
+
+| # | Option (Settings, Picture) | New? | Default | Mini |
+|---|---|---|---|---|
+| 6.4.1 | Film grain | existed | off | not offered |
+| 6.4.2 | Lens: soft vignette, faint edge fringe, a little more glow, all the time | **new** | off | not offered |
+| 6.4.3 | Colour: "Graded by city and hour" (per city: warmth, teal shadows, colour, contrast; per hour: dawn, day, golden hour, dusk, night); its table built 4 slices a frame (8 frames, slowest 1.7 ms) only when the hour bucket changes | **new** | Natural | Natural only |
+| 6.4.4 | Colour: Warm, Film, Vivid, Noir | existed | | |
+| 6.4.5 | Sharpness | existed | 0.5 | |
+
+Cost, `r31look.mjs` (a fixed street view, 960 x 540, 12 s per case, whole-frame time against all off; software drawing):
+
+| # | Option | lite | Light |
+|---|---|---|---|
+| 6.4.6 | the noise (two all-off runs) | 27.5 ms of 262 (10 %) | 9.5 ms of 255 (4 %) |
+| 6.4.7 | Film grain | +0.2 % | +0.2 % |
+| 6.4.8 | Lens | -1.3 % | -0.4 % |
+| 6.4.9 | Film look | -3.8 % | +0.2 % |
+| 6.4.10 | Graded by city and hour | -2.1 % | +6.1 % |
+| 6.4.11 | Sharpness at most | -5.3 % | -1.1 % |
+| 6.4.12 | All on | -5.7 % | -0.7 % |
+
+All are within the noise: none costs a measurable amount here. They change numbers in a pass that runs anyway (the colour looks add one texture read a pixel), so the cost on a graphics card is expected to be small too **(Needs Discussion)**: a check with a real GPU timer.
+
+### 6.5 D. The Optimization pack
+
+Kept at its honest size (Full 23.77 MB, Light 22.51 MB, Mini 7.02 MB: 4.0). Looked at and not added: the city-and-hour colour tables (built in the game in about 5 ms and already spread over frames: shipping them saves nothing real); watchdog and monitor code (kilobytes, and code never goes in a pack). What could fill it with a real gain needs its own round (4.4 to 4.6).
