@@ -163,9 +163,11 @@ try {
     const toggle = await page.evaluate(() => [...document.querySelectorAll('#settings *')].some((e) => /Glitch watchdog/.test(e.textContent || '')));
     ok(toggle, 'Settings has the "Glitch watchdog" switch');
 
-    console.log('[r31watchdog] 9. what it costs');
-    const cost = await page.evaluate(() => { const P = window.__NH.perf, i = P.index.get('watchdog'); return i === undefined ? null : { meanMs: P.sum[i] / Math.max(1, P.frames), maxMs: P.max[i] }; });
-    ok(cost && cost.meanMs < 0.1, 'under 0.1 ms a frame on average', cost && `${cost.meanMs.toFixed(3)} ms mean, ${cost.maxMs.toFixed(2)} ms worst`);
+    console.log('[r31watchdog] 9. what the watchdogs cost (all of them, on their scheduler)');
+    const cost = await page.evaluate(() => { const P = window.__NH.perf, i = P.index.get('watchdogs'); const S = window.__NH.watchSet.summary(); return { meanMs: i === undefined ? null : P.sum[i] / Math.max(1, P.frames), maxMs: i === undefined ? null : P.max[i], dogs: S.dogs, idleRuns: S.idleRuns, errors: S.each.filter((e) => e.error).map((e) => e.id + ': ' + e.error), top: S.each.slice().sort((a, b) => b.maxMs - a.maxMs).slice(0, 4).map((e) => `${e.id} worst ${e.maxMs.toFixed(2)} mean ${e.meanMs.toFixed(3)} (${e.runs} runs)`) }; });
+    console.log(`  (the dogs' slowest looks: ${cost.top.join('; ')})`);
+    ok(cost.meanMs !== null && cost.meanMs < 0.3, 'under 0.3 ms a frame on average', `${cost.meanMs && cost.meanMs.toFixed(3)} ms mean, ${cost.maxMs && cost.maxMs.toFixed(2)} ms worst, ${cost.dogs} dogs, ${cost.idleRuns} runs in idle time`);
+    ok(!cost.errors.length, 'no dog threw', cost.errors.join('; '));
     console.log(`[r31watchdog] log: ${JSON.stringify(await page.evaluate(() => window.__NH.watchdog.log.map((e) => e.text)))}`);
     ok(!errors.length, 'no page errors', errors.slice(0, 3).join(' | '));
 } catch (e) { console.error('[r31watchdog] stopped:', e.message); fails++; }

@@ -425,7 +425,7 @@ export class Game {
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
         if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);
-        installWatchdog(this);      // (round 31) the glitch watchdog: a stuck player freed, in every edition (game/watchdog.js)
+        installWatchdog(this, { loadGame, mini: MINI });      // (round 31) the glitch watchdogs: a stuck player freed, in every edition (game/watchdog.js, dogs.js, core/watch.js)
         if (MINI) this.installBench();      // (round 29: the built-in benchmark, F9 or the pause menu: game/minibench.js)      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
@@ -1322,7 +1322,6 @@ export class Game {
             // some other system opened (a shop of crime/record.js): Esc closes it
             if (input.consume('pause') && this.modal) this.modal.close();
         }
-        if (this.watchdog && this.state !== 'playing') this.watchdog.menuFrame(this.rawDt > 0.2 ? 0.2 : this.rawDt);      // (round 31: a screen state with no screen)
         const playing = this.state === 'playing';
         if (!playing && this.interiors) this.interiors.idle();      // (takes in the map's buildings a few at a time)
         this.frameDt = dt;
@@ -1395,6 +1394,8 @@ export class Game {
         if (this.slowmo && this.slowmo.on) this.slowmo.afterDraw();      // SLOW-MOTION MOMENTS: the motion-blur trail (slowmo.js)
         pt = P.lap('draw', pt);
         FB.end(pt);
+        // (round 31: the watchdogs, a few a frame within their budget; none but an overdue one on a frame that is full already)
+        if (this.watchSet) { this.watchSet.frame(this.rawDt > 0.2 ? 0.2 : this.rawDt, playing, pt - t0 > 750 / (capNow > 0 ? capNow : 60)); pt = P.lap('watchdogs', pt); }
         input.endFrame();
         if (this.settings.perfGraph || this.graph.shown) this.graph.frame(interval, P, playing);      // (round 20, F3: before perf clears the frame's parts)
         if (playing && this.report) this.report.ring.push(interval);      // (round 22: the last minute's frame times for the support report)
