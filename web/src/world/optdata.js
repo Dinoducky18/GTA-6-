@@ -107,3 +107,4 @@ export function optBakeTable(plan) {
     if (OPT.bakeTable === null && OPT.bake) { OPT.bakeTable = decodeBake(OPT.bake, plan) || false; if (!OPT.bakeTable) OPT.bake = null; }
     return OPT.bakeTable || null;
 }
+if (typeof window !== 'undefined') window.__NH_OPT = OPT;      // (the tests read what the pack saved: web/test/r31optpack.mjs)

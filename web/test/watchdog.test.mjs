@@ -74,6 +74,19 @@ console.log('[watchdog] 2. stuck in the table (no key pressed)');
     ok(W.log.length === 1 && W.log[0].kind === 'embed', 'and it is in the log');
 }
 
+console.log('[watchdog] 2b. seated on the sofa (inside its box by design): left alone; getting up broken: stood up');
+{
+    const { C } = room(); const { g, toasts } = fakeGame(C); const W = new Watchdog(g);
+    g.player.pos.z = 4.3; g.player.sitting = { recline: 0.2 };
+    run(W, 10);
+    ok(W.log.length === 0, 'seated for 10 s: nothing done');
+    let stood = 0; g.interiors = { interact: { seat: {}, stand() { stood++; } } };
+    g.input.state.moveY = 1; run(W, WD.SIT_S + 0.6); g.input.state.moveY = 0;
+    ok(stood === 1 && !g.player.sitting, 'a step held, still seated: stood up', `${stood} ${JSON.stringify(g.player.sitting)}`);
+    run(W, WD.EMBED_S + 0.6);
+    ok(embedDepth(C, g.player.pos.x, 0, g.player.pos.z, 0.35) === 0, 'and then moved clear of the sofa', toasts.join(' | '));
+}
+
 console.log('[watchdog] 3. boxed in between furniture, trying to walk');
 {
     const C = new Colliders(-50, -50, 50, 50);
@@ -138,9 +151,13 @@ console.log('[watchdog] 7. a car on its roof; the player\'s car wedged');
     run(W, WD.FLIP_S + 0.5);
     ok(car.placed === 0.3 && W.counts.flipped === 1, 'put back on its wheels, its heading kept');
     // wedged: the player drives it, throttle then reverse, it does not move
-    g.mode = 'drive'; g.vehicle = car; car.controls.throttle = 1;
+    g.mode = 'drive'; g.vehicle = car; car.gear = 1; car.controls.throttle = 1;
     run(W, 2); car.controls.throttle = 0; car.controls.brake = 1; car.gear = -1; run(W, 2.5);
     ok(W.counts.wedged === 1, 'wedged (both ways tried): lifted out', JSON.stringify(W.counts));
+    car.controls.brake = 0; car.gear = 1; car.controls.throttle = 1; run(W, 20); car.controls.throttle = 0;
+    ok(W.counts.wedged === 1, 'pushing into a wall in one gear for 20 s: left alone');
+    car.controls.brake = 1; car.gear = 1; run(W, 20); car.controls.brake = 0;
+    ok(W.counts.wedged === 1, 'the brake held at a standstill for 20 s: left alone');
 }
 
 console.log('[watchdog] 8. traffic cars in each other');
@@ -156,14 +173,16 @@ console.log('[watchdog] 8. traffic cars in each other');
     ok(a.leave === true, 'still in each other after 3 tries: taken away');
 }
 
-console.log('[watchdog] 9. the mission\'s car lost; off; the button');
+console.log('[watchdog] 9. a mission with no way forward; off; the button');
 {
     const { C } = room(); const { g } = fakeGame(C); const W = new Watchdog(g);
     g.player.pos.x = 2.5;
-    let retried = 0;
-    g.missions = { current: { car: {}, cp: { i: 0 }, o: { def: { type: 'deliver' } } }, retry: () => { retried++; g.missions.current.car = null; } };
-    run(W, WD.MISSION_S + 0.5);
-    ok(retried === 1, 'back to the last checkpoint');
+    let failed = '';
+    g.missions = { current: { o: { def: { type: 'goto', at: { near: 'nowhere' } }, p: null, t: 0 } }, fail: (why) => { failed = why; g.missions.current.failed = true; } };
+    run(W, WD.MISSION_S * 0.5);
+    ok(!failed, 'not at once (missions.js keeps trying to find the place)');
+    run(W, WD.MISSION_S * 0.5 + 1);
+    ok(/could not be found/.test(failed), 'its place never found: ended, with Retry and Quit', failed);
     const W2 = new Watchdog(g); W2.enabled = false; g.player.pos.x = 0.1; run(W2, 5);
     ok(W2.log.length === 0, 'switched off: does nothing');
     W2.unstuck();

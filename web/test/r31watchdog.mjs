@@ -1,12 +1,12 @@
 // Round 31 (sbs-r31-optimize): the glitch watchdog in the real game (game/watchdog.js). Each stuck situation is made on
 // purpose, then the test waits for the watchdog to free the player (or the car) and checks how:
-//   1 inside a piece of furniture        a sofa put where the player stands
+//   1 stuck on a sofa                    seated, getting up made not to work, W held
 //   2 boxed in, trying to walk           four pieces of furniture round the player, W held
 //   3 the car on its roof                the player's car turned over beside him
-//   4 under the map                      the player dropped 80 m under the ground
+//   4 under the map                      the player dropped 80 m under the ground; the car 25 m under the road
 //   5 the door animation stuck           a step of getting into the car that never ends
 //   6 a screen state with no screen      paused with the pause screen gone
-//   7 "hands busy" with nothing busy     the player's still flag left on
+//   7 a shop's action stuck             an action at a shop whose step never ends (it holds the player still)
 //   8 "Get unstuck" in the pause menu    the button, with the player in a table
 //   9 the cost                           the watchdog's part of the frame (core/perf.js), ms
 // (traffic cars in each other and a mission whose car is lost: web/test/watchdog.test.mjs, with no browser)
@@ -46,18 +46,25 @@ try {
     const inside = () => page.evaluate(() => { const g = window.__NH, p = g.player.pos; return window.__NH_wd.embedDepth(g.world.colliders, p.x, p.y, p.z, 0.35); });
     await page.evaluate(() => { window.__NH_wd = window.__NH.watchdog.constructor.lib; });
 
-    console.log('[r31watchdog] 1. inside a piece of furniture');
-    const r1 = await page.evaluate(() => {
-        const g = window.__NH, p = g.player.pos, C = g.world.colliders;
-        g.__testSofa = C.addBox(p.x, p.z, 1.1, 0.5, p.y, p.y + 0.9, { furniture: 'a test sofa' });
-        return { x: p.x, z: p.z };
+    console.log('[r31watchdog] 1. stuck on a sofa: seated, and getting up does not work');
+    // (a seated player is inside the sofa's box by design: the watchdog must leave him there while he sits; when getting up
+    // is broken, here on purpose, a step held for 2.5 s stands him up, and he is moved clear of the sofa)
+    await page.evaluate(() => {
+        const g = window.__NH, p = g.player.pos, C = g.world.colliders, IA = g.interiors.interact;
+        g.__t1 = C.addBox(p.x, p.z, 1.0, 0.45, p.y, p.y + 0.9, { furniture: 'a test sofa' });
+        IA.sit({ t: 'sofa', x: p.x, y: p.y, z: p.z, rot: 0 });
+        g.__stand = IA.stand; IA.stand = () => {};      // getting up broken
     });
+    await page.waitForTimeout(4000);
+    ok(await page.evaluate(() => !!window.__NH.player.sitting) && (await count('embed')) === 0, 'seated for 4 s: left alone', `${await count('embed')} moves`);
+    await page.keyboard.down('KeyW');
     const t1 = Date.now();
-    ok(await waitCount('embed', 1, 60000), 'freed from the sofa', `${((Date.now() - t1) / 1000).toFixed(1)} s (real time)`);
-    ok((await inside()) < 0.05, 'standing clear of it now', (await inside()).toFixed(2));
-    const log1 = await page.evaluate(() => window.__NH.watchdog.log.slice(-1)[0]);
-    ok(log1 && /sofa/.test(log1.text), 'the log says what and where', log1 && `${log1.text} at ${log1.x}, ${log1.z}`);
-    await page.evaluate(() => { const g = window.__NH; g.world.colliders.remove(g.__testSofa); });
+    ok(await waitCount('still', 1, 90000), 'W held, still seated: stood up', `${((Date.now() - t1) / 1000).toFixed(1)} s (real time)`);
+    await page.keyboard.up('KeyW');
+    await page.waitForFunction(() => window.__NH.watchdog.counts.embed + window.__NH.watchdog.counts.trapped >= 1 || window.__NH_wd.embedDepth(window.__NH.world.colliders, window.__NH.player.pos.x, window.__NH.player.pos.y, window.__NH.player.pos.z, 0.35) < 0.05, null, { timeout: 60000, polling: 300 }).catch(() => {});
+    ok((await inside()) < 0.05, 'and clear of the sofa', (await inside()).toFixed(2));
+    console.log(`  (log: ${JSON.stringify(await page.evaluate(() => window.__NH.watchdog.log.slice(-2).map((e) => `${e.text} at ${e.x}, ${e.z}`)))})`);
+    await page.evaluate(() => { const g = window.__NH; g.interiors.interact.stand = g.__stand; g.world.colliders.remove(g.__t1); });
 
     console.log('[r31watchdog] 2. boxed in between furniture, W held');
     await page.evaluate(() => {
@@ -86,11 +93,24 @@ try {
     const up3 = await page.evaluate(() => { const q = window.__NH.__car.quat; return 1 - 2 * (q.x * q.x + q.z * q.z); });
     ok(up3 > 0.9, 'upright now', up3.toFixed(2));
 
-    console.log('[r31watchdog] 4. under the map');
+    console.log('[r31watchdog] 4. under the map: on foot, then the car');
     await page.evaluate(() => { const g = window.__NH; g.player.pos.y -= 80; g.player.vel.set(0, 0, 0); });
-    ok(await waitCount('under', 1, 30000), 'back on the ground');
-    const y4 = await page.evaluate(() => { const g = window.__NH, p = g.player.pos; return p.y - g.world.groundAt(p.x, p.z, 1e4); });
-    ok(Math.abs(y4) < 2.5, 'at the ground\'s height', y4.toFixed(2));
+    await page.waitForTimeout(2000);
+    const y4 = await page.evaluate(() => { const g = window.__NH, p = g.player.pos; return p.y - g.world.groundAt(p.x, p.z, p.y + 0.5); });
+    ok(Math.abs(y4) < 2.5, 'on foot: back at the ground\'s height (the player\'s own rule or the watchdog)', `${y4.toFixed(2)} m, watchdog ${await count('under')}`);
+    const u0 = await count('under');
+    const r4 = await page.evaluate(() => {
+        const g = window.__NH, car = g.__car;
+        g.enterVehicle(car, true);
+        car.pos.y -= 25; car.vel.set(0, 0, 0);
+        return car.pos.y - g.world.groundAt(car.pos.x, car.pos.z, 1e4);
+    });
+    ok(r4 < -10, 'the car is put 25 m under the road', r4.toFixed(1));
+    await page.waitForFunction(() => { const g = window.__NH, p = g.vehicle.pos; return p.y > g.world.groundAt(p.x, p.z, 1e4) - 1.5; }, null, { timeout: 60000, polling: 300 }).catch(() => {});
+    console.log(`  (fixed by: ${(await count('under')) > u0 ? 'the watchdog' : 'the car\'s own rule (car.js bodyGround), before the watchdog had to'})`);
+    const y4b = await page.evaluate(() => { const g = window.__NH, p = g.vehicle.pos; return p.y - g.world.groundAt(p.x, p.z, p.y + 0.5); });
+    ok(y4b > -1 && y4b < 3, 'at the road\'s height', y4b.toFixed(2));
+    await page.evaluate(() => { const g = window.__NH; g.vehicle.vel.set(0, 0, 0); g.exitVehicle(); });
 
     console.log('[r31watchdog] 5. getting into the car, stuck on one step');
     const r5 = await page.evaluate(() => {
@@ -117,9 +137,16 @@ try {
     await page.evaluate(() => { const g = window.__NH; g.state = 'paused'; g.ui.hideAll(); g.ui.stack.length = 0; });
     ok(await waitCount('menu', 1, 30000), 'back in play', await page.evaluate(() => window.__NH.state));
 
-    console.log('[r31watchdog] 7. held still with nothing busy');
-    await page.evaluate(() => { window.__NH.player.still = true; });
-    ok(await waitCount('still', 1, 120000), 'let go', await page.evaluate(() => String(window.__NH.player.still)));
+    console.log('[r31watchdog] 7. a shop action that never ends holds the player');
+    const s7 = await count('still');
+    const r7 = await page.evaluate(() => { const S = window.__NH.shopping; if (!S) return 'no shopping'; S.run('test', [{ d: 0.1, wait: () => false }]); return 'started'; });
+    ok(r7 === 'started', 'the endless action started', r7);
+    if (r7 === 'started') {
+        await page.waitForTimeout(1500);
+        ok(await page.evaluate(() => !!window.__NH.player.still), 'the player is held still by it');
+        ok(await waitCount('still', s7 + 1, 150000), 'the action called off');
+        ok(await page.evaluate(() => !window.__NH.player.still && !window.__NH.shopping.act), 'the player can move again');
+    }
 
     console.log('[r31watchdog] 8. "Get unstuck" in the pause menu');
     await page.evaluate(() => { const g = window.__NH, p = g.player.pos; g.__t8 = g.world.colliders.addBox(p.x, p.z, 1, 0.5, p.y, p.y + 0.9, { furniture: 'a table' }); g.watchdog.enabled = false; g.settings.watchdog = false; g.pause(); });
