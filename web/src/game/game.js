@@ -107,6 +107,7 @@ import { installKids } from './kids.js';
 import { MINI26_DAYNIGHT, MINI_LOOK, setMiniLook } from '../core/mini26.js';
 import { installMiniGuard } from '../core/miniguard.js';
 import { installWatchdog } from './watchdog.js';
+import { installHwMonitor } from '../core/hwmon.js';
 import { FB } from '../core/spread.js';
 import { installMiniBench } from './minibench.js';
 import { RecvShadowSweep } from '../render/recvshadow.js';
@@ -425,7 +426,8 @@ export class Game {
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)
         if (MINI && MINI26_DAYNIGHT) installMiniGuard(this);
-        installWatchdog(this, { loadGame, mini: MINI });      // (round 31) the glitch watchdogs: a stuck player freed, in every edition (game/watchdog.js, dogs.js, core/watch.js)
+        installWatchdog(this, { loadGame, mini: MINI });
+        installHwMonitor(this);      // (round 31) temperatures and clocks where the PC gives them, slowing down inferred, easing off when hot (core/hwmon.js)      // (round 31) the glitch watchdogs: a stuck player freed, in every edition (game/watchdog.js, dogs.js, core/watch.js)
         if (MINI) this.installBench();      // (round 29: the built-in benchmark, F9 or the pause menu: game/minibench.js)      // (round 26: the Modern look's frame guard, 27 a second or better: core/miniguard.js)
         // (round 15, the Mini edition: no police helicopter, one fixed midday, the page marked for its CSS (no big map))
         if (MINI) { if (this.crimes && this.crimes.response) this.crimes.response.setHelicopter('off'); this.hour = 13; document.body.classList.add('mini');
