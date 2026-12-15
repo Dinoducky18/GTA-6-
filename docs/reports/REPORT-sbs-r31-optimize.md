@@ -132,7 +132,7 @@ These are real but modest gains (a fraction of a second at start-up on Full, a f
 | 3.5.2 | `boot.mjs` | Mini | pass (title in 10.9 s) | pass |
 | 3.5.3 | `boot.mjs` | Light | pass (title in 22.8 s) | pass |
 | 3.5.4 | `firstdrive.mjs` | lite, Light | pass (0 new shader programs) | pass |
-| 3.5.5 | `mini.mjs` | Mini | **passed** (twice, the last on the final build) | 8 known failures at round 30; passes now |
+| 3.5.5 | `mini.mjs` | Mini | **passed** (twice, the last on the final build) | not run on `main` this round (the round 30 report lists 8 known failures then) |
 | 3.5.6 | `r30stuckpad.mjs` | lite | the pad checks pass every run; its "the game ran" check (at least 5 frames in the first 4 s after Play) failed 2 of 5 runs here **and reads 3 to 6 frames on `main` too** (`main`: 27, 29, 6; this branch 6, 4, 15, 4). A separate count of the first 4 s, 3 runs each: this branch 6, 21, 18 frames; `main` 22, 3, 4. Start-up noise of software drawing, not this branch **(Needs Discussion)**: a longer window in that test |
 | 3.5.7 | `watchdog.test.mjs`, `spread.test.mjs`, `optpack.test.mjs` (node) | | all pass | new |
 | 3.5.8 | `r31watchdog.mjs`, `r31optpack.mjs` (browser) | lite, Mini | all pass | new |
