@@ -18,6 +18,7 @@
 // Places are rules of missions/where.js. Another map moves them with
 // game.fourSites = { f4_branch: { target: { x, z } } } before the game starts.
 
+import { usd } from '../prices.js';
 const T = { same: 'target' };
 const sc = (lines) => ({ type: 'brief4', lines });
 
@@ -188,7 +189,6 @@ export const FOUR_NEWS = {
 
 // (round 23f) In another city the four's jobs do not name Miami's places: the Old Quarter is the old town there, and
 // the central bank is the city's own (city_play.mjs read "Old Quarter" and "Meridian" in the news in New York and Houston).
-import { usd } from '../prices.js';
 import { CITYMAP, CITY_NAME } from '../../data/cities/index.js';
 export function cityWords(s) {
     if (!CITYMAP || typeof s !== 'string') return s;

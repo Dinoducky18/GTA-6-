@@ -23,9 +23,9 @@ import { metaOf } from '../vehicles/vehiclemeta.js';
 import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { btn } from './panel.js';
 
+import { money, CAR_SELL, bikeUsd } from './prices.js';     // (round 31: 2026 prices)
 const PAINTS = [0xc8102e, 0x0f3a8a, 0x111111, 0xf4f4f4, 0x9aa3ad, 0xffc837, 0x00abeb, 0x1f7a3a, 0xff6a13, 0x6a1b9a, 0x051a53, 0x8b5a2b];
 const BIKE_PRICE = (n) => bikeUsd(n, 3500 + Math.round(((n.length * 977) % 9) * 1400));
-import { money, CAR_SELL, bikeUsd } from './prices.js';     // (round 31: 2026 prices)
 const SELL = CAR_SELL;
 const _v = new THREE.Vector3();
 

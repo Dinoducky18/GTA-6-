@@ -14,6 +14,7 @@
 // The steps that are not the missions' own kinds are in heists/steps.js: scout, buy,
 // switchcar, sneak, crew, bags, blow, getaway, swap, drop.
 
+import { usd } from '../prices.js';
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 const T = '@target';
 const near = (a, b) => ({ from: 'target', dist: [a, b] });
@@ -410,7 +411,6 @@ export const GETAWAY_CARS = {
 // A rule written as '@part' becomes the heist's place from sites.js; '@target' inside the
 // steps is the target the job has found ({ same: 'target' }). The words are kept (_sites)
 // so that game.heistSites, set by another piece, can move the heists again at install.
-import { usd } from '../prices.js';
 import { siteRule } from './sites.js';
 const PART = { '@target': 'target', '@plant': 'plant', '@drop': 'drop', '@gear': 'gear', '@at': 'at' };
 function fillRule(holder, key, id, game, inSteps) {

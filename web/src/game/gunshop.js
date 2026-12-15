@@ -11,8 +11,8 @@ import { gunMaterial, drawGun, GUN_SCALE } from './gunmesh.js';
 import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
 import { makeTextTexture } from '../world/textures.js';
 
-const $ = (id) => document.getElementById(id);
 import { PRICE, money } from './prices.js';     // (round 31: 2026 dollars)
+const $ = (id) => document.getElementById(id);
 const ARMOUR_PRICE = PRICE.gunshop.armourPoint;      // a point
 const HEAL_PRICE = PRICE.gunshop.healPoint;          // a point of health
 const RANGE_PRICE = PRICE.gunshop.rangeLane;
