@@ -34,6 +34,7 @@
 //                                 and occlusion + roughness, plus the world expanse's map data (the new land round each
 //                                 city, web/tools/expanse.config.mjs); at most 395,000,000 bytes (--hd-pack-max N),
 //                                 --hd-pack-legacy for the round 22-25 pack, --no-expanse without the map data.
+//                                 (round 31) --hd-pack-cars also puts the car bodies in it (they ship in the Full Content pack)
 //   node web/build.mjs --packs --edition full|light|mini [--kind content,hd,opt,mp] [--out <folder>]
 //                                 (round 31) writes the optional packs of one edition (web/dist/packs/<edition>/
 //                                 SBS-<Kind>-Pack-<Edition>.sbspk): each kind's collector web/tools/packs/<kind>.mjs,
@@ -419,8 +420,11 @@ async function hdPackFile(index, real) {
     }
     // (round 29) the car bodies from CC BY models that are not embedded in the page (web/assets/cars/embed.json):
     // cars/<id>.glb, read by the game once the pack is accepted (assets/hdpack.js)
+    // (round 31 integration) they now ship in the Full edition's Content pack (web/tools/packs/content.mjs, cars/<id>.glb,
+    // read by src/assets/carpack.js), so they are left out here unless --hd-pack-cars asks for them: with the 86 cars of
+    // round 29 halves 1 and 2 (117 MB) this older pack would pass its 395,000,000-byte limit and not be written at all
     const cars = [];
-    if (!process.argv.includes('--no-car-models')) {
+    if (!process.argv.includes('--no-car-models') && process.argv.includes('--hd-pack-cars')) {
         const cdir = path.join(WEB, 'assets', 'cars'), listFile = path.join(cdir, 'embed.json');
         const embed = fs.existsSync(listFile) ? new Set(JSON.parse(fs.readFileSync(listFile, 'utf8'))) : new Set();
         if (fs.existsSync(cdir)) for (const f of fs.readdirSync(cdir).sort()) if (/^[a-z0-9_]{1,40}\.glb$/.test(f) && !embed.has(f.slice(0, -4))) cars.push({ id: f.slice(0, -4), from: path.join(cdir, f) });

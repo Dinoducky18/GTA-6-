@@ -20,6 +20,7 @@ import { loadCarModels } from './vehicles/carglb.js';
 import { loadCarAo } from './vehicles/carao.js';
 import { lookStart } from './assets/lookpack.js';
 import { packsStart } from './assets/packs.js';
+import { carPackStart } from './assets/carpack.js';
 import { loadVehicleModels } from './vehicles/vehglb.js';
 import { loadWorldModels } from './world/worldmodels.js';
 import { loadBuildingKit } from './world/kit/pieces.js';
@@ -103,6 +104,7 @@ async function main() {
     loadCarAo();                // shading baked in Blender for the generated cars (vehicles/carao.js)
     await loadVehicleModels();  // the helicopter, aircraft and boat modelled in Blender (vehicles/vehglb.js)
     await loadCarModels();      // car models from files, if the build embedded any (vehicles/carglb.js)
+    await carPackStart();       // (round 31) the car bodies the Full Content pack carries, if installed (assets/carpack.js)
     await loadWorldModels();    // street furniture and trees made in Blender, if the build embedded them (world/worldmodels.js)
     if (!MINI) registerR30();      // (round 30: the kit's new pieces, numbered after every city's own: world/kit/r30.js)
     await loadBuildingKit();    // the building kit's models (world/kit/pieces.js), if the build embedded them

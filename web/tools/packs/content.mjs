@@ -12,6 +12,7 @@
 //   activities/<city>.json     collectables and sights to see (source: web/tools/content/activities/<city>.mjs)
 //   city/<region>.bin.gz       the map data of each new region (web/models/regions/<id>.bin.gz, made by
 //                              web/tools/city/synth.mjs and convert.mjs from web/tools/city/designs/<id>.mjs)
+//   cars/<id>.glb              (integration, Full only) the car bodies the page does not embed (web/assets/cars/)
 //   anim/cmu/...               (integration) the everyday motion capture of sbs-r31-ai-anim (content_anim.mjs), in the room
 //                              left after the places and their voices
 //   Light and Mini also: what the Round 24-30 Content pack held, so nothing is lost when players move to the new packs
@@ -109,13 +110,24 @@ export async function collect({ edition = 'full', cap } = {}) {
             if (set.length && used + n <= room) { keep.push(...set); used += n; }
         }
     }
+    // (integration) Full only: the car bodies made from CC BY 4.0 / CC0 models (web/assets/cars/<id>.glb, credits in
+    // web/assets/cars/CREDITS.md and inside each file) that the page does not embed (embed.json), as cars/<id>.glb, read
+    // by src/assets/carpack.js. They are no longer put in the older HD texture pack (build.mjs --hd-pack-cars), so they
+    // ship once. Light keeps its five embedded Light copies (its pack has no room for the rest: REPORT-sbs-r31-integration);
+    // Mini has none
+    if (ed === 'full') {
+        const cdir = path.join(WEB, 'assets', 'cars'), lf = path.join(cdir, 'embed.json');
+        const embed = new Set(fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : []);
+        const cars = fs.existsSync(cdir) ? fs.readdirSync(cdir).filter((f) => /^[a-z0-9_]{1,40}\.glb$/.test(f) && !embed.has(f.slice(0, -4))).sort() : [];
+        for (const f of cars) { const file = path.join(cdir, f), n = fs.statSync(file).size; if (used + n > room) continue; keep.push({ path: `cars/${f}`, file, size: n, kind: 'car' }); used += n; }
+    }
     const pplBytes = people.reduce((n, x) => n + x.bytes.length, 0);
     if (people.length && used + pplBytes <= room) { keep.push(...people); used += pplBytes; }
     // (a region's missions and activities only go where the region itself went)
     const inRegions = new Set(keep.filter((k) => k.kind === 'region').map((k) => k.city));
     const files = keep.filter((k) => k.kind !== 'missions' && k.kind !== 'activities' || !REGION_IDS.includes(k.city) || inRegions.has(k.city));
     const index = { format: 1, edition: ed, regions: [...inRegions], missions: files.filter((k) => k.kind === 'missions').map((k) => k.city), activities: files.filter((k) => k.kind === 'activities').map((k) => k.city) };
-    const out = [{ path: 'meta/index.json', bytes: json(index) }, ...files.map(({ path: p, bytes }) => ({ path: p, bytes }))];
+    const out = [{ path: 'meta/index.json', bytes: json(index) }, ...files.map(({ path: p, bytes, file }) => (bytes ? { path: p, bytes } : { path: p, file }))];
     // (every path must be one the pack container takes: src/assets/pack_format.js PATH_RE; a refused one is an error here, not a file lost)
     try { const { PATH_RE } = await import(SRC('assets/pack_format.js')); const bad = out.filter((f) => !PATH_RE.test(f.path)); if (bad.length) throw new Error(`content pack: paths the container refuses: ${bad.map((f) => f.path).join(', ')}`); } catch (e) { if (/refuses/.test(e.message)) throw e; }
     return out;
@@ -142,10 +154,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const eds = arg('edition', '') ? [arg('edition')] : ['full', 'light', 'mini'];
     for (const ed of eds) {
         const files = await collect({ edition: ed });
-        const total = files.reduce((a, f) => a + f.bytes.length, 0);
+        const sz = (f) => (f.bytes ? f.bytes.length : fs.statSync(f.file).size);
+        const total = files.reduce((a, f) => a + sz(f), 0);
         console.log(`[content ${ed}] ${files.length} files, ${total.toLocaleString('en-US')} bytes (${(total / 1e6).toFixed(2)} MB of ${(CAPS[ed] / 1e6).toFixed(0)} MB)`);
-        for (const f of files) console.log(`  ${f.path.padEnd(32)} ${f.bytes.length.toLocaleString('en-US').padStart(12)}`);
+        for (const f of files) console.log(`  ${f.path.padEnd(32)} ${sz(f).toLocaleString('en-US').padStart(12)}`);
         const out = arg('out', '');
-        if (out) { for (const f of files) { const p = path.join(out, ed, f.path); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, f.bytes); } console.log(`  written to ${path.join(out, ed)}`); }
+        if (out) { for (const f of files) { const p = path.join(out, ed, f.path); fs.mkdirSync(path.dirname(p), { recursive: true }); if (f.bytes) fs.writeFileSync(p, f.bytes); else fs.copyFileSync(f.file, p); } console.log(`  written to ${path.join(out, ed)}`); }
     }
 }
