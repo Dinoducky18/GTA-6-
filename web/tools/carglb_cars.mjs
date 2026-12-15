@@ -1131,6 +1131,201 @@ export const CARS = {
             { m: /^Window_Trim_Black$/, as: 'body' },
         ],
     },
+    // ---- round 29, batch half 2, second and third candidates (sbs-r29-cars-half2, merged in round 31)
+    m2: {
+        title: '2019 BMW M2 Competition', author: 'adrianaflak09', uid: '5107e598e6244992809298e4c1ca5f4f',
+        url: 'https://sketchfab.com/3d-models/2019-bmw-m2-competition-5107e598e6244992809298e4c1ca5f4f', licence: 'CC BY 4.0',
+        // (the lamp buckets are one textured material front and back: split by place)
+        nose: '-z', rules: [
+            { m: /^Shared_Tire_Race02_N$/, as: 'tyre' },
+            { m: /^(M2_Rim|M2_Rim_1)$|RimBadge_D$/, as: 'wheel' },
+            { m: /^M2_Comp_Paint$/, as: 'paint' },
+            { m: /^Gloss_Black$/, as: 'body' },
+            { m: /LBucket_SetB_D$/, where: front(1.4), as: K.HEAD, col: LENS_W },
+            { m: /LBucket_SetB_D$|^Red_Glass$/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /^Glass_Parts$/, where: ([, , z]) => z > 1.7 || z < -1.7, as: 'drop' },
+            { m: /^Glass_Parts$/, as: 'glass' },
+        ],
+    },
+    forester: {
+        title: 'Subaru Forester 2019', author: 'niev', uid: '31c7af107f8f49b1b1308bd29276965e',
+        url: 'https://sketchfab.com/3d-models/subaru-forester-2019-31c7af107f8f49b1b1308bd29276965e', licence: 'CC BY 4.0',
+        // (the same layout as the Altima: lamp covers dropped, no colours in its pictures here, so the colours are given)
+        nose: '+z', rules: [
+            { m: /^tire_mat4$/, as: 'tyre', col: [0.025, 0.025, 0.025] },
+            { m: /^(brakes1|silver_d)$/, as: 'wheel', col: [0.45, 0.46, 0.47] },
+            { m: /^body$/, as: 'paint' },
+            { m: /^(r_glass|o_glass)$/, as: 'drop' },
+            { m: /^glass$/, where: front(1.6), as: K.HEAD, col: LENS_W },
+            { m: /^glass$/, as: 'drop' },
+            { m: /^(material_10|d_red)$/, as: K.TAIL, col: LENS_R },
+            { m: /^orange$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orange$/, as: K.IND_R, col: LENS_A },
+            { m: /^(d_glass|vd_glass)$/, as: 'glass' },
+            { m: /^(black_m|black|material|interior)$/, as: 'body', col: [0.03, 0.03, 0.035] },
+            { m: /^(silver|chrome)$/, as: 'body', col: [0.45, 0.46, 0.47] },
+            { m: /^blue$/, as: 'body', col: [0.05, 0.08, 0.2] },
+        ],
+    },
+    tucson: {
+        title: 'Hyundai Tucson 2021 3D model', author: 'zapkolenko07', uid: '5291c15c2177413fb72b92843fa97edb',
+        url: 'https://sketchfab.com/3d-models/hyundai-tucson-2021-3d-model-5291c15c2177413fb72b92843fa97edb', licence: 'CC BY 4.0',
+        // (lamp covers dropped; no colours in its pictures here, so the colours are given)
+        nose: '+z', rules: [
+            { m: /^tire_mat2$/, as: 'tyre', col: [0.025, 0.025, 0.025] },
+            { m: /^(brakes1|silver_d)$/, as: 'wheel', col: [0.45, 0.46, 0.47] },
+            { m: /^body$/, as: 'paint' },
+            { m: /^(r_glass_bump|o_glass|r_glass|glass_bump|glass)$/, as: 'drop' },
+            { m: /^lights$/, as: K.HEAD, col: LENS_W },
+            { m: /^(r_lights|red_bump)$/, as: K.TAIL, col: LENS_R },
+            { m: /^d_glass$/, as: 'glass' },
+            { m: /^(black_matt|black_shiny|black|interior)$/, as: 'body', col: [0.03, 0.03, 0.035] },
+            { m: /^(silver|chrome)$/, as: 'body', col: [0.45, 0.46, 0.47] },
+            { m: /^plate$/, as: 'body', col: [0.78, 0.78, 0.75] },
+        ],
+    },
+    rogue: {
+        title: '2022 Nissan Rogue', author: 'tonielpro520', uid: '48fa53c7743745949b9cb518b7b67579',
+        url: 'https://sketchfab.com/3d-models/2022-nissan-rogue-48fa53c7743745949b9cb518b7b67579', licence: 'CC BY 4.0',
+        // (its pictures carry no colour here: the colours are given by name; lens covers dropped)
+        nose: '+z', rules: [
+            { m: /_Tires$/, as: 'tyre', col: [0.025, 0.025, 0.025] },
+            { m: /_(Rims1|Rims2|BrakeRotors|BrakeRotors1|Calipers)$/, as: 'wheel', col: [0.42, 0.43, 0.44] },
+            { m: /_Pearl_White_Tricoat$/, as: 'paint' },
+            { m: /_(HeadLightsGlass|BrakeLightsGlass|ThirdBrakeLights)$/, as: 'drop' },
+            { m: /_DRLs$/, as: K.HEAD, col: LENS_W },
+            { m: /_(Red1|DarkRed|BrakeLightsMain)$/, as: K.TAIL, col: LENS_R },
+            { m: /_Orange_Catastrophic$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /_Orange_Catastrophic$/, as: K.IND_R, col: LENS_A },
+            { m: /_Windows$/, as: 'glass' },
+            { m: /_(ChromeTrims|SilverSkid|Badges|Exhausts|Mirrors)$/, as: 'body', col: [0.5, 0.51, 0.52] },
+            { m: /_Default_Material$/, as: 'body', col: [0.6, 0.6, 0.6] },
+            { m: /^M_2022_Nissan_Rogue_/, as: 'body', col: [0.03, 0.03, 0.035] },
+        ],
+    },
+    chevelle: {
+        title: '1968 Chevrolet Chevelle SS', author: 'robinmikart', uid: '7558ed69102a4d59be0ab1db25fc5dd3',
+        url: 'https://sketchfab.com/3d-models/1968-chevrolet-chevelle-ss-7558ed69102a4d59be0ab1db25fc5dd3', licence: 'CC BY 4.0',
+        // (second candidate; stray lamp bulbs lying under the car dropped)
+        nose: '+z', rules: [
+            { m: /^tyre_texture_bake$/, as: 'tyre' },
+            { m: /^PAINT$/, as: 'paint' },
+            { m: /^bulb$/, where: front(2.2), as: K.HEAD, col: LENS_W },
+            { m: /^bulb$/, as: 'drop' },
+            { m: /^headlight$/, as: 'drop' },
+            { m: /^taillight$/, where: rear(-2.0), as: K.TAIL, col: LENS_R },
+            { m: /^glass$/, as: 'glass' },
+        ],
+    },
+    taxicv: {
+        title: 'ford crown victoria lx 2011', author: 'I95XP', uid: '80aa9500eccd4023956d9d5cce72cbf5',
+        url: 'https://sketchfab.com/3d-models/ford-crown-victoria-lx-2011-80aa9500eccd4023956d9d5cce72cbf5', licence: 'CC BY 4.0',
+        // (second candidate; the window rubbers are not tyres)
+        nose: '+z', rules: [
+            { m: /^wire_008061138$/, as: 'tyre' },
+            { m: /^(wheel_16GMQ|disc_brake|crownvic_honeycombgrille_badge)$/, as: 'wheel' },
+            { m: /^crownvic_rubbertrim$/, as: 'body' },
+            { m: /^crownvic$/, as: 'paint' },
+            { m: /^crownvic_taillightglass$/, as: 'drop' },
+            { m: /^(crownvic_lights_on|crownvic_lights_on_yellow)$/, where: front(2.0), as: K.HEAD, col: LENS_W },
+            { m: /^(crownvic_lights_on|crownvic_taillightglass_on_intense)$/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /^crownvic_markerlight$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^crownvic_markerlight$/, as: K.IND_R, col: LENS_A },
+            { m: /^(crownvic_glass|crownvic_glass_int)$/, as: 'glass' },
+        ],
+    },
+    yukon: {
+        title: 'GMC Yukon', author: 'brayaj691', uid: '9a1c79b582aa493c80cc09e17275b4c6',
+        url: 'https://sketchfab.com/3d-models/gmc-yukon-9a1c79b582aa493c80cc09e17275b4c6', licence: 'CC BY 4.0',
+        // (second candidate; numbered material names, found by place and colour)
+        nose: '+z', rules: [
+            { m: /^1[01]_Tire(Sidewall|Tread)BMP_2$/, as: 'tyre' },
+            { m: /^(36_black1717171|20_br|21_rgba171717ff|35_black_dark|37_rgbab60000ff)$/, as: 'wheel' },
+            { m: /^0_vehicle_generic_smallspecmap_pintura$/, as: 'paint' },
+            { m: /^(33_glass_red_tail_DARK|24_glass_light|5_sabreturbo_lights_glass)$/, as: 'drop' },
+            { m: /^3_emis$/, where: front(2.0), as: K.HEAD, col: LENS_W },
+            { m: /^(3_emis|1_taillight|32_rgbab60000ff|27_rgba930000ff)$/, where: rear(-2.1), as: K.TAIL, col: LENS_R },
+            { m: /^12_amber_gls$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^12_amber_gls$/, as: K.IND_R, col: LENS_A },
+            { m: /^22_white_gls$/, as: K.REV, col: LENS_W },
+        ],
+    },
+    equinox: {
+        title: '2018 Chevrolet Equinox Premier', author: 'tangwang920', uid: 'f71a75f282fb4f77a2f8c0b615326c40',
+        url: 'https://sketchfab.com/3d-models/2018-chevrolet-equinox-premier-f71a75f282fb4f77a2f8c0b615326c40', licence: 'CC BY 4.0',
+        // (second candidate; the cabin rubber is not a tyre; lens covers dropped)
+        nose: '+z', rules: [
+            { m: /^tire$/, as: 'tyre' },
+            { m: /^(breaks|alum|ALLUM)$/, as: 'wheel' },
+            { m: /^(rubber|Chrome|Gold)$/, as: 'body' },
+            { m: /^CarPaint$/, as: 'paint' },
+            { m: /^(Light_Glass|red_glass)$/, as: 'drop' },
+            { m: /^glass_L$/, where: front(1.7), as: K.HEAD, col: LENS_W },
+            { m: /^(glass_L|CHd_SP|chrd|chrome_D)$/, where: rear(-1.8), as: K.TAIL, col: LENS_R },
+            { m: /^orange_chrome$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orange_chrome$/, as: K.IND_R, col: LENS_A },
+            { m: /^(wwindows|glass_D)$/, as: 'glass' },
+        ],
+    },
+    tundra: {
+        title: 'Toyota Tundra Crew Max TRD Pro 2022', author: 'niev', uid: '029f99d3710b493e8337f91614e93622',
+        url: 'https://sketchfab.com/3d-models/toyota-tundra-crew-max-trd-pro-2022-029f99d3710b493e8337f91614e93622', licence: 'CC BY 4.0',
+        // (second candidate; narrowed 3 % to keep the mirrors within the real width)
+        nose: '+z', xScale: 0.97, rules: [
+            { m: /^tire$/, as: 'tyre' },
+            { m: /^(rim_second|brakedisk)$/, as: 'wheel' },
+            { m: /^carpaint$/, as: 'paint' },
+            { m: /^(ligjhtglass_second|orangeglass)$/, as: 'drop' },
+            { m: /^lightglass$/, as: K.HEAD, col: LENS_W },
+            { m: /^redglass$/, as: K.TAIL, col: LENS_R },
+            { m: /^(clearglass|windowglass|darkglass)$/, as: 'glass' },
+        ],
+    },
+    escape: {
+        title: 'Ford Escape 2021', author: 'niev', uid: '1addfac92b764e2eba9477b1ea7e0eb3',
+        url: 'https://sketchfab.com/3d-models/ford-escape-2021-1addfac92b764e2eba9477b1ea7e0eb3', licence: 'CC BY 4.0',
+        // (second candidate; numbered materials, found by place and colour; some colours given)
+        nose: '+z', rules: [
+            { m: /_Material_21$/, as: 'tyre', col: [0.025, 0.025, 0.025] },
+            { m: /_Material_(04|09|10|14)$/, as: 'wheel' },
+            { m: /_Material_01$/, as: 'paint' },
+            { m: /_Material_02$/, as: 'body', col: [0.035, 0.035, 0.04] },
+            { m: /_Material_15$/, as: 'drop' },
+            { m: /_Material_(06|08)$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /_Material_(06|08|17)$/, where: rear(-1.7), as: K.TAIL, col: LENS_R },
+            { m: /_Material_(07|12)$/, as: 'glass' },
+        ],
+    },
+    cx5: {
+        title: '2017 Mazda CX-5', author: 'Res1n', uid: 'a57b6861ac164e10847861c5b9a30ca3',
+        url: 'https://sketchfab.com/3d-models/2017-mazda-cx-5-a57b6861ac164e10847861c5b9a30ca3', licence: 'CC BY 4.0',
+        // (second candidate; the head lamps are the front of the clear lens material)
+        nose: '+x', rules: [
+            { m: /^tire$/, as: 'tyre' },
+            { m: /^(rim_second|brakedisk|material_27)$/, as: 'wheel' },
+            { m: /^carpaint$/, as: 'paint' },
+            { m: /^clearglass$/, where: ([, y, z]) => z > 1.8 && y < 1.15, as: K.HEAD, col: LENS_W },
+            { m: /^redglass$/, as: K.TAIL, col: LENS_R },
+            { m: /^orangeglass$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orangeglass$/, as: K.IND_R, col: LENS_A },
+            { m: /^(clearglass|windowglass|darkglass)$/, as: 'glass' },
+        ],
+    },
+    sentra: {
+        title: '2017 Nissan Sentra', author: '5spokehubcap', uid: 'cb0d1783b52941c28d193a3e71f8402a',
+        url: 'https://sketchfab.com/3d-models/2017-nissan-sentra-cb0d1783b52941c28d193a3e71f8402a', licence: 'CC BY 4.0',
+        // (second candidate; the automatic pass took a white cabin trim for the paint)
+        nose: '+z', rules: [
+            { m: /^tire_01a\.014$/, as: 'tyre' },
+            { m: /^(disc_brake\.015|steelwheel_16a\.004)$/, as: 'wheel' },
+            { m: /^sentrab17_body$/, as: 'paint' },
+            { m: /^sentrab17_lights$/, where: front(1.6), as: K.HEAD, col: LENS_W },
+            { m: /^(sentrab17_lights|sentrab17_glass_taillights)$/, where: rear(-1.6), as: K.TAIL, col: LENS_R },
+            { m: /^sentrab17_glass_lights$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^sentrab17_glass_lights$/, as: K.IND_R, col: LENS_A },
+            { m: /^sentrab17_glass$/, as: 'glass' },
+        ],
+    },
 };
 
 // the taxi is the same Camry model as the saloon (the game paints it)
