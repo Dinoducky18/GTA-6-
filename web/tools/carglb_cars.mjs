@@ -541,6 +541,57 @@ export const CARS = {
             { m: /^Dark_Tint_Glass$/, as: 'glass' },
         ],
     },
+    f40: {
+        title: '1987 Ferrari F40', author: 'ddiaz-design', uid: '80b0cdeb364b4223a006f3be12f16dc4',
+        url: 'https://sketchfab.com/3d-models/1987-ferrari-f40-80b0cdeb364b4223a006f3be12f16dc4', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /Wheel1A_3D|Calliper/, as: 'wheel' },
+            { n: /Kit0_Paint_Geo/, as: 'paint' },
+            { m: /^red_glass$/, as: K.TAIL, col: LENS_R },
+            { m: /^orange_glass$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^orange_glass$/, as: K.IND_R, col: LENS_A },
+            { n: /Light_Geo/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { n: /Light_Geo/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { n: /Badge_Geo|ManufacturerPlate/, as: 'drop' },
+            { n: /Kit0_Window_Geo/, as: 'glass' },
+            { m: /./, as: 'body' },
+        ],
+    },
+    f488: {
+        title: '2016 Ferrari 488 GTB', author: 'tangwang920', uid: '6ba24a73f3544957af9e117a4f492b37',
+        url: 'https://sketchfab.com/3d-models/2016-ferrari-488-gtb-6ba24a73f3544957af9e117a4f492b37', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /^phong1[67]$|^Ferrari_812Competizione/, where: ([x]) => Math.abs(x) > 0.5, as: 'wheel' },
+            { m: /^Main_Paint$/, as: 'paint' },
+            { m: /^Red_Glass$/, as: K.TAIL, col: LENS_R },
+            { m: /^phong15$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
+            { m: /^phong15$/, as: K.IND_R, col: LENS_A },
+            { m: /^LBucket$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /^LBucket$/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /^Badage1$/, as: 'drop' },
+            { m: /^Glass$/, where: ([, , z]) => Math.abs(z) > 1.7, as: 'drop' },
+            { m: /^Glass$/, as: 'glass' },
+            { m: /./, as: 'body' },
+        ],
+    },
+    civic: {
+        title: '2023 Honda civic type r', author: 'DRIVER-FIRE', uid: '84a92c8e57344dfc8ac175438267f51c',
+        url: 'https://sketchfab.com/3d-models/2023-honda-civic-type-r-84a92c8e57344dfc8ac175438267f51c', licence: 'CC BY 4.0',
+        // (the 11th-generation Type R hatch where the game has the sedan; the file has no colours: set here)
+        nose: '+z', rules: [
+            { m: /_Tires$/, as: 'tyre', col: [0.03, 0.03, 0.03] },
+            { m: /_Rims$/, as: 'wheel', col: [0.06, 0.06, 0.06] },
+            { m: /_(Rotors1?|RotorsScrew|RedCallipers)$/, as: 'wheel', col: [0.3, 0.05, 0.05] },
+            { m: /^Color_M08$|_204204204(_\d)?$|_Historic_Champ/, as: 'paint' },
+            { m: /_HeadLightsGlass$/, as: 'drop' },
+            { m: /_DRLs$/, as: K.HEAD, col: LENS_W },
+            { m: /_(RedMain|DarkRed|BrakeLightsGlass1?)$/, as: K.TAIL, col: LENS_R },
+            { m: /_Windows$/, as: 'glass' },
+            { m: /_(ChromeTrims|ChromeBadge|Exhausts[12]|Philippine_License_Plate_Recovered)$|^Philippine/, as: 'body', col: [0.7, 0.7, 0.72] },
+            { m: /_(RedSeats|RedCarpet|RedBadge|Stitching)$/, as: 'body', col: [0.4, 0.02, 0.02] },
+            { m: /./, as: 'body', col: [0.03, 0.03, 0.03] },
+        ],
+    },
 };
 
 // the taxi is the same Camry model as the saloon (the game paints it)
