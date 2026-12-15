@@ -49,7 +49,8 @@ export class Track {
         this.lastArrival = 0;
         // (round 31) the jitter buffer
         this.delay = o.delay || DELAY;
-        this.fixed = !!o.fixed;   // (tests: the r30 behaviour, a fixed delay)
+        this.legacy = !!o.legacy; // (measuring: round 30's way exactly: a fixed delay, straight lines, no gentle corrections)
+        this.fixed = !!o.fixed || this.legacy;
         this.iv = 0;              // the sender's interval between states (ms), smoothed
         this.jitter = 0;          // RFC 3550 interarrival jitter (ms)
         this.gaps = 0;            // states missing (smoothed share: 0..1)
@@ -130,7 +131,7 @@ export class Track {
                 { const T = Math.max(1, b.t - a.t); this.vx = (b.x - a.x) / T; this.vy = (b.y - a.y) / T; this.vz = (b.z - a.z) / T; }
                 // the curve through the states before and after (positions only; the turn stays a straight blend)
                 const p = L[i - 1], q = L[i + 2];
-                curve(out, p && p.mode === a.mode && !(a.flags & FLAG_MOVED) ? p : null, a, b, q && q.mode === b.mode && !(q.flags & FLAG_MOVED) ? q : null, k);
+                if (!this.legacy) curve(out, p && p.mode === a.mode && !(a.flags & FLAG_MOVED) ? p : null, a, b, q && q.mode === b.mode && !(q.flags & FLAG_MOVED) ? q : null, k);
             } else if (b) copy(out, rt - a.t < b.t - rt || (b.flags & FLAG_MOVED && rt < b.t) ? a : b);
             else {
                 // past the newest state: carry on along the last movement, for a while

@@ -17,6 +17,17 @@
 // Cost: nothing at all until Host or Join is pressed (no object, timer or connection is made; game.mp.update returns at
 // once). In a session: one figure per friend, one car per friend who drives, a name tag each, and 10 (Mini) or 15
 // updates a second each way.
+//
+// Round 31 (smoother, and the essentials):
+//   smoothing          friends and shared cars through the jitter buffer, curves and gentle corrections (net/interp.js)
+//   connection bars    top right in a session: four bars and the round trip (net/quality.js); each player's in the list
+//   one clock          the time of day from the host's clock (net/clock.js): the same on every screen
+//   shared traffic     near the host, everyone sees the host's traffic (game/mptraffic.js)
+//   the lobby          ready, car, outfit; the host picks free roam, a race or a co-op taxi job (game/mpmodes.js)
+//   reconnecting       a joiner whose connection drops comes back by itself with the room code, in their own place
+//   a new host         when the host leaves (or is lost), the player who joined first becomes the host on the same room
+//                      code and everyone else comes back to them by themselves (AI players and the mode do not carry over)
+//   the pack           more emotes and outfits when the multiplayer pack is installed (game/mppack.js)
 
 import * as THREE from 'three';
 import { Session } from '../net/session.js';
@@ -34,6 +45,12 @@ import { DEFAULT_TRACKERS, trackerList, hostOnTrackers, joinOnTrackers } from '.
 // How a connection goes (net/peer.js kind())
 const KIND_TEXT = { lan: 'same network', internet: 'over the internet', relay: 'through a relay', '': '' };
 import { bodyMatrix } from './carseq.js';
+import { Modes, carChoices } from './mpmodes.js';
+import { SharedTraffic, SHARE_R, TRAFFIC_R } from './mptraffic.js';
+import { quality } from '../net/quality.js';
+import { loadMpPack } from './mppack.js';
+import { packFile, hasPack } from '../assets/packs.js';
+import { COLOURS } from '../net/protocol.js';
 import { MINI26_DAYNIGHT } from '../core/mini26.js';
 
 const MINI = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
@@ -44,6 +61,8 @@ const HZ = MINI ? 10 : 15;
 export const STUN_SERVERS = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
 export const stunOn = (s) => s.mpStun !== false;
 const RIDE_REACH = 4.2;         // metres from a friend's car to ride in it
+const REJOIN_MS = 60000;        // (round 31) how long a dropped joiner keeps trying to come back
+const MOVED_M = 15;             // (round 31) a jump this far between two of this player's states is a teleport (net/interp.js FLAG_MOVED)
 const SEATS = 3;                // passengers per car
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -74,6 +93,13 @@ const CSS = `
 #mpquick { position: absolute; right: 1rem; bottom: 30%; background: rgba(5,26,83,0.86); border: 1px solid #00abeb; border-radius: 0.6rem; padding: 0.6rem 0.85rem; color: #fff; font: 0.85rem/1.45 system-ui, sans-serif; z-index: 6; }
 #mpquick b { color: #ffc837; display: inline-block; min-width: 1.4rem; }
 #mpquick h4 { margin: 0 0 0.3rem; color: #00abeb; font-size: 0.9rem; }
+#mpnet { position: absolute; right: 0.8rem; top: 0.6rem; display: flex; align-items: flex-end; gap: 0.35rem; font: 600 0.72rem/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; z-index: 6; pointer-events: none; }
+#mpnet i { display: inline-block; width: 0.28rem; background: rgba(255,255,255,0.28); border-radius: 1px; }
+#mpnet i.on { background: #3ccf6e; } #mpnet.q1 i.on { background: #ff6b5a; } #mpnet.q2 i.on { background: #ffc837; }
+#mpstand { position: absolute; right: 0.8rem; top: 2.2rem; background: rgba(5,26,83,0.82); border: 1px solid #00abeb; border-radius: 0.5rem; padding: 0.45rem 0.7rem; color: #fff; font: 0.82rem/1.45 system-ui, sans-serif; z-index: 6; min-width: 10rem; pointer-events: none; }
+#mpstand b { color: #ffc837; }
+#mp .mplobby select { font: inherit; padding: 0.25rem 0.4rem; border-radius: 0.4rem; background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+#mp .mplist .ok { color: #3ccf6e; font-weight: 700; }
 `;
 
 export function installMultiplayer(game) {
@@ -97,6 +123,15 @@ export class Multiplayer {
         this.lastLook = undefined;         // what this player drove when last told
         this.honkT = 0;
         this._s = {};
+        // (round 31)
+        this.modes = new Modes(this);
+        this.shared = new SharedTraffic(this);
+        this.pack = { emotes: [], outfits: [] };
+        this.knownRoom = null;            // the room code of the session (typed, made, or given in the welcome)
+        this.rejoin = null;               // { code, until, tries } while coming back after a drop, or to a new host
+        this.quickPage = 0;
+        this.lastSent = null;             // this player's last state sent (for the teleport flag)
+        if (hasPack('mp')) loadMpPack((p) => packFile('mp', p)).then((d) => { this.pack = d; }, () => {});
         const ui = game.ui;
         if (!ui) return;
         ui.screens.push('mp');
@@ -262,10 +297,49 @@ export class Multiplayer {
             const R = this.remotes.get(p.id);
             if (R && R.lost) li.appendChild(el('span', 'ed', 'connection lost...'));
             else if (p.kind) li.appendChild(el('span', 'ed', KIND_TEXT[p.kind]));
+            // (round 31) ready in the lobby, and each joiner's line as the host sees it
+            const l = S.lobby.get(p.id);
+            if (l && l.ready) li.appendChild(el('span', 'ok', 'ready'));
+            const ln = S.role === 'host' && p.id !== S.me ? S.line(p.id) : null;
+            if (ln) { const q = quality(ln); li.appendChild(el('span', 'ed', `${q.ms} ms, ${q.name}`)); }
             if (S.role === 'host' && p.id !== S.me) li.appendChild(btn('Remove', () => { S.kick(p.id); this.render(); }));
             ul.appendChild(li);
         }
         return ul;
+    }
+
+    // (round 31) the lobby: ready, car, outfit; the host's mode
+    lobbyEl() {
+        const S = this.session, M = this.modes, my = M.my(), st = el('div', 'mpstep mplobby');
+        st.appendChild(el('h3', '', 'Lobby'));
+        const r1 = el('div', 'mprow');
+        r1.appendChild(btn(my.ready ? 'Ready (press to undo)' : 'I am ready', () => { M.setMine({ ready: !my.ready }); this.render(); }, my.ready ? '' : 'primary'));
+        const car = el('select'); car.id = 'mpcar'; car.setAttribute('aria-label', 'Your car');
+        for (const k of carChoices()) { const o = el('option', '', SPECS[k] && SPECS[k].name ? SPECS[k].name : k); o.value = k; if (k === my.car) o.selected = true; car.appendChild(o); }
+        car.addEventListener('change', () => M.setMine({ car: car.value }));
+        r1.appendChild(el('label', '', 'Car')); r1.appendChild(car);
+        if (this.pack.outfits.length) {
+            const of = el('select'); of.id = 'mpoutfit'; of.setAttribute('aria-label', 'Your outfit');
+            this.pack.outfits.forEach((o, i) => { const op = el('option', '', o.name); op.value = String(i); if (i === my.outfit) op.selected = true; of.appendChild(op); });
+            of.addEventListener('change', () => M.setMine({ outfit: Number(of.value) }));
+            r1.appendChild(el('label', '', 'Outfit')); r1.appendChild(of);
+        }
+        st.appendChild(r1);
+        const mo = S.mode || { m: 'free' };
+        const now = { free: 'Free roam', race: 'A race', coop: 'A co-op taxi job' }[mo.m] + (mo.state === 'done' ? ' (finished)' : '');
+        st.appendChild(el('p', 'small', `Now: ${now}.`));
+        if (S.role === 'host') {
+            const r2 = el('div', 'mprow');
+            const races = (this.game.activities && this.game.activities.races) || [];
+            const sel = el('select'); sel.id = 'mprace'; sel.setAttribute('aria-label', 'Race');
+            for (const r of races) { const o = el('option', '', r.name); o.value = String(r.id); sel.appendChild(o); }
+            if (races.length) { r2.appendChild(sel); r2.appendChild(btn('Start race', () => { M.start('race', Number(sel.value)); this.game.ui.pop(); this.game.resume && this.game.resume(); }, 'primary')); }
+            r2.appendChild(btn('Start co-op taxi job', () => { M.start('coop'); this.game.ui.pop(); this.game.resume && this.game.resume(); }));
+            if (mo.m !== 'free') r2.appendChild(btn('Back to free roam', () => { M.start('free'); this.render(); }));
+            st.appendChild(r2);
+            st.appendChild(el('p', 'small', M.allReady() ? 'Everyone is ready.' : 'Waiting for everyone to be ready (you can start anyway).'));
+        }
+        return st;
     }
 
     renderHost(box) {
@@ -280,6 +354,7 @@ export class Multiplayer {
             box.appendChild(r);
         }
         box.appendChild(this.listEl());
+        box.appendChild(this.lobbyEl());
         if (!this.roomCode) {
             const r = el('div', 'mpstep');
             r.appendChild(el('p', '', 'A room code lets friends join by typing six letters (uses the public meeting services).'));
@@ -368,6 +443,7 @@ export class Multiplayer {
         } else {
             box.appendChild(el('h3', '', `In ${this.hostNick()}'s session (${S.count} of ${MAX_PLAYERS})`));
             box.appendChild(this.listEl());
+            box.appendChild(this.lobbyEl());
         }
         const row = el('div', 'menu row');
         row.appendChild(btn('Leave session', () => this.leave()));
@@ -389,6 +465,9 @@ export class Multiplayer {
             iceServers: stunOn(s) ? [{ urls: STUN_SERVERS }] : [], hz: HZ,
             getState: () => this.getState(), getWorld: () => this.getWorld(),
             onEvent: (type, a, b, c) => this.onEvent(type, a, b, c),
+            // (round 31) Mini: fewer entities in one update, and the traffic near
+            budget: MINI ? 16 : 40, trafficR: MINI ? 120 : TRAFFIC_R, shareR: SHARE_R,
+            getTraffic: s.mpShareTraffic === false ? null : () => this.shared.gather(),
         });
     }
 
@@ -399,20 +478,21 @@ export class Multiplayer {
         S.host();
         this.invite = null; this.roomCode = null;
         this.status('You are hosting. Invite a player to start.');
-        if (opts.room !== false) this.startRoom(); else this.render();
+        if (opts.room !== false) this.startRoom(opts.code); else this.render();
     }
     // The room code: through the owner's room server when the build has one, otherwise the public meeting services
-    startRoom() {
+    startRoom(given) {
         const S = this.session;
         if (!S || !S.active || S.role !== 'host' || this.room || this.roomCode) return;
         // (Phase 2/3, only in a build with a room server: a room code, and relay passes for strict networks)
         const base = signalBase();
         if (base) {
             relayServers(base).then((list) => { if (list.length) S.iceServers = [...S.iceServers, ...list]; });
-            this.room = hostRoom(base, S, (code) => { this.roomCode = code; this.status(`Room code ${code}: friends type it in Join a session.`); this.refreshSoon(); }, (t, bad) => this.status(t, bad));
+            this.room = hostRoom(base, S, (code) => { this.roomCode = code; S.room = code; this.knownRoom = code; this.status(`Room code ${code}: friends type it in Join a session.`); this.refreshSoon(); }, (t, bad) => this.status(t, bad));
         } else {
             // (no server of ours: the room code is made here, and the public meeting services carry the sealed notes)
-            const code = this.roomCode = makeRoomCode();
+            const code = this.roomCode = given || makeRoomCode();
+            S.room = code; this.knownRoom = code;
             roomKeys(code).then((room) => {
                 if (this.session !== S || !S.active) return;
                 this.room = hostOnTrackers(trackerList(this.settings().mpTrackers), room, (c) => S.acceptOffer(c), (t, bad) => this.status(t, bad));
@@ -422,23 +502,58 @@ export class Multiplayer {
         this.render();
     }
     // A room code typed in Join, found on the public meeting services (no server of ours)
-    async joinByTrackers(text) {
+    // (round 31) opts: { tok: a token to come back with, ms: how long to look, quiet: no error shown }. true when found.
+    async joinByTrackers(text, opts = {}) {
         const code = parseRoomCode(text);
-        if (!code) { this.status('A room code has six letters and digits, like K7M-42Q.', true); return; }
+        if (!code) { this.status('A room code has six letters and digits, like K7M-42Q.', true); return false; }
         const S = this.session = this.newSession();
-        this.status('Looking for the room...');
+        if (opts.tok) S.tok = opts.tok;
+        this.knownRoom = code;
+        if (!opts.quiet) this.status('Looking for the room...');
         const r = await S.joinOffer();
-        if (r.error) { this.session = null; this.status(r.error, true); return; }
+        if (r.error) { this.session = null; if (!opts.quiet) this.status(r.error, true); return false; }
         const room = await roomKeys(code);
-        const a = await joinOnTrackers(trackerList(this.settings().mpTrackers), room, r.code);
-        if (this.session !== S) return;
-        if (a.error) { S.end('left'); this.session = null; this.status(a.error, true); return; }
+        const a = await joinOnTrackers(trackerList(this.settings().mpTrackers), room, r.code, opts.ms);
+        if (this.session !== S) return false;
+        if (a.error) { S.end('left'); this.session = null; if (!opts.quiet) this.status(a.error, true); return false; }
         this.via = a.via;
         const e = await S.joinAnswer(a.code);
-        if (e.error) { S.end('left'); this.session = null; this.status(e.error, true); return; }
+        if (e.error) { S.end('left'); this.session = null; if (!opts.quiet) this.status(e.error, true); return false; }
         this.joining = false;
         this.status('Found the room: connecting to the host...');
         this.render();
+        return true;
+    }
+
+    // (round 31) Back into the session after a drop, or to the new host when the host left: by the room code, again and
+    // again until REJOIN_MS. becomeHost: this player takes over as the host if nobody answers within `hostAfter` ms.
+    async comeBack(code, why, tok, hostAfter = -1) {
+        const until = performance.now() + REJOIN_MS;
+        const R = this.rejoin = { code, until, tries: 0, why };
+        this.render && this.root && this.render();
+        await new Promise((res) => setTimeout(res, why === 'host' ? 2500 : 800));
+        while (this.rejoin === R && performance.now() < until) {
+            R.tries++;
+            const t0 = performance.now();
+            this.status(why === 'host' ? `Joining the new host (try ${R.tries})...` : `Connection lost: reconnecting (try ${R.tries})...`);
+            const left = until - performance.now(), ms = hostAfter >= 0 && R.tries === 1 ? hostAfter : Math.min(20000, left);
+            const ok = await this.joinByTrackers(code, { tok, ms: Math.max(3000, ms), quiet: true });
+            if (this.rejoin !== R) return;
+            if (ok) {
+                const inn = await new Promise((res) => { const t = setInterval(() => { const S = this.session; if (!S || !S.active) { clearInterval(t); res(false); } else if (S.me >= 0) { clearInterval(t); res(true); } }, 200); });
+                if (inn) { this.rejoin = null; this.rejoinStats = { ms: Math.round(performance.now() - t0), tries: R.tries, why }; return; }
+            }
+            if (hostAfter >= 0) {
+                // nobody answered: this player is the new host, on the same room code
+                this.rejoin = null;
+                this.host({ code });
+                this.game.ui.toast('You are the new host: the others are coming back to you', { kind: 'good', secs: 4.5 });
+                this.rejoinStats = { ms: 0, tries: R.tries, why: 'became-host' };
+                return;
+            }
+            await new Promise((res) => setTimeout(res, 1500));
+        }
+        if (this.rejoin === R) { this.rejoin = null; this.status('Could not reconnect to the session. Join again with the room code when the host is back.', true); this.render && this.root && this.render(); }
     }
     // A room code typed in Join (with a room server of the owner's: server/cloudflare/)
     async joinByRoom(room) {
@@ -508,6 +623,7 @@ export class Multiplayer {
     }
 
     leave() {
+        this.rejoin = null;
         if (this.session) this.session.leave('left');
         this.status('You left the session.');
     }
@@ -515,8 +631,13 @@ export class Multiplayer {
     // The session is over for this game: everyone else goes, the clock and weather come back.
     cleanup() {
         if (this.crew) { this.crew = null; }
+        this.modes.stop();
+        this.shared.stop();
+        if (this.netEl) this.netEl.style.display = 'none';
+        this.lastSent = null;
         if (this.room) { this.room.close(); this.room = null; }
         this.roomCode = null; this.via = null; this.connKind = '';
+        if (!this.rejoin) this.knownRoom = null;
         for (const id of [...this.remotes.keys()]) this.removeRemote(id);
         if (this.ride) this.unride(true);
         if (this.heldWx !== null) {
@@ -535,8 +656,22 @@ export class Multiplayer {
     onEvent(type, a, b, c) {
         const g = this.game, ui = g.ui, S = this.session;
         if (type === 'status') { this.status(a); if (this.root && !this.root.classList.contains('hidden') && S && S.role === 'host') this.refreshSoon(); return; }
+        // (round 31)
+        if (type === 'traffic') { this.shared.onCar(a, b, c); return; }
+        if (type === 'tgone') { this.shared.gone(a); return; }
+        if (type === 'lob') { this.onOutfit(a.id, a.outfit); this.refreshSoon(); return; }
+        if (type === 'mode') { this.modes.onMode(a); return; }
+        if (type === 'cp' || type === 'jobp') { this.modes.onClaim(a); return; }
+        if (type === 'res') { this.modes.onResults(a); return; }
+        if (type === 'fix') { this.modes.onFix(a); return; }
+        if (type === 'rejoin') { ui.toast(`*${a.nick}* is back`, { kind: 'good', secs: 3 }); return; }
         if (type === 'welcome') {
+            this.rejoin = null;
+            if (a.room) this.knownRoom = a.room;
             for (const p of S.players.values()) if (p.id !== S.me) this.remote(p);
+            for (const l of S.lobby.values()) this.onOutfit(l.id, l.outfit);
+            // (join in progress) the mode now running
+            if (a.mode && a.mode.m !== 'free') setTimeout(() => { if (this.session === S) this.modes.onMode(a.mode); }, 0);
             this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now() };
             this.applyWx(a.wx);
             this.status(`Connected to ${this.hostNick()}'s session.`);
@@ -566,7 +701,7 @@ export class Multiplayer {
             return;
         }
         if (type === 'ev') { const R = this.remotes.get(a); if (R) this.remoteEvent(R, b, c); return; }
-        if (type === 'world') { this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now() }; this.applyWx(a.wx); return; }
+        if (type === 'world') { this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now(), ht: a.ht }; this.applyWx(a.wx); return; }
         if (type === 'stale') { const R = this.remotes.get(a); if (R) { R.lost = b; if (R.tag) R.tag.classList.toggle('lost', b); this.setTag(R); } return; }
         if (type === 'ended') {
             const why = a, m = b;
@@ -579,6 +714,26 @@ export class Multiplayer {
                 left: 'You left the session.',
             }[why] || 'The session ended.';
             const wasIn = S && S.me >= 0;
+            // (round 31) a joiner who lost the host, or whose host left: back by the room code, to the same host or to the
+            // new one (the player who joined first, of the people left, becomes the host)
+            const code = this.knownRoom, tok = S && S.tok;
+            if (S && S.role === 'join' && wasIn && code && (why === 'lost' || why === 'host')) {
+                const people = [...S.players.values()].filter((p) => !p.ai && p.id !== 0).map((p) => p.id).sort((x, y) => x - y);
+                const next = people[0];
+                this.cleanup();
+                this.knownRoom = code;
+                if (why === 'host' && next === S.me) {
+                    this.host({ code });
+                    ui.toast('The host left: you are the new host. The others are coming back to you', { kind: 'good', secs: 5 });
+                    this.migrated = { from: 'host', at: performance.now() };
+                } else {
+                    ui.toast(why === 'host' ? 'The host left: joining the new host...' : 'Connection lost: reconnecting...', { kind: 'info', secs: 4 });
+                    // (the first to have joined waits less, then takes over as host if nobody answers)
+                    this.comeBack(code, why, why === 'lost' ? tok : null, next === S.me ? 10000 : -1);
+                }
+                if (this.root && !this.root.classList.contains('hidden')) this.render();
+                return;
+            }
             this.cleanup();
             this.status(text, why !== 'left');
             if (why !== 'left' && (wasIn || why !== 'noconnect')) ui.toast(text, { kind: why === 'left' ? 'info' : 'bad', secs: 5 });
@@ -616,17 +771,19 @@ export class Multiplayer {
         const v = g.mode === 'drive' ? g.vehicle : null;
         const look = v ? lookOf(v) : null, key = look ? JSON.stringify(look) : '';
         if (key !== this.lastLook && this.session && this.session.me >= 0) { this.lastLook = key; this.session.sendEvent({ t: 'car', car: look }); }
-        if (this.ride) return ['s', 0, t, 2, this.ride.id];
+        if (this.ride) { this.lastSent = null; return ['s', 0, t, 2, this.ride.id]; }
+        // (round 31) a jump of MOVED_M or more since the last state: a teleport, shown at once by the others (FLAG_MOVED)
+        const moved = (x, z) => { const L = this.lastSent, far = L && L.mode === (v ? 1 : 0) && Math.hypot(x - L.x, z - L.z) > MOVED_M; this.lastSent = { x, z, mode: v ? 1 : 0 }; return far ? 128 : 0; };
         if (v && v.group) {
             const p = v.group.position, q = v.group.quaternion, c = v.controls || {};
             const fs = v.forwardSpeed ? v.forwardSpeed() : (v.speed || 0);
             const steer = v.steerAngle !== undefined ? v.steerAngle : (v.steer || 0);
-            const flags = (v.lightsOn ? 1 : 0) | ((c.brake || 0) > 0.1 ? 2 : 0) | (v.horn ? 4 : 0);
+            const flags = (v.lightsOn ? 1 : 0) | ((c.brake || 0) > 0.1 ? 2 : 0) | (v.horn ? 4 : 0) | moved(p.x, p.z);
             return ['s', 0, t, 1, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(fs || 0), r3(steer || 0), flags, r3(v.damage || 0)];
         }
         const pl = g.player;
         if (!pl) return null;
-        const flags = (pl.onGround ? 1 : 0) | (pl.swimming ? 2 : 0) | (pl.knock > 0 ? 4 : 0);
+        const flags = (pl.onGround ? 1 : 0) | (pl.swimming ? 2 : 0) | (pl.knock > 0 ? 4 : 0) | moved(pl.pos.x, pl.pos.z);
         return ['s', 0, t, 0, r2(pl.pos.x), r2(pl.pos.y), r2(pl.pos.z), r3(pl.yaw), r2(pl.speed || 0), r2(pl.vel ? pl.vel.y : 0), flags];
     }
 
@@ -644,7 +801,7 @@ export class Multiplayer {
     remote(p) {
         if (this.remotes.has(p.id)) return this.remotes.get(p.id);
         const g = this.game;
-        const R = { id: p.id, nick: p.nick, col: p.col, ed: p.ed, ai: !!p.ai, track: new Track(), s: {}, car: null, look: null, actor: null, tag: null, say: '', sayT: 0, emote: null, emoteT: 0, lost: false, riding: -1, hornWas: false, seat: null, M: new THREE.Matrix4() };
+        const R = { id: p.id, nick: p.nick, col: p.col, ed: p.ed, ai: !!p.ai, track: new Track(window.__NH_MP_SMOOTH === 'r30' ? { legacy: true } : {}), outfit: -1, s: {}, car: null, look: null, actor: null, tag: null, say: '', sayT: 0, emote: null, emoteT: 0, lost: false, riding: -1, hornWas: false, seat: null, M: new THREE.Matrix4() };
         if (g.people && g.people.actor) {
             const a = R.actor = g.people.actor({ shirt: p.col, pants: 0x1d2a44, shoes: 0xe8e8e8, hair: 0x1a1410 });
             a.fig.visible = false;
@@ -705,10 +862,10 @@ export class Multiplayer {
         const ui = this.game.ui;
         if (k === 'msg') { R.say = QUICK[n]; R.sayT = 4.5; this.setTag(R); ui.toast(`*${R.nick}*: ${QUICK[n]}`, { kind: 'info', secs: 4 }); }
         else if (k === 'emote') {
-            const E = EMOTES[n];
+            const E = this.emoteDef(n);
             R.emote = E; R.emoteT = E[3];
             R.say = E[0]; R.sayT = Math.min(3, E[3]); this.setTag(R);
-            if (R.actor && E[2] === 'upper') R.actor.anim.playUpperBody(E[1], E[3]);
+            if (R.actor && E[2] === 'upper' && E[1]) R.actor.anim.playUpperBody(E[1], E[3]);
         } else if (k === 'horn') this.honk(R);
     }
     honk(R) {
@@ -753,9 +910,13 @@ export class Multiplayer {
         const g = this.game, now = performance.now(), S = this.session;
         // the host's clock (joiner)
         if (S.role === 'join' && this.world) {
-            const w = this.world;
-            g.hour = (((w.hour + w.rate * (now - w.at) / 1000) % 24) + 24) % 24;
+            // (round 31) on the host's clock: every joiner shows the same time, whatever their line
+            const w = this.world, since = w.ht !== undefined && S.clock.ok ? S.hostNow(now) - w.ht : now - w.at;
+            g.hour = (((w.hour + w.rate * since / 1000) % 24) + 24) % 24;
         }
+        this.modes.update(dt);
+        if (S.role === 'join') this.shared.update();
+        this.netBars(now);
         // quick messages and emotes: the panel takes the number keys while it is open
         if (this.quickOpen) this.quickKeys();
         // the horn, heard by the others (sent when it starts)
@@ -765,9 +926,11 @@ export class Multiplayer {
         this.hornOn = horn;
         const cam = g.camera, W = window.innerWidth, H = window.innerHeight;
         let hint = '';
+        let delays = 0, nd = 0;
         for (const R of this.remotes.values()) {
             const s = R.s;
             R.has = R.track.sample(now, s);
+            if (R.has) { delays += R.track.delay; nd++; }
             if (R.sayT > 0 && (R.sayT -= dt) <= 0) this.setTag(R);
             if (R.emoteT > 0) R.emoteT -= dt;
             if (!R.has) { if (R.tag) R.tag.style.transform = 'translate(-9999px,0)'; continue; }
@@ -809,6 +972,7 @@ export class Multiplayer {
                 else R.tag.style.transform = `translate(${Math.round((_v.x * 0.5 + 0.5) * W)}px, ${Math.round((-_v.y * 0.5 + 0.5) * H)}px) translate(-50%, -100%)`;
             }
         }
+        S.viewDelay = nd ? delays / nd : 0;
         // riding: the player goes where the car goes (hidden); the camera follows it (the rig's foot() above)
         if (this.ride) {
             const R = this.remotes.get(this.ride.id);
@@ -861,7 +1025,11 @@ export class Multiplayer {
 
     // ================================================================== quick messages and emotes (F4)
     toggleQuick() {
+        // (round 31) with the pack's emotes: F4 opens the messages, F4 again the pack's emotes, F4 again closes
+        if (this.quickOpen && this.quickPage === 0 && this.pack.emotes.length) { this.quickPage = 1; this.drawQuickPage(); return; }
         this.quickOpen = !this.quickOpen;
+        this.quickPage = 0;
+        if (this.quickEl) this.drawQuickPage();
         if (this.quickOpen) {
             if (!this.quickEl) {
                 const q = this.quickEl = el('div'); q.id = 'mpquick';
@@ -873,12 +1041,65 @@ export class Multiplayer {
             this.quickEl.style.display = '';
         } else if (this.quickEl) this.quickEl.style.display = 'none';
     }
+    drawQuickPage() {
+        const q = this.quickEl;
+        if (!q) return;
+        if (!this.quickPage0) this.quickPage0 = [...q.childNodes];
+        q.textContent = '';
+        if (this.quickPage === 0) { for (const n of this.quickPage0) q.appendChild(n); return; }
+        q.appendChild(el('h4', '', 'Emotes (F4 closes)'));
+        this.pack.emotes.slice(0, 10).forEach((e, i) => { const d = el('div'); d.appendChild(el('b', '', String((i + 1) % 10))); d.appendChild(document.createTextNode(e.name)); q.appendChild(d); });
+    }
     quickKeys() {
         const input = this.game.input;
+        if (this.quickPage === 1) {
+            for (let i = 0; i < 10; i++) if (input.consume(`slot${i + 1}`) && i < this.pack.emotes.length) { this.emote(EMOTES.length + i); return; }
+            return;
+        }
         for (let i = 0; i < QUICK.length; i++) if (input.consume(`slot${i + 1}`)) { this.say(i); return; }
         if (input.consume('slot9')) this.emote(0);
         else if (input.consume('slot10')) this.emote(1);
         else if (input.consume('slot11')) this.emote(2);
+    }
+    // (round 31) helpers for game/mpmodes.js
+    nickOf(id) { const p = this.session && this.session.players.get(id); return p ? p.nick : '?'; }
+    myColour() { const S = this.session, p = S && S.players.get(S.me); return p ? p.col : COLOURS[0]; }
+    // A friend's outfit from the pack (their figure is made again in it); without the pack, their session colour
+    onOutfit(id, k) {
+        const R = this.remotes.get(id), o = this.pack.outfits[k];
+        if (!R || !o || R.outfit === k || !this.game.people || !this.game.people.actor) return;
+        R.outfit = k;
+        if (R.actor) { R.actor.fig.visible = false; this.game.people.release(R.actor); }
+        const a = R.actor = this.game.people.actor({ shirt: o.shirt, pants: o.pants, shoes: o.shoes, hair: o.hair });
+        a.fig.visible = false;
+        a.update = (dt) => this.poseRemote(R, a, dt);
+    }
+    // (round 31) the connection bars, top right, twice a second
+    netBars(now) {
+        const S = this.session;
+        if (now - (this.netT || 0) < 500) return;
+        this.netT = now;
+        if (!this.netEl) {
+            const e = this.netEl = el('div'); e.id = 'mpnet';
+            this.netTxt = el('span'); e.appendChild(this.netTxt);
+            this.netBarsEl = [1, 2, 3, 4].map((h) => { const b = el('i'); b.style.height = `${0.25 + h * 0.2}rem`; e.appendChild(b); return b; });
+            (document.getElementById('hud') || document.getElementById('app')).appendChild(e);
+        }
+        let q;
+        if (S.role === 'join') q = S.me >= 0 ? quality(S.line()) : null;
+        else {
+            // the host: the worst line of the joiners
+            let worst = null;
+            for (const p of S.players.values()) { const ln = S.line(p.id); if (ln) { const k = quality(ln); if (!worst || k.level < worst.level) worst = k; } }
+            q = worst;
+        }
+        this.netQ = q;
+        if (!q) { this.netEl.style.display = 'none'; return; }
+        this.netEl.style.display = '';
+        this.netEl.className = `q${q.level}`;
+        this.netEl.title = q.text;
+        this.netTxt.textContent = `${S.role === 'host' ? 'Hosting ' : ''}${q.ms} ms`;
+        this.netBarsEl.forEach((b, i) => b.classList.toggle('on', i < q.bars));
     }
     say(n) {
         const S = this.session;
@@ -887,12 +1108,18 @@ export class Multiplayer {
         this.game.ui.toast(`You: ${QUICK[n]}`, { kind: 'info', secs: 2.5 });
         this.toggleQuick();
     }
+    // (round 31) an emote by its number: the three built in, then the pack's; one this game lacks shows its number only
+    emoteDef(n) {
+        if (n < EMOTES.length) return EMOTES[n];
+        const e = this.pack.emotes[n - EMOTES.length];
+        return e ? [e.name, e.clip, 'upper', e.secs] : ['Emote', null, 'upper', 2];
+    }
     emote(n) {
         const S = this.session, g = this.game;
         if (!S || S.me < 0) return;
         S.sendEvent({ t: 'ev', k: 'emote', n });
-        const E = EMOTES[n];
-        if (g.mode === 'foot' && g.people && g.people.playerAnim && E[2] === 'upper') g.people.playerAnim.playUpperBody(E[1], E[3]);
+        const E = this.emoteDef(n);
+        if (g.mode === 'foot' && g.people && g.people.playerAnim && E[2] === 'upper' && E[1]) g.people.playerAnim.playUpperBody(E[1], E[3]);
         g.ui.toast(`You: ${E[0]}`, { kind: 'info', secs: 2 });
         this.toggleQuick();
     }
