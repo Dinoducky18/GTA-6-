@@ -445,7 +445,7 @@ export class Session {
             if (bots) for (const b of bots) { const p = this.players.get(b[1]); if (!p || !p.ai) continue; p.heard = now; this.latest.set(b[1], b); this.fresh.add(b[1]); if (b[3] !== 2) this.hist.add(b[1], now, b[4], b[5], b[6]); this.emit('state', b[1], b); }
             this.sendUpdates(now);
             this.fresh.clear();
-            if (now - this.worldT > WORLD_MS && this.getWorld) { this.worldT = now; const w = this.getWorld(); this.broadcast({ t: 'world', hour: w.hour, rate: w.rate, wx: w.wx, ht: Math.round(now) }); }
+            if (now - this.worldT > WORLD_MS && this.getWorld) { this.worldT = now; const w = this.getWorld(); this.broadcast({ t: 'world', hour: w.hour, rate: w.rate, wx: w.wx, ht: Math.round(now), room: this.room || '' }); }
             for (const [k, v] of this.tokens) if (v.until < now) this.tokens.delete(k);
             // a pending invite that was answered but never opened
             const pend = this.pending;

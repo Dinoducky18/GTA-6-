@@ -94,10 +94,10 @@ const CSS = `
 #mpquick { position: absolute; right: 1rem; bottom: 30%; background: rgba(5,26,83,0.86); border: 1px solid #00abeb; border-radius: 0.6rem; padding: 0.6rem 0.85rem; color: #fff; font: 0.85rem/1.45 system-ui, sans-serif; z-index: 6; }
 #mpquick b { color: #ffc837; display: inline-block; min-width: 1.4rem; }
 #mpquick h4 { margin: 0 0 0.3rem; color: #00abeb; font-size: 0.9rem; }
-#mpnet { position: absolute; right: 0.8rem; top: 0.6rem; display: flex; align-items: flex-end; gap: 0.35rem; font: 600 0.72rem/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; z-index: 6; pointer-events: none; }
+#mpnet { position: absolute; right: 0.8rem; top: 8.6rem; display: flex; align-items: flex-end; gap: 0.35rem; font: 600 0.72rem/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; z-index: 6; pointer-events: none; }
 #mpnet i { display: inline-block; width: 0.28rem; background: rgba(255,255,255,0.28); border-radius: 1px; }
 #mpnet i.on { background: #3ccf6e; } #mpnet.q1 i.on { background: #ff6b5a; } #mpnet.q2 i.on { background: #ffc837; }
-#mpstand { position: absolute; right: 0.8rem; top: 2.2rem; background: rgba(5,26,83,0.82); border: 1px solid #00abeb; border-radius: 0.5rem; padding: 0.45rem 0.7rem; color: #fff; font: 0.82rem/1.45 system-ui, sans-serif; z-index: 6; min-width: 10rem; pointer-events: none; }
+#mpstand { position: absolute; right: 0.8rem; top: 10rem; background: rgba(5,26,83,0.82); border: 1px solid #00abeb; border-radius: 0.5rem; padding: 0.45rem 0.7rem; color: #fff; font: 0.82rem/1.45 system-ui, sans-serif; z-index: 6; min-width: 10rem; pointer-events: none; }
 #mpstand b { color: #ffc837; }
 #mp .mplobby select { font: inherit; padding: 0.25rem 0.4rem; border-radius: 0.4rem; background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
 #mp .mplist .ok { color: #3ccf6e; font-weight: 700; }
@@ -303,7 +303,7 @@ export class Multiplayer {
             if (l && l.ready) li.appendChild(el('span', 'ok', 'ready'));
             const ln = S.role === 'host' && p.id !== S.me ? S.line(p.id) : null;
             if (ln) { const q = quality(ln); li.appendChild(el('span', 'ed', `${q.ms} ms, ${q.name}`)); }
-            if (S.role === 'host' && p.id !== S.me) li.appendChild(btn('Remove', () => { S.kick(p.id); this.render(); }));
+            if (S.role === 'host' && p.id !== S.me) li.appendChild(btn('Remove', () => { S.kick(p.id); this.render(); if (this.roomCode && !p.ai) this.status(`${p.nick} was removed. If they know the room code, press New room code so they cannot come back.`); }));
             ul.appendChild(li);
         }
         return ul;
@@ -352,6 +352,8 @@ export class Multiplayer {
             p.querySelector('.mproom').textContent = this.roomCode;
             r.appendChild(p);
             r.appendChild(btn('Copy room code', () => { const ta = el('textarea'); ta.value = this.roomCode; this.copy(ta); }));
+            // (round 31) a new code: someone removed who still knows the old one cannot come back; the players in stay in
+            r.appendChild(btn('New room code', () => this.newRoomCode()));
             box.appendChild(r);
         }
         box.appendChild(this.listEl());
@@ -501,6 +503,16 @@ export class Multiplayer {
             this.status(`Room code ${code}: friends type it in Join a session.`);
         }
         this.render();
+    }
+    // (round 31) The host changes the room code: the old one stops working at once (the meeting services are left), the
+    // players already in the session stay. For after removing someone who knows the code.
+    newRoomCode() {
+        const S = this.session;
+        if (!S || S.role !== 'host' || signalBase()) return;
+        if (this.room) { this.room.close(); this.room = null; }
+        this.roomCode = null; S.room = '';
+        this.startRoom();
+        this.status(`New room code ${this.roomCode}: the old code no longer works. Players in the session stay.`);
     }
     // A room code typed in Join, found on the public meeting services (no server of ours)
     // (round 31) opts: { tok: a token to come back with, ms: how long to look, quiet: no error shown }. true when found.
@@ -702,7 +714,7 @@ export class Multiplayer {
             return;
         }
         if (type === 'ev') { const R = this.remotes.get(a); if (R) this.remoteEvent(R, b, c); return; }
-        if (type === 'world') { this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now(), ht: a.ht }; this.applyWx(a.wx); return; }
+        if (type === 'world') { this.world = { hour: a.hour, rate: a.rate, wx: a.wx, at: performance.now(), ht: a.ht }; if (a.room) this.knownRoom = a.room; this.applyWx(a.wx); return; }
         if (type === 'stale') { const R = this.remotes.get(a); if (R) { R.lost = b; if (R.tag) R.tag.classList.toggle('lost', b); this.setTag(R); } return; }
         if (type === 'ended') {
             const why = a, m = b;
