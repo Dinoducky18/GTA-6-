@@ -7,41 +7,45 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 
 | # | Item | Result |
 |---|---|---|
-| 1.1 | Installed | **22** (1 by the automatic pass, 21 with hand-written rules) |
-| 1.2 | Rejected | **25** (wrong model, wrong proportions beyond the gate, or files that cannot be split into parts) |
-| 1.3 | Not attempted | **23**: from `m2` on, every download returned HTTP 401 ("credentials not provided"): the Sketchfab token stopped being added by the proxy part-way through **(Needs Discussion)** |
-| 1.4 | Size added | 38.6 MB of `.glb` (full + light copies), 22 credit files |
-| 1.5 | Test | `web/test/carglb.test.mjs` passed (54 files) |
-| 1.6 | Licences | all CC BY 4.0, checked through the API on 2026-12-14; `CREDITS.md` not touched (to be remade after merging, `--credits`) |
+| 1.1 | Installed | **26** (1 by the automatic pass, 25 with hand-written rules) |
+| 1.2 | Rejected | **44** (wrong model, wrong proportions beyond the gate, or files that cannot be split into parts) |
+| 1.3 | Downloads | all 70 downloaded. The last 23 (`m2` .. `sentra`) were fetched on 2026-12-15 with the new key, one every 90 s: no 429, no 401. Most of those 23 are single-material, texture-atlas or CAD wire-colour files the tool cannot split, so only 4 of them could be installed |
+| 1.4 | Size added | 45.4 MB of `.glb` (full + light copies), 26 credit files |
+| 1.5 | Test | `web/test/carglb.test.mjs` passed (62 files) |
+| 1.6 | Licences | all CC BY 4.0, checked through the API on 2026-12-14 (the last 4 on 2026-12-15); `CREDITS.md` not touched (to be remade after merging, `--credits`) |
 | 1.7 | Visual check | every installed car drawn by a small software renderer from the files (no GPU); paint, lamps, wheels, orientation looked at by eye |
 
 ## 2.0 Vehicles
 
 | Car id | Model title | Author | Licence | Result | Notes |
 |---|---|---|---|---|---|
-| altima | Nissan Altima 2019 | niev | CC BY 4.0 | installed (hand rules) || 1.26 / 0.49 MB. the lamps sit behind see-through covers, which are dropped; its pictures carry no colour here, so the colours are given |
-| bronco | 2022 Ford Bronco | tonielpro520 | CC BY 4.0 | installed (hand rules) || 1.46 / 0.52 MB. Portuguese material names; the spare wheel on the tailgate stays on the body |
-| crv | 2022 Honda CR-V | tonielpro520 | CC BY 4.0 | installed (hand rules) || 1.25 / 0.48 MB. the automatic pass took a wheel's colour for the paint |
-| defender | 2021 Land Rover Defender 110 | David_Holiday | CC BY 4.0 | installed (hand rules) || 1.04 / 0.35 MB. white contrast roof kept; the spare wheel on the tailgate stays on the body |
-| escalade | 2021 Cadillac Escalade | David_Holiday | CC BY 4.0 | installed (hand rules) || 1.14 / 0.41 MB. the window rubbers are not tyres; the spare wheel under the floor stays on the body |
-| explorer | 2020 Ford Explorer XLT | blarg1 | CC BY 4.0 | installed (hand rules) || 1.37 / 0.49 MB. the paint is the Base_ panels; the lamps are their see-through lenses |
-| gclass | 2013_mercedes-benz_g-class_g_550 | tangwang920 | CC BY 4.0 | installed (hand rules) || 1.08 / 0.44 MB. the tail lamps' red is a see-through cover over a white lamp |
-| hilux | Toyota Hilux SRX 2019 | David_Holiday | CC BY 4.0 | installed (hand rules) || 1.01 / 0.37 MB. materials without names: found by place and colour |
-| huayra | 2014-pagani-huayra | LoyalGuan3659 | CC BY 4.0 | installed (hand rules) || 1.36 / 0.53 MB. the lamps are one textured material front and back: split by place |
-| jimny | 2018 Suzuki Jimny 4All | tonielpro520 | CC BY 4.0 | installed (hand rules) || 1.30 / 0.45 MB. older-generation body (sold in Brazil as "4All" in 2018); catalogue is the 2019 model (Needs Discussion); the 4All kit's roof load is dropped; the spare wheel on the back door stays on the body |
-| mclarenf1 | 1993 McLaren F1 | ddiaz-design | CC BY 4.0 | installed (hand rules) || 1.39 / 0.51 MB. the seals' rubber is not a tyre; one lamp material front and back, split by place |
-| modely | Tesla Model Y 2021 | 763468712 | CC BY 4.0 | installed (hand rules) || 1.21 / 0.47 MB. second candidate (first: lamps not found); red rear panels had been read as tail lamps; a red car: the automatic pass took the red rear panels for tail lamps |
-| niva | Lada Niva | niev | CC BY 4.0 | installed (hand rules) || 1.13 / 0.45 MB. the window rubbers are not tyres; the lamps are their lenses |
-| nsx | 2020 Acura NSX | homicivan53 | CC BY 4.0 | installed (hand rules) || 1.36 / 0.49 MB. one lamp material front and back: split by place |
-| p918 | Porsche 918 Spyder 2015 / www.vecarz.com | heynic | CC BY 4.0 | installed (hand rules) || 1.28 / 0.49 MB. the cabin's rubber is not a tyre; the lamps sit behind patterned lenses |
-| pacifica | 2021 Chrysler Pacifica Limited AWD [FREE] | SanjithKid45 | CC BY 4.0 | installed (hand rules) || 1.05 / 0.40 MB. the automatic pass took the chrome for the paint |
-| policetahoe | 2021 Chevrolet Tahoe RST-Police | David_Holiday | CC BY 4.0 | installed (hand rules) || 1.18 / 0.41 MB. keeps its own black (no paint mask), hidden red/blue lamps in grille and windows; the hidden police lamps in the grille and windows: red on the left, blue on the right |
-| r8 | 2020 Audi R8 V10 Coupe | tonielpro520 | CC BY 4.0 | installed (hand rules) || 1.25 / 0.44 MB. second candidate (first was a two-material photo scan); the first candidate, a photo scan in two pictures, could not be split into parts: the second one is used |
-| rangerover | Land Rover Range Rover Sport - 2023 | unntech | CC BY 4.0 | installed (hand rules) || 1.02 / 0.38 MB. the automatic pass missed the paint and the lamps |
+| altima | Nissan Altima 2019 | niev | CC BY 4.0 | installed (hand rules) | 1.26 / 0.49 MB. the lamps sit behind see-through covers, which are dropped; its pictures carry no colour here, so the colours are given |
+| bronco | 2022 Ford Bronco | tonielpro520 | CC BY 4.0 | installed (hand rules) | 1.46 / 0.52 MB. Portuguese material names; the spare wheel on the tailgate stays on the body |
+| crv | 2022 Honda CR-V | tonielpro520 | CC BY 4.0 | installed (hand rules) | 1.25 / 0.48 MB. the automatic pass took a wheel's colour for the paint |
+| defender | 2021 Land Rover Defender 110 | David_Holiday | CC BY 4.0 | installed (hand rules) | 1.04 / 0.35 MB. white contrast roof kept; the spare wheel on the tailgate stays on the body |
+| escalade | 2021 Cadillac Escalade | David_Holiday | CC BY 4.0 | installed (hand rules) | 1.14 / 0.41 MB. the window rubbers are not tyres; the spare wheel under the floor stays on the body |
+| explorer | 2020 Ford Explorer XLT | blarg1 | CC BY 4.0 | installed (hand rules) | 1.37 / 0.49 MB. the paint is the Base_ panels; the lamps are their see-through lenses |
+| gclass | 2013_mercedes-benz_g-class_g_550 | tangwang920 | CC BY 4.0 | installed (hand rules) | 1.08 / 0.44 MB. the tail lamps' red is a see-through cover over a white lamp |
+| hilux | Toyota Hilux SRX 2019 | David_Holiday | CC BY 4.0 | installed (hand rules) | 1.01 / 0.37 MB. materials without names: found by place and colour |
+| huayra | 2014-pagani-huayra | LoyalGuan3659 | CC BY 4.0 | installed (hand rules) | 1.36 / 0.53 MB. the lamps are one textured material front and back: split by place |
+| jimny | 2018 Suzuki Jimny 4All | tonielpro520 | CC BY 4.0 | installed (hand rules) | 1.30 / 0.45 MB. older-generation body (sold in Brazil as "4All" in 2018); catalogue is the 2019 model (Needs Discussion); the 4All kit's roof load is dropped; the spare wheel on the back door stays on the body |
+| mclarenf1 | 1993 McLaren F1 | ddiaz-design | CC BY 4.0 | installed (hand rules) | 1.39 / 0.51 MB. the seals' rubber is not a tyre; one lamp material front and back, split by place |
+| modely | Tesla Model Y 2021 | 763468712 | CC BY 4.0 | installed (hand rules) | 1.21 / 0.47 MB. second candidate (first: lamps not found); red rear panels had been read as tail lamps; a red car: the automatic pass took the red rear panels for tail lamps |
+| niva | Lada Niva | niev | CC BY 4.0 | installed (hand rules) | 1.13 / 0.45 MB. the window rubbers are not tyres; the lamps are their lenses |
+| nsx | 2020 Acura NSX | homicivan53 | CC BY 4.0 | installed (hand rules) | 1.36 / 0.49 MB. one lamp material front and back: split by place |
+| p918 | Porsche 918 Spyder 2015 / www.vecarz.com | heynic | CC BY 4.0 | installed (hand rules) | 1.28 / 0.49 MB. the cabin's rubber is not a tyre; the lamps sit behind patterned lenses |
+| pacifica | 2021 Chrysler Pacifica Limited AWD [FREE] | SanjithKid45 | CC BY 4.0 | installed (hand rules) | 1.05 / 0.40 MB. the automatic pass took the chrome for the paint |
+| policetahoe | 2021 Chevrolet Tahoe RST-Police | David_Holiday | CC BY 4.0 | installed (hand rules) | 1.18 / 0.41 MB. keeps its own black (no paint mask), hidden red/blue lamps in grille and windows; the hidden police lamps in the grille and windows: red on the left, blue on the right |
+| r8 | 2020 Audi R8 V10 Coupe | tonielpro520 | CC BY 4.0 | installed (hand rules) | 1.25 / 0.44 MB. second candidate (first was a two-material photo scan); the first candidate, a photo scan in two pictures, could not be split into parts: the second one is used |
+| rangerover | Land Rover Range Rover Sport - 2023 | unntech | CC BY 4.0 | installed (hand rules) | 1.02 / 0.38 MB. the automatic pass missed the paint and the lamps |
+| m2 | 2019 BMW M2 Competition | adrianaflak09 | CC BY 4.0 | installed (hand rules) | 1.29 / 0.50 MB. the lamp buckets are one textured material front and back: split by place |
+| forester | Subaru Forester 2019 | niev | CC BY 4.0 | installed (hand rules) | 1.20 / 0.48 MB. the same layout as the Altima: lamp covers dropped, no colours in its pictures here, so the colours are given |
+| tucson | Hyundai Tucson 2021 3D model | zapkolenko07 | CC BY 4.0 | installed (hand rules) | 1.22 / 0.49 MB. lamp covers dropped; no colours in its pictures here, so the colours are given |
+| rogue | 2022 Nissan Rogue | tonielpro520 | CC BY 4.0 | installed (hand rules) | 1.22 / 0.45 MB. its pictures carry no colour here: the colours are given by name; lens covers dropped |
 | series3 | Land Rover Series III | m8mazay | CC BY 4.0 | rejected | the long-wheelbase 109" five-door, squeezed to the 88" car's 3.62 m (hence 19 % too narrow); widened it fails the wheelbase (2.30 m, the 88" 2.23 m). Rejected after the re-slim |
-| rav4 | 2021+Toyota+RAV4+Adventure | luisandradeandrade762 | CC BY 4.0 | installed || 1.13 / 0.44 MB. automatic pass; two-tone roof is the model's |
-| silverado | 2019 Chevrolet Silverado Trail Boss Z71 | ddiaz-design | CC BY 4.0 | installed (hand rules) || 1.35 / 0.52 MB. the cabin's rubber is not a tyre; a little narrowed to keep the mirrors within the real width |
-| tahoe | 2021 Unmarked Chevrolet Tahoe Z71 Premier Unit | 3001105 | CC BY 4.0 | installed (hand rules) || 1.06 / 0.40 MB. the automatic pass turned it back to front; the lens covers are dropped |
+| rav4 | 2021+Toyota+RAV4+Adventure | luisandradeandrade762 | CC BY 4.0 | installed | 1.13 / 0.44 MB. automatic pass; two-tone roof is the model's |
+| silverado | 2019 Chevrolet Silverado Trail Boss Z71 | ddiaz-design | CC BY 4.0 | installed (hand rules) | 1.35 / 0.52 MB. the cabin's rubber is not a tyre; a little narrowed to keep the mirrors within the real width |
+| tahoe | 2021 Unmarked Chevrolet Tahoe Z71 Premier Unit | 3001105 | CC BY 4.0 | installed (hand rules) | 1.06 / 0.40 MB. the automatic pass turned it back to front; the lens covers are dropped |
 | tacoma | c0 2019 Toyota Tacoma (David_Holiday) | | CC BY 4.0 | rejected | rejected: wheelbase 3.2 % longer than the real car's (gate 3 %) |
 | fj | c0 2008 Toyota FJ Cruiser Photoscan (Gizmitt) | | CC BY 4.0 | rejected | rejected: a photo scan in one material (no wheels, lamps or paint to separate) |
 | landcruiser | c0 Toyota Land Cruiser 2016 76 (DR1KING100K) | | CC BY 4.0 | rejected | rejected: wrong model (a 70-series, the catalogue's is the 200-series) |
@@ -66,35 +70,31 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | fit | c0 Honda New Fit 1_5 2018 (zapkolenko07) | | CC BY 4.0 | rejected | rejected: wheels modelled too close together (wheelbase 2.26 m, the real car's 2.53 m) |
 | odyssey | c0 Honda Odyssey 2011 (niev) | | CC BY 4.0 | rejected | rejected: the file holds several pieces spread over 12 m (an exploded layout), and is the 2011 car |
 | limo | c0 Lincoln Town Car Limousine (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only (no materials), and 1.19 m tall (the real car 1.5 m) |
-| m2 | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| f812 | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| chevelle | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| taxicv | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| highlander | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| pilot | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| traverse | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| telluride | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| yukon | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| wagoneer | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| santafe | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| cherokee | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| forester | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| tucson | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| sportage | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| rogue | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| equinox | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| escape | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| cx5 | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| tundra | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| sierra | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| maverick | (first candidate) | | | not attempted | download refused (HTTP 401) |
-| sentra | (first candidate) | | | not attempted | download refused (HTTP 401) |
+| f812 | c0 Ferrari 812 SuperFast 2017-2024 (szymonpasterczyk) | | CC BY 4.0 | rejected | rejected: tyres not separate (in one black material with the body), its pictures carry no colour here, 1.43 m tall (the real car 1.28 m) |
+| chevelle | c0 Chevrolet Chevelle SS 1970 (mohamedhussien) | | CC BY 4.0 | rejected | rejected: the whole car merged into one material (no wheels, lamps or paint to separate) |
+| taxicv | c0 Ford Crown- Victoria 2005 (niev) | | CC BY 4.0 | rejected | rejected: the file stands on its end (13.6 m along y), which the tool cannot turn |
+| highlander | c0 Toyota Highlander 2020 (ItsDiyor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
+| pilot | c0 Honda Pilot 2025 (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole car (1.5 million triangles), 1.97 m tall and 2.5 m wide |
+| traverse | c0 2010 Chevrolet Traverse (niev) | | CC BY 4.0 | rejected | rejected: the 2010 first generation (catalogue 2018), 1.99 m tall (catalogue 1.80 m), a wheel-finding crash in the automatic pass |
+| telluride | c0 2022 Kia Telluride LX (montgomerygaytor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
+| yukon | c0 GMC Yukon II (GMT830) XL (niev) | | CC BY 4.0 | rejected | rejected: the older long XL body, wheelbase 3.1 % long against the catalogue's (gate 3 %) |
+| wagoneer | c0 Jeep Grand Wagoneer (niev) | | CC BY 4.0 | rejected | rejected: one wire-colour material for the whole car (1.2 million triangles) |
+| santafe | c0 Hyundai Santa Fe 2021 (zapkolenko07) | | CC BY 4.0 | rejected | rejected: no colours in its materials, tyres not separable (its rubber sits at window height), unnamed parts |
+| cherokee | c0 Jeep Cherokee Limited 2019 (niev) | | CC BY 4.0 | rejected | rejected: 1.82 m tall with its roof parts (catalogue 1.68 m, gate 8 %) |
+| sportage | c0 Kia Sportage 2026 (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole car (1.5 million triangles), 2.37 m wide |
+| equinox | c0 Chevrolet Equinox 2021 (Uzbek3D) | | CC BY 4.0 | rejected | rejected: one material for almost all of the car (wheels, lamps and paint not separable) |
+| escape | c0 Ford Escape ST Line 2018 (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only, the tyres not separable (wheel finding failed) |
+| cx5 | c0 Mazda CX-5 2020 (ItsDiyor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
+| tundra | c0 Toyota Tundra SR5 TRD 2022 (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only, the tyres not separable (wheel finding failed) |
+| sierra | c0 GMC Sierra Reg SLE 1500 2020 (niev) | | CC BY 4.0 | rejected | rejected: one material for the whole truck, 2.43 m tall |
+| maverick | c0 2022 Ford Maverick (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole truck (1.5 million triangles), 2.18 m tall |
+| sentra | c0 Nissan Sentra B17 MK7 2016-2020 (szymonpasterczyk) | | CC BY 4.0 | rejected | rejected: parts out of place in the file (2.8 m tall, the body on one side), wheel finding failed |
 
 ## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars 3fea0aa: the fixed cut and the triangle caps)
 
 | # | Item | Detail |
 |---|---|---|
-| 3.0.1 | Panels cut at slimming time | all 22 installed cars (doors, bonnet, boot or tailgate, bumpers, some mirrors as `part_*` nodes). An earlier cut (afdfcbf) left holes in 8 cars' doors; with ed18cf0/3fea0aa none show holes; largest full body 32,329 triangles (cap 34,000), Light 9,611 (cap 10,000) |
+| 3.0.1 | Panels cut at slimming time | all installed cars (the 4 from 2026-12-15 slimmed with the same tool) (doors, bonnet, boot or tailgate, bumpers, some mirrors as `part_*` nodes). An earlier cut (afdfcbf) left holes in 8 cars' doors; with ed18cf0/3fea0aa none show holes; largest full body 32,329 triangles (cap 34,000), Light 9,611 (cap 10,000) |
 | 3.0.2 | Pictures | `docs/reports/REPORT-sbs-r29-cars-half2-contact.jpg` (closed), `docs/reports/REPORT-sbs-r29-cars-half2-panels.jpg` (panels moved out: doors sideways, lids up, bumpers off, to show the cut edges) |
 | 3.0.3 | Re-slimmed from | the downloads already in the scratch folder; no API calls (the licence check was done on 2026-12-14 before the token stopped) |
 
@@ -106,4 +106,4 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | 4.2 | Hand rules | Written from `carglb_slim.mjs --inspect`; a rule's `where` is in metres only after the car is scaled, so dropping stray objects is done by material name, not by place. |
 | 4.3 | Spare wheels | Bronco, Defender, Jimny (tailgate), Escalade (under the floor) keep their spare on the body (`keepWheel: false`). |
 | 4.4 | Open items | Jimny is the older body **(Needs Discussion)**. Range Rover plates fixed (plain plate colour). |
-| 4.5 | Remaining | the 23 vehicles above, and second candidates for the rejected ones (e.g. `landcruiser`, `fj`, `wrangler` have other candidates), once downloads work again |
+| 4.5 | Remaining | second candidates for the rejected cars (most have two more in sketchfab-coverage.json), not attempted here |
