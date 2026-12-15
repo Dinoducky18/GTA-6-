@@ -17,14 +17,6 @@
 //   - no teleporting: a car hopelessly stuck out of sight gives up and another is sent from out of sight; a new car is
 //     never put down where the camera can see the spot;
 //   - the traffic ahead of a siren slows and keeps to the kerb (ai/traffic.js).
-//
-// ROUND 31 (AI and animation polish): the pursuit driving.
-//   - steering eased for the speed (a fixed, strong steer made a fast patrol car weave from side to side) and damped by
-//     how fast the error is closing;
-//   - the throttle and the brake are pressed as far as the speed wanted needs, not all the way or not at all;
-//   - right behind a fast player a car no longer rams him blindly at its full closing speed: it comes up beside his rear
-//     quarter (each car its own side) and closes at a pace that lets it stay there; behind a slow or stopped one it
-//     closes gently and pulls up beside him (the arrest), instead of driving into the back of his car.
 // The numbers are in ai/tuning.js (AI.police).
 
 import { MINI, MINI_CAPS } from '../core/edition.js';
@@ -332,7 +324,7 @@ export class Police {
             id: this.nextId++, role: ROLE.PURSUE, tx: 0, tz: 0, tnode: -1, needWay: true, speedCap: 0, planned: false, dist: 0, pursue: true,
             sightSlot: undefined, slotF: undefined, slotL: undefined, slotR: undefined, hF: 1, hL: 1, hR: 1, foreign: false, avErr: 0, avSlow: -1, gaveUp: false,
             // (one shape for every patrol car in a chase: nothing is added to it later)
-            leaving: false, leaveT: 0, stuckAt: -1e9, stuckN: 0, sk: undefined, _d: 0, block: false, lastErr: undefined });
+            leaving: false, leaveT: 0, stuckAt: -1e9, stuckN: 0, sk: undefined, _d: 0, block: false });
     }
 
     // (round 20) a unit some other system put into the list (a road block's car, a job's): what the plan needs of it
@@ -535,12 +527,6 @@ export class Police {
             // (a car the plan does not cover: its way is asked for on its own, found in the worker as well)
             if (!u.planned || capped) { u.pathTimer = (u.pathTimer || 0) - dt; if (u.pathTimer <= 0) { u.pathTimer = 2.5; ai.routeTo(u, c.x, c.z, tx, tz); } }
         }
-        // (round 31) right behind a fast player, at him: beside his rear quarter, each car its own side, not into his boot
-        const close = !direct ? false : dist < 22 && u.sees && role !== ROLE.BOX && !searching;
-        if (close && pSpeed > 8) {
-            const fx = pv.x / pSpeed, fz = pv.z / pSpeed, sd = (u.id & 1) ? 1 : -1;
-            gx = P.x - fx * 3.5 - fz * 1.9 * sd + pv.x * 0.35; gz = P.z - fz * 3.5 + fx * 1.9 * sd + pv.z * 0.35;
-        }
         const yaw = car.yaw;
         const want = Math.atan2(gx - c.x, gz - c.z);
         let err = wrapAngle(want - yaw);
@@ -591,29 +577,20 @@ export class Police {
             if (u.reverse <= 0 && !(u.ownWay > 0)) { u.pathLen = 0; u.wp = 0; u.tnode = -1; u.needWay = true; this.planT = Math.min(this.planT, 0.1); }       // then another way
             return;
         }
-        // (round 31) eased for the speed and damped by how fast the error closes (it used to weave at speed)
-        const sp = Math.max(0, car.speed), dErr = u.lastErr === undefined || dt <= 0 ? 0 : wrapAngle(err - u.lastErr) / dt;
-        u.lastErr = err;
-        ctl.steer = clamp(-(err * 2.2 / (1 + sp / 22) + clamp(dErr, -4, 4) * 0.12), -1, 1);
+        ctl.steer = clamp(-err * 2.2, -1, 1);
         let vDes = 34 * (1 - Math.min(Math.abs(err), 1.3) / 1.6) + 5;
         if (searching) vDes = Math.min(vDes, capped ? 16 : PT.searchSpeed);      // (GETAWAY FIX: searching, not chasing)
         if (vCap >= 0) vDes = Math.min(vDes, vCap);
         if (slowFor >= 0) vDes = Math.min(vDes, slowFor);
-        // (round 31) close behind him: at his pace and a little more, by how far it still has to go (it rammed him at
-        // his speed and six more, whatever he did); a slow or stopped player is pulled up beside, gently
-        if (close) {
-            const dG = Math.hypot(gx - c.x, gz - c.z);
-            vDes = pSpeed > 8 ? pSpeed + Math.min(PT.ramSpeed, 1 + dG * 0.45) : Math.max(2.5, Math.min(vDes, pSpeed + Math.min(PT.ramSpeed, dist * 0.35)));
-        } else if (dist < 20 && u.sees && role !== ROLE.BOX) vDes = Math.max(8, pSpeed + PT.ramSpeed);
+        if (dist < 20 && u.sees && role !== ROLE.BOX) vDes = Math.max(8, pSpeed + PT.ramSpeed);
         // a gunfight: pull up at a distance instead of ramming, so the officers can get out
         if (this.gunCrime && this.wanted >= 3 && u.sees && dist < 38 && pSpeed < 9) vDes = 0;
         // smoke and tear gas ahead (game/ordnance.js): the cars and the van stop at its edge
         const O = this.game.ordnance;
         if (O && O.clouds.length) { const cp = car.group.position; if (O.cloudAt(cp.x + Math.sin(car.yaw || 0) * 6, cp.z + Math.cos(car.yaw || 0) * 6, 3)) vDes = 0; }
         const v = car.forwardSpeed();
-        // (round 31) as far as the speed wanted needs (all or nothing made it surge and coast)
-        ctl.throttle = v < vDes ? clamp(0.35 + (vDes - v) / 5, 0, 1) : 0;
-        ctl.brake = v > vDes + 1.5 ? clamp((v - vDes) / 6, 0.15, 1) : vDes <= 0.01 && v > 0.3 ? 1 : 0;
+        ctl.throttle = v < vDes ? 1 : 0;
+        ctl.brake = v > vDes + 3 ? clamp((v - vDes) / 6, 0, 1) : vDes <= 0.01 && v > 0.3 ? 1 : 0;
         ctl.handbrake = Math.abs(err) > 1.3 && car.speed > 12 ? 1 : 0;
         // stuck against something: back off a little if the way behind is clear (not over and
         // over again: after the third time in half a minute one that nobody can see gives up and

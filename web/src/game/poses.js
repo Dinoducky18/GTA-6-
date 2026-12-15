@@ -422,7 +422,8 @@ export class Animator {
         let want = v / Math.max(0.3 * v, v - drift);
         want = want < 0.8 ? 0.8 : want > 1.3 ? 1.3 : want;
         this.strideK *= 1 + (want - 1) * 0.05;
-        this.strideK = this.strideK < 0.7 ? 0.7 : this.strideK > 1.45 ? 1.45 : this.strideK;
+        // (kept within a natural pace, 8 % either way: more and a 2 m/s walk became a scurry of 2.7 steps a second)
+        this.strideK = this.strideK < 0.92 ? 0.92 : this.strideK > 1.08 ? 1.08 : this.strideK;
     }
 
     // anim.on('footstep', (data) => ...) for this figure's events; returns a function that stops it
@@ -746,7 +747,7 @@ export class Animator {
             let lift = Math.max(0, ft.p.y - by - ankle) + (F.step > 0 ? sin((1 - F.step) * PI) * 0.05 : 0);
             // (round 31) a foot swinging through is lifted clear of the ground: a slow walk's captured swing is damped so
             // far that the foot skimmed along the pavement (people_motion: 25 to 30 cm "slides" at 0.8 m/s)
-            if (gaitOn && !F.lock && !this.arg.spot && this.vel > 0.3) { const sw = (u - S0) / (1 - S0); if (sw > 0 && sw < 1) { const c = 0.045 * sin(PI * sw) * c01(this.vel / 0.6); if (c > lift) lift = c; } }
+            if (gaitOn && !F.lock && !this.arg.spot && this.vel > 0.3) { const sw = (u - S0) / (1 - S0); if (sw > 0 && sw < 1) { const c = 0.045 * Math.sqrt(sin(PI * sw)) * c01(this.vel / 0.6); if (c > lift) lift = c; } }
             const gy = ground(x, z, by + 0.6);
             const ty = gy + ankle + lift;
             if (sg > 0) hl = gy; else hr = gy;
