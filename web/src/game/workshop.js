@@ -199,7 +199,7 @@ export class Workshop {
             K.addPads([pad]);
             // (and the land already built: the trees standing there go now)
             const city = this.world.city;
-            if (city && city.live && city.retree) for (const ch of city.live.values()) if (ch.x0 < pad.x1 + 2 && ch.x0 + ch.size > pad.x0 - 2 && ch.z0 < pad.z1 + 2 && ch.z0 + ch.size > pad.z0 - 2) {
+            if (city && city.live && city.retree) for (const ch of city.live.values()) if (!Number.isFinite(ch.x0) || (ch.x0 < pad.x1 + 2 && ch.x0 + ch.size > pad.x0 - 2 && ch.z0 < pad.z1 + 2 && ch.z0 + ch.size > pad.z0 - 2)) {      // (the static content too: it has no square of its own)
                 city.retree(ch, (t) => !(t.x > pad.x0 - 1 && t.x < pad.x1 + 1 && t.z > pad.z0 - 1 && t.z < pad.z1 + 1 && K.test(t.x, t.z, t.y, 0.3 * (t.s || 1) + 0.05, 'tree')));
                 if (city.nature) { city.nature.removeChunk(ch); city.nature.addChunk(ch); }      // (its plants placed again, by the same rule)
             }
