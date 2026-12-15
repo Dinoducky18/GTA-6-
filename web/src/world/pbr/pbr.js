@@ -7,7 +7,7 @@ import { hasAssets, releaseAssets, assetIndex } from '../../assets/store.js';
 import * as THREE from 'three';
 import { textureTier, TEXTURE_TIERS, buildSurfaces, surfaceImageCount, atlasPixels, makeNoiseTexture, textureStats, decodeImage, noteTexture } from '../../assets/textures.js';
 import { assetBlob, hasAsset } from '../../assets/store.js';
-import { loadModels } from '../../assets/models.js';
+import { loadModels, loadModelBytes } from '../../assets/models.js';
 import { pixelTexture, assetPixels } from '../../assets/textures.js';
 import { streamInit } from './stream.js';
 import { buildZones } from './zones.js';
@@ -18,7 +18,7 @@ import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js
 import { aiIndicator } from '../../assets/aiupscale/ui.js';
 import { lookApply, LP } from '../../assets/lookpack.js';
 import { procApply, PT } from '../../assets/proctex.js';
-import { hdLookApply, HDL } from '../../assets/hdlook.js';
+import { hdLookApply, hdLookModels, HDL } from '../../assets/hdlook.js';
 import { MINI_SURF_ON } from '../../core/mini26.js';
 import { MINI } from '../../core/edition.js';
 
@@ -106,6 +106,8 @@ async function readPbr(renderer, settings, progress) {
         noteTexture(w, w / 2);
     }
     PBR.models = await loadModels(tier, () => step('Unpacking the props and trees'));
+    // (round 31: the HD pack's furniture, drawn in place of the box-built pieces in the insides: assets/hdlook.js)
+    if (HDL.models) await hdLookModels(PBR.models, (m, bytes, out) => loadModelBytes(m, bytes, tier, out));
     // the detail masks (round 10: leaks, grime, cracks; red, green, blue), sampled near the camera
     if (ix.detail && hasAsset(`${ix.detail.id}.webp`)) {
         const sz = Math.min(ix.detail.res, tier >= 2 ? 1024 : 512);

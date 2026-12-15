@@ -21,7 +21,7 @@ const playwright = require('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EDITION = process.env.NH_EDITION || 'light';
 const CAP = { full: 395000000, light: 23000000, mini: 8000000 }[EDITION];
-const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', `SBS-SandboxSimulator-${EDITION === 'light' ? 'Light' : EDITION === 'mini' ? 'Mini' : 'lite'}.html`));
+const html = path.resolve(process.env.NH_HTML || path.join(here, '..', 'dist', EDITION === 'full' ? 'SBS-SandboxSimulator.html' : `SBS-SandboxSimulator-${EDITION === 'light' ? 'Light' : 'Mini'}.html`));
 const shots = path.join(here, 'shots', 'r31hd');
 fs.mkdirSync(shots, { recursive: true });
 let fails = 0;
@@ -32,7 +32,7 @@ const size = (it) => (it.bytes ? it.bytes.length : fs.statSync(it.file).size);
 const total = items.reduce((n, it) => n + size(it), 0);
 check(items.length > 0 && total <= CAP, `the ${EDITION} pack: ${items.length} files, ${total} bytes, within ${CAP}`);
 // (the Full pack's 300 MB are too much to hand to a page as text: its look part and the first 20 sets' files only)
-const give = EDITION === 'full' ? items.filter((it, i) => it.path.startsWith('look/') || it.path === 'hdpack/index.json' || i < 60) : items;
+const give = EDITION === 'full' ? items.filter((it) => it.path.startsWith('look/')) : items;      // (Full: its look part: the sky and the furniture; the 300 MB of texture sets are read by assets/hdpack.js in the HD edition)
 const pack = {};
 for (const it of give) pack[it.path] = (it.bytes || fs.readFileSync(it.file)).toString('base64');
 
@@ -61,7 +61,40 @@ async function run(withPack) {
     const f0 = await page.evaluate(() => window.__NH.stats.frames);
     await page.waitForFunction((f) => window.__NH.stats.frames >= f + 25, f0, { timeout: 900000 });
     await page.screenshot({ path: path.join(shots, `06-pack-${EDITION}-${withPack ? 'with' : 'without'}.jpg`), type: 'jpeg', quality: 75 });
-    const st = await page.evaluate(() => { const P = window.__NH_PBR || {}, L = window.__NH_HDLOOK || {}, H = window.__NH_HDPACK || {}; return { look: { on: !!L.on, sets: L.sets, sky: L.sky, bytes: L.bytes, tierUp: L.tierUp, problem: L.problem }, hdpack: { on: !!H.on, sets: H.sets, problem: H.problem }, tier: P.tier, ready: !!P.ready, heroSize: P.surf && P.surf.hero && P.surf.hero.image ? P.surf.hero.image.width : null, pano: P.pano && P.pano.image ? P.pano.image.width : null }; });
+    if (EDITION === 'full') {
+        // inside a building with furniture (a restaurant, a bar or a home near the start), the same view in both runs
+        const inside = await page.evaluate(() => {
+            const g = window.__NH, I = g.interiors, P = g.playerPos();
+            let best = null, bd = 1e9;
+            for (const [id, e] of I.reg.byId) { const d = Math.hypot(e.b.x - P.x, e.b.z - P.z); if (d > 400 || d >= bd) continue; const inf = I.info(id); if (inf && /restaurant|bar|home|flat|office/.test(inf.use || inf.cls || '') && inf.doors && inf.doors.length) { bd = d; best = inf; } }
+            if (!best) return null;
+            const d = best.doors[0];
+            g.player.place(d.x + d.nx * 2.5, g.world.groundAt(d.x + d.nx * 2.5, d.z + d.nz * 2.5), d.z + d.nz * 2.5, 0);
+            g.debugCam = { x: d.x - d.nx * 0.8, y: best.ground + 1.9, z: d.z - d.nz * 0.8, yaw: Math.atan2(-d.nx, -d.nz), pitch: -0.25 };
+            return { id: best.id, use: best.use || best.cls };
+        });
+        if (inside) {
+            const f1 = await page.evaluate(() => window.__NH.stats.frames);
+            await page.waitForFunction((f) => window.__NH.stats.frames >= f + 40, f1, { timeout: 900000 });
+            // a piece of furniture the pack has a model for, in a room the building opened: seen from 2.6 m in front of it
+            const seen = await page.evaluate(() => {
+                const g = window.__NH, KINDS = new Set(['chair', 'table', 'round', 'sofa', 'armchair', 'coffee', 'bed', 'desk', 'officechair', 'stool', 'shelf', 'barberchair']);
+                for (const o of g.interiors.open.values()) for (const F of o.floors.values()) for (const it of F.items) {
+                    if (!KINDS.has(it.t)) continue;
+                    const fx = Math.sin(it.rot || 0), fz = Math.cos(it.rot || 0);
+                    g.player.place(it.x + fx * 1.4, it.y, it.z + fz * 1.4, 0);
+                    g.debugCam = { x: it.x + fx * 2.6 + fz * 0.8, y: it.y + 1.55, z: it.z + fz * 2.6 - fx * 0.8, yaw: Math.atan2(-fx - fz * 0.3, -fz + fx * 0.3), pitch: -0.32 };
+                    return it.t;
+                }
+                return null;
+            });
+            console.log(`[hdpack] inside: ${inside.use}, looking at a ${seen}`);
+            const f2 = await page.evaluate(() => window.__NH.stats.frames);
+            await page.waitForFunction((f) => window.__NH.stats.frames >= f + 25, f2, { timeout: 900000 });
+            await page.screenshot({ path: path.join(shots, `07-pack-full-inside-${withPack ? 'with' : 'without'}.jpg`), type: 'jpeg', quality: 75 });
+        }
+    }
+    const st = await page.evaluate(() => { const P = window.__NH_PBR || {}, L = window.__NH_HDLOOK || {}, H = window.__NH_HDPACK || {}; const I = window.__NH.interiors; let modelPools = 0; try { for (const k of I.props.pools.keys()) if (I.props.pools.get(k).model) modelPools++; } catch (e) { modelPools = -1; } return { modelsRead: L.modelsRead || 0, kinds: Object.keys(L.modelFor || {}).length, modelPools, look: { on: !!L.on, sets: L.sets, sky: L.sky, bytes: L.bytes, tierUp: L.tierUp, problem: L.problem }, hdpack: { on: !!H.on, sets: H.sets, problem: H.problem }, tier: P.tier, ready: !!P.ready, heroSize: P.surf && P.surf.hero && P.surf.hero.image ? P.surf.hero.image.width : null, pano: P.pano && P.pano.image ? P.pano.image.width : null }; });
     await browser.close();
     return { st, errors };
 }
@@ -70,7 +103,13 @@ console.log(`[hdpack] without: ${JSON.stringify(a.st)}`);
 console.log(`[hdpack] with:    ${JSON.stringify(b.st)}`);
 check(!a.st.look.on, 'without the pack nothing of it is used');
 const expectLook = EDITION !== 'mini' || b.st.ready;
-if (EDITION === 'full') check(b.st.hdpack.on || b.st.look.on, `with the pack the Full edition reads it (${b.st.hdpack.sets || 0} sets${b.st.hdpack.problem ? ', ' + b.st.hdpack.problem : ''})`);
+if (EDITION === 'full') {
+    const nm = items.filter((it) => /^look\/models\/.+\.glb$/.test(it.path)).length;
+    check(b.st.look.on && b.st.modelsRead === nm, `with the pack the Full edition reads its ${nm} furniture models (${b.st.modelsRead}, for ${b.st.kinds} kinds${b.st.look.problem ? ', ' + b.st.look.problem : ''})`);
+    check(b.st.modelPools > a.st.modelPools, `and draws furniture with them inside (model kinds drawn: ${a.st.modelPools} -> ${b.st.modelPools})`);
+    if (items.some((it) => it.path.startsWith('look/sky/')) && b.st.tier > 0) check(b.st.pano > (a.st.pano || 0), `and the sharper sky (${a.st.pano} -> ${b.st.pano} px)`);
+    else console.log(`[hdpack] (the sky: this start's texture tier is ${b.st.tier}, which draws no sky picture; ${b.st.look.sky} px read)`);
+}
 else if (expectLook) {
     const sets = items.filter((it) => /^look\/tex\/.+_col\.webp$/.test(it.path)).length;
     check(b.st.look.on && b.st.look.sets === sets && !b.st.look.problem, `with the pack the game takes its ${sets} texture sets (${b.st.look.sets}${b.st.look.problem ? ', ' + b.st.look.problem : ''})`);

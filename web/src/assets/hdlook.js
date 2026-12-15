@@ -13,10 +13,12 @@ import { hasPack, packFile } from './packs.js';
 import { assetIndex, setAssetOverlay } from './store.js';
 import { MINI } from '../core/edition.js';
 
-export const HDL = { on: false, sets: 0, bytes: 0, sky: 0, tierUp: 0, problem: '', ms: 0 };
+export const HDL = { on: false, sets: 0, bytes: 0, sky: 0, tierUp: 0, problem: '', ms: 0, models: 0, modelFor: {} };
+// (round 31, the furniture) the pack's models read at the start, read into props after the surfaces (hdLookModels)
+let modelList = [];
 if (typeof window !== 'undefined') window.__NH_HDLOOK = HDL;
 const FORMAT = 'sbs-hd-look', VERSION = 1;
-const NAME_RE = /^(tex|sky)\/([A-Za-z0-9_-]{1,80}(_(col|nor|ar))?\.webp)$/;
+const NAME_RE = /^(tex|sky)\/([A-Za-z0-9_-]{1,80}(_(col|nor|ar))?\.webp)$|^models\/([A-Za-z0-9_-]{1,80}\.glb)$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const MAX_FILE = 48 * 1048576, MAX_FILES = 400;
 
@@ -32,12 +34,13 @@ export function checkLookIndex(ix) {
     if (!ix || ix.format !== FORMAT || ix.version !== VERSION) return 'not an SBS HD look index';
     if (!Array.isArray(ix.files) || !Array.isArray(ix.textures) || ix.files.length > MAX_FILES) return 'the index is incomplete';
     for (const f of ix.files) if (!f || !NAME_RE.test(f.path) || !Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_FILE || !SHA_RE.test(f.sha256)) return `file refused: ${String(f && f.path).slice(0, 80)}`;
-    const names = new Set(ix.files.map((f) => f.path.slice(4)));
+    const names = new Set(ix.files.map((f) => f.path.slice(f.path.indexOf('/') + 1)));
     for (const t of ix.textures) {
         if (!t || typeof t.id !== 'string' || typeof t.use !== 'string' || !(t.res > 0) || !(t.tile > 0)) return 'a texture set is incomplete';
         for (const k of ['col', 'nor', 'ar']) if ((k === 'col' || t[k] > 0) && !names.has(`${t.id}_${k}.webp`)) return `a texture set has no ${k} picture`;
     }
     if (ix.panorama && !names.has(`${ix.panorama.id}.webp`)) return 'the sky picture is missing';
+    if (ix.models !== undefined && (!Array.isArray(ix.models) || ix.models.some((m) => !m || typeof m.id !== 'string' || !Array.isArray(m.kinds) || !Array.isArray(m.objects) || !names.has(`${m.id}.glb`)))) return 'a model is incomplete';
     return '';
 }
 
@@ -52,7 +55,9 @@ export async function hdLookApply() {
         if (why) { HDL.problem = why; console.warn(`HD pack look not used: ${why}`); return HDL; }
         // the Full edition's texture sets come from hdpack/ (assets/hdpack.js): here only its sky
         const hd = window.__NH_EDITION === 'hd';
-        const want = ix.files.filter((f) => !hd || f.path.startsWith('sky/'));
+        // (the models: the Full editions only, which draw the 3D furniture: hd, and the full build of the tests)
+        const full = hd || window.__NH_EDITION === 'full';
+        const want = ix.files.filter((f) => (!hd || !f.path.startsWith('tex/')) && (full || !f.path.startsWith('models/')));
         const data = new Map();
         for (const f of want) {
             const b = await packFile('hd', `look/${f.path}`);
@@ -60,11 +65,13 @@ export async function hdLookApply() {
             if (!u || u.byteLength !== f.bytes) { HDL.problem = `${f.path} is missing or has the wrong size`; continue; }
             const h = await sha256Hex(u);
             if (h && h !== f.sha256) { HDL.problem = `${f.path} does not match its hash`; continue; }
-            data.set(f.path.slice(4), u);
+            data.set(f.path.slice(f.path.indexOf('/') + 1), u);
         }
         const sets = hd ? [] : ix.textures.filter((t) => ['col', 'nor', 'ar'].every((k) => (k !== 'col' && !(t[k] > 0)) || data.has(`${t.id}_${k}.webp`)));
         const sky = ix.panorama && data.has(`${ix.panorama.id}.webp`) ? ix.panorama : null;
-        if (!sets.length && !sky) return HDL;
+        modelList = full ? (ix.models || []).filter((m) => data.has(`${m.id}.glb`)).map((m) => ({ ...m, bytes: data.get(`${m.id}.glb`) })) : [];
+        for (const m of modelList) data.delete(`${m.id}.glb`);
+        if (!sets.length && !sky && !modelList.length) return HDL;
         // (over the index as it is now: the page's, with the Look pack's or the painted textures' already laid over it)
         const cur = assetIndex();
         setAssetOverlay(() => {
@@ -80,7 +87,30 @@ export async function hdLookApply() {
             if (sky) { base.panorama = sky.id; add(`${sky.id}.webp`); }
             return base;
         });
-        Object.assign(HDL, { on: true, sets: sets.length, sky: sky ? sky.width : 0, bytes: [...data.values()].reduce((n, d) => n + d.byteLength, 0), tierUp: sets.length && !MINI ? 1 : 0, ms: Math.round(performance.now() - t0) });
+        Object.assign(HDL, { models: modelList.length });
+        Object.assign(HDL, { on: true, sets: sets.length, sky: sky ? sky.width : 0, bytes: [...data.values()].reduce((n, d) => n + d.byteLength, 0) + modelList.reduce((n, m) => n + m.bytes.byteLength, 0), tierUp: sets.length && !MINI ? 1 : 0, ms: Math.round(performance.now() - t0) });
     } catch (e) { HDL.problem = `could not be read: ${e.message || e}`; console.warn('HD pack look:', e); }
     return HDL;
+}
+
+// After the surfaces and the build's own models (world/pbr/pbr.js): the pack's furniture read as props (assets/models.js, the
+// same reader as the build's), and each kind it stands for named in HDL.modelFor (world/interiors/props.js draws that kind
+// with it). load(m, bytes, out) is assets/models.js loadModelBytes with the texture tier; a model that cannot be read is left out.
+export async function hdLookModels(models, load) {
+    let n = 0;
+    for (const m of modelList) {
+        try {
+            const out = {};
+            await load({ id: m.id, objects: m.objects, lazy: true }, m.bytes, out);
+            const name = out[m.id] ? m.id : Object.keys(out)[0];
+            if (!name) continue;
+            Object.assign(models, out);
+            for (const k of m.kinds) (HDL.modelFor[k] || (HDL.modelFor[k] = [])).push(name);
+            n++;
+        } catch (e) { HDL.problem = `model ${m.id} could not be read: ${e.message || e}`; console.warn('HD pack look:', HDL.problem); }
+        m.bytes = null;
+    }
+    HDL.modelsRead = n;
+    modelList = [];
+    return n;
 }

@@ -89,4 +89,47 @@ Every picture in the HD pack (all editions, web/tools/packs/hd.mjs) is made from
 | 83 | old_wood_floor | Old Wood Floor | Poly Haven | https://polyhaven.com/a/old_wood_floor | Guillaume Monsergent | CC0 1.0 |
 | 84 | marble_mosaic_tiles | Marble Mosaic Tiles | Poly Haven | https://polyhaven.com/a/marble_mosaic_tiles | Amal Kumar | CC0 1.0 |
 | 85 | square_tiled_wall | Square Tiled Wall | Poly Haven | https://polyhaven.com/a/square_tiled_wall | Charlotte Baglioni | CC0 1.0 |
-| 86 | kloofendal_48d_partly_cloudy_puresky | Kloofendal 48d Partly Cloudy (Pure Sky) | Poly Haven | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal, Jarod Guest | CC0 1.0 |
+| 86 | dining_chair_02 | Dining Chair 02 (model) | Poly Haven | https://polyhaven.com/a/dining_chair_02 | James Ray Cock | CC0 1.0 |
+| 87 | WoodenTable_02 | Wooden Table 02 (model) | Poly Haven | https://polyhaven.com/a/WoodenTable_02 | Fran Calvente | CC0 1.0 |
+| 88 | round_wooden_table_01 | Round Wooden Table 01 (model) | Poly Haven | https://polyhaven.com/a/round_wooden_table_01 | Ulan Cabanilla | CC0 1.0 |
+| 89 | BarberShopChair_01 | Barber Shop Chair 01 (model) | Poly Haven | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 1.0 |
+| 90 | metal_office_desk | Metal Office Desk (model) | Poly Haven | https://polyhaven.com/a/metal_office_desk | Ulan Cabanilla | CC0 1.0 |
+| 91 | modern_arm_chair_01 | Modern Arm Chair 01 (model) | Poly Haven | https://polyhaven.com/a/modern_arm_chair_01 | Vibrant Nordic | CC0 1.0 |
+| 92 | Television_01 | Television 01 (model) | Poly Haven | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 1.0 |
+| 93 | drawer_cabinet | Drawer Cabinet (model) | Poly Haven | https://polyhaven.com/a/drawer_cabinet | Ulan Cabanilla | CC0 1.0 |
+| 94 | painted_wooden_cabinet | Painted Wooden Cabinet (model) | Poly Haven | https://polyhaven.com/a/painted_wooden_cabinet | Kirill Sannikov | CC0 1.0 |
+| 95 | electric_stove | Electric Stove (model) | Poly Haven | https://polyhaven.com/a/electric_stove | Kuutti Siitonen | CC0 1.0 |
+| 96 | wooden_display_shelves_01 | Wooden Display Shelves 01 (model) | Poly Haven | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 1.0 |
+| 97 | gallinera_chair | Gallinera Chair (model) | Poly Haven | https://polyhaven.com/a/gallinera_chair | Ulan Cabanilla | CC0 1.0 |
+| 98 | painted_wooden_chair_02 | Painted Wooden Chair 02 (model) | Poly Haven | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 1.0 |
+| 99 | SchoolChair_01 | School Chair 01 (model) | Poly Haven | https://polyhaven.com/a/SchoolChair_01 | Ethan Place | CC0 1.0 |
+| 100 | WoodenChair_01 | Wooden Chair 01 (model) | Poly Haven | https://polyhaven.com/a/WoodenChair_01 | Jake Mobley | CC0 1.0 |
+| 101 | gallinera_table | Gallinera Table (model) | Poly Haven | https://polyhaven.com/a/gallinera_table | Ulan Cabanilla | CC0 1.0 |
+| 102 | dining_table | Dining Table (model) | Poly Haven | https://polyhaven.com/a/dining_table | Aron Łyczek | CC0 1.0 |
+| 103 | small_wooden_table_01 | Small Wooden Table 01 (model) | Poly Haven | https://polyhaven.com/a/small_wooden_table_01 | Ulan Cabanilla | CC0 1.0 |
+| 104 | round_wooden_table_02 | Round Wooden Table 02 (model) | Poly Haven | https://polyhaven.com/a/round_wooden_table_02 | Ulan Cabanilla | CC0 1.0 |
+| 105 | sofa_02 | Sofa 02 (model) | Poly Haven | https://polyhaven.com/a/sofa_02 | Kirill Sannikov | CC0 1.0 |
+| 106 | sofa_03 | Sofa 03 (model) | Poly Haven | https://polyhaven.com/a/sofa_03 | Fran Calvente | CC0 1.0 |
+| 107 | painted_wooden_sofa | Painted Wooden Sofa (model) | Poly Haven | https://polyhaven.com/a/painted_wooden_sofa | Kirill Sannikov | CC0 1.0 |
+| 108 | GreenChair_01 | Green Chair 01 (model) | Poly Haven | https://polyhaven.com/a/GreenChair_01 | Kirill Sannikov | CC0 1.0 |
+| 109 | mid_century_lounge_chair | Mid Century Lounge Chair (model) | Poly Haven | https://polyhaven.com/a/mid_century_lounge_chair | Kuutti Siitonen | CC0 1.0 |
+| 110 | chinese_armchair | Chinese Armchair (model) | Poly Haven | https://polyhaven.com/a/chinese_armchair | Kirill Sannikov | CC0 1.0 |
+| 111 | modern_coffee_table_01 | Modern Coffee Table 01 (model) | Poly Haven | https://polyhaven.com/a/modern_coffee_table_01 | Amin | CC0 1.0 |
+| 112 | modern_coffee_table_02 | Modern Coffee Table 02 (model) | Poly Haven | https://polyhaven.com/a/modern_coffee_table_02 | Amin | CC0 1.0 |
+| 113 | coffee_table_round_01 | Coffee Table Round 01 (model) | Poly Haven | https://polyhaven.com/a/coffee_table_round_01 | Ulan Cabanilla | CC0 1.0 |
+| 114 | painted_wooden_shelves | Painted Wooden Shelves (model) | Poly Haven | https://polyhaven.com/a/painted_wooden_shelves | Kirill Sannikov | CC0 1.0 |
+| 115 | steel_frame_shelves_02 | Steel Frame Shelves 02 (model) | Poly Haven | https://polyhaven.com/a/steel_frame_shelves_02 | James Ray Cock | CC0 1.0 |
+| 116 | steel_frame_shelves_03 | Steel Frame Shelves 03 (model) | Poly Haven | https://polyhaven.com/a/steel_frame_shelves_03 | Ulan Cabanilla | CC0 1.0 |
+| 117 | worn_metal_rack | Worn Metal Rack (model) | Poly Haven | https://polyhaven.com/a/worn_metal_rack | Luca B | CC0 1.0 |
+| 118 | metal_stool_01 | Metal Stool 01 (model) | Poly Haven | https://polyhaven.com/a/metal_stool_01 | Ulan Cabanilla | CC0 1.0 |
+| 119 | metal_stool_02 | Metal Stool 02 (model) | Poly Haven | https://polyhaven.com/a/metal_stool_02 | Ulan Cabanilla | CC0 1.0 |
+| 120 | wooden_stool_02 | Wooden Stool 02 (model) | Poly Haven | https://polyhaven.com/a/wooden_stool_02 | Kuutti Siitonen | CC0 1.0 |
+| 121 | SchoolDesk_01 | School Desk 01 (model) | Poly Haven | https://polyhaven.com/a/SchoolDesk_01 | Ethan Place | CC0 1.0 |
+| 122 | television_02 | Television 02 (model) | Poly Haven | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 1.0 |
+| 123 | vintage_wooden_drawer_01 | Vintage Wooden Drawer 01 (model) | Poly Haven | https://polyhaven.com/a/vintage_wooden_drawer_01 | James Ray Cock | CC0 1.0 |
+| 124 | painted_wooden_cabinet_02 | Painted Wooden Cabinet 02 (model) | Poly Haven | https://polyhaven.com/a/painted_wooden_cabinet_02 | Kirill Sannikov | CC0 1.0 |
+| 125 | chinese_cabinet | Chinese Cabinet (model) | Poly Haven | https://polyhaven.com/a/chinese_cabinet | Kirill Sannikov | CC0 1.0 |
+| 126 | old_bed_frame | Old Bed Frame (model) | Poly Haven | https://polyhaven.com/a/old_bed_frame | Luca B | CC0 1.0 |
+| 127 | GothicBed_01 | Gothic Bed 01 (model) | Poly Haven | https://polyhaven.com/a/GothicBed_01 | Kirill Sannikov | CC0 1.0 |
+| 128 | vintage_day_bed | Vintage Day Bed (model) | Poly Haven | https://polyhaven.com/a/vintage_day_bed | Aron Łyczek | CC0 1.0 |
+| 129 | kloofendal_48d_partly_cloudy_puresky | Kloofendal 48d Partly Cloudy (Pure Sky) | Poly Haven | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | Greg Zaal, Jarod Guest | CC0 1.0 |
