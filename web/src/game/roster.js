@@ -40,6 +40,7 @@ import { prebuild } from '../vehicles/carprebuild.js';
 import { saveLook, restoreDamage } from '../vehicles/crumple.js';
 import { pinBody, isBuilt } from '../vehicles/carbody.js';
 import { pairOf } from './dialogue.js';
+import { START_CASH, startCash, migrateMoney, usd, money } from './prices.js';   // (round 31: starting cash $20,000-$100,000 by who they are; reasons in prices.js)
 
 // look: what the figure is made from; face: a few words for whoever fits a detailed face later
 export const CAST = [
@@ -50,7 +51,7 @@ export const CAST = [
         look: { id: 'mara', skin: 0xc68c64, shirt: 0x00abeb, pants: 0x1d2a44, hair: 0x1a1410, height: 1, width: 1, build: 1, belly: 1, female: true, hairStyle: 1, sleeves: 0, shorts: false, shoes: 0xe8e8e8 },
         own: { name: 'Sky-blue top and navy jeans' },
         skills: { driving: 0.8, shooting: 0.4, stealth: 0.4, strength: 0.3 },
-        money: 500, car: { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} },
+        money: START_CASH.mara, car: { kind: 'muscle', paint: 0xc8102e, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.35, tune: {} },
         kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, watching the cars go by',
     },
     {
@@ -60,7 +61,7 @@ export const CAST = [
         look: { id: 'dez', skin: 0x4a3022, shirt: 0xd8a020, pants: 0x3a3a3a, hair: 0x14100c, height: 1.08, width: 1.1, build: 1.3, belly: 1.15, female: false, hairStyle: 2, sleeves: 0, shorts: false, shoes: 0x3a2a1c },
         own: { name: 'Work shirt and grey trousers' },
         skills: { driving: 0.4, shooting: 0.3, stealth: 0.2, strength: 0.95 },
-        money: 1200, car: { kind: 'pickup', paint: 0x16335f, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.3, tune: {} },
+        money: START_CASH.dez, car: { kind: 'pickup', paint: 0x16335f, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.3, tune: {} },
         kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'talking engines outside the breakers',
     },
     {
@@ -70,7 +71,7 @@ export const CAST = [
         look: { id: 'lena', skin: 0xf1c8a8, shirt: 0xf2f2f2, pants: 0x1a1a1a, hair: 0xd8c890, height: 0.98, width: 0.92, build: 0.86, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0x141414 },
         own: { name: 'White shirt and black trousers' },
         skills: { driving: 0.45, shooting: 0.95, stealth: 0.5, strength: 0.2 },
-        money: 2500, car: { kind: 'hatch', paint: 0xc8ccd2, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
+        money: START_CASH.lena, car: { kind: 'hatch', paint: 0xc8ccd2, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
         kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the gun shop, waiting for a lane on the range',
     },
     {
@@ -80,7 +81,7 @@ export const CAST = [
         look: { id: 'tomas', skin: 0x9a6a46, shirt: 0x3a3a40, pants: 0x2a2a2a, hair: 0x8a8a8a, hat: 0x1c1d21, height: 0.95, width: 0.98, build: 1, belly: 1.08, female: false, hairStyle: 3, sleeves: 1, shorts: false, shoes: 0x141414 },
         own: { name: 'Dark jacket and cap' },
         skills: { driving: 0.5, shooting: 0.3, stealth: 0.95, strength: 0.4 },
-        money: 900, car: { kind: 'van', paint: 0xf2f2f0, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
+        money: START_CASH.tomas, car: { kind: 'van', paint: 0xf2f2f0, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
         kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'looking over the padlocks at the hardware shop',
     },
 ];
@@ -91,7 +92,7 @@ export const MIAMI_CAST = CAST.slice();
 // place of the Miami character in the same position, whose id the game's other pieces know (voices, the phone's
 // contacts, the crew's lines): the id stays, everything a player sees is the city's own. The city's own id is `cityId`.
 if (CITYMAP && CITY_DEF.cast && CITY_DEF.cast.length === CAST.length) {
-    CITY_DEF.cast.forEach((c, i) => { const old = CAST[i]; CAST[i] = { ...old, ...c, id: old.id, cityId: c.id, look: { ...old.look, ...c.look, id: old.look.id }, car: { ...old.car, ...c.car }, skills: { ...old.skills, ...c.skills } }; });
+    CITY_DEF.cast.forEach((c, i) => { const old = CAST[i]; CAST[i] = { ...old, ...c, money: startCash(old.id, c.id), id: old.id, cityId: c.id, look: { ...old.look, ...c.look, id: old.look.id }, car: { ...old.car, ...c.car }, skills: { ...old.skills, ...c.skills } }; });
 }
 
 const GREET = [
@@ -102,6 +103,7 @@ const GREET = [
     ['"Quiet today."', '"Give it an hour."'],
 ];
 const WALK = 1.45, DRIVE = 11;
+const HAND = usd('reward', 500);      // (round 31) what G hands another character: $4,000 in 2026 dollars
 const num = (v) => Number.isFinite(v);
 const spot = (o) => (o && num(o.x) && num(o.z) ? { x: o.x, z: o.z, yaw: num(o.yaw) ? o.yaw : 0 } : null);
 
@@ -335,7 +337,7 @@ export class Roster {
             c.money = c.def.money; c.car = { ...c.def.car }; c.carDamage = 0; c.carLook = null; c.wanted = 0; c.desc = null; c.wardrobe = []; c.outfit = 'own'; c.away = null;
             const d = s && Array.isArray(s.chars) ? s.chars[c.i] : null;
             if (d && typeof d === 'object') {
-                if (num(d.money)) c.money = d.money;
+                if (num(d.money)) c.money = migrateMoney(d.money, c.def.money, save.econ);      // (round 31: an older save's money raised to the starting cash if below it)
                 if (d.car && typeof d.car === 'object' && typeof d.car.kind === 'string') c.car = { ...c.def.car, ...d.car };
                 if (Array.isArray(d.wardrobe)) c.wardrobe = d.wardrobe.filter((id) => OUTFITS.some((o) => o.id === id));
                 if (d.outfit === 'own' || c.wardrobe.includes(d.outfit)) c.outfit = d.outfit;
@@ -577,7 +579,7 @@ export class Roster {
             for (const c of this.chars) {
                 if (!c.actor || !c.shown) continue;
                 if ((c.shown.x - P.x) ** 2 + (c.shown.z - P.z) ** 2 < 10.5) {
-                    if (!c.offer) c.offer = { pri: 3, text: `E: say hello to ${c.def.short}   ·   G: hand ${c.def.short} $500`, e: () => this.greet(c), g: () => this.give(c, 500) };
+                    if (!c.offer) c.offer = { pri: 3, text: `E: say hello to ${c.def.short}   ·   G: hand ${c.def.short} ${money(HAND)}`, e: () => this.greet(c), g: () => this.give(c, HAND) };
                     if (game.crimes) game.crimes.offer(c.offer);
                     if (game.input.consume('greet')) this.greet(c);
                     break;
@@ -646,7 +648,7 @@ export class Roster {
         g.money -= sum; c.money += sum;
         if (g.audio) g.audio.cash();
         c.waveT = 1.2;
-        g.ui.message(`$${sum} for ${c.def.short} (who now has $${Math.round(c.money).toLocaleString('en-US')})`, 3.5);
+        g.ui.message(`${money(sum)} for ${c.def.short} (who now has $${Math.round(c.money).toLocaleString('en-US')})`, 3.5);
     }
 
     blips(out) {

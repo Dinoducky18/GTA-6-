@@ -24,20 +24,20 @@ import { Bike, BIKE_NAMES } from '../vehicles/bike.js';
 import { btn } from './panel.js';
 
 const PAINTS = [0xc8102e, 0x0f3a8a, 0x111111, 0xf4f4f4, 0x9aa3ad, 0xffc837, 0x00abeb, 0x1f7a3a, 0xff6a13, 0x6a1b9a, 0x051a53, 0x8b5a2b];
-const BIKE_PRICE = (n) => 3500 + Math.round(((n.length * 977) % 9) * 1400);
-const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
-const SELL = 0.55;
+const BIKE_PRICE = (n) => bikeUsd(n, 3500 + Math.round(((n.length * 977) % 9) * 1400));
+import { money, CAR_SELL, bikeUsd } from './prices.js';     // (round 31: 2026 prices)
+const SELL = CAR_SELL;
 const _v = new THREE.Vector3();
 
 const SECURITY = ['', 'a key in the column, no immobiliser', 'a keyed ignition with a transponder', 'keyless entry, push-button start', 'keyless, an armoured column and an alarm'];
 
-// Every model of the catalogue with a price: [id, price, style, tier]
+// Every model of the catalogue with a price: [id, price (2026 dollars), style, tier, the catalogue's value index]
 function catalogue() {
     const out = [];
-    for (const [id, p] of Object.entries(PROFILES)) if (p.price > 0 && SPECS[id]) out.push([id, p.price, p.style, p.tier]);
+    for (const [id, p] of Object.entries(PROFILES)) if (p.price > 0 && SPECS[id]) out.push([id, p.usd, p.style, p.tier, p.price]);
     return out.sort((a, b) => a[1] - b[1]);
 }
-export function priceOf(kind) { return PROFILES[kind] ? PROFILES[kind].price || 0 : 0; }
+export function priceOf(kind) { return PROFILES[kind] ? PROFILES[kind].usd || 0 : 0; }     // (2026 dollars: prices.js CAR_USD)
 
 // What a kind of dealer sells, by the catalogue's tier and style (never by name): trucks,
 // vans, buses and pickups at the trucks dealer; Luxury and Supercar models, and the
@@ -47,7 +47,7 @@ export function stockOf(kind) {
     const all = catalogue();
     const heavy = (s) => s === 'pickup' || s === 'truck' || s === 'bus' || s === 'van';
     if (kind === 'trucks') return all.filter((c) => heavy(c[2]));
-    const dear = (c) => c[3] === 'Luxury' || c[3] === 'Supercar' || (c[3] === 'Classic' && c[1] >= 30000);
+    const dear = (c) => c[3] === 'Luxury' || c[3] === 'Supercar' || (c[3] === 'Classic' && c[4] >= 30000);
     if (kind === 'premium') return all.filter((c) => !heavy(c[2]) && dear(c));
     return all.filter((c) => !heavy(c[2]) && !dear(c));
 }

@@ -19,6 +19,8 @@
 //           (default by class)
 //   mesh    parameters of the parametric mesh builder
 
+import { usd, ammoBox } from '../game/prices.js';
+
 export const CLASSES = [
     { id: 'hands', name: 'Unarmed', one: 'Unarmed' },
     { id: 'pistol', name: 'Pistols', one: 'Pistol' },
@@ -253,6 +255,10 @@ export const GUNS = [
     { id: 'satchel', maker: '', model: 'Satchel charge', cls: 'explosive', melee: true, ex: 'satchel', count: 'ex', cal: 'satchel', dmg: 0, rpm: 60, modes: ['semi'], mag: [1], rec: 0.1, hip: 1, aim: 1, rng: 3, rl: 1, wt: 4, $: 800, slots: '',
         mesh: { t: 'satchel' } },
 ];
+// (round 31) 2026 dollars, in one place (game/prices.js): a gun's `$` and an explosive's box are the US prices of about
+// 2020 x the CPI to 2026; ammunition is priced per round at 2026 online retail.
+for (const gun of GUNS) gun.$ = usd('retail', gun.$ || 0);
+for (const [cal, c] of Object.entries(CALIBRES)) c.price = ammoBox(cal, c.pack, c.price);
 
 // (round 15, the owner's decision for the Mini edition: one gun of each kind - the first of its class on the weapon
 // wheel - and no minigun. The tools (petrol can, lighter, spray can, lock picks) stay: the crimes use them. Saves that

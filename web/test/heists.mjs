@@ -26,6 +26,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -197,7 +198,7 @@ check('setups', 'the Halcyon set-ups by script: photos on the board, the switch 
     const out = [];
     for (const id of ['crh_scout', 'crh_car', 'crh_card', 'crh_gear']) {
         await fresh(); await opened();
-        const before = await ev((id) => { const g = window.__NH, M = g.missions; M.autoSnap = !!window.__shots; g.money = Math.max(g.money, 20000); return { money: g.money, ok: M.start(id, { force: true }) }; }, id);
+        const before = await ev(([id, cash]) => { const g = window.__NH, M = g.missions; M.autoSnap = !!window.__shots; g.money = Math.max(g.money, cash); return { money: g.money, ok: M.start(id, { force: true }) }; }, [id, usd('reward', 20000)]);
         if (!before.ok) return `${id} did not start`;
         const r = await playThrough();
         if (!r.done || !r.res || !r.res.pass) return `${id} not passed: ${JSON.stringify({ step: r.step, res: r.res })}`;
@@ -260,8 +261,8 @@ check('quiet', 'the Halcyon job the quiet way: sneak, hack, crack, bags, overwat
     // (a little more may come from the world on the way: a dropped wallet, a till, a sponsor of the social piece)
     const spons = await ev(() => (window.__NH.social && window.__NH.social.stats ? window.__NH.social.stats.sponsors : 0));
     const gotM = s.money - r0.money - s.split.shares[0], gotT = s.others[3] - r0.others[3] - s.split.shares[3];
-    if (gotM < -2 || gotM > 600 + (spons ? 45000 : 0) || gotT < -2 || gotT > 600) return `the shares did not reach Mara and Tomas: ${JSON.stringify({ before: r0, after: s })}`;
-    if (s.split.shares[0] < 40000) return `a share of ${s.split.shares[0]} does not buy property`;
+    if (gotM < -2 || gotM > usd('reward', 600) + (spons ? usd('reward', 45000) : 0) || gotT < -2 || gotT > usd('reward', 600)) return `the shares did not reach Mara and Tomas: ${JSON.stringify({ before: r0, after: s })}`;
+    if (s.split.shares[0] < usd('reward', 40000)) return `a share of ${s.split.shares[0]} does not buy property`;
     if (Math.abs(s.split.cuts.driver - Math.round(s.split.take * 0.12)) > 2) return `the driver's cut is not 12 %: ${JSON.stringify(s.split)}`;
     if (s.stage) return 'the saved stage was not cleared at the end';
     if (s.speed < 0.99) return `the carrier is still slow after the drop: ${s.speed}`;
@@ -356,7 +357,7 @@ check('final', 'the Central Reserve: the rival crew at the switch car, the news 
     log(`  ${r.res.lines.join(' | ')}`);
     if (!(types.indexOf('chase') > types.indexOf('swap') && types.includes('kill'))) return 'the rival crew did not come after the switch car';
     if (!after.posts.length || !/Reserve/.test(after.posts[0].headline)) return `game.social got no story: ${JSON.stringify(after.posts)}`;
-    if (!after.split || after.split.shares[1] < 300000) return `the biggest job paid too little: ${JSON.stringify(after.split)}`;
+    if (!after.split || after.split.shares[1] < usd('reward', 300000)) return `the biggest job paid too little: ${JSON.stringify(after.split)}`;
     return null;
 });
 

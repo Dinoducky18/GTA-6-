@@ -25,6 +25,7 @@
 //   game.achieve.check(quiet)   unlocks what is due (quiet: no notifications)
 
 import { ACTS } from './missions/campaign.js';
+import { usd } from './prices.js';
 
 const KM = 1000;
 const fmtKm = (m) => `${(m / KM).toFixed(m < 10 * KM ? 2 : 1)} km`;
@@ -46,9 +47,10 @@ export const ACHIEVEMENTS = [
     { id: 'steal25', name: 'Lot Lizard', desc: 'Take 25 cars that are not yours', get: (A) => A.stolen(), goal: 25, fmt: fmtN },
     { id: 'crash10', name: 'Fender Bender', desc: 'Crash 10 times', get: (A) => A.s.crashes, goal: 10, fmt: fmtN },
     { id: 'crash100', name: 'Insurance Nightmare', desc: 'Crash 100 times', get: (A) => A.s.crashes, goal: 100, fmt: fmtN },
-    { id: 'earn10k', name: 'Pocket Money', desc: 'Earn $10,000 in total', get: (A) => A.s.earned, goal: 10000, fmt: fmtMoney },
-    { id: 'earn1m', name: 'Seven Figures', desc: 'Earn $1,000,000 in total', get: (A) => A.s.earned, goal: 1000000, fmt: fmtMoney },
-    { id: 'spend100k', name: 'Big Spender', desc: 'Spend $100,000 in total', get: (A) => A.s.spent, goal: 100000, fmt: fmtMoney },
+    // the money goals, in the same 2026 dollars as the rewards (ids kept for old saves) // (round 31: 2026 dollars, prices.js)
+    { id: 'earn10k', name: 'Pocket Money', desc: `Earn ${fmtMoney(usd('reward', 10000))} in total`, get: (A) => A.s.earned, goal: usd('reward', 10000), fmt: fmtMoney },
+    { id: 'earn1m', name: 'Seven Figures', desc: `Earn ${fmtMoney(usd('reward', 1000000))} in total`, get: (A) => A.s.earned, goal: usd('reward', 1000000), fmt: fmtMoney },
+    { id: 'spend100k', name: 'Big Spender', desc: `Spend ${fmtMoney(usd('reward', 100000))} in total`, get: (A) => A.s.spent, goal: usd('reward', 100000), fmt: fmtMoney },
     { id: 'heist1', name: 'The First Score', desc: 'Finish a heist', get: (A) => A.d.heists, goal: 1, fmt: fmtN },
     { id: 'heist5', name: 'Career Criminal', desc: 'Finish 5 heists', get: (A) => A.d.heists, goal: 5, fmt: fmtN },
     { id: 'crew1', name: 'Team Player', desc: 'Finish a crew job', get: (A) => A.d.crew, goal: 1, fmt: fmtN },

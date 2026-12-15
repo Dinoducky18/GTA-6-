@@ -54,7 +54,8 @@ import { installBuildings } from './buildings.js';      // walk-in buildings, sh
 import { installVenues } from './venues.js';            // bars, clubs, gyms, bowling alleys, arcades and cinemas as rooms
 import { installWeather } from './weather/wxgame.js';
 import { installCrimes } from '../crime/crimes.js';
-import { installRoster } from './roster.js';
+import { installRoster, CAST } from './roster.js';
+import { START_CASH, ECON_YEAR, migrateMoney } from './prices.js';     // (round 31: 2026 prices; starting cash by character)
 import { installGlass } from './glass.js';
 import { installDeaths } from './deaths.js';
 import { installRagdolls } from './ragdollhooks.js';
@@ -130,7 +131,7 @@ export class Game {
         Object.assign(this, o);
         this.state = 'loading';
         this.hour = 15.5;
-        this.money = 500;
+        this.money = CAST[0] ? CAST[0].money : START_CASH.mp;
         this.resScale = this.settings.resScale;
         // what the 30 fps floor has taken away (core/floor.js): `eff` is the settings with its changes over them
         // (everything it does not change is read live from the player's settings behind it)
@@ -630,7 +631,9 @@ export class Game {
         this.ui.fade(false); this.player.knock = 0; this.sinkFade = 0; this.sunk = 0;
         if (this.people && this.people.resetPlayerBody) this.people.resetPlayerBody();
         if (save) {
-            this.money = save.money ?? 500;
+            // (a save from before round 31's prices: the played character's money raised to their starting cash if below it)
+            const who0 = CAST[Math.max(0, Math.min(CAST.length - 1, save.character | 0))];
+            this.money = migrateMoney(save.money, who0 ? who0.money : START_CASH.mp, save.econ);
             this.hour = save.hour ?? 15.5;
             this.progress = { postcards: [], races: {}, stunts: [], jumps: 0, ...(save.progress || {}) };
             // (round 28) a save whose car was a model since taken out of the game (DeLorean, Microbus, the Citroens, the
@@ -638,7 +641,7 @@ export class Game {
             this.carConfig = save.car ? (SPECS[save.car.kind] ? save.car : { ...save.car, kind: 'muscle', tune: {} }) : null;
             this.playTime = save.playTime || 0;
         } else {
-            this.money = 500;
+            this.money = CAST[0] ? CAST[0].money : START_CASH.mp;      // (the first character's own starting cash: prices.js START_CASH)
             this.hour = 17.25;          // (round 20: a new game starts in the late afternoon's golden hour)
             this.progress = { postcards: [], races: {}, stunts: [], jumps: 0 };
             this.carConfig = null;
@@ -1117,7 +1120,7 @@ export class Game {
         if (wp) more.nav = { x: Math.round(wp.x), z: Math.round(wp.z), label: wp.label };
         if (this.phone) more.phone = this.phone.serialize();      // (messages, read marks, the call log: phone.js)
         if (this.social) more.social = this.social.serialize();   // (the feed's last 50 posts, followers, fame: social/social.js)
-        this.saveOk = saveGame({ money: this.money, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
+        this.saveOk = saveGame({ money: this.money, econ: ECON_YEAR, hour, pos, progress: this.progress, car: this.carConfig, playTime: this.playTime, characters: this.loadouts.map((l) => l.serialize()), character: this.who, summary, wrecked: this.destruction ? this.destruction.serialize() : [], ...more }, slot);
         this.autosave = 0;
         if (!quiet && this.state === 'playing') this.ui.saving(this.saveOk, this.saveOk ? '' : `The game could not be saved. ${storageErrorText()}`);
         return this.saveOk;

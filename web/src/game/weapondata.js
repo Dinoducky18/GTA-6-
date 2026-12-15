@@ -2,6 +2,7 @@
 // takes, what they do, and the numbers that follow from the parts fitted.
 
 import { GUNS, GUN_BY_ID, CLASSES, CALIBRES } from '../data/guns.js';
+import { usd } from './prices.js';
 
 export const SLOT_NAMES = { optic: 'Optic', stock: 'Stock', grip: 'Hand grip', mag: 'Magazine', laser: 'Laser', light: 'Light', muzzle: 'Barrel' };
 const SLOT_LETTER = { O: 'optic', S: 'stock', G: 'grip', M: 'mag', L: 'laser', F: 'light', B: 'muzzle' };
@@ -52,6 +53,8 @@ export const PARTS = {
         choke: { name: 'Full choke', price: 300, hip: 0.68, aim: 0.68, range: 1.25 },
     },
 };
+// (round 31) attachments: US prices of about 2020 x the CPI to 2026 (game/prices.js)
+for (const slot of Object.values(PARTS)) for (const p of Object.values(slot)) p.price = usd('retail', p.price || 0);
 
 export function gunOf(id) { return GUN_BY_ID[id] || null; }
 export function gunName(gun) { return gun.maker ? `${gun.maker} ${gun.model}` : gun.model; }

@@ -28,6 +28,7 @@ import { rosterLook } from '../humanroster.js';
 import { COUNTY_NAMES } from '../../data/miami.js';
 import { MINI, MINI_MISSIONS, MINI_ACTS, MINI_TRUST_MISSION } from '../../core/edition.js';
 import { CITYMAP, CITY_NAME } from '../../data/cities/index.js';
+import { usd } from '../prices.js';
 
 // sbs-mini: the Mini edition's shorter campaign (core/edition.js), the same array changed in place so that every
 // reader of ACTS (screens.js, story/) sees it; and only its missions and heists are kept (in HEISTS too)
@@ -525,7 +526,7 @@ export class Missions {
                 else if (k === 'heli' && C && C.response) C.response.setHelicopter(x);
                 else if (k === 'hour') g.hour = x;
                 else if (k === 'money') g.money += x;
-                else if (k === 'loot') m.loot = (m.loot || 0) + 1500 * x;
+                else if (k === 'loot') m.loot = (m.loot || 0) + usd('reward', 1500) * x;          // (round 31: 2026 dollars, prices.js)
             } catch (e) { console.warn('missions: action', k, e); }
         }
     }

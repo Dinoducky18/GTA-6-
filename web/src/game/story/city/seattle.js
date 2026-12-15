@@ -7,10 +7,13 @@
 // what goes out of the city packed in ice among the salmon (crates of chips from the glass offices by the lake), and
 // had written it all in his log. The end, at slack water on a foggy night: the proof goes to a harbor patrol sergeant, or
 // the four keep the cold rooms and everything in them. Every place is a rule (a kind of district, a landmark by its id,
-// the map's own spots). Plain data: nothing is imported.
+// the map's own spots). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'seattle', title: 'Slack Water', endingFlag: 'sea_end',
     blurb: 'A crab boat went down off the locks in the fog with its skipper aboard. The police say he was running something. His sister says he was running from something, and Strand Cold Storage would like everybody to stop asking.',
@@ -30,7 +33,7 @@ export default {
             at: { district: 'old', pick: 1 },
             blurb: 'Lars Ellingsen\'s crab boat went down in the fog off the locks last night. His sister Ruth wants his things off the lock wall before Strand\'s men find them, and the co-op\'s pickup is in a tow yard.',
             ring: 'Winona? It is Ruth Ellingsen, from the co-op. Lars is gone. They say his bag washed up on the lock wall and I want it before anyone else does. The pickup is impounded. You still drive, yes?',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['sea_ruth', 'The harbor police say he was carrying something. Lars carried crab pots and bad jokes. That is all.'], [0, 'And the pickup?'], ['sea_ruth', 'Towed from the market on a meter ticket the morning after. Somebody wanted me walking.'], [0, 'Then somebody is going to be disappointed.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'pickup', paint: 0x2a5a3a, text: 'Get the co-op\'s pickup out of the tow yard', label: 'The pickup', checkpoint: true },
@@ -46,7 +49,7 @@ export default {
             at: { district: 'port' },
             blurb: 'The log names a cold room on the Strand quay. Dag ran those cold rooms until the week he asked what was in number four.',
             ring: 'Mr Arneson, Ruth Ellingsen. My brother\'s log says cold room four, on the Strand quay. You had the keys once. I need someone who knows the door.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['sea_ruth', 'The trucks load at shift change on the island. Number four is the one they never open in daylight.'], [1, 'Twenty-two winters on the boats, and I never saw ice packed as careful as that room\'s.'], ['sea_ruth', 'Then open it.'], [1, 'With pleasure. It owes me a job.']]),
                 { type: 'goto', at: { landmark: 'city_sea_cranes' }, text: 'Get to the Strand quay on Harbor Island at shift change', car: true, r: 20, checkpoint: true, label: 'The quay' },
@@ -61,7 +64,7 @@ export default {
             at: { landmark: 'city_sea_stadium' },      // (the other stadium, along the street: the meeting is not to see her arrive)
             blurb: 'Halvard Strand watches every home game from a box at the ballpark, and Boyd Kerrigan meets him outside before the first pitch. Hetty can hold still in a crowd for as long as it takes.',
             ring: 'Henrietta? Ruth. Halvard Strand is at the ballpark tonight with his dock boss. I need a picture of the two of them together, taken from a long way off.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['sea_ruth', 'Strand says he has never met Kerrigan. Kerrigan says he works for a staffing agency.'], [2, 'I spent eight winters watching a slope for the one second it moves. I can watch two men.'], ['sea_ruth', 'Do not get close. Kerrigan\'s men watch the crowd.'], [2, 'So do I.']]),
                 { type: 'photo', at: { landmark: 'city_sea_diamond' }, person: 'sea_halvard', person2: 'sea_kerrigan', range: 70, near: 11, text: 'Photograph Strand and Kerrigan outside the ballpark (do not get close)', label: 'The meeting', checkpoint: true },
@@ -76,7 +79,7 @@ export default {
             at: { district: 'midtown', pick: 2 },
             blurb: 'Strand Cold Storage keeps its real shipping records on a server in a glass office by the lake. Bram built the badge readers on those doors and kept a drawer full of blanks.',
             ring: 'Ambrose, it is Ruth Ellingsen. You fitted the doors at the Strand offices by the lake. I need what is on their server before the next fog comes in.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['sea_ruth', 'The records are on their own machine. Every load, every boat, every name they put in the claim.'], [3, 'The badge readers on that floor still take the cards I made for the installers. Nobody ever changed them.'], ['sea_ruth', 'There is a harbor patrol sergeant, Ines Halloway. She pulled Lars out of the water. Take it to her. Nobody downtown.'], [3, 'The ferry terminal, then. I will bring a raincoat.']]),
                 { type: 'enter', at: { district: 'midtown', from: 'start', dist: [150, 320] }, text: 'Badge into the Strand offices by the lake', label: 'The offices', checkpoint: true },
@@ -92,7 +95,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'The fog is down on the bay and the last load is leaving: Strand\'s armoured reefer truck is taking the cases off the waterfront to a freighter by the island. All four are needed.',
             ring: 'The fog is in. Strand moves his last load tonight. If you four want your names off his insurance claim, be on the waterfront before his truck is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['sea_halloway', 'His truck runs down the waterfront, past the stadiums and over to the island. I will be on the water with my boat.'], [0, 'Then the truck has to stop on the waterfront. With us behind it.'], [2, 'Kerrigan\'s men will be on the piers.'], [1, 'And the cases?'], ['sea_halloway', 'Evidence. Every one, Mr Arneson. Count them twice.'], [3, 'I will put Lars\'s log on every screen in the Strand offices. Call it a weather report.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Noni (hold Z): she drives' },

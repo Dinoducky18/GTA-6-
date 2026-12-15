@@ -3,10 +3,13 @@
 // A stunt that goes wrong pays better than a film that comes out: somebody insures pictures and arranges their
 // wrecks. Sol's was one of them. The turn: the bolt that failed came from her own rigger's bench. The end, in the
 // river channel: the same gag, done right, and the man who sold it standing where everyone can see him.
-// Every place is a rule. Plain data: nothing is imported.
+// Every place is a rule. Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'losangeles', title: 'The Gag', endingFlag: 'la_end',
     blurb: 'A rig failed on a night shoot and the insurers wrote Sol off with the car. Somebody was paid that night, and it was not the driver.',
@@ -26,7 +29,7 @@ export default {
             at: { district: 'industry', pick: 1 },
             blurb: 'The car Sol crashed is still in a wrecker\'s yard, held as evidence nobody has looked at. Dot wants it looked at before it is crushed.',
             ring: 'Ms Quintero, my name is Dot Okamura. I paid the claim on your wreck. I should like to see the car before it is crushed on Monday. Unofficially.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['la_dot', 'Eleven stunts have failed on pictures Thorne Completion insured. Eleven payouts. I signed nine.'], [0, 'I know one of them. I was in it.'], ['la_dot', 'Your car is in a yard in the Arts District until Monday. After Monday it is a cube.'], [0, 'I rolled that car down Bunker Hill forty times before it ever went wrong.'], ['la_dot', 'Then you will know what looks different.']]),
                 { type: 'goto', at: { district: 'foundry', from: 'start', dist: [400, 800] }, text: 'Drive to the wrecker\'s yard', car: true, r: 18, checkpoint: true, label: 'The yard' },
@@ -41,7 +44,7 @@ export default {
             at: { district: 'blocks', pick: 2 },
             blurb: 'Benny Lachance films the wrecks and keeps the rigs that failed, up in the hills. Oso knows a cut bolt from a sheared one.',
             ring: 'Mr Villalobos? Dot Okamura. I am told you can tell a part that broke from a part that was helped. There is a house in the hills full of both.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['la_dot', 'Benny Lachance directed second unit on nine of the eleven. He keeps souvenirs.'], [1, 'Rigs.'], ['la_dot', 'In a garage under his house in the hills. I cannot ask for a warrant on a feeling.'], [1, 'I built cars for thirty years. I do not need a warrant to look at a bolt.']]),
                 { type: 'enter', at: { district: 'villas', pick: 4 }, text: 'Get into Benny\'s place in the hills', label: 'The house in the hills', checkpoint: true },
@@ -56,7 +59,7 @@ export default {
             at: { district: 'midtown', pick: 3 },
             blurb: 'Thorne drinks at June\'s bar and takes one call a week outside it. This week June follows the car that comes for him.',
             ring: 'Ms Bak, Dot Okamura. Garrick Thorne drinks in your bar. On Thursdays a car collects him. I should very much like to know where it goes.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['la_dot', 'He meets whoever does the work, once before each job. Never on a phone.'], [2, 'He sings the same song every Thursday and tips ten per cent. I would follow him for nothing.'], ['la_dot', 'The driver checks the mirror.'], [2, 'I shot for a national squad. I can keep still for longer than he can look.']]),
                 { type: 'follow', at: { from: 'start', dist: [60, 140] }, to: { landmark: 'city_la_observatory' }, car: 'saloon', paint: 0x101216, speed: 13, near: 13, lose: 180, text: 'Follow Thorne\'s car without being seen', label: 'Thorne\'s car', checkpoint: true },
@@ -70,7 +73,7 @@ export default {
             at: { district: 'deco', pick: 1 },
             blurb: 'Winnie says she will put it right: Thorne keeps the bond for the next "accident" in his office downtown. Cal parks his car every Friday.',
             ring: 'Cal? It is Winnie. Yes. That Winnie. I did it and I will say so, but first I need what is in Garrick Thorne\'s safe, and you have his car keys every Friday.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['la_winnie', 'I cut the bolts. Nine times. He had the note on my shop and I told myself nobody would die.'], [3, 'Sol nearly did.'], ['la_winnie', 'And the next one will. A kid, in the river channel, a jump I am meant to rig to fail. The bond for it is in his safe.'], [3, 'He hands me his keys every Friday and calls me "chief". Three pilots I have played a burglar. I never once got to open anything.']]),
                 { type: 'steal', at: { from: 'start', dist: [40, 120] }, car: 'super', paint: 0xd8d8dc, text: 'Take Thorne\'s car from the valet stand (his office keys are on the ring)', label: 'Thorne\'s car', checkpoint: true },
@@ -87,7 +90,7 @@ export default {
             at: { district: 'industry', pick: 3 },
             blurb: 'The river-channel jump, shot for real: Sol in the car, Winnie\'s rig, and Thorne watching for a wreck that will not come. All four are needed.',
             ring: 'It is today. The channel is dry, the ramp is built and Thorne is bringing his own camera. All four of you, at my shop.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['la_winnie', 'The ramp is under the bridge. He has men on it who expect a bolt to let go at sixty.'], [1, 'It will not. I am fitting my own.'], [2, 'His men on the bridge are mine.'], [3, 'And I am the insurance man from the bond company, come to witness. I have the jacket for it. I have had it since the second pilot.'], [0, 'Then all I have to do is drive.']]),
                 { type: 'switch', to: 1, at: { landmark: 'city_la_river' }, text: 'Switch to Oso (hold Z): the ramp' },

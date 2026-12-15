@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -197,7 +198,7 @@ check('rewards', 'the money, a home and the unique car are given once; free roam
         return { money: g.money, homes: homes.length, car: cars.some((c) => c.kind === 'super' && c.paint === 0xffc837), ending: s.ending, list: M.state.ending, finished: s.finished, current: !!M.current, state: g.state };
     });
     log(`  after the job: ${JSON.stringify(a)}; lines ${JSON.stringify(r.res.lines)}`);
-    if (a.money - before.money < 300000) return `paid only ${a.money - before.money}`;
+    if (a.money - before.money < usd('reward', 300000)) return `paid only ${a.money - before.money}`;
     if (a.homes <= before.homes) return 'no home was given';
     if (!a.car) return 'the unique car is not in a garage';
     if (!a.finished || a.ending !== 'together' || a.list !== 'c1_together') return `the ending was not kept: ${JSON.stringify(a)}`;

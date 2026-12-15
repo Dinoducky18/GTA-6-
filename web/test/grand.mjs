@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openCity, play } from './lib/city.mjs';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CITY_OF = { gh_declaration: 'newyork', gh_kohinoor: 'miami', gh_monalisa: 'losangeles', gh_printworks: 'atlanta', gh_goldvault: 'lasvegas' };
@@ -161,7 +162,7 @@ try {
     log(`after: ${JSON.stringify({ ...after })}; money before ${JSON.stringify(moneyBefore)}`);
     if (!after.done) fail('not marked done');
     if (after.wallets !== 20) fail(`the twenty from other cities did not get their shares (${after.wallets})`);
-    if (after.me - moneyBefore.me < 1000000) fail(`the player's share is too small: ${after.me - moneyBefore.me}`);
+    if (after.me - moneyBefore.me < usd('reward', 1000000)) fail(`the player's share is too small: ${after.me - moneyBefore.me}`);
     if (after.hall || after.crowd) fail('the hall or the crowd was left behind');
     // the save: done, the wallets, kept over a save and a load
     const sv = await ev((id) => { const g = window.__NH; g.save('slot7', true); const ok = g.saveOk; g.startGame(false); g.startGame(true, 'slot7'); const M = g.missions; return { ok, done: M.isDone(id), wallets: Object.keys(M.state.grandWallets || {}).length }; }, id);

@@ -3,10 +3,13 @@
 // A film that never finishes shooting closes streets with its permits; behind the closed streets real money
 // moves, in picture trucks, out to the counties. The turn: the last scene on the call sheet is a real robbery,
 // and the four are cast as the ones who did it. The end, out in the county: the footage goes to a deputy
-// who cannot be bought, or the four keep the trucks. Every place is a rule. Plain data: nothing is imported.
+// who cannot be bought, or the four keep the trucks. Every place is a rule. Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'atlanta', title: 'Second Unit', endingFlag: 'atl_end',
     blurb: '"Peachtree Burning" has been shooting for two years and nobody has seen a frame. Its trucks leave the city heavy and come back light.',
@@ -26,7 +29,7 @@ export default {
             at: { district: 'towers', pick: 1 },
             blurb: 'Lottie needs a driver who can hit a mark on a closed street. The studio says Dee is uninsurable. Lottie did not ask the studio.',
             ring: 'Delphine Whitlow? Lottie Greenaway, locations. I have a closed street, a picture car and nobody who can drive it. Come downtown.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['atl_lottie', 'One run, one take. Down the closed street and onto the mark before the light goes.'], [0, 'The last time I drove for a studio they hung a wreck on me.'], ['atl_lottie', 'I read the file. It did not add up, which is why I called you and not somebody cheaper.'], [0, 'What is the picture?'], ['atl_lottie', 'Two years and I could not tell you. Drive.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'muscle', paint: 0x7a1016, text: 'Get in the picture car', label: 'The picture car', checkpoint: true },
@@ -41,7 +44,7 @@ export default {
             at: { district: 'industry', pick: 0 },
             blurb: 'The grip trucks load at the rail yards and are never weighed. Otis threw bags for twenty-two years: he knows what a heavy one looks like.',
             ring: 'Mr Greer, Lottie Greenaway. Dee says you can tell what is in a truck by how it sits. I have a truck for you to look at.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['atl_lottie', 'That grip truck goes out tonight. Cable and stands, the manifest says.'], [1, 'Cable does not sit a truck down on its springs like that. That is paper. A lot of paper.'], ['atl_lottie', 'Can you stop it?'], [1, 'Ma\'am, I stopped a seven-thirty-seven once. It was an accident, but I did it.']]),
                 { type: 'goto', at: { district: 'industry', from: 'start', dist: [250, 500] }, text: 'Get to the yard gate before the truck leaves', car: true, r: 20, checkpoint: true, label: 'The yard gate' },
@@ -57,7 +60,7 @@ export default {
             at: { landmark: 'city_atl_beltline' },
             blurb: 'Varnell takes his meetings by the market on the BeltLine. June\'s barbecue truck is parked there every day, and nobody looks at the cook.',
             ring: 'June? Lottie. Hollis Varnell meets someone by the market at noon. You are already parked there. I need a picture, not brisket.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['atl_lottie', 'He meets Cricket by the market. Whatever the last scene is, they plan it there.'], [2, 'Two tours watching men through glass. I can watch one more over a smoker.'], ['atl_lottie', 'Do not get close. Cricket hires people who used to do your job.'], [2, 'Nobody used to do my job.']]),
                 { type: 'photo', at: { landmark: 'city_atl_pcm' }, person: 'atl_varnell', person2: 'atl_cricket', range: 70, near: 11, text: 'Photograph Varnell and Cricket at the market (do not get close)', label: 'The meeting', checkpoint: true },
@@ -72,7 +75,7 @@ export default {
             at: { district: 'midtown', pick: 2 },
             blurb: 'Every rehearsal of scene eighty-eight was filmed. The footage is in the production office, on a machine Zay wired himself last spring.',
             ring: 'Zay, Lottie. You did the sound install at the production office. I need what is on the edit machine, and I need it before Friday.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['atl_lottie', 'They shot every rehearsal: the trucks, the route, their own faces. Varnell likes to watch his dailies.'], [3, 'I put the speakers in that room. The door sensor is a prop and the camera over the desk is not even plugged in.'], ['atl_lottie', 'Deputy Pruitt, out in Cobb, has been counting those trucks for a year. Take it to her. Nobody in town.'], [3, 'The county. All right. I will bring a jacket.']]),
                 { type: 'enter', at: { district: 'midtown', from: 'start', dist: [150, 320] }, text: 'Get into the production office', label: 'Production office', checkpoint: true },
@@ -88,7 +91,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'Friday: scene eighty-eight, the last shot of the picture. The armoured car is real, and so is the money. All four are needed.',
             ring: 'It is Friday. Varnell\'s trucks roll at noon. If you four want your names kept off that call sheet, you had best be on the Connector before he is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['atl_pruitt', 'He hits the armoured car on the Connector and runs the money north, to my county. I will be at the line.'], [0, 'Then the money has to get to the line. With us behind it, not in front.'], [2, 'Cricket\'s people will be on the overpass.'], [1, 'And the cases?'], ['atl_pruitt', 'Evidence. Every one, Mr Greer. Count them twice.'], [3, 'I will put his dailies on every screen he owns. Call it a premiere.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Dee (hold Z): she drives' },
