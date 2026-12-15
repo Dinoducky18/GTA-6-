@@ -8,13 +8,13 @@ rear three-quarters; paint shown blue, head lamps yellow, tail lamps red), `-pan
 | # | Item | Result |
 |---|---|---|
 | 1.1 | Vehicles in half 1 | 71 (`saloon` .. `mclaren`) |
-| 1.2 | Installed | **48**: 4 accepted as converted automatically after a look at the picture (`model3`, `z370`, `cobra`, `crownvic`), 44 with hand-written rules in `web/tools/carglb_cars.mjs` |
-| 1.3 | Not installed | **23**: every candidate tried was the wrong car or body, lying on its tail, a game rip without usable parts, or out of proportion (see 2.0). `golf1` converted well but is CC0, which `carglb.test` does not accept **(Needs Discussion)** |
+| 1.2 | Installed | **49**: 4 accepted as converted automatically after a look at the picture (`model3`, `z370`, `cobra`, `crownvic`), 45 with hand-written rules in `web/tools/carglb_cars.mjs` |
+| 1.3 | Not installed | **22**: every candidate tried was the wrong car or body, lying on its tail, a game rip without usable parts, or out of proportion (see 2.0). `golf1` (CC0) is installed now that `carglb.test` accepts CC0 credits |
 | 1.4 | Downloads | 112 in all (19 before the old key failed, 93 with the new key at about one per 90 s; no 429, no 401) |
 | 1.5 | Size added | Full copies 63.1 MB (26.0 MB gzip), Light copies 24.0 MB (9.4 MB gzip); 87.1 MB of `.glb` |
-| 1.6 | Licences | All installed models CC BY 4.0, checked through the API; one `credits/<id>.json` per car. `CREDITS.md` not rebuilt (done after merging) |
+| 1.6 | Licences | All installed models CC BY 4.0, `golf1` CC0 1.0, checked through the API; one `credits/<id>.json` per car; `CREDITS.md` rebuilt (54 models with the pilot five) |
 | 1.7 | Panels | All installed cars made with the fixed panel cut (ed18cf0) and the triangle cap (3fea0aa) |
-| 1.8 | Test | `carglb.test.mjs`: passed, 106 files, exit code 0 |
+| 1.8 | Test | `carglb.test.mjs`: passed, 108 files, exit code 0 (now accepts CC0 credits) |
 
 ## 2.0 Vehicles
 
@@ -53,7 +53,7 @@ rear three-quarters; paint shown blue, head lamps yellow, tail lamps red), `-pan
 | 2.31 | `fiat500` | Fiat 500 Abarth | attix84work | CC BY 4.0 | installed | Fiat 500 2010 (niev): exported lying on its tail; the Abarth; its rims came out of the slimming as plain dark discs (spokes lost) (Needs Discussion) |
 | 2.32 | `smart` |  |  |  | cand1 rejected; cand2 rejected; not installed | Smart Fortwo Mk2 (szymonpasterczyk): parts scattered / out of place, sizes wrong; 2010 fortwo BRABUS (tonielpro520): game rip without colours, no tyres (wheel blur discs), parts of other cars mixed in |
 | 2.33 | `beetle` | 1968-volkswagen-beetle | tangwang920 | CC BY 4.0 | installed | "The Beetle 1969 Edition" is the modern Beetle (2012-19) styled as a classic; 24 % wider than the 1967 car; game-ripped materials; paint and lamps by name |
-| 2.34 | `golf1` |  |  |  | cand1 rejected; cand2 not installed; not installed | Golf Mk2 (BeamNG port, several variant parts on top of each other); the game has the 1983 Mk1 GTI; Mk1 GTI 1976 (Nozich) converted and looked right, but it is CC0 and carglb.test accepts only CC BY credits (Needs Discussion) |
+| 2.34 | `golf1` | Volkswagen Golf Mk1 GTI 1.6 (1976) | Nozich | CC0 1.0 | cand2 installed (hand rules) | cand1 (Golf Mk2 BeamNG port) rejected; nose along x |
 | 2.35 | `outback` | 2022 Subaru Outback | tonielpro520 | CC BY 4.0 | installed | Outback Mk5 (BeamNG port): variant parts on top of each other, wheels not found; auto had missed the paint (green model colour kept) |
 | 2.36 | `supra` | 2020 Toyota GR Supra | tangwang920 | CC BY 4.0 | installed | "Supra GR 2019 drag": drag-race build, rear wheels moved; wheelbase 8 % short; carries a widebody kit (wing, wide arches, splitter) (Needs Discussion) |
 | 2.37 | `z370` | 2012 Nissan 370Z (Z34) | tangwang920 | CC BY 4.0 | installed (automatic) | checked in the picture |
@@ -101,5 +101,16 @@ rear three-quarters; paint shown blue, head lamps yellow, tail lamps red), `-pan
 | 3.3 | `mustang65` keeps its own black paint (one textured material): traffic and the player's colour do not change it **(Needs Discussion)** |
 | 3.4 | `fiat500`: its rims came out of the slimming as plain dark discs **(Needs Discussion)** |
 | 3.5 | `police`: the only near match is a Crown Victoria Police Interceptor; scaled to the game's (Taurus-based) police car its wheelbase is 4.4 % short and it has no light bar found, so it is not used **(Needs Discussion)** |
-| 3.6 | `golf1`: CC0 model (Mk1 GTI) converted and looked right, but `carglb.test` accepts CC BY credits only **(Needs Discussion)** |
+| 3.6 | `golf1`: CC0 model installed after `carglb.test` was changed to accept CC0 credits |
 | 3.7 | BeamNG ports (szymonpasterczyk) and game rips with unnamed or colourless materials were rejected rather than hand-sorted part by part |
+
+## 4.0 Light pack size
+
+The Light copies of all 54 model cars (the pilot five and this batch) come to 28,092,052 bytes against the 23,000,000-byte
+cap: 5.09 MB over. Options (nothing dropped yet) **(Needs Discussion)**:
+
+| # | Option | Saves | Light total | Notes |
+|---|---|---|---|---|
+| 4.1 | Drop the mid copy (`lod1`) from the Light files only | 5.39 MB | 22.70 MB | Light traffic would switch from the model to the generated far body sooner; needs the Light build to skip `lod1` |
+| 4.2 | Leave 10 cars out of Light (or for `taxi`, load `saloon`'s identical file): `taxi`, `fiat500`, `mustang65`, `skyline`, `supra`, `yaris`, `typer`, `accord`, `charger`, `crownvic` | 5.23 MB | 22.86 MB | The cars with open questions in 3.2 to 3.4 first; they keep their generated bodies in Light |
+| 4.3 | Lower the Light triangle cap from 9,750 to about 7,800 | about 5.5 MB (20 %) | about 22.5 MB | All cars stay; a little coarser in Light; one re-slim of every Light copy |
