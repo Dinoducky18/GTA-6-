@@ -162,7 +162,7 @@ export class Workshop {
         const band = makeTextTexture(String(s.name || (body ? 'Body shop' : 'Garage')).toUpperCase(), { w: 1024, h: 128, bg: body ? '#2a0b3d' : '#051a53', color: body ? '#ff6ad5' : '#00abeb', size: 78 });
         const bandM = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2 * W2 - 2, 14), 1.25), new THREE.MeshBasicMaterial({ map: band, toneMapped: false }));
         bandM.position.set(0, Hs - 0.85, -0.03); bandM.rotation.y = Math.PI;
-        grp.add(bandM);
+        if (!MINI) grp.add(bandM);      // (Mini: the sign over the door only, one draw less per garage)
         // the roller door: slats, moved up behind the lintel as it opens
         const Dr = [];
         for (let i = 0; i < 12; i++) Dr.push(box(DOOR_W, DOOR_H / 12 - 0.02, 0.06, i % 2 ? 0xa8b0bc : 0xb8c0cc, 0, (i + 0.5) * DOOR_H / 12, 0, [0, 0.5, 0.5, 0]));
