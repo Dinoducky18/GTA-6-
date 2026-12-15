@@ -58,7 +58,7 @@ export const REGION_BUILDERS = {
         T.pbox(0, y - H + 2, 9, 26, H - 2, 8, 0xc8c4bc);
         for (let k = 0; k < 6; k++) T.pbox(-11 + k * 4.4, y - H * 0.3, 13.2, 3.4, 1.2, 0.6, 0xe8f0f4);
         for (let k = 0; k < 5; k++) T.lamp(-L / 2 + 20 + k * (L - 40) / 4, 4.2, 5);
-        T.fbox(L / 2 - 14, 0, 9, 7, y + 0.2, 5, FAC.CONCRETE, { collide: true });
+        T.pbox(L / 2 - 14, y + 0.2, 0, 9, 5, 7, 0xc8c4bc, { collide: true });
         T.text(signOf(ctx, 'DAM'), 0, y - 3, 5.1, 2.2, 0, 1, 60);
     },
     chairlift(ctx) {
@@ -70,22 +70,20 @@ export const REGION_BUILDERS = {
         for (const e of [-1, 1]) T.pbox(e * 6, y0, 0, 0.6, 6, 0.6, C.steel);
         T.pbox(0, y0 + 6, 0, 14, 1.2, 10, C.yellow);
         T.text(signOf(ctx, 'CHAIRLIFT'), 0, y0 + 6.6, -5.1, 0.9, 2, 0, 12);
-        let prev = { lz: 0, y: y0 + 6.5 };
+        // (the towers up the slope, each with its cross-arm and sheave wheels; the cable and the chairs between them are
+        // not part of the fixed scenery, which can only stand things on the ground: Needs Discussion in the report)
+        let last = 0;
         for (let k = 1; k <= n; k++) {
             const lz = k * step, g = T.H(0, lz), top = g + 9;
             T.cyl(0, g, lz, 0.45, 9, C.steel, { collide: true, kind: 3 });
             T.pbox(0, top, lz, 5.6, 0.5, 0.6, C.steel);
-            // the cables and a chair or two between this tower and the last, as sloped short pieces
-            const segs = 6;
-            for (let s = 0; s < segs; s++) {
-                const t = (s + 0.5) / segs, z = prev.lz + (lz - prev.lz) * t, yy = prev.y + (top + 0.3 - prev.y) * t;
-                for (const e of [-2.5, 2.5]) T.pbox(e, yy, z, 0.08, 0.08, (lz - prev.lz) / segs + 0.3, 0x2a2a2a);
-                if (s === 2) for (const e of [-2.5, 2.5]) { T.pbox(e, yy - 2.2, z, 0.08, 2.2, 0.08, 0x2a2a2a); T.pbox(e, yy - 2.6, z, 1.4, 0.4, 0.8, e < 0 ? C.sky : C.red); }
-            }
-            prev = { lz, y: top + 0.3 };
+            for (const e of [-2.5, 2.5]) T.pbox(e, top - 0.6, lz, 0.3, 0.6, 0.9, 0x2a2a2a);
+            last = lz;
         }
+        const prev = { lz: last };
         const gT = T.H(0, prev.lz + 12);
         T.pbox(0, gT, prev.lz + 12, 12, 0.6, 9, COL.concrete, { collide: true });
+        for (const e of [-5, 5]) T.pbox(e, gT + 0.6, prev.lz + 12, 0.6, 5, 0.6, C.steel);
         T.pbox(0, gT + 5.6, prev.lz + 12, 12, 1, 9, C.yellow);
     },
     lodge(ctx) {
@@ -107,7 +105,9 @@ export const REGION_BUILDERS = {
         for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) T.pbox(a, y, b, 0.6, 16, 0.6, C.timber, { collide: true });
         for (let k = 1; k < 4; k++) { T.pbox(0, y + k * 4, -3, 6.6, 0.4, 0.4, C.timber); T.pbox(0, y + k * 4, 3, 6.6, 0.4, 0.4, C.timber); }
         T.pbox(0, y + 16, 0, 7, 0.6, 7, C.timberDark);
-        for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, a1 = (k + 1) / 12 * TAU, R = 2.6; T.pbox(0, y + 17.6 + Math.min(Math.sin(a), Math.sin(a1)) * R + R, (Math.cos(a) + Math.cos(a1)) / 2 * R, 0.3, Math.abs(Math.sin(a1) - Math.sin(a)) * R + 0.3, Math.abs(Math.cos(a1) - Math.cos(a)) * R + 0.3, 0x3a3a3a); }
+        // the wheel: a solid disc of drums standing on the deck (a ring of pieces would float)
+        T.pbox(0, y + 16.6, 0, 0.5, 5.2, 5.2, 0x3a3a3a);
+        T.pbox(0, y + 17.6, 0, 0.6, 3.2, 3.2, 0x5a5a5a);
         T.fbox(10, -4, 10, 8, y, 4.5, FAC.METAL_SHED, { collide: true });
         T.G.gable(...T.at(10, -4), 8.4, 10.4, y + 4.5, 1.8, T.yaw, 0x6a5a4a);
         for (let k = 0; k < 4; k++) { T.pbox(-6 - k * 3.2, y, 8, 2.4, 1.3, 1.4, 0x5a4a3a); }
@@ -122,7 +122,7 @@ export const REGION_BUILDERS = {
         T.fbox(0, 0, 6, 6, y + 14, 3, FAC.WOOD, { collide: true, name: ctx.def && ctx.def.name });
         T.pbox(0, y + 17, 0, 7, 0.4, 7, C.roof);
         T.pbox(0, y + 17.4, 0, 3, 1, 3, C.roof);
-        for (let k = 0; k < 7; k++) T.pbox(4, y + k * 2, -3 + k * 0.9, 1.2, 0.2, 1, C.steel);
+        for (let k = 0; k < 7; k++) T.pbox(4, y, -3 + k * 0.9, 1.2, k * 2 + 0.2, 1, C.steel);
         T.light(0, y + 18.6, 0, 'beacon');
     },
     barn(ctx) {

@@ -79,7 +79,7 @@ export default {
     landmarks: [
         { id: 'pc_arch', name: 'The Welcome Arch', ...at(1105, 2161), yaw: 0.885, build: 'arch', sign: 'WELCOME TO PINE CREST', width: 30, onRoad: true },
         { id: 'pc_lift', name: 'Crest Peak Chairlift', ...at(2380, 4080), yaw: -0.6, build: 'chairlift', towers: 8, step: 70, sign: 'CREST PEAK LIFT', clear: 30, r: 14 },
-        { id: 'pc_lodge', name: 'Summit Lodge', ...at(2620, 3960), yaw: 0.3, build: 'lodge', sign: 'SUMMIT LODGE', clear: 36, flat: 30, flatEdge: 24, r: 26 },
+        { id: 'pc_lodge', name: 'Summit Lodge', ...at(2620, 3960), yaw: 0.3, build: 'lodge', sign: 'SUMMIT LODGE', clear: 40, flat: 36, flatEdge: 30, r: 26 },
         { id: 'pc_dam', name: 'Silver Lake Dam', ...at(6300, 2640), yaw: 0, build: 'dam', sign: 'SILVER LAKE DAM 1931', length: 200, height: 20, onRoad: true },
         { id: 'pc_ranger', name: 'Silver Lake Ranger Station', ...at(5600, 2700), build: 'ranger', sign: 'SILVER LAKE RANGERS', clear: 20, r: 14 },
         { id: 'pc_lookout', name: 'Eagle Point Lookout', ...at(3700, 760), build: 'lookout', clear: 14, flat: 14, flatEdge: 20, r: 10 },
