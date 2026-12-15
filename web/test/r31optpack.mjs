@@ -46,7 +46,7 @@ async function run(withPack) {
         const s0 = await page.evaluate(() => ({ ...window.__NH_OPT.stats }));
         await page.waitForTimeout(secs * 1000);
         const s1 = await page.evaluate(() => ({ ...window.__NH_OPT.stats, kinds: window.__NH_stream && window.__NH_stream.kinds && window.__NH_stream.kinds.plant ? 1 : 0 }));
-        return { title, sky: { used: s0.skyUsed, ms: +(s0.skyMs || 0).toFixed(1), items: s0.skyItems }, bake: { hits: s1.bakeHits, missed: s1.bakeMiss, baked: s1.baked || 0, bakeMs: +(s1.bakeMs || 0).toFixed(1) }, errors };
+        return { title, sky: { used: s0.skyUsed, ms: +(s0.skyMs || 0).toFixed(1), items: s0.skyItems }, bake: { hits: s1.bakeHits, missed: s1.bakeMiss, refused: s1.refused, notInPack: s1.notInPack, baked: s1.baked || 0, bakeMs: +(s1.bakeMs || 0).toFixed(1) }, errors };
     } finally { await browser.close(); }
 }
 
@@ -54,11 +54,13 @@ const without = await run(false);
 const withP = await run(true);
 console.log(`[r31optpack] ${path.basename(html)} (${edition} map)`);
 console.log(`  without the pack: title in ${without.title} ms; skyline ${without.sky.ms} ms (${without.sky.items} buildings); chunks baked while playing ${without.bake.baked} in ${without.bake.bakeMs} ms`);
+if (withP.bake.refused) console.log(`  refused chunks: ${JSON.stringify(withP.bake.refused)}`);
 console.log(`  with the pack:    title in ${withP.title} ms; skyline ${withP.sky.ms} ms (from the pack: ${withP.sky.used}); chunks from the pack ${withP.bake.hits}, still baked ${withP.bake.baked} (${withP.bake.bakeMs} ms)`);
 ok(!without.sky.used, 'without the pack the skyline is worked out');
 ok(withP.sky.used && withP.sky.items === without.sky.items, 'with the pack the skyline comes from it, the same buildings', `${withP.sky.items} vs ${without.sky.items}`);
 ok(withP.sky.ms < without.sky.ms, 'and it is quicker', `${withP.sky.ms} vs ${without.sky.ms} ms`);
-ok(withP.bake.hits > 0 && withP.bake.missed === 0, 'every chunk\'s light from the pack, none refused', `${withP.bake.hits} taken, ${withP.bake.missed} refused`);
+ok(withP.bake.hits > 0 && !(withP.bake.refused && withP.bake.refused.length), 'chunks\' light from the pack, none refused for a difference', `${withP.bake.hits} taken, ${withP.bake.notInPack || 0} not in the pack, ${withP.bake.refused ? withP.bake.refused.length : 0} refused`);
+ok(withP.bake.bakeMs < without.bake.bakeMs * 0.2, 'the baking time while playing cut by over 80 %', `${withP.bake.bakeMs} ms vs ${without.bake.bakeMs} ms`);
 ok(!without.errors.length && !withP.errors.length, 'no page errors', [...without.errors, ...withP.errors].slice(0, 3).join(' | '));
 fs.writeFileSync(path.join(here, 'r31optpack.json'), JSON.stringify({ html: path.basename(html), edition, info, without, with: withP }, null, 1));
 console.log(fails ? `[r31optpack] FAILED: ${fails}` : '[r31optpack] all checks passed');

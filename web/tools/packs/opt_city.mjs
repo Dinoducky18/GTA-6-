@@ -19,16 +19,18 @@ const P = await import(src('world/plan.js'));
 const { populate } = await import(src('world/lots.js'));
 const { bakeChunk } = await import(src('world/bakelight.js'));
 const { lampColour } = await import(src('render/nightlights.js'));
-const { skylineItems } = await import(src('world/farring.js'));
+const { skylineChunks } = await import(src('world/farring.js'));
+const { prepareLandmarks } = await import(src('world/landmarks.js'));
 const O = await import(src('world/optdata.js'));
 const { CITY } = await import(src('core/city.js'));
 if (CITY !== city) { console.error(`asked for ${city}, the modules built ${CITY}`); process.exit(2); }
 
 const plan = new P.Plan(1); plan.build();
 const C = populate(plan, 1, { treeDensity: 1 });
+prepareLandmarks(C, plan);      // (as world.js does before the land is built: the landmarks' ground is kept free in the chunks)
 // the skyline, exactly as the game makes it at start-up (timed: what the pack saves)
 let t = performance.now();
-const items = skylineItems(plan, C);
+const items = skylineChunks(plan, C);
 const skyMs = performance.now() - t;
 // every chunk with land, built, planted and baked the way the streaming does (the chunks round it built first)
 const S = C.CHUNK, W = P.WORLD, chunks = [];

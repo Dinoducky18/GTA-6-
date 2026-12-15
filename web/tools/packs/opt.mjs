@@ -30,7 +30,7 @@ const MAP_EDITION = { full: 'hd', hd: 'hd', light: 'light', mini: 'mini', lite: 
 // the cities whose files go in, in order of value
 const EDITION_CITIES = { full: CITIES, hd: CITIES, light: CITIES, mini: CITIES, lite: CITIES };
 // sources the data depends on: newer than a cached file, it is made again
-const DEPENDS = ['world/plan.js', 'world/lots.js', 'world/bakelight.js', 'world/farring.js', 'world/optdata.js', 'world/region.js'];
+const DEPENDS = ['world/plan.js', 'world/lots.js', 'world/bakelight.js', 'world/farring.js', 'world/optdata.js', 'world/region.js', 'world/landmarks.js'];
 
 function newestSource() {
     let t = 0;

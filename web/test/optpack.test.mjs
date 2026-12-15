@@ -14,14 +14,16 @@ const P = await import(src('world/plan.js'));
 const { populate } = await import(src('world/lots.js'));
 const { bakeChunk } = await import(src('world/bakelight.js'));
 const { lampColour } = await import(src('render/nightlights.js'));
-const { skylineItems } = await import(src('world/farring.js'));
+const { skylineChunks } = await import(src('world/farring.js'));
+const { prepareLandmarks } = await import(src('world/landmarks.js'));
 const O = await import(src('world/optdata.js'));
 
 const plan = new P.Plan(1); plan.build();
 const C = populate(plan, 1, { treeDensity: 1 });
+prepareLandmarks(C, plan);      // (as world.js does before the land is built: the landmarks' ground is kept free in the chunks)
 console.log('[optpack] 1. the far skyline');
 let t = performance.now();
-const items = skylineItems(plan, C);
+const items = skylineChunks(plan, C);
 const ms = performance.now() - t;
 const buf = O.encodeSky(plan, items);
 t = performance.now();

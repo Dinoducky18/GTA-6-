@@ -14,7 +14,7 @@
 // No browser in this file: web/tools/packs/opt.mjs writes the files with it, the game reads them with it
 // (web/test/optpack.test.mjs checks both ends).
 
-export const OPT_VERSION = 1;
+export const OPT_VERSION = 2;      // (2: the skyline file holds the chunks' part only)
 const SKY_MAGIC = 0x31594b53, BAKE_MAGIC = 0x314b4142;      // 'SKY1', 'BAK1'
 const SKY_F = 12;
 
@@ -92,9 +92,14 @@ export function decodeBake(buf, plan) {
 export function applyBake(T, C) {
     if (!T || C.ci === undefined) return false;
     const k = T.index.get(`${C.ci},${C.cj}`);
-    if (k === undefined) return false;
+    if (k === undefined) { OPT.stats.notInPack = (OPT.stats.notInPack || 0) + 1; return false; }      // (a chunk with no buildings when the pack was made)
     const o = 4 + k * 5, B = C.boxes || [];
-    if (T.u[o + 2] !== B.length || T.u[o + 3] !== chunkPrint(C)) return false;
+    if (T.u[o + 2] !== B.length || T.u[o + 3] !== chunkPrint(C)) {
+        // (the first few refused, for the tests and the report: which chunk, its buildings and lamps here and in the pack)
+        const R = OPT.stats.refused || (OPT.stats.refused = []);
+        if (R.length < 8) R.push({ ci: C.ci, cj: C.cj, boxes: B.length, packBoxes: T.u[o + 2], lights: (C.lights || []).length });
+        return false;
+    }
     let at = T.u[o + 4];
     const u = T.u;
     for (let i = 0; i < B.length; i++) { B[i]._bk = [u[at], u[at + 1], u[at + 2], u[at + 3]]; B[i]._bkB = u[at + 4]; at += 5; }
