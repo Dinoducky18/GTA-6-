@@ -147,6 +147,11 @@ try {
     for (const P of [A, B, C]) { await ev(P, PILOT); await ev(P, () => document.getElementById('btn-play').click()); }
     for (const P of [A, B, C]) await until(P, () => window.__NH.state === 'playing', null, 300000, 'play');
     for (const P of [A, B, C]) await ev(P, RECORD);
+    // the multiplayer pack's real circuits and liveries, given to each game as its pack loader gives them (the packs
+    // container is not on this branch: assets/packs.js is its stand-in)
+    const packData = (f) => JSON.parse(fs.readFileSync(path.join(here, '..', 'tools', 'packs', 'mpdata', f), 'utf8'));
+    const liveries = packData('liveries.json').liveries, racesMini = packData('races/miami_mini.json').races, racesMiami = packData('races/miami.json').races;
+    for (const P of [A, B, C]) await ev(P, ([L, RM, R, mini]) => { const mp = window.__NH.mp; mp.pack.liveries = L; mp.pack.racesMini = RM; mp.pack.races = mini ? [] : R; }, [liveries, racesMini, racesMiami, P.ed === 'mini']);
     await Promise.all([gameWait(A, 2), gameWait(B, 2), gameWait(C, 2)]);
 
     // ---- 1
@@ -268,10 +273,14 @@ try {
     await openMp(A);
     await A.page.click('#mp button:has-text("I am ready")');
     await shot(A, '04-host-lobby.png');
+    const opts = await A.page.$$eval('#mprace option', (o) => o.map((x) => x.value));
+    check(opts.includes('300') && opts.includes('100'), 'the lobby offers the pack\'s circuits beside the game\'s races', `${opts.length} races`);
+    await A.page.selectOption('#mprace', '300');
     await A.page.click('#mp button:has-text("Start race")');
     for (const P of [A, B, C]) await ev(P, () => { const g = window.__NH; if (document.querySelector('#mp:not(.hidden)')) g.ui.pop(); if (g.state !== 'playing') g.resume(); });
     const started = await Promise.all([A, B, C].map((P) => until(P, () => { const R = window.__NH.mp.modes.race; return R && !R.watching; }, null, 20000, 'the race')));
-    check(started.every(Boolean), 'everyone is on the grid for the race', `B in its chosen car: ${carB}`);
+    const rinfo = await Promise.all([A, B, C].map((P) => ev(P, () => { const R = window.__NH.mp.modes.race, v = window.__NH.vehicle; return R && R.race ? `${R.race.name}, ${R.race.checkpoints.length} gates, paint ${v && v.opts ? (v.opts.paint >>> 0).toString(16) : '?'}` : 'none'; })));
+    check(started.every(Boolean), 'everyone is on the grid for a pack circuit, in team colours', `${rinfo.join(' | ')}; B chose ${carB}`);
     // C drives off its grid place before the host looks: the host puts it back
     await ev(C, () => { const v = window.__NH.vehicle; v.place(v.pos.x + 9, v.pos.y, v.pos.z + 3, v.yaw); });
     const fixed = await until(C, () => (window.__NH.mp.modes.fixesGot || 0) > 0 && !window.__NH.mp.modes.fixing, null, 20000, 'the correction');
@@ -336,6 +345,11 @@ try {
     for (const P of [A, B, C]) {
         const pf = await ev(P, () => { const s = window.__NH.perf.summary(); const part = (n) => { const x = s.parts.find((p) => p.name === n); return x ? x.avg : 0; }; const script = s.parts.reduce((a, p) => a + p.avg, 0); return { frames: s.frames, p50: s.p50, mp: part('multiplayer'), traffic: part('Traffic') + part('traffic visuals'), script }; });
         console.log(`[r31mp] ${P.name} (${P.ed}) cost in a session: multiplayer ${pf.mp.toFixed(2)} ms a frame of ${pf.script.toFixed(1)} ms of script (${(pf.mp / Math.max(0.01, pf.script) * 100).toFixed(1)} %), traffic ${pf.traffic.toFixed(2)} ms; frame median ${pf.p50.toFixed(0)} ms over ${pf.frames} frames`);
+    }
+    // the watchdogs: their cost on the network tick, and what they noticed
+    for (const P of [A, B, C]) {
+        const w = await ev(P, () => { const W = window.__NH.mp.watch; return W ? { ticks: W.stats.ticks, avg: W.stats.ms / Math.max(1, W.stats.ticks), max: W.stats.max, deferred: W.stats.deferred, log: W.log.map((l) => `${l.name}: ${l.note}`) } : null; });
+        if (w) console.log(`[r31mp] ${P.name} watchdogs: ${(w.avg * 1000).toFixed(1)} us a network tick on average over ${w.ticks} ticks (worst ${(w.max * 1000).toFixed(0)} us, ${w.deferred} deferred); notes: ${w.log.slice(-6).join(' | ') || 'none'}`);
     }
     // the line, as measured by the game
     for (const P of [B, C]) {

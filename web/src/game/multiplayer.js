@@ -51,6 +51,9 @@ import { quality } from '../net/quality.js';
 import { loadMpPack } from './mppack.js';
 import { packFile, hasPack } from '../assets/packs.js';
 import { COLOURS } from '../net/protocol.js';
+import { Watch } from '../net/watchdogs.js';
+import { UPPER_CLIPS } from './poses.js';
+import { WORLD } from '../world/plan.js';
 import { MINI26_DAYNIGHT } from '../core/mini26.js';
 
 const MINI = typeof window !== 'undefined' && window.__NH_EDITION === 'mini';
@@ -127,12 +130,12 @@ export class Multiplayer {
         // (round 31)
         this.modes = new Modes(this);
         this.shared = new SharedTraffic(this);
-        this.pack = { emotes: [], outfits: [] };
+        this.pack = { emotes: [], outfits: [], liveries: [], races: [], racesMini: [] };
         this.knownRoom = null;            // the room code of the session (typed, made, or given in the welcome)
         this.rejoin = null;               // { code, until, tries } while coming back after a drop, or to a new host
         this.quickPage = 0;
         this.lastSent = null;             // this player's last state sent (for the teleport flag)
-        if (hasPack('mp')) loadMpPack((p) => packFile('mp', `mp/${p}`)).then((d) => { this.pack = d; }, () => {});
+        if (hasPack('mp')) loadMpPack((p) => packFile('mp', `mp/${p}`), MINI && CITY === 'miami' ? 'miami_mini' : CITY).then((d) => { this.pack = d; }, () => {});      // (the pack's files are under mp/: pack_format.js PATH_RE)
         const ui = game.ui;
         if (!ui) return;
         ui.screens.push('mp');
@@ -309,6 +312,14 @@ export class Multiplayer {
         return ul;
     }
 
+    // (round 31) what the watchdogs noticed lately (net/watchdogs.js), for the curious and for support
+    watchEl() {
+        const d = el('details');
+        const W = this.watch, n = W ? W.log.length : 0;
+        d.appendChild(el('summary', 'small', `Session health (${n ? `${n} note${n > 1 ? 's' : ''}` : 'all well'})`));
+        if (W) for (const l of W.log.slice(-8).reverse()) d.appendChild(el('p', 'small', `${l.fixed ? 'Fixed' : 'Noticed'}: ${l.name}: ${l.note}`));
+        return d;
+    }
     // (round 31) the lobby: ready, car, outfit; the host's mode
     lobbyEl() {
         const S = this.session, M = this.modes, my = M.my(), st = el('div', 'mpstep mplobby');
@@ -331,7 +342,7 @@ export class Multiplayer {
         st.appendChild(el('p', 'small', `Now: ${now}.`));
         if (S.role === 'host') {
             const r2 = el('div', 'mprow');
-            const races = (this.game.activities && this.game.activities.races) || [];
+            const races = M.raceList();
             const sel = el('select'); sel.id = 'mprace'; sel.setAttribute('aria-label', 'Race');
             for (const r of races) { const o = el('option', '', r.name); o.value = String(r.id); sel.appendChild(o); }
             if (races.length) { r2.appendChild(sel); r2.appendChild(btn('Start race', () => { M.start('race', Number(sel.value)); this.game.ui.pop(); this.game.resume && this.game.resume(); }, 'primary')); }
@@ -358,6 +369,7 @@ export class Multiplayer {
         }
         box.appendChild(this.listEl());
         box.appendChild(this.lobbyEl());
+        box.appendChild(this.watchEl());
         if (!this.roomCode) {
             const r = el('div', 'mpstep');
             r.appendChild(el('p', '', 'A room code lets friends join by typing six letters (uses the public meeting services).'));
@@ -447,6 +459,7 @@ export class Multiplayer {
             box.appendChild(el('h3', '', `In ${this.hostNick()}'s session (${S.count} of ${MAX_PLAYERS})`));
             box.appendChild(this.listEl());
             box.appendChild(this.lobbyEl());
+            box.appendChild(this.watchEl());
         }
         const row = el('div', 'menu row');
         row.appendChild(btn('Leave session', () => this.leave()));
@@ -463,6 +476,14 @@ export class Multiplayer {
         const g = this.game, s = this.settings();
         const nickIn = document.getElementById('mpnick');
         if (nickIn) { s.mpNick = cleanNick(nickIn.value, ''); saveSettings(g.settings); }
+        const S = this.makeSession(s);
+        // (round 31) the watchdogs (net/watchdogs.js): on the session's own tick, within a time budget
+        this.watch = new Watch(this.watchContext(S), { budget: MINI ? 0.3 : 0.6 });
+        S.onTick = (now) => { if (this.session === S) this.watch.step(now); };
+        S.bwCap = MINI ? 6000 : 16000;
+        return S;
+    }
+    makeSession(s) {
         return new Session({
             nick: s.mpNick || 'Player', ed: String(window.__NH_EDITION || 'full').slice(0, 8), city: CITY, build: String(window.__NH_BUILD || ''),
             iceServers: stunOn(s) ? [{ urls: STUN_SERVERS }] : [], hz: HZ,
@@ -543,6 +564,7 @@ export class Multiplayer {
     async comeBack(code, why, tok, hostAfter = -1) {
         const until = performance.now() + REJOIN_MS;
         const R = this.rejoin = { code, until, tries: 0, why };
+        (this.rejoinTimes || (this.rejoinTimes = [])).push(performance.now());
         this.render && this.root && this.render();
         await new Promise((res) => setTimeout(res, why === 'host' ? 2500 : 800));
         while (this.rejoin === R && performance.now() < until) {
@@ -562,6 +584,7 @@ export class Multiplayer {
                 this.host({ code });
                 this.game.ui.toast('You are the new host: the others are coming back to you', { kind: 'good', secs: 4.5 });
                 this.rejoinStats = { ms: 0, tries: R.tries, why: 'became-host' };
+                this.migrated = { from: 'lost', at: performance.now() };
                 return;
             }
             await new Promise((res) => setTimeout(res, 1500));
@@ -723,6 +746,7 @@ export class Multiplayer {
                 version: `The host has SBS multiplayer version ${m && m.v}; this game has version ${PROTO}. Both players need the same version: update the older game.`,
                 city: `The host is playing in ${cityName(m && m.city)}. Choose that city on the title screen first${MINI || window.__NH_EDITION === 'light' ? ' (Light and Mini play the other cities with the Content pack)' : ''}.`,
                 full: `This session is full (${MAX_PLAYERS} players).`,
+                removed: 'The host removed you from this session earlier: you cannot come back to it.',
                 noconnect: 'Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, check that "Internet connection help" is on in both games, and make a new invite. You can also play with AI players (an AI session code) meanwhile.',
                 left: 'You left the session.',
             }[why] || 'The session ended.';
@@ -944,7 +968,7 @@ export class Multiplayer {
         let delays = 0, nd = 0;
         for (const R of this.remotes.values()) {
             const s = R.s;
-            R.has = R.track.sample(now, s);
+            R.has = R.track.sample(now, s) && !R.hidden;
             if (R.has) { delays += R.track.delay; nd++; }
             if (R.sayT > 0 && (R.sayT -= dt) <= 0) this.setTag(R);
             if (R.emoteT > 0) R.emoteT -= dt;
@@ -1075,6 +1099,43 @@ export class Multiplayer {
         if (input.consume('slot9')) this.emote(0);
         else if (input.consume('slot10')) this.emote(1);
         else if (input.consume('slot11')) this.emote(2);
+    }
+    // (round 31) what the watchdogs see and may do (net/watchdogs.js)
+    watchContext(S) {
+        const g = this.game, mp = this;
+        return {
+            S, remotes: this.remotes, now: 0,
+            mp: {
+                hidden(R, on) { R.hidden = on; if (on) { R.has = false; if (R.actor) R.actor.fig.visible = false; if (R.tag) R.tag.style.transform = 'translate(-9999px,0)'; } },
+                resetTrack(R) { R.track = new Track(window.__NH_MP_SMOOTH === 'r30' ? { legacy: true } : {}); },
+                removeRemote: (id) => mp.removeRemote(id),
+                unride: () => mp.unride(false),
+                ride: () => mp.ride,
+                kick: (id) => S.kick(id),
+                newRoomCode: () => mp.newRoomCode(),
+                hasRoom: () => !!mp.roomCode,
+                roomOpen: () => !!(mp.room && mp.roomCode),
+                restartRoom: () => { const code = mp.roomCode || mp.knownRoom; if (mp.room) { mp.room.close(); mp.room = null; } mp.roomCode = null; mp.startRoom(code); },
+                migrated: () => !!mp.migrated,
+                rejoins: () => { const t = performance.now(); mp.rejoinTimes = (mp.rejoinTimes || []).filter((x) => t - x < 300000); return mp.rejoinTimes.length; },
+                rejoining: () => !!mp.rejoin,
+                stopRejoin: (text) => { mp.rejoin = null; mp.status(text, true); },
+                worldState: () => {
+                    const w = mp.world, ww = g.world.weather;
+                    if (!w || S.role !== 'join') return null;
+                    const since = w.ht !== undefined && S.clock.ok ? S.hostNow(performance.now()) - w.ht : performance.now() - w.at;
+                    return { hour: g.hour, wantHour: (((w.hour + w.rate * since / 1000) % 24) + 24) % 24, wx: ww ? ww.setting : '', wantWx: w.wx };
+                },
+                fixWorld: () => { const w = mp.world; if (!w) return; mp.heldWx = null; mp.applyWx(w.wx); const st = this.watch.ctx.mp.worldState(); if (st) g.hour = st.wantHour; },
+                inWorld: (x, z) => x > WORLD.x0 - 2000 && x < WORLD.x1 + 2000 && z > WORLD.z0 - 2000 && z < WORLD.z1 + 2000,
+                get outfits() { return mp.pack.outfits.length; },
+                get emotes() { return mp.pack.emotes.map((e) => e.clip); },
+                clipOk: (c) => typeof UPPER_CLIPS[c] === 'function',
+                resetOutfit: () => mp.modes.setMine({ outfit: 0 }),
+                endMode: () => mp.modes.start('free'),
+                modeLeft: () => { const M = S.mode || {}; if (mp.modes.race && M.m !== 'race') { mp.modes.endRace(true); return true; } if (mp.modes.coop && M.m !== 'coop') { mp.modes.endCoop(); return true; } return false; },
+            },
+        };
     }
     // (round 31) helpers for game/mpmodes.js
     nickOf(id) { const p = this.session && this.session.players.get(id); return p ? p.nick : '?'; }

@@ -60,6 +60,7 @@ export class Track {
         this.ex = 0; this.ey = 0; this.ez = 0; this.eyaw = 0;
         this.vx = 0; this.vy = 0; this.vz = 0; this.gvx = 0; this.gvy = 0; this.gvz = 0; this.prt = 0;
         this.px = 0; this.py = 0; this.pz = 0; this.pyaw = 0; this.pmode = -1; this.wasExtra = false; this.newest = -Infinity; this.shown = false;
+        this.floor = 0;           // (round 31, the watchdogs) a smallest delay set while updates are thin or jumpy
         this.stats = { states: 0, late: 0, corrections: 0, teleports: 0, maxCorr: 0 };
     }
 
@@ -93,7 +94,7 @@ export class Track {
     // The delay the line needs now (ms)
     target() {
         const iv = this.iv || 66;
-        return Math.max(MIN_DELAY, Math.min(MAX_DELAY, iv * 1.15 + 3 * this.jitter + 12 + (this.gaps > 0.02 ? iv * Math.min(2, this.gaps * 25) : 0)));
+        return Math.max(MIN_DELAY, this.floor || 0, Math.min(MAX_DELAY, iv * 1.15 + 3 * this.jitter + 12 + (this.gaps > 0.02 ? iv * Math.min(2, this.gaps * 25) : 0)));
     }
 
     // Where the player is to be drawn at our time `now`: fills `out` (the shape of stateOf, plus stale: ms since the
