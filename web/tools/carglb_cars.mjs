@@ -763,6 +763,35 @@ export const CARS = {
             { m: /^FordMustangWindow_MTL$/, as: 'glass' },
         ],
     },
+    mclaren: {
+        title: '2017 McLaren 720S', author: 'ddiaz-design', uid: '738727995dd7489086975659fe852637',
+        url: 'https://sketchfab.com/3d-models/2017-mclaren-720s-738727995dd7489086975659fe852637', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /^S_3DWheel1A_Material1$/, as: 'wheel' },
+            { m: /^SCalliperGloss_Material1$/, as: 'body', keepWheel: false },
+            { m: /^SPaint_Material1$/, as: 'paint' },
+            { m: /^SLight_Material1$/, where: front(1.5), as: K.HEAD, col: LENS_W },
+            { m: /^SLight_Material1$/, where: rear(-1.5), as: K.TAIL, col: LENS_R },
+            { m: /^(SGlass_Material1|SWindowInside_Material1|SBadge_Material1|SManufacturerPlate_Material1)$/, as: 'drop' },
+            { m: /^SWindow_Material1$/, as: 'glass' },
+            { m: /./, as: 'body' },
+        ],
+    },
+    accord: {
+        title: '2021 Honda Accord Model', author: 'Bobby.2024', uid: 'f973338c77ce4618b941612241d53f6a',
+        url: 'https://sketchfab.com/3d-models/2021-honda-accord-model-f973338c77ce4618b941612241d53f6a', licence: 'CC BY 4.0',
+        nose: '+z', rules: [
+            { m: /_2021tyre_[12]$/, as: 'tyre' },
+            { m: /_2021RIM$|^plas_black$/, as: 'wheel' },
+            { m: /^paint$/, as: 'paint' },
+            { m: /^red_glass$/, as: K.TAIL, col: LENS_R },
+            { m: /^rear_light$/, as: K.TAIL, col: LENS_R },
+            { m: /^phong8$/, where: front(1.6), as: K.HEAD, col: LENS_W },
+            { m: /^glass$/, where: ([, , z]) => Math.abs(z) > 1.9, as: 'drop' },
+            { m: /^glass$/, as: 'glass' },
+            { m: /^rubber$/, as: 'body' },
+        ],
+    },
 };
 
 // the taxi is the same Camry model as the saloon (the game paints it)
