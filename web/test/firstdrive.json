@@ -4,76 +4,76 @@
  "quality": "low",
  "phases": {
   "first drive": {
-   "frames": 1231,
+   "frames": 1019,
    "programs": 0,
    "over50": 5,
-   "over100": 2,
+   "over100": 3,
    "worst": [
-    141,
-    124,
-    89,
-    62,
-    56
+    176,
+    138,
+    121,
+    92,
+    91
    ],
    "median": 8,
    "heavy": [
-    "39 ms: draw 18, CarFx 11, vehicle visuals 11, People 9, instances 2",
-    "19 ms: draw 15, hud 5, People 4, ready parked 4, instances 2",
-    "19 ms: draw 11, People 4, vehicle visuals 4, hud 2, weather 2",
-    "19 ms: car bodies: skin 9, draw 5, phone 4, People 1, ready parked 1",
-    "18 ms: car bodies: skin 13, draw 5, audio 2, sidejobs 1, People 1",
-    "17 ms: draw 9, ready parked 7, audio 5, soft body 1, People 1 | ready gto wheel 7 ms"
+    "111 ms: CarFx 53, streaming 17, vehicle visuals 12, draw 10, weather 8",
+    "62 ms: ready parked 33, draw 29, vehicle visuals 8, soft body 5, audio 4 | ready accord suspension 33 ms",
+    "33 ms: People 17, car bodies: skin 13, draw 5, audio 1",
+    "32 ms: People 24, draw 8, audio 1, hud 1, car bodies: skin 0",
+    "28 ms: People 14, CarFx 6, draw 5, car bodies: skin 4, audio 1",
+    "25 ms: vehicle visuals 11, draw 9, vehicle physics 5, instances 2, sky 2"
    ],
-   "over12": "draw x12 (worst 35), car bodies: skin x1 (worst 13)",
+   "over12": "draw x17 (worst 37), People x3 (worst 24), car bodies: skin x3 (worst 15), vehicle visuals x2 (worst 13), CarFx x1 (worst 53), ready parked x1 (worst 33), streaming x1 (worst 17)",
    "speed": 0,
    "lows": {
-    "n": 1231,
-    "avg": 9.2,
-    "low1": 60.72,
-    "low01": 140.8,
-    "fps": 108.7,
-    "fps1": 16.5,
-    "fps01": 7.1
+    "n": 1019,
+    "avg": 10.59,
+    "low1": 84.21,
+    "low01": 176.2,
+    "fps": 94.5,
+    "fps1": 11.9,
+    "fps01": 5.7
    }
   },
   "warm drive": {
-   "frames": 1300,
+   "frames": 1068,
    "programs": 0,
    "over50": 0,
    "over100": 0,
    "worst": [
-    30,
-    27,
-    21,
-    12,
-    12
+    46,
+    23,
+    22,
+    19,
+    18
    ],
-   "median": 7,
+   "median": 8,
    "heavy": [
-    "25 ms: car bodies: skin 20, draw 5, soft body 2, hud 1, People 0",
-    "24 ms: instances 20, draw 4, People 1, landmarks and rain 0, CarFx 0",
-    "8 ms: draw 5, hud 4, People 1, car bodies: skin 0",
-    "7 ms: draw 5, controls 2, car bodies: skin 1, hud 1, People 1 | autosave 1.8 ms",
-    "6 ms: draw 4, car bodies: skin 3, People 1, CarFx 0",
-    "6 ms: draw 4, car bodies: skin 4, People 0, CarFx 0"
+    "37 ms: car bodies: skin 28, draw 8, audio 5, ai director 1, People 1",
+    "12 ms: draw 11, hud 4, soft body 3, audio 1, weather 1",
+    "12 ms: draw 8, People 5, ui 2, car bodies: skin 2, CarFx 0",
+    "10 ms: draw 7, People 7, car bodies: skin 0",
+    "9 ms: weather 5, draw 4, animals 1, People 1, audio 1",
+    "8 ms: soft body 6, draw 4, People 1, hud 0"
    ],
-   "over12": "car bodies: skin x1 (worst 20), instances x1 (worst 20)",
+   "over12": "draw x1 (worst 14), car bodies: skin x1 (worst 28)",
    "speed": 0,
    "lows": {
-    "n": 1300,
-    "avg": 7.32,
-    "low1": 14.39,
-    "low01": 30.1,
-    "fps": 136.7,
-    "fps1": 69.5,
-    "fps01": 33.2
+    "n": 1068,
+    "avg": 7.96,
+    "low1": 19.49,
+    "low01": 45.5,
+    "fps": 125.6,
+    "fps1": 51.3,
+    "fps01": 22
    }
   }
  },
  "hd": {
   "hd": null,
   "pack": null,
-  "gpuMB": 323,
+  "gpuMB": 333,
   "textures": 116
  }
 }
