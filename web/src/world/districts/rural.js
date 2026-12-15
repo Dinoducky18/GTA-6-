@@ -152,6 +152,8 @@ export function ruralGenerators(G) {
         cyl(x, g + 77, z, 1.8, 3.4, 0xf2f2f0, { collide: false, kind: 1 });
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         plain(x - fx * 2, g + 77.2, z - fz * 2, 3, 3.2, 3, 0xeeeeec, { rot: yaw });
+        // (round 31) the hub the rotor turns on, joining it to the nacelle (the rotor hung a metre clear of it)
+        plain(x + fx * 2.5, g + 78.0, z + fz * 2.5, 1.6, 0.8, 1.6, 0xe4e4e2, { rot: yaw });
         prop(PROP.TURBINE, x + fx * 2.8, z + fz * 2.8, yaw, { dy: 78.8 });
         G.C.lights.push({ x, y: g + 81, z, kind: 'beacon' });
         G.mark(x - 3, z - 3, x + 3, z + 3, 2);

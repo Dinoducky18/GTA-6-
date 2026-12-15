@@ -23,3 +23,5 @@ web/test/shots/r27cars/*.png
 # (round 29: the raw pictures stay out; the side-by-side sheets *_compare.jpg are kept)
 web/test/shots/r29cars/*.png
 web/tools/mocap/cache/
+web/tools/content/voices/out/
+web/tools/voices/.cache/
