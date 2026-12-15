@@ -25,7 +25,7 @@
 
 import { LOOK, KINDS, headerLength, checkHeader, checkContent, sha256Hex, lookError } from './lookpack_format.js';
 import { setAssetOverlay } from './store.js';
-import { CITY, chooseCity, PACK_CITIES_KEY } from '../core/city.js';
+import { CITY, chooseCity, PACK_CITIES_KEY, PACK_REGION } from '../core/city.js';
 
 const DB = 'sbs-look-pack', STORE = 'pack';        // (one store; the key is the pack's kind: 'look' or 'content')
 const ED = typeof window !== 'undefined' ? window.__NH_EDITION : '';
@@ -207,7 +207,8 @@ export async function lookStart(settings = {}) {
     // the pack does not give (removed, damaged) sends the game back to Miami (the page loads again there)
     if (CP.gunzip) { try { await CP.gunzip; } catch (e) { CP.problem = 'the people could not be unpacked'; window.__NH_PACK_PEOPLE = null; CP.peopleOn = false; } CP.gunzip = null; }
     if (!CP.on) setPackCities([]); else setPackCities(CP.cities);
-    if (CITY !== 'miami' && !(typeof window !== 'undefined' && window.__NH_PACK_CITY && window.__NH_PACK_CITY.id === CITY) && !document.getElementById('nh-city-' + CITY)) {
+    // (round 31: a region of the new Content pack is not this pack's to give: world/miami/data.js reads it, and goes back itself)
+    if (CITY !== 'miami' && !PACK_REGION && !(typeof window !== 'undefined' && window.__NH_PACK_CITY && window.__NH_PACK_CITY.id === CITY) && !document.getElementById('nh-city-' + CITY)) {
         CP.back = true;
         chooseCity('miami');
         return new Promise(() => {});            // (the page is loading again)
