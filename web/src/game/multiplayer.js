@@ -747,6 +747,8 @@ export class Multiplayer {
                 if (this.root && !this.root.classList.contains('hidden')) this.render();
                 return;
             }
+            // (a removed player whose comeback the host refused: stop trying to come back)
+            if (why === 'kicked') this.rejoin = null;
             this.cleanup();
             this.status(text, why !== 'left');
             if (why !== 'left' && (wasIn || why !== 'noconnect')) ui.toast(text, { kind: why === 'left' ? 'info' : 'bad', secs: 5 });

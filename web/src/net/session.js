@@ -67,6 +67,7 @@ export class Session {
         this.hist = new History();     // (host) every player's recent positions on the host's clock
         this.din = null;               // (joiner) the host's updates, decoded
         this.tokens = new Map();       // (host) token -> { id, col, until } of players who lost their connection
+        this.kickedTok = new Set();    // (host) tokens of players the host removed: refused if they come back (safety rule 5)
         this.lobby = new Map();        // id -> { id, ready, car, outfit }
         this.mode = { m: 'free', state: 'on' };
         this.tok = '';                 // (joiner) this player's token, for coming back
@@ -208,7 +209,10 @@ export class Session {
     hello(peer, m) {
         if (peer.id !== undefined) return;
         this.opening.delete(peer);
-        const refuse = (why, extra) => { peer.send({ t: 'refuse', why, ...extra }); setTimeout(() => peer.close('refused'), 400); this.status(why === 'version' ? `A player with another version (${m.v}) tried to join: this game has version ${PROTO}.` : why === 'city' ? `A player in another city tried to join (they are in ${m.city}).` : 'The session is full.'); };
+        const refuse = (why, extra) => { peer.send({ t: 'refuse', why, ...extra }); setTimeout(() => peer.close('refused'), 400); this.status(why === 'version' ? `A player with another version (${m.v}) tried to join: this game has version ${PROTO}.` : why === 'city' ? `A player in another city tried to join (they are in ${m.city}).` : why === 'kicked' ? 'A player you removed tried to join again: refused.' : 'The session is full.'); };
+        // A removed player stays out. Their kick can arrive after the connection closed (a slow line), which their game
+        // reads as a lost connection and tries to come back with its token: refused here, which ends it as 'kicked'.
+        if (m.tok && this.kickedTok.has(m.tok)) return refuse('kicked');
         if (m.v !== PROTO) return refuse('version', { v: PROTO });
         if (m.city !== this.city) return refuse('city', { city: this.city });
         if (this.players.size >= this.max) return refuse('full');
@@ -304,6 +308,7 @@ export class Session {
         if (this.role !== 'host' || !p) return;
         if (p.ai) { this.drop(id, 'kicked'); return; }
         if (!p.peer) return;
+        if (p.tok) this.kickedTok.add(p.tok);
         p.peer.send({ t: 'kick' });
         const peer = p.peer;
         p.peer = null;
