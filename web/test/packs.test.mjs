@@ -277,7 +277,11 @@ await throwsCode(() => headerLength(Buffer.from('NOTAPACK\0\0\0\0'), 100), 'not-
     ok(CONTENT_CITIES.length === 9 && CONTENT_CITIES.every((c) => content.layout.has(`city/${c}.bin.gz`)), 'the Light Content pack carries the nine other cities (as the older pack did)');
     const hdp = openPack(made.find((x) => x.kind === 'hd').file);
     const lix = JSON.parse(hdp.read('look/index.json').toString());
-    ok(Array.isArray(lix.sets) && lix.cars.length > 0 && lix.cars.every((c) => hdp.layout.has(`look/ao/${c}.ao`)), `the Light HD pack carries the older Look pack's index and files (${lix.sets.length} texture sets, ${lix.cars.length} car shadings here)`);
+    // (with the HD originals present the pack is the Round 31 'sbs-hd-look' kind; without them, the older Look pack's)
+    if (lix.format === 'sbs-hd-look') {
+        const listed = Object.values(lix.files || {}).flat().filter((f) => typeof f === 'string');
+        ok(Object.keys(lix.textures || {}).length > 0 && [...hdp.layout.keys()].filter((p) => /^look\/tex\//.test(p)).length > 0, `the Light HD pack carries the Round 31 HD look (${Object.keys(lix.textures || {}).length} texture sets${listed.length ? `, ${listed.length} files listed` : ''})`);
+    } else ok(Array.isArray(lix.sets) && lix.cars.length > 0 && lix.cars.every((c) => hdp.layout.has(`look/ao/${c}.ao`)), `the Light HD pack carries the older Look pack's index and files (${lix.sets.length} texture sets, ${lix.cars.length} car shadings here)`);
     ok(fitUnderCap([{ path: 'a/b.json', bytes: Buffer.from('{}') }], 10).keep.length === 0, 'nothing is kept when even the header does not fit');
 }
 

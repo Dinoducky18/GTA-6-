@@ -69,7 +69,11 @@ async function load(get) {
 export async function loadMocapPack() {
     if (MPACK.tried) return MPACK.on;
     MPACK.tried = true;
-    try { return await load((p) => packFile('content', p)); } catch (e) { MPACK.error += e.message; return false; }
+    // (Mini keeps its motion capture in the HD pack, the content pack being full: the content pack first, then the HD pack)
+    for (const kind of ['content', 'hd']) {
+        try { if (await load((p) => packFile(kind, p))) return true; } catch (e) { MPACK.error += `${kind}: ${e.message} `; }
+    }
+    return false;
 }
 // (the tests) the same, from files handed in: { path: ArrayBuffer }
 export async function installMocapFiles(files) {

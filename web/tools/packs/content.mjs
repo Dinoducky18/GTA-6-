@@ -103,7 +103,9 @@ export async function collect({ edition = 'full', cap } = {}) {
     // src/game/mocappack.js under anim/cmu/), in the room left after the places and their voices
     {
         const left = room - used - 64 * 1024;      // (content_anim counts its clips against the cap; its index and credits are small)
-        if (left > 0) {
+        // (Mini: the content pack is full of places and voices, so Mini's motion capture goes in the Mini HD pack instead:
+        // hd.mjs, read by mocappack.js from 'content' and then 'hd')
+        if (left > 0 && ed !== 'mini') {
             const anim = await (await import('./content_anim.mjs')).collect({ edition: ed, cap: left });
             const set = anim.map((x) => ({ path: x.path, bytes: x.bytes || fs.readFileSync(x.file), kind: 'anim' }));
             const n = set.reduce((a, x) => a + x.bytes.length, 0);

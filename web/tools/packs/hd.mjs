@@ -265,11 +265,24 @@ async function olderHdItems() {
     return items;
 }
 
-export async function collect({ edition, cap, log = null }) {
+async function collectLook({ edition, cap, log = null }) {
     const out = await collectHdLook({ edition, cap, log });
     // (an index alone, with no picture or model listed in it, is nothing to ship: the older packs' contents go in instead)
     if (out.some((it) => !/(^|\/)index\.json$/.test(it.path))) return out;
     return edition === 'full' ? olderHdItems() : olderLookItems(cap);
+}
+
+// (integration) Mini's motion capture (anim/cmu/..., content_anim.mjs) has no room in the Mini content pack, so it goes
+// here, first, and the pictures fill what is left. mocappack.js reads anim/cmu/ from 'content' and then 'hd'.
+export const MINI_ANIM_ROOM = 2_200_000;
+export async function collect({ edition, cap, log = null }) {
+    if (edition !== 'mini') return collectLook({ edition, cap, log });
+    cap = cap || 8_000_000;
+    const anim = await (await import('./content_anim.mjs')).collect({ edition: 'mini', cap: MINI_ANIM_ROOM });
+    const size = (it) => (it.bytes ? it.bytes.length : fs.statSync(it.file).size);
+    const animBytes = anim.reduce((n, it) => n + size(it), 0);
+    const look = await collectLook({ edition, cap: cap - animBytes - 64 * 1024, log });
+    return [...look, ...anim];
 }
 
 // ---- by hand: what would go in
