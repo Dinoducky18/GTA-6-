@@ -60,5 +60,14 @@ if (isLauncher) {
             verify: () => ipcRenderer.invoke('sbs:hd-pack-verify'),
             remove: () => ipcRenderer.invoke('sbs:hd-pack-remove'),
         },
+        // (round 31: the four optional packs, found by the app next to the .exe or in its own folder. No call takes a path:
+        // file() takes a pack kind and a name from that pack's own index; the app checks both and the file's SHA-256: desktop/packs.js)
+        packs: {
+            list: () => ipcRenderer.invoke('sbs:packs-list'),
+            file: (kind, name) => ipcRenderer.invoke('sbs:packs-file', String(kind), String(name)),
+            verify: () => ipcRenderer.invoke('sbs:packs-verify'),
+            choose: () => ipcRenderer.invoke('sbs:packs-choose'),
+            remove: (kind) => ipcRenderer.invoke('sbs:packs-remove', String(kind)),
+        },
     });
 }

@@ -23,7 +23,8 @@
 //       Mini skips the parts in MINI_SKIP.
 // Without a pack nothing here runs and the game is exactly as it was.
 
-import { LOOK, KINDS, headerLength, checkHeader, checkContent, sha256Hex, lookError } from './lookpack_format.js';
+import { LOOK, KINDS, CONTENT_CITIES, headerLength, checkHeader, checkIndex, checkContent, sha256Hex, lookError } from './lookpack_format.js';
+import { lookFromPacks } from './packs.js';
 import { setAssetOverlay } from './store.js';
 import { CITY, chooseCity, PACK_CITIES_KEY, PACK_REGION } from '../core/city.js';
 
@@ -200,6 +201,17 @@ export async function lookStart(settings = {}) {
             } catch (e) {
                 S.problem = e && e.lookpack ? e.message : `could not be read (${(e && e.message) || e})`;
             }
+        } else {
+            // (round 31) no older pack of this kind: the Round 31 HD pack (look/...) or Content pack (city/..., people/...)
+            // carries the same data. Each file was read and checked by packs.js; the older index's rules are checked again here.
+            try {
+                const nb = await lookFromPacks(kind, CONTENT_CITIES);
+                if (nb) {
+                    checkIndex(nb.index, kind === 'content');
+                    Object.assign(S, { stored: true, on: true, verified: true, id: nb.id, files: nb.index.files.length, bytes: nb.index.bytes, size: nb.index.bytes, fromPack: true });
+                    if (kind === 'look') { packFiles = nb.files; packIndex = { cars: [], atlases: [], models: [], sets: [], ...nb.index }; LP.sets = packIndex.sets.length; applyCars(); } else applyContent(nb.index, nb.files, settings);
+                }
+            } catch (e) { S.problem = e && (e.lookpack || e.sbspack) ? e.message : `could not be read (${(e && e.message) || e})`; }
         }
         S.startMs = Math.round(performance.now() - t0);
     }

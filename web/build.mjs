@@ -34,6 +34,11 @@
 //                                 and occlusion + roughness, plus the world expanse's map data (the new land round each
 //                                 city, web/tools/expanse.config.mjs); at most 395,000,000 bytes (--hd-pack-max N),
 //                                 --hd-pack-legacy for the round 22-25 pack, --no-expanse without the map data.
+//   node web/build.mjs --packs --edition full|light|mini [--kind content,hd,opt,mp] [--out <folder>]
+//                                 (round 31) writes the optional packs of one edition (web/dist/packs/<edition>/
+//                                 SBS-<Kind>-Pack-<Edition>.sbspk): each kind's collector web/tools/packs/<kind>.mjs,
+//                                 fitted under the cap of src/assets/pack_format.js PACK_CAPS (Full 395,000,000 bytes,
+//                                 Light 23,000,000, Mini 8,000,000 each). Format and checks: src/assets/pack_format.js.
 //   node web/build.mjs ... --signal-url https://<address>   (round 30) the multiplayer room server's address
 //                                 (server/cloudflare/README.md); without it the game never contacts a server
 //   node web/build.mjs --size full | standard | small | large
@@ -658,6 +663,13 @@ function safeForScriptTag(js) {
 
 async function main() {
     const t0 = Date.now();
+    // (round 31) --packs --edition full|light|mini [--kind content,hd,opt,mp] [--out <folder>]: the optional packs of one
+    // edition, from their collectors (web/tools/packs/<kind>.mjs), each under its cap (src/assets/pack_format.js PACK_CAPS)
+    if (process.argv.includes('--packs')) {
+        const { cli } = await import('./tools/packs/build_packs.mjs');
+        await cli(process.argv.slice(2).filter((a) => a !== '--packs'));
+        return;
+    }
     // (round 24) --look-pack [path]: only the Look pack for Light and Mini (web/tools/lookpack.mjs), no page
     const lp = process.argv.indexOf('--look-pack');
     if (lp >= 0) {
