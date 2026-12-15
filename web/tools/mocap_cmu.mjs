@@ -3,6 +3,10 @@
 //   node web/tools/mocap_cmu.mjs            fetch the listed trials (once, into web/tools/mocap/cache/, not committed),
 //                                           turn each into the game's pose numbers and write web/src/game/mocap_data.js
 //   node web/tools/mocap_cmu.mjs --report   the same, and print what was measured for every cycle
+//   (round 31) node web/tools/mocap_cmu.mjs --trials <list.json> --json <out.json>
+//                                           the same cycles for another list of trials ([[trial, kind], ...]), written as
+//                                           JSON rows (the Content pack's extra walks: web/tools/mocap_clips.mjs); the
+//                                           functions below are exported for that tool too, and nothing runs on import
 //
 // Licence: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding
 // from NSF EIA-0196217." The CMU database may be used freely for any purpose, commercial or not (its own terms, see
@@ -19,16 +23,18 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as THREE from '../vendor/three.module.min.js';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
-const CACHE = path.join(TOOLS, 'mocap', 'cache');
+export const CACHE = path.join(TOOLS, 'mocap', 'cache');
 const OUT = path.join(TOOLS, '..', 'src', 'game', 'mocap_data.js');
 const REPORT = process.argv.includes('--report');
+const argOf = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
+const SLOW_KNEE = argOf('--slow-knee') !== null ? Number(argOf('--slow-knee')) : null;
 
 // [trial, kind]: kind 'walk' | 'run'. Several people for each, so that the game can give people different walks.
-const TRIALS = [
+let TRIALS = [
     ['07_04', 'walk'], ['08_04', 'walk'], ['16_33', 'walk'],                   // slow walks
     ['07_01', 'walk'], ['08_01', 'walk'], ['16_15', 'walk'], ['16_21', 'walk'], ['16_22', 'walk'], ['16_31', 'walk'], ['16_32', 'walk'], ['16_47', 'walk'], ['16_58', 'walk'],
     ['35_01', 'walk'], ['35_02', 'walk'], ['35_03', 'walk'], ['35_04', 'walk'], ['35_05', 'walk'], ['35_06', 'walk'],      // walks
@@ -38,12 +44,11 @@ const TRIALS = [
     ['35_17', 'run'], ['35_18', 'run'], ['35_19', 'run'], ['35_20', 'run'], ['35_21', 'run'], ['35_22', 'run'], ['35_23', 'run'], ['35_24', 'run'], ['35_25', 'run'], ['35_26', 'run'],
     ['16_55', 'run'],      // runs (subject 09's runs bend the knees backwards in the data: not used)
 ];
-const SUBJECTS = [...new Set(TRIALS.map((t) => t[0].split('_')[0]))];
 const N = 64, K = 8;
 // the channels kept, by their names in figure.js's P
-const CH = ['X', 'Y', 'Z', 'PITCH', 'ROLL', 'YAW', 'SP', 'SY', 'SR', 'HP', 'HY', 'HR', 'LSP', 'LSR', 'LST', 'LE', 'RSP', 'RSR', 'RST', 'RE', 'LHP', 'LHR', 'LHT', 'LK', 'LA', 'RHP', 'RHR', 'RHT', 'RK', 'RA'];
+export const CH = ['X', 'Y', 'Z', 'PITCH', 'ROLL', 'YAW', 'SP', 'SY', 'SR', 'HP', 'HY', 'HR', 'LSP', 'LSR', 'LST', 'LE', 'RSP', 'RSR', 'RST', 'RE', 'LHP', 'LHR', 'LHT', 'LK', 'LA', 'RHP', 'RHR', 'RHT', 'RK', 'RA'];
 
-async function fetchOnce(name) {
+export async function fetchOnce(name) {
     const f = path.join(CACHE, name);
     if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8');
     const s = name.split(/[_.]/)[0];
@@ -57,7 +62,7 @@ async function fetchOnce(name) {
 }
 
 // ------------------------------------------------------------------ ASF / AMC
-function parseASF(text) {
+export function parseASF(text) {
     const lines = text.split(/\r?\n/);
     const bones = { root: { name: 'root', dir: [0, 0, 0], len: 0, axis: [0, 0, 0], dof: ['rx', 'ry', 'rz'] } };
     let unit = 1, i = 0;
@@ -93,7 +98,7 @@ function parseASF(text) {
     for (let k = 0; k < order.length; k++) for (const c of children[order[k]] || []) order.push(c);
     return { bones, order, scale };
 }
-function parseAMC(text, scale) {
+export function parseAMC(text, scale) {
     const frames = [];
     let cur = null;
     for (const raw of text.split(/\r?\n/)) {
@@ -108,7 +113,7 @@ function parseAMC(text, scale) {
 }
 const _e = new THREE.Euler(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 // every bone's global rotation (Matrix4), and where it starts and ends
-function pose(asf, fr) {
+export function pose(asf, fr) {
     const out = {};
     for (const name of asf.order) {
         const b = asf.bones[name], v = fr[name] || [];
@@ -142,7 +147,7 @@ function boneFrame(down, zHint, zFallback) {
     return frameQ(X, Y, Z);
 }
 const eul = (q, order) => new THREE.Euler().setFromQuaternion(q, order);
-function angles(asf, p, heading, restAnk) {
+export function angles(asf, p, heading, restAnk) {
     const H = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -heading);
     const Qp = qOf(p.root.R).premultiply(H), Qc = qOf(p.thorax.R).premultiply(H), Qh = qOf(p.head.R).premultiply(H);
     const o = {};
@@ -175,7 +180,7 @@ function angles(asf, p, heading, restAnk) {
     return o;
 }
 // the ankle's angle against the shin in the calibrated pose (the game's 0 is the foot square to the shin)
-function restAnkles(asf) {
+export function restAnkles(asf) {
     const p = pose(asf, {}), out = {};
     for (const S of ['L', 'R']) {
         const s = S.toLowerCase(), knee = p[s + 'femur'].end, ank = p[s + 'tibia'].end, ball = p[s + 'foot'].end;
@@ -267,12 +272,15 @@ function trial(asf, frames, name, kind) {
     const kmin = Math.min(...acc.LK.slice(0, N), ...acc.RK.slice(0, N)), kmax = Math.min(Math.max(...acc.LK), Math.max(...acc.RK));
     const hipR = Math.max(...acc.LHP) - Math.min(...acc.LHP);
     if (hipR > 1.3) { console.log(`${name}: hip swings ${(hipR * 57.3).toFixed(0)} degrees (a bad join), left out`); return null; }
-    if (kmin < -0.05 || kmax < 0.75) { console.log(`${name}: knee from ${(kmin * 57.3).toFixed(0)} to ${(kmax * 57.3).toFixed(0)} degrees, left out`); return null; }
+    // (round 31: a slow walk bends the knee less; --slow-knee <rad> lets slow cycles, under 0.9 leg lengths a second,
+    // through from that bend: the Content pack's slow walks. The game's own list is made without it)
+    const kneeMin = SLOW_KNEE !== null && speed / leg < 0.9 ? SLOW_KNEE : 0.75;
+    if (kmin < -0.05 || kmax < kneeMin) { console.log(`${name}: knee from ${(kmin * 57.3).toFixed(0)} to ${(kmax * 57.3).toFixed(0)} degrees, left out`); return null; }
     return { name, kind, subject: name.split('_')[0], speed: speed / leg, stride: speed * dur / leg, dur, stance, acc, leg, cycles: k, half: use[0].half };
 }
 
 // Fourier series of a channel sampled N times over one cycle
-function fourier(v) {
+export function fourier(v) {
     const out = [v.reduce((a, b) => a + b, 0) / N];
     for (let h = 1; h <= K; h++) {
         let a = 0, b = 0;
@@ -284,13 +292,18 @@ function fourier(v) {
 function evalF(c, u) { let v = c[0]; for (let h = 1; h <= K; h++) { const ph = 2 * Math.PI * h * u; v += c[2 * h - 1] * Math.cos(ph) + c[2 * h] * Math.sin(ph); } return v; }
 
 // ------------------------------------------------------------------ main
+async function main() {
+const trialsFile = argOf('--trials'), jsonOut = argOf('--json');
+if (trialsFile) TRIALS = JSON.parse(fs.readFileSync(trialsFile, 'utf8'));
+const SUBJECTS = [...new Set(TRIALS.map((t) => t[0].split('_')[0]))];
 const asfs = {};
 for (const s of SUBJECTS) asfs[s] = parseASF(await fetchOnce(`${s}.asf`));
 const clips = [];
 for (const [t, kind] of TRIALS) {
     const s = t.split('_')[0], asf = asfs[s];
     const fr = parseAMC(await fetchOnce(`${t}.amc`), asf.scale);
-    const c = trial(asf, fr, t, kind);
+    let c = null;
+    try { c = trial(asf, fr, t, kind); } catch (e) { console.log(`${t}: ${e.message}, left out`); continue; }
     if (!c) { console.log(`${t}: too few cycles, left out`); continue; }
     clips.push(c);
 }
@@ -344,6 +357,7 @@ if (REPORT) {
     }
     console.log(`largest reconstruction error ${(maxErr * 180 / Math.PI).toFixed(2)} degrees (or ${(maxErr * 86).toFixed(2)} cm), ${errCh}`);
 }
+if (jsonOut) { fs.writeFileSync(jsonOut, JSON.stringify({ CH, K, Q, rows })); console.log(`wrote ${jsonOut}: ${rows.length} cycles`); return; }
 const body = `// Generated by web/tools/mocap_cmu.mjs (round 26). Do not edit by hand.
 // Walking and running cycles from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). The data used in
 // this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
@@ -360,3 +374,5 @@ ${rows.map((r) => `    ${JSON.stringify(r)}`).join(',\n')}
 `;
 fs.writeFileSync(OUT, body);
 console.log(`wrote ${path.relative(process.cwd(), OUT)}: ${clips.length} cycles, ${body.length} bytes`);
+}
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();
