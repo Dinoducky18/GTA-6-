@@ -7,12 +7,12 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 
 | # | Item | Result |
 |---|---|---|
-| 1.1 | Installed | **26** (1 by the automatic pass, 25 with hand-written rules) |
-| 1.2 | Rejected | **44** (wrong model, wrong proportions beyond the gate, or files that cannot be split into parts) |
-| 1.3 | Downloads | all 70 downloaded. The last 23 (`m2` .. `sentra`) were fetched on 2026-12-15 with the new key, one every 90 s: no 429, no 401. Most of those 23 are single-material, texture-atlas or CAD wire-colour files the tool cannot split, so only 4 of them could be installed |
-| 1.4 | Size added | 45.4 MB of `.glb` (full + light copies), 26 credit files |
-| 1.5 | Test | `web/test/carglb.test.mjs` passed (62 files) |
-| 1.6 | Licences | all CC BY 4.0, checked through the API on 2026-12-14 (the last 4 on 2026-12-15); `CREDITS.md` not touched (to be remade after merging, `--credits`) |
+| 1.1 | Installed | **37** (4 by the automatic pass, 33 with hand-written rules) |
+| 1.2 | Rejected | **33** (wrong model, wrong proportions beyond the gate, or files that cannot be split into parts) |
+| 1.3 | Downloads | all 70 downloaded. The last 23 (`m2` .. `sentra`) were fetched on 2026-12-15 with the new key, one every 90 s: no 429, no 401. Most of those 23 are single-material, texture-atlas or CAD wire-colour files the tool cannot split, so only 4 of them could be installed. Follow-up on 2026-12-15: the second and third candidates of the 19 cars rejected in that batch (27 more downloads, 90 s apart, no 429, no 401): 11 installed, 8 still rejected after all three |
+| 1.4 | Size added | 65.4 MB of `.glb` (full + light copies), 37 credit files |
+| 1.5 | Test | `web/test/carglb.test.mjs` passed (84 files) |
+| 1.6 | Licences | all CC BY 4.0, checked through the API on 2026-12-14 (those installed later on 2026-12-15); `CREDITS.md` not touched (to be remade after merging, `--credits`) |
 | 1.7 | Visual check | every installed car drawn by a small software renderer from the files (no GPU); paint, lamps, wheels, orientation looked at by eye |
 
 ## 2.0 Vehicles
@@ -70,25 +70,25 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | fit | c0 Honda New Fit 1_5 2018 (zapkolenko07) | | CC BY 4.0 | rejected | rejected: wheels modelled too close together (wheelbase 2.26 m, the real car's 2.53 m) |
 | odyssey | c0 Honda Odyssey 2011 (niev) | | CC BY 4.0 | rejected | rejected: the file holds several pieces spread over 12 m (an exploded layout), and is the 2011 car |
 | limo | c0 Lincoln Town Car Limousine (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only (no materials), and 1.19 m tall (the real car 1.5 m) |
-| f812 | c0 Ferrari 812 SuperFast 2017-2024 (szymonpasterczyk) | | CC BY 4.0 | rejected | rejected: tyres not separate (in one black material with the body), its pictures carry no colour here, 1.43 m tall (the real car 1.28 m) |
-| chevelle | c0 Chevrolet Chevelle SS 1970 (mohamedhussien) | | CC BY 4.0 | rejected | rejected: the whole car merged into one material (no wheels, lamps or paint to separate) |
-| taxicv | c0 Ford Crown- Victoria 2005 (niev) | | CC BY 4.0 | rejected | rejected: the file stands on its end (13.6 m along y), which the tool cannot turn |
-| highlander | c0 Toyota Highlander 2020 (ItsDiyor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
-| pilot | c0 Honda Pilot 2025 (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole car (1.5 million triangles), 1.97 m tall and 2.5 m wide |
-| traverse | c0 2010 Chevrolet Traverse (niev) | | CC BY 4.0 | rejected | rejected: the 2010 first generation (catalogue 2018), 1.99 m tall (catalogue 1.80 m), a wheel-finding crash in the automatic pass |
-| telluride | c0 2022 Kia Telluride LX (montgomerygaytor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
-| yukon | c0 GMC Yukon II (GMT830) XL (niev) | | CC BY 4.0 | rejected | rejected: the older long XL body, wheelbase 3.1 % long against the catalogue's (gate 3 %) |
-| wagoneer | c0 Jeep Grand Wagoneer (niev) | | CC BY 4.0 | rejected | rejected: one wire-colour material for the whole car (1.2 million triangles) |
-| santafe | c0 Hyundai Santa Fe 2021 (zapkolenko07) | | CC BY 4.0 | rejected | rejected: no colours in its materials, tyres not separable (its rubber sits at window height), unnamed parts |
-| cherokee | c0 Jeep Cherokee Limited 2019 (niev) | | CC BY 4.0 | rejected | rejected: 1.82 m tall with its roof parts (catalogue 1.68 m, gate 8 %) |
-| sportage | c0 Kia Sportage 2026 (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole car (1.5 million triangles), 2.37 m wide |
-| equinox | c0 Chevrolet Equinox 2021 (Uzbek3D) | | CC BY 4.0 | rejected | rejected: one material for almost all of the car (wheels, lamps and paint not separable) |
-| escape | c0 Ford Escape ST Line 2018 (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only, the tyres not separable (wheel finding failed) |
-| cx5 | c0 Mazda CX-5 2020 (ItsDiyor) | | CC BY 4.0 | rejected | rejected: one texture atlas for everything (no separate wheels or lamps) |
-| tundra | c0 Toyota Tundra SR5 TRD 2022 (niev) | | CC BY 4.0 | rejected | rejected: CAD wire colours only, the tyres not separable (wheel finding failed) |
-| sierra | c0 GMC Sierra Reg SLE 1500 2020 (niev) | | CC BY 4.0 | rejected | rejected: one material for the whole truck, 2.43 m tall |
-| maverick | c0 2022 Ford Maverick (teenlin3) | | CC BY 4.0 | rejected | rejected: one material for the whole truck (1.5 million triangles), 2.18 m tall |
-| sentra | c0 Nissan Sentra B17 MK7 2016-2020 (szymonpasterczyk) | | CC BY 4.0 | rejected | rejected: parts out of place in the file (2.8 m tall, the body on one side), wheel finding failed |
+| f812 | c0 (szymonpasterczyk), c1 (tangwang920), c2 Ferrari 812 Superfast candidates | | CC BY 4.0 | rejected | rejected: c0 tyres not separate, 12 % too tall; c1 wheelbase 3.0 % long; c2 21 % too low, wheelbase 3.4 % long |
+| chevelle | 1968 Chevrolet Chevelle SS | robinmikart | CC BY 4.0 | installed (hand rules) | 1.04 / 0.43 MB. second candidate; stray lamp bulbs lying under the car dropped |
+| taxicv | ford crown victoria lx 2011 | I95XP | CC BY 4.0 | installed (hand rules) | 1.38 / 0.53 MB. second candidate; the window rubbers are not tyres |
+| highlander | 2020-toyota-highlander-hybrid | luisandradeandrade762 | CC BY 4.0 | installed | 1.27 / 0.50 MB. second candidate, automatic pass |
+| pilot | c0 Honda Pilot 2025 (teenlin3); c1 Honda Pilot 2018 (teenlin3); c2 2016 Honda Pilot Elite (FUNNY797) | | CC BY 4.0 | rejected | rejected: c0 and c1 one material each; c2 cut into 60 unnamed chunks, 2.1 m tall with its roof load, wheelbase 4.6 % short |
+| traverse | 2023 Chevrolet Traverse RS | tangwang920 | CC BY 4.0 | installed | 1.36 / 0.50 MB. second candidate (a facelift of the catalogue's second generation), automatic pass |
+| telluride | c0 2022 Kia Telluride LX; c1 2022 Kia Telluride SX (montgomerygaytor); c2 Kia Telluride 2025 (sayeedabb) | | CC BY 4.0 | rejected | rejected: c0 and c1 one texture atlas each; c2 one material, 1.17 m tall |
+| yukon | GMC Yukon | brayaj691 | CC BY 4.0 | installed (hand rules) | 1.33 / 0.52 MB. second candidate; numbered material names, found by place and colour |
+| wagoneer | Jeep Grand Wagoneer | niev | CC BY 4.0 | installed | 1.34 / 0.52 MB. second candidate, automatic pass |
+| santafe | c0 Hyundai Santa Fe 2021 (zapkolenko07); c1 2024 Hyundai Santa Fe (tonielpro520); c2 Hyundai Santa-Fe 2024 MX5 USA | | CC BY 4.0 | rejected | rejected: c0 no colours, tyres not separable; c1 and c2 the 2024 generation (catalogue 2021), c1 mislabelled materials, c2 wheelbase 7 % long |
+| cherokee | c0 Jeep Cherokee Limited 2019 (niev); c1 2019 Jeep Grand Cherokee TrackHawk (supercarmodels); c2 2018-jeep-grand-cherokee-trackhawk (stonnymaku1976) | | CC BY 4.0 | rejected | rejected: c0 1.82 m tall with its roof parts; c1 and c2 are the Grand Cherokee, a different car from the catalogue's compact Cherokee (wrong model) |
+| sportage | c0 Kia Sportage 2026 (teenlin3); c1 2026 Kia Sportage; c2 Kia Sportage GT-Line QL 2015-2021 | | CC BY 4.0 | rejected | rejected: c0 one material; c1 wheel finding failed; c2 the older generation and parts out of place (wheelbase found 0.39 m, 1.92 m tall) |
+| equinox | 2018 Chevrolet Equinox Premier | tangwang920 | CC BY 4.0 | installed (hand rules) | 1.37 / 0.53 MB. second candidate; the cabin rubber is not a tyre; lens covers dropped |
+| escape | Ford Escape 2021 | niev | CC BY 4.0 | installed (hand rules) | 1.26 / 0.53 MB. second candidate; numbered materials, found by place and colour; some colours given |
+| cx5 | 2017 Mazda CX-5 | Res1n | CC BY 4.0 | installed (hand rules) | 1.32 / 0.44 MB. second candidate; the head lamps are the front of the clear lens material |
+| tundra | Toyota Tundra Crew Max TRD Pro 2022 | niev | CC BY 4.0 | installed (hand rules) | 1.38 / 0.49 MB. second candidate; narrowed 3 % to keep the mirrors within the real width |
+| sierra | c0 GMC Sierra Reg SLE 1500 2020 (niev); c1 same title; c2 2021 Gmc Sierra (watsonmalik459) | | CC BY 4.0 | rejected | rejected: c0 one material; c1 wheel finding failed; c2 85 unnamed numbered materials, 2.53 m wide, tyres 0.48 m (not separable) |
+| maverick | c0 2022 Ford Maverick (teenlin3); c1 Ford Maverick Truck Bed - Artec Leo 3D scan; c2 23 Maverick Passenger (carnatic) | | CC BY 4.0 | rejected | rejected: c0 one material, 2.18 m tall; c1 537 MB (over the 400 MB limit); c2 one material, 3.48 m wide |
+| sentra | 2017 Nissan Sentra | 5spokehubcap | CC BY 4.0 | installed (hand rules) | 1.39 / 0.52 MB. second candidate; the automatic pass took a white cabin trim for the paint |
 
 ## 3.0 Re-slim with panels (after merging sbs-r29-sketchcars 3fea0aa: the fixed cut and the triangle caps)
 
@@ -106,4 +106,4 @@ hand rules in `web/tools/carglb_cars.mjs`. Contact sheet: `docs/reports/REPORT-s
 | 4.2 | Hand rules | Written from `carglb_slim.mjs --inspect`; a rule's `where` is in metres only after the car is scaled, so dropping stray objects is done by material name, not by place. |
 | 4.3 | Spare wheels | Bronco, Defender, Jimny (tailgate), Escalade (under the floor) keep their spare on the body (`keepWheel: false`). |
 | 4.4 | Open items | Jimny is the older body **(Needs Discussion)**. Range Rover plates fixed (plain plate colour). |
-| 4.5 | Remaining | second candidates for the rejected cars (most have two more in sketchfab-coverage.json), not attempted here |
+| 4.5 | Remaining | the first 25 rejections (2026-12-14) were not retried with their second or third candidates here, except where noted in their rows |
