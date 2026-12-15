@@ -33,7 +33,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TEXTURES, PANORAMA } from '../assets.config.mjs';
 import { PACK_MODELS } from '../assets_hd.config.mjs';
 
@@ -198,6 +198,14 @@ async function collectHdLook({ edition, cap, log = null }) {
             for (const f of fl) { const buf = fs.readFileSync(f.from); files.push({ path: `tex/${t.id}_${f.k}.webp`, bytes: buf.length, sha256: sha256(buf), from: f.from }); }
         }
         if (!sets.length) return skyItems;
+        // (integration) the world expanse's map data (the new land round each city, web/tools/expanse.config.mjs), as the older
+        // .sbshdpack carried it: listed in hdpack/index.json, so assets/hdpack.js readExpanse finds it in this pack too
+        let xpItem = null;
+        try {
+            const { EXPANSE } = await import(pathToFileURL(path.join(WEB, 'tools', 'expanse.config.mjs')).href);
+            const xb = Buffer.from(JSON.stringify(EXPANSE));
+            if (bytes + xb.length + HEADER_ROOM <= cap) { files.push({ path: 'map/expanse.json', bytes: xb.length, sha256: sha256(xb), buf: xb }); bytes += xb.length; xpItem = { path: 'hdpack/map/expanse.json', bytes: xb }; }
+        } catch (e) { if (log) log(`hd pack (full): no map data (${e.message})`); }
         files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
         const sorted = sets.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         const index = { sets: sorted.length, bytes: files.reduce((n, f) => n + f.bytes, 0), textures: sorted, files: files.map(({ path: p, bytes: b, sha256: h }) => ({ path: p, bytes: b, sha256: h })) };
@@ -208,8 +216,10 @@ async function collectHdLook({ edition, cap, log = null }) {
         out.push({ path: 'hdpack/index.json', bytes: Buffer.from(JSON.stringify(header)) });
         // (the files in value order: the most-seen sets first)
         const rankOf = new Map(order.map(({ t }, i) => [t.id, i]));
-        files.sort((a, b) => rankOf.get(a.path.slice(4).replace(/_(col|nor|ar)\.webp$/, '')) - rankOf.get(b.path.slice(4).replace(/_(col|nor|ar)\.webp$/, '')));
-        for (const f of files) out.push({ path: `hdpack/${f.path}`, file: f.from });
+        const tex = files.filter((f) => f.from);
+        tex.sort((a, b) => rankOf.get(a.path.slice(4).replace(/_(col|nor|ar)\.webp$/, '')) - rankOf.get(b.path.slice(4).replace(/_(col|nor|ar)\.webp$/, '')));
+        if (xpItem) out.push(xpItem);
+        for (const f of tex) out.push({ path: `hdpack/${f.path}`, file: f.from });
     } else {
         const { sets, pano } = await lookFiles(edition, log);
         // value order: the most-seen classes first, then the list's order; a set that does not fit is passed over
