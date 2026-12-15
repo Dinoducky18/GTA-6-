@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';     // (round 31: 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -176,7 +177,7 @@ try {
         await openApp('bank');
         await ev(() => { window.__NH.money += 137; });
         await until(() => /\+\$137/.test(document.getElementById('ph-screen').textContent), null, 60000).catch(() => {});
-        const bk = await ev(() => ({ text: document.getElementById('ph-screen').textContent.slice(0, 160), ledger: window.__NH.phone.ledger.slice(0, 2) }));
+        const bk = await ev(() => ({ text: document.getElementById('ph-screen').textContent.slice(0, 400), ledger: window.__NH.phone.ledger.slice(0, 2) }));
         log(`bank: ${JSON.stringify(bk)}`);
         check(/\+\$137/.test(bk.text) && bk.ledger[0] && bk.ledger[0].d === 137, `money received is not in the bank's list (${JSON.stringify(bk)})`);
         await pic('13_bank_in');
@@ -494,7 +495,7 @@ try {
         const m0 = await ev(() => window.__NH.money);
         await pickRow('[data-food="pizza"]');
         const o1 = await ev(() => { const E = window.__NH.phone.eats; return { order: !!E.order, why: window.__NH.phone.refusedEats, money: window.__NH.money }; });
-        check(o1.order && m0 - o1.money === 26, `Uber Eats did not take the order and its $26 (${JSON.stringify(o1)})`);
+        check(o1.order && m0 - o1.money === usd('retail', 22) + usd('service', 4), `Uber Eats did not take the order and its $${usd('retail', 22) + usd('service', 4)} (${JSON.stringify(o1)})`);
         await pic('80_eats_order');
         // (the kitchen's 22 s, sped up: the courier then drives to the kerb)
         await ev(() => { window.__NH.phone.eats.order.t = 21.5; });

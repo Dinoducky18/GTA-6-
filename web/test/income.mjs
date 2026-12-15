@@ -58,7 +58,7 @@ try {
     });
     console.log(JSON.stringify(r1));
     check(r1.bh === true && r1.bb === true, `bought ${r1.home} ($${r1.hp}) and ${r1.biz}`);
-    check(r1.rate === Math.round(r1.hp * 0.012) && Math.abs(r1.rent - r1.rate) <= 2, `rent builds up: $${r1.rent} after a game day ($${r1.rate} a day)`);
+    check(r1.rate === Math.round(r1.hp * 0.012) && Math.abs(r1.rent - r1.rate) <= Math.max(2, r1.rate * 0.03), `rent builds up: $${r1.rent} after a game day ($${r1.rate} a day)`);      // (round 31: at 2026 prices the day's rent is 20 times larger; the same timing slack, as a share)
     check(r1.bizCash > 0, `the business's takings build up: $${r1.bizCash} in the safe`);
     check(r1.capped === r1.cap && r1.cap === r1.rate * 2, `the rent box stops at its cap ($${r1.capped} of $${r1.cap})`);
     check(r1.rowsHome === 1 && r1.rowsBiz === 1, 'the Landlord app lists the home and the business');

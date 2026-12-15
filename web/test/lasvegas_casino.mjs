@@ -299,7 +299,7 @@ if (process.argv.indexOf('--node') < 0) {
                 if (!tk || tk.fx.i !== i || tk.side !== side || m0 - g.money !== 100 || tk.back !== -1) { out.bad.push(`the ticket: ${JSON.stringify({ i, side, took: m0 - g.money })}`); continue; }
                 const now = document.querySelector(`#ipanel [data-do="now"][data-i="${i}"]`); if (!now) { out.bad.push('no Play it now button'); continue; }
                 const m1 = g.money; now.click();
-                const want = tk.fx.result && tk.fx.result.winner === side ? Math.round(250 * x.rules.linePaysBack(tk.fx.odds[side])) : 0;
+                const want = tk.fx.result && tk.fx.result.winner === side ? Math.round(100 * x.rules.linePaysBack(tk.fx.odds[side])) : 0;
                 if (!tk.fx.result || Math.abs(tk.back - want) > 1e-6 || Math.abs((g.money - m1) - want) > 1e-6) out.bad.push(`the result: ${JSON.stringify({ result: tk.fx.result, back: tk.back, want, paid: g.money - m1 })}`);
                 out.tickets++; if (tk.back > 0) out.won++;
             }
