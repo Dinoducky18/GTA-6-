@@ -115,7 +115,7 @@ export default {
             own: { name: 'Yellow rain jacket, dark jeans and deck boots' },
             person: { wear: { top: 'jumper_mustard', legs: 'jeans_indigo', shoes: 'boots_black', hat: 'beanie_navy' }, height: 0.97, body: { age: 0.14, muscle: 0.55, weight: 0.36, race: [1, 0, 0], cup: 0.4 }, tone: [1.02, 0.9, 0.82], hairStyle: 'bob', hairColor: 0x6a2e1a, browColor: 0x5a2a18, freckles: 0.4, voice: 1 },
             skills: { driving: 0.95, shooting: 0.3, stealth: 0.4, strength: 0.45 },
-            money: 900, car: { kind: 'pickup', paint: 0x2a4a6a, finish: 'gloss', rim: 'five', rimColor: 0x1a1a1a, tint: 0.3, tune: {} },
+            car: { kind: 'pickup', paint: 0x2a4a6a, finish: 'gloss', rim: 'five', rimColor: 0x1a1a1a, tint: 0.3, tune: {} },
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'at the wharf, hosing down a truck bed',
         },
         {
@@ -126,7 +126,7 @@ export default {
             own: { name: 'Orange bib overalls over a thermal top, black deck boots' },
             person: { wear: { top: 'overalls_orange', legs: 'work_black', shoes: 'boots_black', hat: 'beanie_grey' }, height: 1.06, body: { age: 0.33, muscle: 0.9, weight: 0.74, race: [1, 0, 0] }, tone: [1.04, 0.86, 0.78], hairStyle: 'short', hairColor: 0x4a3a2a, browColor: 0x4a3a2a, beard: 'shortbeard', stubble: 0.9, scar: true, voice: 0.9 },
             skills: { driving: 0.45, shooting: 0.4, stealth: 0.2, strength: 0.97 },
-            money: 1200, car: { kind: 'van', paint: 0x8a8a84, finish: 'matte', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
+            car: { kind: 'van', paint: 0x8a8a84, finish: 'matte', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
             kit: [['bat', 0], ['crowbar', 0]], home: 3, haunt: 'chop', doing: 'on the crab dock, mending a pot with wire',
         },
         {
@@ -137,7 +137,7 @@ export default {
             own: { name: 'Olive field jacket, cargo trousers and hiking boots' },
             person: { wear: { top: 'field_olive', legs: 'cargo_olive', shoes: 'hikers_brown', hat: 'cap_olive' }, height: 1.0, body: { age: 0.24, muscle: 0.6, weight: 0.32, race: [0.5, 0.2, 0.3], cup: 0.4 }, tone: [0.86, 0.72, 0.58], hairStyle: 'ponytail', hairColor: 0x14100c, browColor: 0x14100c, scar: true, voice: 1 },
             skills: { driving: 0.5, shooting: 0.97, stealth: 0.55, strength: 0.45 },
-            money: 1700, car: { kind: 'suv', paint: 0x3a4a2a, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.3, tune: {} },
+            car: { kind: 'suv', paint: 0x3a4a2a, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.3, tune: {} },
             kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the outfitters, oiling a rifle under the awning',
         },
         {
@@ -148,7 +148,7 @@ export default {
             own: { name: 'Navy work jumper, grey trousers and a quilted gilet' },
             person: { wear: { top: 'gilet_quilted', legs: 'trousers_grey', shoes: 'boots_black', hat: 'cap_navy', glasses: 'specs_plain' }, height: 0.94, body: { age: 0.45, muscle: 0.34, weight: 0.34, race: [1, 0, 0] }, tone: [1.0, 0.9, 0.84], hairStyle: 'short', hairColor: 0xd0d0d0, browColor: 0xa0a0a0, beard: 'none', stubble: 0.5, voice: 1.05 },
             skills: { driving: 0.5, shooting: 0.3, stealth: 0.95, strength: 0.3 },
-            money: 2200, car: { kind: 'hatch', paint: 0xd8d4cc, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
+            car: { kind: 'hatch', paint: 0xd8d4cc, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the marine hardware store, sorting brass keys into a tin',
         },
     ],

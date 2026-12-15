@@ -126,6 +126,32 @@ export const START_CASH = {
     sea_dag: 54000,       // 22 winters on crab boats: big seasons, saved
     sea_hetty: 39000,     // 8 years an avalanche-control technician, fired for reporting
     sea_bram: 64000,      // security contractor for office campuses: good contract pay
+    // (round 31 integration) the Content pack's five regions: the same rule, by who they are
+    // Pine Crest
+    pc_greta: 29000,      // nine winters driving the county ambulance, service sold off: modest savings
+    pc_bo: 41000,         // 25 years felling timber and running the mill's log decks, first cut at half shifts
+    pc_ximena: 35000,     // six seasons a national biathlete, now hunting guide and ski teacher: two seasonal incomes
+    pc_wendell: 57000,    // 20 years keeping the ski village's lift and motors running: steady skilled pay
+    // Red Mesa
+    rm_araceli: 24000,    // eight years a mine haul-truck driver, the mine shut: little put by
+    rm_lucius: 27000,     // bull rider then ranch hauler, a fall and the drought ended both
+    rm_zenaida: 36000,    // fair long-range champion, elk guide and range keeper: steady small income
+    rm_cyprian: 53000,    // the Blue Vein mine's last electrician: long service, some severance
+    // Gull Isles
+    gi_corisande: 31000,  // 12 years on the county wrecker contract, lost to an outside outfit
+    gi_ransom: 28000,     // shrimp and oyster deckhand since nineteen, boats sold: hand-to-mouth work
+    gi_temperance: 33000, // twenty winters a duck-hunting guide in the marsh, the season getting shorter
+    gi_fenwick: 61000,    // 30 years keeping the lighthouse, radios and pumps: long trade savings
+    // Millbrook
+    mb_arletta: 21000,    // dirt-track racer and co-op grain-truck driver, both gone: the least of the five regions
+    mb_barnabas: 25000,   // the family farm lost to the bank; fair prize money and dock shifts
+    mb_adelheid: 38000,   // eleven-time trap champion, hunter-safety teacher, cull contracts
+    mb_lemuel: 45000,     // 30 years the county's night janitor, no pension: what he saved himself
+    // Cape Harbor
+    ch_philippa: 26000,   // eight years on the cannery's night truck run, cut
+    ch_lorcan: 43000,     // twenty seasons on the winter crab boats: big seasons, saved
+    ch_ottilie: 37000,    // ex state smallbore team, now an elk guide in the coast range
+    ch_evander: 59000,    // 30 years keeping the light, the radios and the cannery's freezers
     // multiplayer and computer players
     mp: 30000,            // a joiner who brings no save of their own (the middle of the range)
     ai: 30000,            // a computer-driven player (aiplayers.js), if it ever needs money

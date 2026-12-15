@@ -119,7 +119,7 @@ export default {
             own: { name: 'Blue work shirt, jeans and tan boots' },
             person: { wear: { top: 'shirt_blue', legs: 'jeans_blue', shoes: 'boots_tan', hat: 'cap_red' }, height: 0.97, body: { age: 0.12, muscle: 0.55, weight: 0.36, race: [1, 0, 0], cup: 0.4 }, tone: [1.0, 0.9, 0.8], hairStyle: 'ponytail', hairColor: 0x9a7a50, browColor: 0x7a5a38, freckles: 0.4, voice: 1 },
             skills: { driving: 0.96, shooting: 0.3, stealth: 0.4, strength: 0.45 },
-            money: 800, car: { kind: 'pickup', paint: 0x2a4a7a, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
+            car: { kind: 'pickup', paint: 0x2a4a7a, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.2, tune: {} },
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'at the co-op scales, chewing a straw and reading a parts catalogue',
         },
         {
@@ -130,7 +130,7 @@ export default {
             own: { name: 'Tan bib overalls and jeans' },
             person: { wear: { top: 'overalls_tan', legs: 'jeans_blue', shoes: 'boots_brown', hat: 'cap_olive' }, height: 1.07, body: { age: 0.34, muscle: 0.92, weight: 0.78, race: [1, 0, 0] }, tone: [1.04, 0.88, 0.8], hairStyle: 'short', hairColor: 0xc8a868, browColor: 0xa88a50, beard: 'none', stubble: 0.7, scar: true, voice: 0.9 },
             skills: { driving: 0.45, shooting: 0.4, stealth: 0.2, strength: 0.97 },
-            money: 1100, car: { kind: 'pickup', paint: 0x8a2a20, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.2, tune: {} },
+            car: { kind: 'pickup', paint: 0x8a2a20, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.2, tune: {} },
             kit: [['bat', 0], ['crowbar', 0]], home: 3, haunt: 'chop', doing: 'by the elevator\'s loading dock, stacking feed sacks',
         },
         {
@@ -141,7 +141,7 @@ export default {
             own: { name: 'Waxed brown jacket, olive chinos and hiking boots' },
             person: { wear: { top: 'waxed_brown', legs: 'chinos_olive', shoes: 'hikers_brown', glasses: 'specs_safety' }, height: 1.01, body: { age: 0.24, muscle: 0.5, weight: 0.36, race: [1, 0, 0], cup: 0.45 }, tone: [1.03, 0.92, 0.85], hairStyle: 'bob', hairColor: 0x8a3a1c, browColor: 0x7a3a1c, freckles: 0.7, voice: 1 },
             skills: { driving: 0.5, shooting: 0.97, stealth: 0.55, strength: 0.45 },
-            money: 1600, car: { kind: 'suv', paint: 0x4a5236, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.3, tune: {} },
+            car: { kind: 'suv', paint: 0x4a5236, finish: 'matte', rim: 'five', rimColor: 0x2a2a2a, tint: 0.3, tune: {} },
             kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the farm store, loading a sack of feed and a case of shells',
         },
         {
@@ -152,7 +152,7 @@ export default {
             own: { name: 'Navy overalls and grey trousers' },
             person: { wear: { top: 'overalls_navy', legs: 'trousers_grey', shoes: 'boots_black', hat: 'cap_navy', glasses: 'specs_plain' }, height: 0.93, body: { age: 0.5, muscle: 0.32, weight: 0.34, race: [0.1, 0, 0.9] }, tone: [0.95, 0.88, 0.84], hairStyle: 'short', hairColor: 0xe0e0e0, browColor: 0xc0c0c0, beard: 'moustache', stubble: 0.2, voice: 1.0 },
             skills: { driving: 0.5, shooting: 0.3, stealth: 0.95, strength: 0.3 },
-            money: 2100, car: { kind: 'van', paint: 0xd8d4cc, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
+            car: { kind: 'van', paint: 0xd8d4cc, finish: 'gloss', rim: 'five', rimColor: 0x2a2a2a, tint: 0.4, tune: {} },
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'on a bench on the courthouse lawn, oiling a padlock',
         },
     ],
