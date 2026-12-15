@@ -17,15 +17,36 @@
 //   'status' text        something to show on the Multiplayer screen
 //
 // Nothing runs until host() or join() is called; leave() stops every timer and closes every connection.
+//
+// Round 31 (version 2):
+//   the host's updates     one 'D' message per joiner per tick: only what changed since an update the joiner confirmed,
+//                          nearest first (net/delta.js), with the shared traffic cars near that joiner (getTraffic())
+//   one clock              joiners ping the host twice a second (net/clock.js): hostNow() is the host's clock everywhere,
+//                          the round trip and the loss feed the connection-quality bars (net/quality.js)
+//   lag compensation       the host keeps two seconds of every player's positions on its own clock (net/lagcomp.js)
+//   reconnecting           the welcome gives each joiner a token; a joiner who comes back within 2 minutes with it gets
+//                          their number and colour back ('rejoin')
+//   the lobby and modes    'lob' (ready, car, outfit), 'mode' (the host's: free roam, a race, a co-op job), 'cp' (a race
+//                          checkpoint passed, at host time), 'res' (the host's standings), 'jobp' (co-op progress), 'fix'
+//                          (the host puts a player's car somewhere: the race grid); game/mpmodes.js runs them
+// More events: 'traffic' id, m, look (a shared traffic car), 'tgone' id, 'lob' l, 'mode' o, 'cp' m, 'res' m, 'jobp' m,
+// 'fix' m, 'rejoin' p.
 
 import { Peer } from './peer.js';
-import { PROTO, MAX_PLAYERS, COLOURS, cleanNick } from './protocol.js';
+import { PROTO, MAX_PLAYERS, COLOURS, cleanNick, checkState as checkStateQ, checkCarState } from './protocol.js';
+import { Clock } from './clock.js';
+import { History } from './lagcomp.js';
+import { DeltaOut, DeltaIn, quantize, dequantize } from './delta.js';
 
 const OPEN_MS = 20000;          // a connection that has not opened by then has failed
 const STALE_MS = 3000;          // "connection lost..." on the name tag
 const DROP_MS = 10000;          // the player is taken out
 const WORLD_MS = 2000;          // the host's clock and weather
 const JUMP_M = 120;             // a position this far from the last one within a second is refused (not a plane)
+const PING_MS = 500;            // (round 31) a joiner's ping to the host
+const TOKEN_MS = 120000;        // (round 31) a lost player's place is kept this long for them to come back
+const TRAFFIC_R = 180;          // (round 31) shared traffic cars within this of a joiner are sent to them
+const token = () => { const a = 'abcdefghijkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(16)); return Array.from(b, (x) => a[x % a.length]).join(''); };
 
 export class Session {
     // o: { nick, ed, city, build, iceServers, hz, getState, getWorld, onEvent }
@@ -41,6 +62,31 @@ export class Session {
         this.latest = new Map();       // (host) id -> their newest 's' array
         this.ended = false;
         this.opening = new Set();      // (host) connections that opened and have not said hello yet
+        // (round 31)
+        this.clock = new Clock();      // (joiner) the host's clock
+        this.hist = new History();     // (host) every player's recent positions on the host's clock
+        this.din = null;               // (joiner) the host's updates, decoded
+        this.tokens = new Map();       // (host) token -> { id, col, until } of players who lost their connection
+        this.lobby = new Map();        // id -> { id, ready, car, outfit }
+        this.mode = { m: 'free', state: 'on' };
+        this.tok = '';                 // (joiner) this player's token, for coming back
+        this.room = '';                // the room code, when there is one (given to joiners: a new host uses it)
+        this.pingT = 0; this.acked = -1;
+        this.budget = this.budget || 40;
+        this.max = Math.min(MAX_PLAYERS, this.max || MAX_PLAYERS);      // (round 31: a Mini host takes fewer players)
+        this.trafficR = this.trafficR || TRAFFIC_R;
+        this.netStats = { dBytes: 0, dMsgs: 0, fullEst: 0 };
+    }
+
+    // The host's clock (ms) at our time `now`
+    hostNow(now = performance.now()) { return this.role === 'host' ? now : this.clock.hostNow(now); }
+    // How the line to the host is (joiner) or to player id (host): { rtt, jitter, loss, stale }
+    line(id) {
+        const now = performance.now();
+        if (this.role === 'join') { const hp = this.hostPeer; return { rtt: this.clock.rtt, jitter: this.clock.jitter, loss: this.clock.loss, stale: hp ? now - hp.lastHeard : 0 }; }
+        const p = this.players.get(id);
+        if (!p || !p.peer) return null;
+        return { rtt: p.rtt || 0, jitter: p.jit || 0, loss: p.loss || 0, stale: now - p.peer.lastHeard };
     }
 
     emit(type, a, b, c) { if (this.onEvent) try { this.onEvent(type, a, b, c); } catch (e) { console.error('[multiplayer]', e); } }
@@ -64,7 +110,7 @@ export class Session {
     async invite() {
         if (this.role !== 'host') throw new Error('not hosting');
         if (this.pending) { this.pending.peer.onclose = null; this.pending.peer.close('replaced'); this.pending = null; }
-        if (this.players.size >= MAX_PLAYERS) return { error: `This session is full (${MAX_PLAYERS} players).` };
+        if (this.players.size >= this.max) return { error: `This session is full (${this.max} players).` };
         const peer = new Peer(this.iceServers);
         const pend = this.pending = { peer, t: 0 };
         peer.onmessage = (m, fast) => this.hostGot(peer, m, fast);
@@ -88,7 +134,7 @@ export class Session {
     // game answers; everything after (hello, welcome) is the same. Returns { code } (the answer) or { error }.
     async acceptOffer(code) {
         if (this.role !== 'host') return { error: 'not hosting' };
-        if (this.players.size + this.opening.size >= MAX_PLAYERS) return { error: `This session is full (${MAX_PLAYERS} players).` };
+        if (this.players.size + this.opening.size >= this.max) return { error: `This session is full (${this.max} players).` };
         const peer = new Peer(this.iceServers);
         peer.onmessage = (m, fast) => this.hostGot(peer, m, fast);
         peer.onclose = (why) => this.hostLost(peer, why);
@@ -103,12 +149,24 @@ export class Session {
 
     hostGot(peer, m, fast) {
         if (fast) {
-            if (peer.id === undefined || m[0] !== 's' || m[1] !== peer.id) return;
+            if (peer.id === undefined) return;
             const p = this.players.get(peer.id);
             if (!p) return;
+            const now = performance.now();
+            if (m[0] === 'P') {
+                // (round 31) a ping: answered at once with the host's clock; it carries how the joiner's line is
+                peer.send(['Q', m[1], m[2], Math.round(now * 10) / 10], true);
+                if (p.rtt) p.jit = (p.jit || 0) + (Math.abs(m[3] - p.rtt) - (p.jit || 0)) / 8;
+                p.rtt = m[3]; p.loss = m[4] / 1000; p.delay = m[5];
+                return;
+            }
+            if (m[0] === 'A') { if (p.dout) p.dout.ack(m[1]); return; }
+            if (m[0] !== 's' || m[1] !== peer.id) return;
             if (!this.plausible(p, m)) return;
-            p.heard = performance.now();
+            p.heard = now;
             this.latest.set(p.id, m); this.fresh.add(p.id);
+            // (lag compensation: where the player was, on the host's clock: it left the player half a round trip ago)
+            if (m[3] !== 2) this.hist.add(p.id, now - (p.rtt || 0) / 2, m[4], m[5], m[6]);
             this.emit('state', p.id, m);
             return;
         }
@@ -123,6 +181,15 @@ export class Session {
             if (m.t === 'car') p.car = m.car;
             this.broadcast(m, p.id);
             this.emit(m.t, m.id, m.t === 'car' ? m.car : m.t === 'ride' ? m.car : m.k, m.n);
+        } else if (m.t === 'lob') {
+            if (m.l.id !== p.id) return;
+            this.lobby.set(p.id, m.l);
+            this.broadcast(m, p.id);
+            this.emit('lob', m.l);
+        } else if (m.t === 'cp' || m.t === 'jobp') {
+            if (m.id !== p.id) return;
+            if (m.t === 'jobp') this.broadcast(m, p.id);
+            this.emit(m.t, m);
         } else if (m.t === 'bye') this.drop(p.id, 'left');
     }
 
@@ -144,21 +211,30 @@ export class Session {
         const refuse = (why, extra) => { peer.send({ t: 'refuse', why, ...extra }); setTimeout(() => peer.close('refused'), 400); this.status(why === 'version' ? `A player with another version (${m.v}) tried to join: this game has version ${PROTO}.` : why === 'city' ? `A player in another city tried to join (they are in ${m.city}).` : 'The session is full.'); };
         if (m.v !== PROTO) return refuse('version', { v: PROTO });
         if (m.city !== this.city) return refuse('city', { city: this.city });
-        if (this.players.size >= MAX_PLAYERS) return refuse('full');
+        if (this.players.size >= this.max) return refuse('full');
+        // (round 31) a player coming back with their token gets their number and colour back
+        const back = m.tok && this.tokens.get(m.tok);
         let id = 1;
-        while (this.players.has(id)) id++;
+        if (back && !this.players.has(back.id) && back.until > performance.now()) id = back.id;
+        else while (this.players.has(id)) id++;
+        if (back) this.tokens.delete(m.tok);
         let nick = cleanNick(m.nick, `Player ${id + 1}`);
         const taken = new Set([...this.players.values()].map((p) => p.nick));
         if (taken.has(nick)) nick = `${nick.slice(0, 13)} ${id + 1}`;
-        const p = { id, nick, col: COLOURS[id % COLOURS.length], ed: m.ed, car: null, peer, heard: performance.now() };
+        const p = { id, nick, col: back ? back.col : COLOURS[id % COLOURS.length], ed: m.ed, car: null, peer, heard: performance.now(), tok: back && id === back.id ? m.tok : token() };
+        p.dout = new DeltaOut(this.budget);
         peer.id = id;
         this.players.set(id, p);
         const w = this.getWorld ? this.getWorld() : { hour: 12, rate: 0, wx: 'clear' };
-        peer.send({ t: 'welcome', you: id, players: [...this.players.values()].map(pub), city: this.city, hour: w.hour, rate: w.rate, wx: w.wx });
+        // (round 31: join in progress) everything a newcomer needs: players, cars, the clock, the weather, the room code (for
+        // a new host if this one leaves), the lobby and the mode now running
+        peer.send({ t: 'welcome', you: id, players: [...this.players.values()].map(pub), city: this.city, hour: w.hour, rate: w.rate, wx: w.wx,
+            tok: p.tok, room: this.room || '', mode: this.mode, lobby: [...this.lobby.values()], ht: Math.round(performance.now()) });
         for (const q of this.players.values()) if (q.id !== id && q.car) peer.send({ t: 'car', id: q.id, car: q.car });
         this.broadcast({ t: 'join', p: pub(p) }, id);
         this.emit('join', p);
-        this.status(`${nick} joined.`);
+        if (back && id === back.id) this.emit('rejoin', p);
+        this.status(back && id === back.id ? `${nick} is back.` : `${nick} joined.`);
     }
 
     hostLost(peer, why) {
@@ -170,7 +246,9 @@ export class Session {
     drop(id, why) {
         const p = this.players.get(id);
         if (!p || id === this.me) return;
-        this.players.delete(id); this.latest.delete(id); this.fresh.delete(id);
+        this.players.delete(id); this.latest.delete(id); this.fresh.delete(id); this.lobby.delete(id); this.hist.drop(id);
+        // (round 31) a lost connection: the place is kept a while for the player to come back
+        if (why === 'lost' && p.tok && this.role === 'host') this.tokens.set(p.tok, { id, col: p.col, until: performance.now() + TOKEN_MS });
         if (p.peer) { p.peer.onclose = null; p.peer.close(why); }
         if (this.role === 'host') this.broadcast({ t: 'leave', id, why });
         this.emit('leave', p, why);
@@ -180,7 +258,7 @@ export class Session {
     // An AI player is a player of the session like any other, without a connection: the host's game moves it and its
     // states go out in the host's batches, so joiners see AI players exactly as they see people (with the AI mark).
     addBot(nick, col) {
-        if (this.role !== 'host' || this.players.size >= MAX_PLAYERS) return null;
+        if (this.role !== 'host' || this.players.size >= this.max) return null;
         let id = 1;
         while (this.players.has(id)) id++;
         const p = { id, nick: cleanNick(nick, `AI ${id + 1}`), col: col ?? COLOURS[id % COLOURS.length], ed: 'ai', ai: true, car: null, peer: null, heard: performance.now() };
@@ -197,6 +275,28 @@ export class Session {
         if (m.t === 'car') p.car = m.car;
         this.broadcast(m);
         this.emit(m.t, m.id, m.t === 'car' ? m.car : m.t === 'ride' ? m.car : m.k, m.n);
+    }
+
+    // ------------------------------------------------------------------ (round 31) the lobby, modes, races, corrections
+    // This player's lobby line (ready, car, outfit): to everyone
+    setLobby(l) {
+        if (!this.active || this.me < 0) return;
+        l.id = this.me;
+        this.lobby.set(this.me, l);
+        if (this.role === 'host') this.broadcast({ t: 'lob', l }); else if (this.hostPeer) this.hostPeer.send({ t: 'lob', l });
+    }
+    // (host) the mode: to everyone
+    setMode(o) { if (this.role !== 'host') return; this.mode = o; this.broadcast({ t: 'mode', o }); }
+    // (host) standings: to everyone
+    sendResults(r, final) { if (this.role === 'host') this.broadcast({ t: 'res', r, final: !!final }); }
+    // (host) put player id's car somewhere (the race grid): { x, y, z, yaw, why }
+    sendFix(id, f) { const p = this.players.get(id); if (this.role === 'host' && p && p.peer) p.peer.send({ t: 'fix', ...f }); }
+    // (joiner or host) a race checkpoint passed (i), at host time `at`
+    claim(m) {
+        if (!this.active || this.me < 0) return;
+        m.id = this.me;
+        if (this.role === 'host') this.emit(m.t, m); else if (this.hostPeer) this.hostPeer.send(m);
+        if (m.t === 'jobp' && this.role === 'host') this.broadcast(m);
     }
 
     kick(id) {
@@ -222,7 +322,7 @@ export class Session {
         const peer = this.hostPeer = new Peer(this.iceServers);
         peer.onmessage = (m, fast) => this.joinGot(m, fast);
         peer.onclose = (why) => this.end(this.me < 0 && why === 'lost' ? 'noconnect' : 'lost');
-        peer.onopen = () => { peer.send({ t: 'hello', v: PROTO, nick: cleanNick(this.nick), ed: this.ed, city: this.city, build: String(this.build || '').slice(0, 64) }); this.status('Connected: saying hello to the host...'); };
+        peer.onopen = () => this.sayHello(peer);
         let r;
         try { r = await peer.answer(code); } catch (e) { r = { error: String(e.message || e) }; }
         if (r.error) { this.role = null; peer.onclose = null; peer.close('bad'); return r; }
@@ -237,8 +337,14 @@ export class Session {
         const peer = this.hostPeer = new Peer(this.iceServers);
         peer.onmessage = (m, fast) => this.joinGot(m, fast);
         peer.onclose = (why) => this.end(this.me < 0 && why === 'lost' ? 'noconnect' : 'lost');
-        peer.onopen = () => { peer.send({ t: 'hello', v: PROTO, nick: cleanNick(this.nick), ed: this.ed, city: this.city, build: String(this.build || '').slice(0, 64) }); this.status('Connected: saying hello to the host...'); };
+        peer.onopen = () => this.sayHello(peer);
         try { return { code: await peer.offer() }; } catch (e) { this.role = null; peer.onclose = null; peer.close('bad'); return { error: String(e.message || e) }; }
+    }
+    sayHello(peer) {
+        const h = { t: 'hello', v: PROTO, nick: cleanNick(this.nick), ed: this.ed, city: this.city, build: String(this.build || '').slice(0, 64) };
+        if (this.tok) h.tok = this.tok;
+        peer.send(h);
+        this.status('Connected: saying hello to the host...');
     }
     async joinAnswer(code) {
         const err = await this.hostPeer.accept(code);
@@ -252,8 +358,10 @@ export class Session {
         const now = performance.now();
         if (fast) {
             if (this.me < 0) return;
+            if (m[0] === 'Q') { this.clock.pong(m[1], m[3], now); return; }
+            if (m[0] === 'D') return this.joinDelta(m, now);
             const list = m[0] === 'B' ? m : null;
-            if (list) { for (let i = 1; i < list.length; i++) this.joinState(list[i], now); } else this.joinState(m, now);
+            if (list) { for (let i = 1; i < list.length; i++) this.joinState(list[i], now); } else if (m[0] === 's') this.joinState(m, now);
             return;
         }
         if (m.t === 'welcome') {
@@ -261,6 +369,11 @@ export class Session {
             this.me = m.you;
             this.players.clear();
             for (const p of m.players) this.players.set(p.id, { ...p, car: null, heard: now });
+            this.tok = m.tok || this.tok; this.room = m.room || this.room;
+            if (m.mode) this.mode = m.mode;
+            this.lobby.clear();
+            if (m.lobby) for (const l of m.lobby) this.lobby.set(l.id, l);
+            this.din = new DeltaIn();
             this.emit('welcome', m);
             return;
         }
@@ -271,11 +384,26 @@ export class Session {
         else if (m.t === 'kick') this.end('kicked');
         else if (m.t === 'bye') this.end('host');
         else if (m.t === 'world') this.emit('world', m);
+        else if (m.t === 'lob') { this.lobby.set(m.l.id, m.l); this.emit('lob', m.l); }
+        else if (m.t === 'mode') { this.mode = m.o; this.emit('mode', m.o); }
+        else if (m.t === 'res' || m.t === 'fix' || m.t === 'jobp') this.emit(m.t, m);
         else if (m.t === 'car' || m.t === 'ev' || m.t === 'ride') {
             if (m.id === this.me || !this.players.has(m.id)) return;
             if (m.t === 'car') this.players.get(m.id).car = m.car;
             this.emit(m.t, m.id, m.t === 'car' ? m.car : m.t === 'ride' ? m.car : m.k, m.n);
         }
+    }
+    // (round 31) the host's update: players' states and shared traffic cars
+    joinDelta(m, now) {
+        const r = this.din.decode(m);
+        if (!r) return;
+        this.netStats.dBytes += this.lastLen || 0; this.netStats.dMsgs++;
+        for (const [id, q, look] of r.rows) {
+            const s = dequantize(id, q);
+            if (id < 256) { if (checkStateQ(s)) this.joinState(s, now); }
+            else if (checkCarState(s)) this.emit('traffic', id, s, look);
+        }
+        for (const id of r.gone) if (id >= 256) this.emit('tgone', id);
     }
     joinState(s, now) {
         if (s[1] === this.me) return;
@@ -302,21 +430,23 @@ export class Session {
             if (this.me < 0) { if (now > this.openBy) this.end('noconnect'); return; }
             const s = this.getState ? this.getState() : null;
             if (s) { s[1] = this.me; hp.send(s, true); }
+            // (round 31) which update this game has (the host builds on it), and the clock
+            if (this.din && this.din.latest >= 0) hp.send(['A', this.din.latest], true);
+            if (now - this.pingT >= PING_MS) {
+                this.pingT = now;
+                const seq = this.clock.ping(now);
+                hp.send(['P', seq, Math.round(now * 10) / 10, Math.round(this.clock.rtt), Math.round(this.clock.loss * 1000), Math.round(this.viewDelay || 0)], true);
+            }
             if (now - hp.lastHeard > DROP_MS) return this.end('lost');
         } else if (this.role === 'host') {
             const s = this.getState ? this.getState() : null;
-            if (s) { s[1] = 0; this.latest.set(0, s); this.fresh.add(0); }
+            if (s) { s[1] = 0; this.latest.set(0, s); this.fresh.add(0); if (s[3] !== 2) this.hist.add(0, now, s[4], s[5], s[6]); }
             const bots = this.stepBots ? this.stepBots(1 / (this.hz || 15)) : null;
-            if (bots) for (const b of bots) { const p = this.players.get(b[1]); if (!p || !p.ai) continue; p.heard = now; this.latest.set(b[1], b); this.fresh.add(b[1]); this.emit('state', b[1], b); }
-            // each joiner gets everyone's fresh state but their own, in one message
-            for (const p of this.players.values()) {
-                if (!p.peer) continue;
-                const B = ['B'];
-                for (const id of this.fresh) if (id !== p.id) B.push(this.latest.get(id));
-                if (B.length > 1) p.peer.send(JSON.stringify(B), true);
-            }
+            if (bots) for (const b of bots) { const p = this.players.get(b[1]); if (!p || !p.ai) continue; p.heard = now; this.latest.set(b[1], b); this.fresh.add(b[1]); if (b[3] !== 2) this.hist.add(b[1], now, b[4], b[5], b[6]); this.emit('state', b[1], b); }
+            this.sendUpdates(now);
             this.fresh.clear();
-            if (now - this.worldT > WORLD_MS && this.getWorld) { this.worldT = now; const w = this.getWorld(); this.broadcast({ t: 'world', hour: w.hour, rate: w.rate, wx: w.wx }); }
+            if (now - this.worldT > WORLD_MS && this.getWorld) { this.worldT = now; const w = this.getWorld(); this.broadcast({ t: 'world', hour: w.hour, rate: w.rate, wx: w.wx, ht: Math.round(now), room: this.room || '' }); }
+            for (const [k, v] of this.tokens) if (v.until < now) this.tokens.delete(k);
             // a pending invite that was answered but never opened
             const pend = this.pending;
             if (pend && pend.t && now - pend.t > OPEN_MS) { this.pending = null; pend.peer.onclose = null; pend.peer.close('timeout'); this.status('Could not connect. You may be on different networks, or the network blocks direct connections (common on school Wi-Fi). Try the same Wi-Fi, check that "Internet connection help" is on in both games, and make a new invite.'); }
@@ -330,6 +460,52 @@ export class Session {
             if (stale !== !!p.stale) { p.stale = stale; this.emit('stale', p.id, stale); }
         }
     }
+    // (round 31, host) each joiner's update: everyone's latest state but their own and the shared traffic near them, as
+    // differences from what they confirmed, nearest first (net/delta.js)
+    sendUpdates(now) {
+        const rows = this._rows || (this._rows = new Map());
+        rows.clear();
+        for (const [id, m] of this.latest) {
+            const q = quantize(m);
+            if (!q) continue;
+            const at = this.posOf(id);
+            rows.set(id, { q, x: at ? at.x : 0, z: at ? at.z : 0, player: true });
+        }
+        let cars = null;
+        let anyNear = false;
+        for (const p of this.players.values()) if (p.peer) anyNear = true;
+        if (anyNear && this.getTraffic) cars = this.getTraffic();
+        if (cars) for (const c of cars) rows.set(c.id, { q: c.q, look: c.look, x: c.x, z: c.z, player: false });
+        const interest = this._int || (this._int = new Set());
+        const R2 = this.trafficR * this.trafficR;
+        for (const p of this.players.values()) {
+            if (!p.peer || !p.dout) continue;
+            const at = this.posOf(p.id);
+            interest.clear();
+            for (const [id, r] of rows) {
+                if (id === p.id) continue;
+                if (r.player) interest.add(id);
+                else if (at && (r.x - at.x) ** 2 + (r.z - at.z) ** 2 < R2 && this.shareTo(p, at)) interest.add(id);
+            }
+            const msg = p.dout.encode(rows, at, interest);
+            if (!msg) continue;
+            const txt = JSON.stringify(msg);
+            if (p.peer.send(txt, true)) { this.netStats.dBytes += txt.length; this.netStats.dMsgs++; }
+        }
+    }
+    // where player id is (a passenger: where their driver is), from their latest state
+    posOf(id, depth = 0) {
+        const m = this.latest.get(id);
+        if (!m) return null;
+        if (m[3] === 2) return depth < 2 ? this.posOf(m[4], depth + 1) : null;
+        return { x: m[4], z: m[6] };
+    }
+    // (shared traffic) a joiner gets the host's traffic only near the host, where the host's game has traffic at all
+    shareTo(p, at) {
+        const h = this.posOf(0);
+        return !!h && (at.x - h.x) ** 2 + (at.z - h.z) ** 2 < (this.shareR || 260) ** 2;
+    }
+
     leave(why = 'left') {
         if (this.ended) return;
         if (this.role === 'host') this.broadcast({ t: 'bye' });
