@@ -409,7 +409,12 @@ export function planProperty(plan, C, opts = {}) {
 
 // (round 23) homes in another city: how many, and each city's level of prices against Miami's
 const CITY_HOMES = 9;
-const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75, sanfrancisco: 2.0, seattle: 1.4, chicago: 1.0, neworleans: 0.7 };
+const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75, sanfrancisco: 2.0, seattle: 1.4, chicago: 1.0, neworleans: 0.7,
+    // (round 31 integration) the Content pack's five regions, priced as small places, not as Miami (the old fallback of 1).
+    // Proposed levels (Needs Discussion in the integration report): a farm-country county seat and a desert highway town
+    // are among the cheapest home markets in the country; a mountain ski-and-mill town and an island beach strip carry a
+    // resort premium but a small market; an Oregon fishing harbour sits between.
+    millbrook: 0.4, redmesa: 0.4, capeharbor: 0.5, pinecrest: 0.55, gullisles: 0.55 };
 // (labels that only fit Miami's coast and old town)
 const CITY_LABEL = { 'Beach flat': 'Apartment', 'Old town flat': 'Walk-up flat', 'Waterside villa': 'Villa', 'Shore house': 'Large house', 'Lake house': 'Country house' };
 const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'home';
