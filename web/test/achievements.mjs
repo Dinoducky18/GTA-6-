@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -61,12 +62,12 @@ try {
     check(wlk.mode === 'foot', 'F did not get the player out of the car');
     check(wlk.walk > w0 + 2, `distance walked did not count up (${w0} -> ${wlk.walk})`);
 
-    // ---- an achievement unlocks with a notification: earn $20,000
-    await ev(() => { window.__NH.money += 20000; });
+    // ---- an achievement unlocks with a notification: earn twice the "Pocket Money" goal
+    await ev((n) => { window.__NH.money += n; }, usd('reward', 20000));
     await page.waitForFunction(() => window.__NH.achieve.unlocked('earn10k'), null, { timeout: 60000 }).catch(() => {});
     const un = await ev(() => ({ ok: window.__NH.achieve.unlocked('earn10k'), earned: window.__NH.achieve.s.earned, toast: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | ') }));
     log(`unlock ${JSON.stringify(un)}`);
-    check(un.ok, 'earning $20,000 did not unlock "Pocket Money"');
+    check(un.ok, `earning $${usd('reward', 20000).toLocaleString('en-US')} did not unlock "Pocket Money"`);
     check(/Achievement unlocked: Pocket Money/.test(un.toast), `no notification for the unlock (${un.toast})`);
 
     // ---- the pause menu's screen

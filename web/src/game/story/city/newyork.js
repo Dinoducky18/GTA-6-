@@ -3,10 +3,13 @@
 // A parking-garage empire (Pike Park, forty garages) loses cars the ticket machines never saw. They leave the
 // city on a ferry that sails after the timetable ends. The turn: the cab co-op's own dispatcher signs for them.
 // The end, on the East River at night: the drivers get their cars and the books, or the four keep the boat.
-// Every place is a rule (missions/where.js). Plain data: nothing is imported.
+// Every place is a rule (missions/where.js). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'newyork', title: 'The Night Boat', endingFlag: 'ny_end',
     blurb: 'Cars go into the Pike Park garages and do not come out. A ferry sails from the Navy Yard at twenty to three, when no ferry runs.',
@@ -26,7 +29,7 @@ export default {
             at: { district: 'midtown', pick: 1 },
             blurb: 'Six Lantern cabs went into a Pike Park garage this month and the machine says they were never there. Mags wants one found.',
             ring: 'Rosa. Six of my cars are in a garage that says it never saw them. Come by the dispatch office and I will tell you which level.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['ny_mags', 'Six of my drivers parked with Pike Park this month, Rosa. Six cabs never came back down the ramp.'], [0, 'A garage is a building. Cars do not get lost in a building.'], ['ny_mags', 'The ticket machine says they were never there. Level four, the big one off the avenue. Yellow, my number on the door.'], [0, 'And if somebody asks for the ticket?'], ['ny_mags', 'Then you drive like you used to.']]),
                 { type: 'goto', at: { district: 'towers', from: 'start', dist: [350, 700] }, text: 'Drive to the Pike Park garage', car: true, r: 18, checkpoint: true, label: 'Pike Park' },
@@ -42,7 +45,7 @@ export default {
             at: { district: 'port', pick: 0 },
             blurb: 'Tess has seen car transporters at the Navy Yard at night. Book puts a tracker on one from the top deck of a garage still being built.',
             ring: 'Book, it is Tess. Come down to the yard. I have seen something on the night boat and I do not like it.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['ny_tess', 'Three transporters a night, Book. They load on the old slip, and the manifest says "ballast".'], [1, 'Cars are heavy. It is not a lie.'], ['ny_tess', 'They come from a garage Pike is building on the West Side. The top deck is open steel. You used to like open steel.'], [1, 'I liked the pay.']]),
                 { type: 'enter', at: { district: 'towers', pick: 3 }, roof: true, text: 'Get up to the top deck of the unfinished garage', label: 'The top deck', checkpoint: true },
@@ -58,7 +61,7 @@ export default {
             at: { district: 'towers', pick: 5 },
             blurb: 'The transporter leaves Midtown tonight. Yuna follows it to the water and photographs whoever signs for the cars.',
             ring: 'Yuna? Tess. The truck with Book\'s tracker rolls tonight. Somebody has to see who meets it, and you are the one who knows how to watch.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['ny_tess', 'It leaves the garage at one. Stay back; the driver has done this before.'], [2, 'So have I. Six years on the platforms, watching people who thought nobody was.'], ['ny_tess', 'Get me the face that signs the manifest. That is who owns the boat.']]),
                 { type: 'follow', at: { from: 'start', dist: [60, 140] }, to: { district: 'port' }, car: 'boxtruck', paint: 0x2a3140, speed: 12, near: 13, lose: 170, text: 'Follow the transporter without being seen', label: 'The transporter', checkpoint: true },
@@ -72,7 +75,7 @@ export default {
             at: { district: 'old', pick: 4 },
             blurb: 'If Mags is selling her drivers\' cabs to Pike, there is a second set of books. Sal knows the building her office is in, and who fitted the locks.',
             ring: 'Sal, Tess. We need what is in the dispatcher\'s safe before she knows we have seen her. Yuna says you have a key for everything.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['ny_tess', 'She reports the cab stolen, the insurance pays the co-op, Pike ships the car south, and they split what it sells for.'], [3, 'Thirty years I looked after a building. The ones who steal from their own never use the front door either.'], ['ny_tess', 'The office is over the dispatch room. There is a night man.'], [3, 'There is always a night man. He is always asleep by two.']]),
                 { type: 'enter', at: { district: 'old', from: 'start', dist: [150, 320] }, text: 'Get into the dispatch building', label: 'Lantern Cab office', checkpoint: true },
@@ -88,7 +91,7 @@ export default {
             at: { district: 'blocks', pick: 2 },
             blurb: 'The last sailing of the night boat: forty-one cabs, Pike\'s men, and Mags with a bag. All four are needed.',
             ring: 'It is tonight. All four of you. Bring whatever you brought to the last job, and more of it.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['ny_tess', 'She sails at two forty and she is not coming back. Rosa drives; if you are late there is nothing to argue about.'], [2, 'I take the crane cab. It sees the whole slip.'], [3, 'The papers will be in the wheelhouse. I need ninety seconds and nobody shooting at me.'], [2, 'You will get sixty.'], [1, 'And me?'], ['ny_tess', 'The loading ramp has a chain as thick as your arm. I want it across the ramp, not beside it.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Rosa (hold Z): she drives' },

@@ -14,6 +14,8 @@
 //   lines                  what is said at the start, at the big moment, at the split and at the end (by team: tech,
 //                          inside, muscle, wheel: the lead of that team says it)
 
+import { usd } from '../prices.js';
+
 const T = { same: 'target' };
 
 // the parts of every grand heist (steps.js has the kinds that start with g)
@@ -35,6 +37,7 @@ function grandSteps(h) {
 
 const ROLES = { tech: 'the tech team: hackers and lookouts', inside: 'the inside team', muscle: 'the muscle at the doors', wheel: 'the wheels and the air team' };
 
+// (round 31: 2026 dollars, prices.js)
 const DEFS = [
     {
         id: 'gh_declaration', city: 'newyork', name: 'The Founding Pages', prize: 'document', object: 'the Declaration of Independence',
@@ -42,7 +45,7 @@ const DEFS = [
         why: 'While its own hall in the capital is restored, the Declaration of Independence is on a one-week loan to the Hollister Hall, a new exhibition pavilion in New York.',
         target: { district: 'civic', pick: 2, or: { district: ['towers', 'midtown'], zone: 'centre', pick: 3 } },
         drop: { from: 'target', dist: [1000, 1700], district: ['port', 'blocks', 'old'], or: { from: 'target', dist: [800, 1500] } },
-        take: 36000000, car: 'super', air: true,
+        take: usd('reward', 36000000), car: 'super', air: true,
         lines: {
             start: [['tech', 'Twenty-four of us on one job. Somebody should have brought name tags.'], ['inside', 'One page of parchment. How hard can it be?'], ['wheel', 'Very, if you fold it. Nobody fold it.']],
             moment: [['inside', 'It is lighter than I thought. History usually is heavier.'], ['tech', 'Alarm in three, two... there it is.']],
@@ -56,7 +59,7 @@ const DEFS = [
         why: 'The Koh-i-Noor is the star of the Coral Crown Jewel Show, a three-night exhibition in a pavilion on the Miami beachfront, flown in under guard for it.',
         target: { district: 'deco', pick: 6, or: { district: 'beach', zone: 'centre', pick: 2 } },
         drop: { from: 'target', dist: [1100, 1800], district: ['industry', 'old', 'docks'], or: { from: 'target', dist: [900, 1600] } },
-        take: 48000000, car: 'super', air: true,
+        take: usd('reward', 48000000), car: 'super', air: true,
         lines: {
             start: [['inside', 'One stone. Very shiny. In a very big box of guards.'], ['tech', 'And twenty of our friends flew in for it. No pressure.'], ['muscle', 'I came for the beach, honestly.']],
             moment: [['inside', 'Got it. It is looking at me. Diamonds should not look at people.'], ['tech', 'And now everyone in the building knows.']],
@@ -70,7 +73,7 @@ const DEFS = [
         why: 'For the first time in fifty years the Mona Lisa is touring: its one stop on the West Coast is the Marlowe Pavilion, a temporary gallery in Los Angeles.',
         target: { district: 'civic', pick: 1, or: { district: ['midtown', 'deco'], zone: 'centre', pick: 4 } },
         drop: { from: 'target', dist: [1100, 1800], district: ['industry', 'foundry', 'blocks'], or: { from: 'target', dist: [900, 1600] } },
-        take: 60000000, car: 'super', air: true,
+        take: usd('reward', 60000000), car: 'super', air: true,
         lines: {
             start: [['tech', 'Cameras, lasers, a guard who has not blinked since Tuesday.'], ['inside', 'And a very small painting behind a very big piece of glass.'], ['wheel', 'Smaller than you think. Everyone says that.']],
             moment: [['inside', 'She is smiling at me. I think she approves.'], ['tech', 'The alarm does not approve.']],
@@ -84,7 +87,7 @@ const DEFS = [
         why: 'The government has opened a new note-printing plant in Atlanta, the Peachline Printing Works. Its first night run starts tonight, and the presses and their plates are there.',
         target: { district: 'industry', zone: 'industrial', pick: 3, or: { district: ['foundry', 'blocks'], pick: 2 } },
         drop: { from: 'target', dist: [1100, 1900], district: ['woods', 'suburb', 'forest'], or: { from: 'target', dist: [900, 1600] } },
-        take: 72000000, car: 'van', air: true,
+        take: usd('reward', 72000000), car: 'van', air: true,
         lines: {
             start: [['tech', 'We are not robbing a bank. We are robbing where banks come from.'], ['inside', 'The plates, the night\'s run and anything that fits in a van.'], ['muscle', 'Good. I hate banks.']],
             moment: [['inside', 'Plates out, pallets on the dollies. That is a lot of very fresh money.'], ['tech', 'And there goes every siren in the state.']],
@@ -98,7 +101,7 @@ const DEFS = [
         why: 'Out past the edge of Las Vegas the government keeps a reserve of gold in the Sagebrush Federal Depository, a vault building on its own in the desert, while the main one is rebuilt.',
         target: { district: 'forest', pick: 2, or: { district: ['industry', 'foundry'], pick: 1 } },
         drop: { from: 'target', dist: [1000, 1800], district: ['towers', 'midtown', 'old'], or: { from: 'target', dist: [800, 1500] } },
-        take: 96000000, car: 'pickup', air: true,
+        take: usd('reward', 96000000), car: 'pickup', air: true,
         lines: {
             start: [['muscle', 'A gold vault in the middle of nowhere. Somebody wanted to be robbed.'], ['tech', 'Somebody built a very good alarm. I built a better one.'], ['wheel', 'It is heavy, so drive like your grandmother is in the back.']],
             moment: [['inside', 'Gold. All of it. It is heavier than it looks on the films.'], ['tech', 'Alarm. They heard that in town.']],

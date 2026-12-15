@@ -5,10 +5,13 @@
 // before anyone else does. The turn: the container was never stolen; it was emptied by the family itself and
 // written off, and the four have been lined up as the thieves. The end, on a storm night with the underpasses
 // filling: the proof goes to a county deputy on the channel, or the four keep what was inside. Every place is a
-// rule (a kind of district, a landmark by its id, the map's own spots). Plain data: nothing is imported.
+// rule (a kind of district, a landmark by its id, the map's own spots). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'houston', title: 'High Water', endingFlag: 'hou_end',
     blurb: 'A container has gone missing at the turning basin, and every tow truck in Houston is looking for it. The Vantrease family wants it found before anyone opens it.',
@@ -28,7 +31,7 @@ export default {
             at: { district: 'towers', pick: 1 },
             blurb: 'Marisela\'s best wrecker sits in an impound lot on a parking ticket. Lulu used to drive it. There is a wreck on the freeway with nobody coming for it.',
             ring: 'Lourdes? Marisela. They impounded the big wrecker on a meter ticket, can you believe it. There is a pile-up on the freeway and the family\'s trucks are not answering. Come Downtown.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['hou_marisela', 'The rotation calls go to the Vantrease yards now. Except tonight their trucks are all at the Ship Channel, and a car is on its roof by the interchange.'], [0, 'And my truck is behind a fence on a parking ticket.'], ['hou_marisela', 'Your truck. Listen to her. Get it out, get to the wreck before the family remembers it.'], [0, 'Somebody always remembers.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'pickup', paint: 0xd84a1a, text: 'Get Marisela\'s wrecker out of the impound lot', label: 'The wrecker', checkpoint: true },
@@ -43,7 +46,7 @@ export default {
             at: { district: 'port' },
             blurb: 'The seal belongs to a container that went off the wharves on a family truck. Tad worked those wharves for twenty years; he knows which trucks leave heavy.',
             ring: 'Mr Broussard, Marisela Ybarra. I have a container seal from your old wharf and a feeling. Come down to the basin before the night shift.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['hou_marisela', 'Their trucks pull out at shift change. One of them is carrying what was in that container.'], [1, 'Twenty years I watched those gates. A chassis that heavy squats on its back axle like a dog sitting down.'], ['hou_marisela', 'Then follow the dog.'], [1, 'Lady, I am going to stop the dog.']]),
                 { type: 'goto', at: { district: 'port', from: 'start', dist: [250, 500] }, text: 'Get to the wharf gate before the trucks leave', car: true, r: 20, checkpoint: true, label: 'The wharf gate' },
@@ -59,7 +62,7 @@ export default {
             at: { landmark: 'city_hou_olddome' },
             blurb: 'Royce Vantrease hosts his friends in a box at the rodeo every year. Laurel knows the grounds from the barrel-racing days, and nobody looks twice at a woman in boots there.',
             ring: 'Laurel? Marisela. Royce Vantrease is at the rodeo tonight with Dutch Arceneaux. I need a picture of the two of them together, and I need it from far away.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['hou_marisela', 'Royce meets Dutch outside the stadium before the bull riding. Whatever they are planning, they plan it there.'], [2, 'I raced barrels in that dome when it still had a roof worth the name. I can stand in a crowd.'], ['hou_marisela', 'Do not get close. Dutch hires men who used to wear badges.'], [2, 'So did I. Mine was greener.']]),
                 { type: 'photo', at: { landmark: 'city_hou_stadium' }, person: 'hou_royce', person2: 'hou_dutch', range: 70, near: 11, text: 'Photograph Royce and Dutch outside the stadium (do not get close)', label: 'The meeting', checkpoint: true },
@@ -74,7 +77,7 @@ export default {
             at: { district: 'towers', pick: 2 },
             blurb: 'The family keeps its real ledgers on a server in a tower Downtown. Bao fitted that tower\'s alarms and knows the tunnel under the city that the guards forget.',
             ring: 'Bao, Marisela. You did the alarm install at the Vantrease offices. I need what is on their server, and I need it before the next storm.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['hou_marisela', 'The ledgers are on the family\'s own machine. Every barge, every insurance claim, every name they wrote in.'], [3, 'I put the contacts on those doors. The one off the tunnel has been propped open for two years so the guards can smoke.'], ['hou_marisela', 'There is a deputy on the channel, Odessa Fontenot. She has been counting the family\'s barges. Take it to her. Nobody Downtown.'], [3, 'The bayou. All right. I will bring an umbrella.']]),
                 { type: 'enter', at: { district: 'towers', from: 'start', dist: [150, 320] }, text: 'Get into the family\'s offices from the tunnel', label: 'The offices', checkpoint: true },
@@ -90,7 +93,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'The storm is here: the underpasses are filling, and the family\'s armoured car is taking the real cargo out of the city before its terminal floods. All four are needed.',
             ring: 'The storm is on top of us. Vantrease moves his cargo tonight while the city is under water. If you four want your names off his claim, be on the freeway before he is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['hou_fontenot', 'He runs it down the freeway in an armoured car, out to the Ship Channel and onto a barge. I will be on the water.'], [0, 'Then the car has to stop before the water. With us behind it.'], [2, 'Dutch\'s men will be on the overpasses.'], [1, 'And the cargo?'], ['hou_fontenot', 'Evidence. Every crate, Mr Broussard. Count them twice.'], [3, 'I will put his ledgers on every screen in his own lobby. Call it a weather report.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Lulu (hold Z): she drives', onStart: [['disaster', 'cloudburst']] },

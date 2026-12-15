@@ -268,7 +268,7 @@ export default {
             look: { skin: 0xc09068, shirt: 0x8a8c90, pants: 0x15161a, hair: 0x0c0a08, hat: 0x15161a, height: 0.93, width: 0.96, build: 0.96, belly: 1, female: true, hairStyle: 1, sleeves: 1, shorts: false, shoes: 0xf0f0f0 },
             own: { name: 'Grey zip-up jacket, black jeans, white trainers and a black cap' },
             skills: { driving: 0.93, shooting: 0.35, stealth: 0.4, strength: 0.35 },
-            money: 800, car: { kind: 'hatch', paint: 0xb02a2a, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.35, tune: {} },
+            car: { kind: 'hatch', paint: 0xb02a2a, finish: 'gloss', rim: 'five', rimColor: 0xc8ccd0, tint: 0.35, tune: {} },
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the cab stand, parked on a hill with the wheels turned to the kerb',
         },
         {
@@ -282,7 +282,7 @@ export default {
             look: { skin: 0x9a6a44, shirt: 0xe0d020, pants: 0x1a1a1e, hair: 0x1a1612, hat: 0x1c2c48, height: 1.1, width: 1.22, build: 1.4, belly: 1.1, female: false, hairStyle: 2, sleeves: 1, shorts: false, shoes: 0x1a1a1a },
             own: { name: 'Hi-vis jacket, black work trousers, steel-toe boots and a navy beanie' },
             skills: { driving: 0.45, shooting: 0.35, stealth: 0.2, strength: 0.96 },
-            money: 1400, car: { kind: 'pickup', paint: 0xc0362c, finish: 'gloss', rim: 'five', rimColor: 0x8a8a8a, tint: 0.2, tune: {} },
+            car: { kind: 'pickup', paint: 0xc0362c, finish: 'gloss', rim: 'five', rimColor: 0x8a8a8a, tint: 0.2, tune: {} },
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, haggling over a chain hoist',
         },
         {
@@ -296,7 +296,7 @@ export default {
             look: { skin: 0xe0b494, shirt: 0x5a3a22, pants: 0x1a2644, hair: 0x6a2a1a, hat: 0x8a8c90, height: 1.0, width: 0.93, build: 0.94, belly: 1, female: true, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x5a3a22 },
             own: { name: 'Brown waxed jacket, dark indigo jeans, brown boots and a grey beanie' },
             skills: { driving: 0.55, shooting: 0.95, stealth: 0.55, strength: 0.35 },
-            money: 1800, car: { kind: 'suv', paint: 0x2e4a4a, finish: 'gloss', rim: 'five', rimColor: 0x8a8a8a, tint: 0.3, tune: {} },
+            car: { kind: 'suv', paint: 0x2e4a4a, finish: 'gloss', rim: 'five', rimColor: 0x8a8a8a, tint: 0.3, tune: {} },
             kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the gun shop, cleaning a scope with a lens cloth',
         },
         {
@@ -310,7 +310,7 @@ export default {
             look: { skin: 0x8a603e, shirt: 0x1c2c48, pants: 0x4a5a3a, hair: 0x0c0a08, height: 0.96, width: 0.9, build: 0.85, belly: 0.95, female: false, hairStyle: 0, sleeves: 1, shorts: false, shoes: 0x1a1a1a },
             own: { name: 'Navy gilet, olive chinos, black trainers and gold wire glasses' },
             skills: { driving: 0.5, shooting: 0.3, stealth: 0.96, strength: 0.28 },
-            money: 1500, car: { kind: 'hatch', paint: 0x2a6a8a, finish: 'metallic', rim: 'five', rimColor: 0x1c1c1c, tint: 0.5, tune: {} },
+            car: { kind: 'hatch', paint: 0x2a6a8a, finish: 'metallic', rim: 'five', rimColor: 0x1c1c1c, tint: 0.5, tune: {} },
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the hardware shop, reading the back of a box of door strikes',
         },
     ],

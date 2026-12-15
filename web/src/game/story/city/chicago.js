@@ -7,10 +7,13 @@
 // The turn: Dwyer already knows; he has had the four written into the contracts as the ones who took the money. The
 // end, in the first blizzard of the winter, with the bridges up and the lake drive closed: the ledgers go to an
 // investigator of the city's own inspector, or the four keep the alderman's winter money. Every place is a rule (a
-// kind of district, a landmark by its id, the map's own spots). Plain data: nothing is imported.
+// kind of district, a landmark by its id, the map's own spots). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'chicago', title: 'Lake Effect', endingFlag: 'chi_end',
     blurb: 'The ward\'s snow ploughs are paid for every winter night and hardly any of them move. Alderman Dwyer has run the snow, the tows and the river bridges for twenty-six years, and he does not like people who count.',
@@ -30,7 +33,7 @@ export default {
             at: { district: 'towers', pick: 1 },
             blurb: 'Teddy counts the ploughs that pass her diner on a snowy night. The ward pays for forty. She has seen six. Kasia drove those ploughs for nine winters and knows the yard.',
             ring: 'Kasia? It is Teddy, at the diner. Forty ploughs on the ward\'s bill last night and I counted six out my window. You still know the way into that yard?',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['chi_teddy', 'Every plough has a box on the dashboard that records where it went. The ward bills the city for every mile.'], [0, 'And the ones that stay in the yard still bill the miles. I wrote the numbers down once. They took my medallion for it.'], ['chi_teddy', 'So write them down again. With the box.'], [0, 'I will bring you the whole truck.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'pickup', paint: 0xe07a1a, text: 'Take one of the ward\'s ploughs that never leaves the yard', label: 'The plough', checkpoint: true },
@@ -45,7 +48,7 @@ export default {
             at: { district: 'industry' },
             blurb: 'Szabo\'s men swap the ploughs\' record boxes at the canal yards before anyone can read them. Oz riveted those yards\' cranes for twenty years and knows which trucks come in heavy.',
             ring: 'Mr Gaines, it is Teddy from the diner under the tracks. Szabo is swapping out the record boxes tonight at the canal yards. You know those yards. Can you be there before they are?',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['chi_teddy', 'A van goes round the yards and changes the boxes before the city\'s auditors come. The old boxes go in a bag.'], [1, 'I worked these yards twenty years. A van that comes out heavier than it went in, you can hear it on the tracks.'], ['chi_teddy', 'Then listen for it.'], [1, 'I am going to do more than listen.']]),
                 { type: 'goto', at: { district: 'industry', from: 'start', dist: [250, 500] }, text: 'Get to the canal yards before the van leaves', car: true, r: 20, checkpoint: true, label: 'The canal yards' },
@@ -61,7 +64,7 @@ export default {
             at: { district: 'villas', pick: 1 },      // (a street of the north side, a walk from the ballpark: the meeting is not to see her arrive)
             blurb: 'The alderman meets Szabo at the ballpark on game days, in the seats behind home plate. Inge can hit a moving target at four hundred metres in a wind off the lake; a photograph is easier.',
             ring: 'Inge? Teddy. Dwyer and Szabo are at the ballpark this afternoon. I need a picture of the two of them, together, from far enough that nobody turns round.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['chi_teddy', 'They meet at the gate under the red sign before the first pitch. Whatever they settle, they settle there.'], [2, 'I spent eight summers on the lake looking through glass at people who did not want to be seen. I can stand in a crowd.'], ['chi_teddy', 'Szabo hires men who used to be policemen.'], [2, 'So did the marine unit, once.']]),
                 { type: 'photo', at: { landmark: 'city_chi_ballpark' }, person: 'chi_dwyer', person2: 'chi_szabo', range: 70, near: 11, text: 'Photograph Dwyer and Szabo outside the ballpark (do not get close)', label: 'The meeting', checkpoint: true },
@@ -76,7 +79,7 @@ export default {
             at: { district: 'towers', pick: 2 },
             blurb: 'The alderman keeps the real ledgers on a machine in his ward office in the Loop, behind doors whose relays Iggy wired. An investigator has been waiting three winters for them.',
             ring: 'Ignatius, it is Teddy. You did the wiring in the alderman\'s office building. The real books are on his own machine, and there is a woman from the inspector who wants them badly.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['chi_teddy', 'The ledgers are on the alderman\'s own computer: every plough, every tow, every name he wrote in.'], [3, 'I put the relays in that building. The basement door off the loading dock has not locked properly since the flood.'], ['chi_teddy', 'Investigator Abara will meet you at a bridge house on the river. Nobody from the ward goes near the river at night.'], [3, 'I know the bridge houses. I have the keys to two of them still.']]),
                 { type: 'enter', at: { district: 'towers', from: 'start', dist: [150, 320] }, text: 'Get into the alderman\'s ward office by the loading dock', label: 'The ward office', checkpoint: true },
@@ -92,7 +95,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'The first blizzard of the winter is coming in off the lake. The alderman\'s armoured car is taking his winter money out of the Loop while the city digs out. All four are needed.',
             ring: 'The snow is here. Dwyer is moving his money tonight, under the tracks and across the river. If you four want your names off his contract, be under the elevated before he is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['chi_abara', 'An armoured car leaves his office, runs under the elevated round the Loop and across the river. I will be at the pier with a boat and a warrant.'], [0, 'Then the car has to stop before the river. With us behind it.'], [2, 'Szabo\'s men will be on the street with the snow shovels.'], [1, 'And the money?'], ['chi_abara', 'Evidence. Every bag, Mr Gaines. Count them twice.'], [3, 'And I will put his ledgers on the boards over the stations. Call it a service announcement.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Kasia (hold Z): she drives', onStart: [['disaster', 'snowstorm']] },

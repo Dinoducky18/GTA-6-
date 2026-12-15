@@ -6,10 +6,13 @@
 // clubs of Tremé with it, and put the theft on four people nobody would believe. The turn: the money never left the
 // boat. The end, on parade night with a storm on the city and the streets filling: the krewe's books go to a sergeant
 // of the harbour police on the river, or the four keep the boat. Every place is a rule (a kind of district, a landmark
-// by its id, the map's own spots). Plain data: nothing is imported.
+// by its id, the map's own spots). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'neworleans', title: 'Second Line', endingFlag: 'nola_end',
     blurb: 'The krewe\'s float fund is missing, the float den has burned, and the Vasseur family says four people took it. Somebody has to march it back.',
@@ -29,7 +32,7 @@ export default {
             at: { district: 'old', pick: 1 },
             blurb: 'Dally\'s jitney van sits in the city pound on a permit nobody can explain. The Tremé Steppers need a ride to a parade, and there is something in the van that should not be there.',
             ring: 'Odalie? Josette. The band has a parade at noon and no van. Yours is in the pound. Do not ask me how I know which row. Come to the Quarter.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['nola_josette', 'They took your van the same week they took our clubhouse lease. Same lawyer on both papers.'], [0, 'Vasseur money. Everything in this town that gets taken is Vasseur money.'], ['nola_josette', 'Then take something back. The band is waiting on the avenue with a tuba and no patience.'], [0, 'Nobody waits on the avenue with patience, Josette.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'van', paint: 0x2a7a4a, text: 'Get your jitney van out of the city pound', label: 'The jitney', checkpoint: true },
@@ -44,7 +47,7 @@ export default {
             at: { district: 'port' },
             blurb: 'The riverboat takes on crates at the wharves marked as pianos. Laz has carried a thousand pianos up the Quarter\'s stairs; he knows what one weighs, and these do not.',
             ring: 'Lazare, it is Josette. The Vasseur boat is loading pianos at the wharves tonight. Pianos. Come and tell me if they are pianos.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['nola_josette', 'Six crates, six pianos, on a riverboat that has one piano already and nobody to play it.'], [1, 'A baby grand needs four men and a prayer. If two deckhands are lifting it, it is not a piano.'], ['nola_josette', 'Then what is it?'], [1, 'Paper. Heavy paper. Let me go and look.']]),
                 { type: 'goto', at: { district: 'port', from: 'start', dist: [250, 500] }, text: 'Get to the wharf gate before the truck leaves', car: true, r: 20, checkpoint: true, label: 'The wharf gate' },
@@ -60,7 +63,7 @@ export default {
             at: { landmark: 'city_nola_square' },
             blurb: 'Armand Vasseur meets his fixer on the riverboat\'s top deck every parade night, in front of ten thousand people who are all looking at the floats. Vangie can watch a gator from a rocking boat; she can watch a man from a levee.',
             ring: 'Evangeline? Josette. Armand Vasseur and Beau Guidry are on the riverboat tonight while the parade goes by. I need a picture of the two of them, and I need it from far off.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['nola_josette', 'Armand meets Beau on the top deck when the big floats pass the square. Everybody is watching the floats.'], [2, 'Not everybody.'], ['nola_josette', 'Do not get close. Beau hires men who used to be police.'], [2, 'I used to hunt things that bite. I will stay on the levee.']]),
                 { type: 'photo', at: { landmark: 'city_nola_riverboat' }, person: 'nola_armand', person2: 'nola_beau', range: 70, near: 11, text: 'Photograph Armand and Beau on the riverboat (do not get close)', label: 'The meeting', checkpoint: true },
@@ -75,7 +78,7 @@ export default {
             at: { district: 'villas', pick: 2 },
             blurb: 'The krewe keeps its real books in the old mansion where its captains meet. Chill has sewn the king\'s cape in that house for six years, and knows which lock on the back stair nobody has changed since the war.',
             ring: 'Achille, it is Josette. You sew in the krewe\'s house. I need their books, the real ones, before Fat Tuesday.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['nola_josette', 'The books are in the captains\' room. Every crate, every cheque, every name they meant to blame.'], [3, 'The back stair has a lock older than my grandfather. I could open it with a hat pin. I will use a hat pin.'], ['nola_josette', 'There is a sergeant on the river, Marguerite Pellerin. She has been counting that boat\'s crossings. Take it to her at the ferry. Nobody in a suit.'], [3, 'The ferry. I will bring a raincoat.']]),
                 { type: 'enter', at: { district: 'villas', from: 'start', dist: [150, 320] }, text: 'Get into the krewe\'s house by the back stair', label: 'The krewe\'s house', checkpoint: true },
@@ -91,7 +94,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'Fat Tuesday, and a storm on top of the city: the streets are filling, and the family\'s armoured car is taking the float fund across the river before the den burns. All four are needed.',
             ring: 'The storm is on us. Vasseur moves the fund tonight while the city is watching the parade and the rain. If you four want your names off his fire, be at the bridge before he is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['nola_pellerin', 'He runs it over the bridge in an armoured car, out to the wharves on the west bank and onto the riverboat. I will be on the water.'], [0, 'Then the car has to stop before the bridge. With us behind it.'], [2, 'Beau\'s men will be on the levee.'], [1, 'And the money?'], ['nola_pellerin', 'Evidence. Every bundle, Mr Charbonnet. Count it twice.'], [3, 'I will put the krewe\'s books on every screen at the dome. Call it a parade.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Dally (hold Z): she drives', onStart: [['disaster', 'cloudburst']] },

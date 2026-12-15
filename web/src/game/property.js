@@ -958,7 +958,7 @@ export class Property {
             if (Math.random() * ++n < 1) pick = s;          // (one of them, each as likely)
         }
         if (!pick) return later(4);
-        const dist = Math.hypot(pick.x - P.x, pick.z - P.z), raid = pick.price >= 100000, self = this;
+        const dist = Math.hypot(pick.x - P.x, pick.z - P.z), raid = pick.price >= 1300000, self = this;      // (round 31: the old $100,000 line, at 2026 business prices: prices.js BIZ_USD)
         const c = this.trouble = {
             kind: 'proptrouble', site: pick, raid, time: 0, limit: Math.round(Math.max(75, Math.min(320, 50 + dist / 10))), peds: [], off: -1, hudT: 0,
             blip: { size: 6, edge: true, cat: 'objective', color: '#ff5a3c', x: pick.x, z: pick.z, label: pick.name, kind: raid ? 'a raid on your business: get there' : 'vandals at your business: get there' },
