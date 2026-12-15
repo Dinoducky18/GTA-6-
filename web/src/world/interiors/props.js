@@ -16,18 +16,33 @@ import { interiorMaterial } from './material.js';
 import { BRANDED, EXTRA, FOLD } from '../brands/stock.js';
 import { WHITE_UV } from '../brands/atlas.js';
 import { FURN } from './furniture.js';
+import { HDL } from '../../assets/hdlook.js';
 
 // Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
 // that model has arrived (world/pbr/stream.js). The model is scaled to the kind's footprint
 // and stands on the floor; its front faces +z like the boxes'.
 const MODEL_FOR = { sofa: 'Sofa_01', armchair: 'ArmChair_01', coffee: 'CoffeeTable_01', bookshelf: 'wooden_bookshelf_worn', plant: 'potted_plant_02', shelf: 'steel_frame_shelves_01', till: 'CashRegister_01', stool: 'bar_chair_round_01' };
 const MGEO = new Map();
+// (round 31) the models a kind may be drawn with: the build's own, then the HD pack's furniture (assets/hdlook.js); a kind
+// with more than one is drawn with one of them per piece, by where the piece stands (pool keys 'kind@n': kindVariant below)
+function modelsOf(base) {
+    const own = MODEL_FOR[base], pk = HDL.modelFor[base];
+    return pk && pk.length ? (own ? [own, ...pk] : pk) : own ? [own] : null;
+}
+export function kindVariant(t, x, z) {
+    const list = modelsOf(t);
+    if (!list || list.length < 2 || !PBR.ready || !PBR.models) return t;
+    const h = Math.abs(Math.imul(Math.round(x * 4) + 1013, 73856093) ^ Math.imul(Math.round(z * 4) + 7, 19349663)) >>> 0;
+    return `${t}@${h % list.length}`;
+}
+const baseOf = (key) => { const i = key.indexOf('@'); return i < 0 ? key : key.slice(0, i); };
 function modelFor(type) {
-    const id = MODEL_FOR[type], m = id && PBR.ready && PBR.models && PBR.models[id];
+    const base = baseOf(type), list = modelsOf(base), v = type.length > base.length ? +type.slice(base.length + 1) : 0;
+    const id = list && list[v % list.length], m = id && PBR.ready && PBR.models && PBR.models[id];
     if (!m || !m.lods || !m.lods.length) return null;
     let g = MGEO.get(type);
     if (!g) {
-        const def = PROPS[type], lod = m.lods[0];
+        const def = PROPS[base], lod = m.lods[0];
         const [w, d, h] = def.size;
         const s = Math.min(w / Math.max(m.size[0], 0.01), d / Math.max(m.size[2], 0.01), h > 0 ? h * 1.15 / Math.max(m.size[1], 0.01) : 1e9);
         const geo = lod.geometry.clone();
@@ -282,9 +297,10 @@ export class PropPools {
     pool(type) {
         let p = this.pools.get(type);
         if (p) return p;
-        const def = PROPS[type];
+        const def = PROPS[baseOf(type)];
         if (!def) return null;
         const mdl = modelFor(type);
+        if (!mdl && type !== baseOf(type)) return this.pool(baseOf(type));      // (a variant whose model is not there: the kind's own pool)
         let geo = mdl ? mdl.geo : GEO.get(type);
         if (!geo) {
             // (making a kind's geometry costs a moment: only a few milliseconds' worth a frame, the rest next frame)
@@ -294,7 +310,11 @@ export class PropPools {
             GEO.set(type, geo);
             this.budget -= performance.now() - t0;
         }
-        const big = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp' || type.startsWith('gondola_') || type.startsWith('cooler_') || type.startsWith('shelf_');
+        const bt = baseOf(type);
+        const big = bt === 'chair' || bt === 'shelf' || bt === 'gondola' || bt === 'desk' || bt === 'officechair' || bt === 'lamp' || bt === 'striplamp' || bt.startsWith('gondola_') || bt.startsWith('cooler_') || bt.startsWith('shelf_');
+        void big;
+        const bigOld = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp' || type.startsWith('gondola_') || type.startsWith('cooler_') || type.startsWith('shelf_');
+        void bigOld;
         const cap = big ? this.cap : Math.max(24, Math.round(this.cap * 0.4));
         const mesh = makeInstanced(mdl ? geo.clone() : geo, mdl ? mdl.material : def.stock ? brandMat() : this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
         mesh.frustumCulled = false;
@@ -323,7 +343,7 @@ export class PropPools {
 
     // item: { t, x, y, z, rot, tint, hidden }; lamp: 0 to 1, how lit the room is
     add(it, lamp) {
-        const p = this.pool(LITE_KINDS ? FOLD[it.t] || (MINI && MINI_FOLD[it.t]) || it.t : it.t);
+        const p = this.pool(kindVariant(LITE_KINDS ? FOLD[it.t] || (MINI && MINI_FOLD[it.t]) || it.t : it.t, it.x, it.z));
         if (!p || p.n >= p.cap) return;
         _q.setFromAxisAngle(_up, it.rot || 0);
         _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc * (it.sy || 1), it.sc) : _s.set(1, it.sy || 1, 1));      // (round 31: sy, a piece fitted under a low ceiling)

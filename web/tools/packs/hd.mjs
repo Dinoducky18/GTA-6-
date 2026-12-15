@@ -13,6 +13,9 @@
 //          the .exe (--hd-real 110: the most-seen 110 MB stay in as real 2048 px files), as 2048 px WebP pictures at the
 //          lowest quality that keeps 44.5-46 dB (web/tools/hdpack_encode.mjs, the round-26 format the game already reads)
 //          look/index.json + look/sky/<id>.webp                   the sky panorama at 4096 x 2048 (the build has 2048)
+//          look/models/<id>.glb                                    (round 31) 43 Poly Haven furniture models drawn in place of the
+//          box-built chairs, tables, sofas, beds, desks, shelves, stools, cabinets, TVs and stoves inside the buildings
+//          (web/tools/assets_hd.config.mjs PACK_MODELS; node web/tools/fetch_assets.mjs --profile packmodels makes them)
 //   light  look/index.json + look/tex/<id>_<col|nor|ar>.webp      the texture sets at twice the Light file's sizes (the
 //          most-seen ones 2048 px with 1024 px normal maps, the others 1024 px), most-seen first; the sky at 2048 x 1024
 //   mini   the same at the Light file's sizes (the Mini file carries no photographs at all: it paints its surfaces)
@@ -26,6 +29,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { TEXTURES, PANORAMA } from '../assets.config.mjs';
+import { PACK_MODELS } from '../assets_hd.config.mjs';
 
 const TOOLS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const WEB = path.dirname(TOOLS);
@@ -125,15 +129,17 @@ async function lookFiles(edition, log) {
 }
 
 // The look index: what hdlook.js checks before it uses a file (each file's size and SHA-256)
-function lookIndex(edition, sets, pano, extra = {}) {
+function lookIndex(edition, sets, pano, extra = {}, models = []) {
     const files = [];
+    for (const m of models) { const b = fs.readFileSync(m.file); files.push({ name: `${m.id}.glb`, bytes: b.length, sha256: sha256(b), from: m.file, model: true }); }
     for (const s of sets) for (const f of s.files) { const b = fs.readFileSync(f); files.push({ name: path.basename(f), bytes: b.length, sha256: sha256(b), from: f }); }
     if (pano) { const b = fs.readFileSync(pano.file); files.push({ name: path.basename(pano.file), bytes: b.length, sha256: sha256(b), from: pano.file, sky: true }); }
     const ix = {
         format: LOOK_FORMAT, version: LOOK_VERSION, edition,
         textures: sets.map(({ files: _f, ...s }) => s),
         panorama: pano ? { id: pano.id, width: pano.width } : null,
-        files: files.map(({ from: _x, sky, ...f }) => ({ ...f, path: `${sky ? 'sky' : 'tex'}/${f.name}` })),
+        files: files.map(({ from: _x, sky, model, ...f }) => ({ ...f, path: `${model ? 'models' : sky ? 'sky' : 'tex'}/${f.name}` })),
+        ...(models.length ? { models: models.map((m) => ({ id: m.id, kinds: m.kinds, objects: m.objects })) } : {}),
         ...extra,
     };
     return { ix, files };
@@ -158,11 +164,19 @@ export async function collect({ edition, cap, log = null }) {
             fs.mkdirSync(dir, { recursive: true });
             const src = fs.readdirSync(path.join(SRC, 'ph')).find((n) => n.startsWith(PANORAMA.id) && /\.(jpg|png)$/i.test(n));
             if (src && !fs.existsSync(f)) python([{ op: 'pano', in: path.join(SRC, 'ph', src), out: f, width: 4096, q: 82 }]);
-            if (fs.existsSync(f)) {
-                const { ix } = lookIndex('full', [], { id: PANORAMA.id, width: 4096, file: f });
-                const ib = Buffer.from(JSON.stringify(ix));
-                skyItems = [{ path: 'look/index.json', bytes: ib }, { path: `look/sky/${PANORAMA.id}.webp`, file: f }];
-            }
+            if (fs.existsSync(f)) skyItems = [{ path: `look/sky/${PANORAMA.id}.webp`, file: f }];
+        }
+        // (round 31) the furniture models (assets_hd.config.mjs PACK_MODELS, converted by fetch_assets.mjs --profile packmodels)
+        const pm = path.join(ASSETS, 'packmodels', 'MANIFEST.json');
+        const pmods = [];
+        if (fs.existsSync(pm)) {
+            const byM = new Map(JSON.parse(fs.readFileSync(pm, 'utf8')).assets.filter((a) => a.type === 'model').map((a) => [a.id, a]));
+            for (const m of PACK_MODELS) { const a = byM.get(m.id), f = a && path.join(WEB, a.outputs[0].file); if (f && fs.existsSync(f)) pmods.push({ id: m.id, kinds: m.kinds, objects: a.objects.map((o) => ({ name: o.name, size: o.size, cut: !!o.cut })), file: f }); }
+        } else if (log) log('hd pack (full): web/assets/packmodels/ is not here (node web/tools/fetch_assets.mjs --profile packmodels): no furniture');
+        const pano = skyItems.length ? { id: PANORAMA.id, width: 4096, file: skyItems[0].file } : null;
+        if (pano || pmods.length) {
+            const ib = Buffer.from(JSON.stringify(lookIndex('full', [], pano, {}, pmods).ix));
+            skyItems = [{ path: 'look/index.json', bytes: ib }, ...skyItems, ...pmods.map((m) => ({ path: `look/models/${m.id}.glb`, file: m.file }))];
         }
         const order = TEXTURES.map((t, i) => ({ t, i })).filter(({ t }) => !real.has(t.id) && byId.has(t.id)).sort((a, b) => (RANK[a.t.cls] ?? 5) - (RANK[b.t.cls] ?? 5) || a.i - b.i);
         const sets = [], files = [];
@@ -224,7 +238,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const size = (it) => (it.bytes ? it.bytes.length : fs.statSync(it.file).size);
     const total = items.reduce((n, it) => n + size(it), 0);
     const sets = new Set(items.map((it) => /tex\/(.+)_(col|nor|ar)\.webp$/.exec(it.path)).filter(Boolean).map((m) => m[1]));
-    console.log(`hd pack (${edition}): ${items.length} files, ${sets.size} texture sets${items.some((it) => /sky\//.test(it.path)) ? ' and the sky' : ''}, ${total} bytes (${(total / 1e6).toFixed(1)} MB of ${(cap / 1e6).toFixed(1)} MB)`);
+    const nm = items.filter((it) => /^look\/models\//.test(it.path));
+    const mb = nm.reduce((n, it) => n + size(it), 0);
+    console.log(`hd pack (${edition}): ${items.length} files, ${sets.size} texture sets${items.some((it) => /sky\//.test(it.path)) ? ', the sky' : ''}${nm.length ? `, ${nm.length} furniture models (${(mb / 1e6).toFixed(1)} MB)` : ''}, ${total} bytes (${(total / 1e6).toFixed(1)} MB of ${(cap / 1e6).toFixed(1)} MB)`);
 }
 
 // ---- the credits of every picture the pack can hold (docs/credits/HD-PACK.md, committed): node web/tools/packs/hd.mjs credits
@@ -233,6 +249,8 @@ export function credits() {
     const hd = JSON.parse(fs.readFileSync(path.join(ASSETS, 'MANIFEST-HD.json'), 'utf8'));
     const byId = new Map((hd.assets || []).filter((a) => a.type === 'texture').map((a) => [a.id, a]));
     for (const t of TEXTURES) { const a = byId.get(t.id); if (a) rows.push([t.id, a.name || t.id, a.source, a.page, (a.authors || []).join(', '), a.licence || 'CC0 1.0']); }
+    const pmf = path.join(ASSETS, 'packmodels', 'MANIFEST.json');
+    if (fs.existsSync(pmf)) for (const a of JSON.parse(fs.readFileSync(pmf, 'utf8')).assets.filter((x) => x.type === 'model')) rows.push([a.id, `${a.name} (model)`, a.source, a.page, (a.authors || []).join(', '), a.licence || 'CC0 1.0']);
     const full = JSON.parse(fs.readFileSync(path.join(ASSETS, 'MANIFEST.json'), 'utf8'));
     const p = (full.assets || []).find((a) => a.type === 'panorama' && a.id === PANORAMA.id);
     if (p) rows.push([p.id, p.name, p.source, p.page, (p.authors || []).join(', '), p.licence || 'CC0 1.0']);

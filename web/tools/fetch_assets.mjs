@@ -35,7 +35,7 @@ import { TEXTURES as ALL_TEXTURES, ATLASES, MODELS as ALL_MODELS, PANORAMA, PROF
 import { encoder as ktx2Encoder, pixels as ktx2Pixels, encodeKtx2 } from './ktx2enc.mjs';
 import { MeshoptSimplifier } from '../vendor/tools/meshopt_simplifier.module.js';
 import { buildPeople } from './people_assets.mjs';
-import { HD_MODELS } from './assets_hd.config.mjs';
+import { HD_MODELS, PACK_MODELS } from './assets_hd.config.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.dirname(TOOLS);
@@ -50,7 +50,7 @@ if (!R) { console.error(`unknown profile ${PROFILE} (${Object.keys(PROFILES).joi
 // the extra assets of round 10 only in a profile that asks for them
 // (profile hdmodels: only the HD edition's models, web/tools/assets_hd.config.mjs; no texture sets, sheets, sky or people)
 const HDM = !!R.hdModels;
-const TEXTURES = HDM ? [] : ALL_TEXTURES.filter((t) => !t.x || R.extra), MODELS = HDM ? HD_MODELS.map((m) => ({ ...m, x: 0, hd: 1 })) : ALL_MODELS.filter((m) => !m.x || R.extra);
+const TEXTURES = HDM ? [] : ALL_TEXTURES.filter((t) => !t.x || R.extra), MODELS = R.packModels ? PACK_MODELS.map((m) => ({ ...m, x: 0, lazy: 1 })) : HDM ? HD_MODELS.map((m) => ({ ...m, x: 0, hd: 1 })) : ALL_MODELS.filter((m) => !m.x || R.extra);
 const QUALITY = R.q;
 const OUT = path.join(ASSETS, PROFILE);
 const SRC = path.join(ASSETS, 'src'), TEX = path.join(OUT, 'tex'), MOD = path.join(OUT, 'models');

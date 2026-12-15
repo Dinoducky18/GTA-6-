@@ -10,7 +10,7 @@ Branch `sbs-r31-hdlook`, from `main` fdbacf1. The owner's words: "For the HD con
 | 1.2 | Body shop tiny outside, huge inside | **Fixed.** The garage front was a 6.7 x 5 m stub stuck on a wall; the hall inside is 20 x 17 x 6.4 m. Now the garage is either set into a city building that can hold the hall (its door on that building's face) or is a whole garage building of its own, 20.8 x 17.8 x 7.3 m, door in the middle of its front, with walls you cannot walk through (2.2) |
 | 1.3 | Every other inside against its building | **Checked for 20 kinds of inside in all 10 cities (1,200 buildings, about 3,400 storeys):** every room, wall and piece of furniture inside its building. Two glitches found and fixed: car-park columns 0.7 m through the ceiling, TV walls 0.1 m through low ceilings (2.3) |
 | 1.4 | Bland shops | Every shop kind fitted out more: lit brand signs, price boards over the tills, ceilings of lit panels, skirting and a colour band round the walls, door mats, mannequins in the windows, folding tables, fitting rooms, barbers' product walls, a drinks fountain at fast-food counters, target posters and a floor of glass cases in the gun stores; outside, striped awnings, lit sign boxes and door lamps on every shop the game places. Mini gets the signs and boards only (2.4) |
-| 1.5 | HD pack | Collector `web/tools/packs/hd.mjs` and the game's reader. Full **331.9 MB** (75 texture sets at 2048 px + a 4096 px sky), Light **22.9 MB** (69 sets at twice Light's sizes + a 2048 px sky), Mini **5.4 MB** (all 85 sets as photographs for its Modern look). All real CC0 pictures, no padding (4.0) |
+| 1.5 | HD pack | Collector `web/tools/packs/hd.mjs` and the game's reader. Full **366.3 MB** (75 texture sets at 2048 px, a 4096 px sky, and 43 Poly Haven furniture models drawn in place of the box-built chairs, tables, sofas, beds, desks, shelves and the like inside every building), Light **22.9 MB** (69 sets at twice Light's sizes + a 2048 px sky), Mini **5.4 MB** (all 85 sets as photographs for its Modern look). All real CC0 pictures, no padding (4.0) |
 | 1.6 | Mini | Holds its cost: main-thread time per frame on its course 3.87 ms against `main`'s 3.71 to 4.18 ms, the same draw calls (3.2.16); file +0.04 MB. The keep-off rule runs in Mini too (it takes 744 things off its roads) |
 | 1.7 | Tests | The two sweeps pass in every city (node and in the page); the round-22 sweep still finds nothing; boot Mini and Light, firstdrive, mini, garage, shopping, stores, gl_limits (Full, with the textures fetched) pass; r30stuckpad passed on its second run (3.2) |
 
@@ -66,7 +66,8 @@ Branch `sbs-r31-hdlook`, from `main` fdbacf1. The owner's words: "For the HD con
 | 2.5.4 | Mini | `look/`: all 85 sets at Light's own sizes: photographs in place of the textures Mini paints for its Modern look (same sizes, same cost). Used only with the Modern look's surfaces on |
 | 2.5.5 | Game reader | `assets/hdlook.js`: checks the index, every picture's size and SHA-256, lays them over the page's assets before the surfaces are built; `assets/hdpack.js`: reads the Full sets from the pack when there is one. Data only: no code comes from the pack |
 | 2.5.6 | `assets/packs.js` | The shared API as a stand-in (no pack is ever found), with a test hook (`window.__SBS_PACKS_TEST`) **(Needs Discussion)**: the packs branch's container keeps a way for tests to hand a pack to a page |
-| 2.5.7 | Sources | Poly Haven and ambientCG, CC0 1.0, the originals the game's textures already come from: `docs/credits/HD-PACK.md` (86 rows), `web/assets/MANIFEST-HD.json`, `MANIFEST-HDPACK.json` |
+| 2.5.8 | Furniture (Full, added after the first hand-in) | `look/models/`: 43 Poly Haven models (34.4 MB), three levels of detail each, for 19 kinds of furniture: chair (5 models), table (4), round table (2), sofa (3, with the build's own), armchair (3), coffee table (3), bed (2), single bed, desk (2), office chair, stool (3), shelf (3), bookshelf, cabinet (2), wardrobe (3), switched-off TV (2), stove, barber chair, shoe display. A kind with several is drawn with one of them per piece, by where it stands, so a room is not one model repeated. The game reads them after its own props (`assets/hdlook.js` hdLookModels, the build's own model reader) and draws a kind with them in every inside (`world/interiors/props.js`); without the pack the box-built pieces are drawn as before. List: `web/tools/assets_hd.config.mjs` PACK_MODELS; made by `node web/tools/fetch_assets.mjs --profile packmodels` |
+| 2.5.7 | Sources | Poly Haven and ambientCG, CC0 1.0, the originals the game's textures already come from, and the 43 furniture models: `docs/credits/HD-PACK.md` (129 rows), `web/assets/MANIFEST-HD.json`, `MANIFEST-HDPACK.json` |
 
 ## 3.0 Tests (numbers against `main`)
 
@@ -142,7 +143,7 @@ Software drawing (no graphics card): frame times are slow and compared, not abso
 | 4.1 | Mini file | 15.60 MB | 15.64 MB | +0.04 MB (code) |
 | 4.2 | Light file (unzipped) | 25.11 MB | 25.14 MB | +0.03 MB (code) |
 | 4.3 | lite (tests) | 38.88 MB | 38.93 MB | +0.05 MB |
-| 4.4 | HD pack, Full | | **331.9 MB** of 395 MB: 221 files, 75 texture sets, the sky | room for 63 MB (5.0) |
+| 4.4 | HD pack, Full | | **366.3 MB** of 395 MB: 264 files, 75 texture sets (331.7 MB), the sky (0.15 MB), 43 furniture models (34.4 MB) | 28.7 MB left (5.1) |
 | 4.5 | HD pack, Light | | **22.9 MB** of 23 MB: 209 files, 69 sets, the sky | full |
 | 4.6 | HD pack, Mini | | **5.4 MB** of 8 MB: 256 files, all 85 sets | room for 2.6 MB (5.0) |
 
@@ -150,7 +151,7 @@ Software drawing (no graphics card): frame times are slow and compared, not abso
 
 | # | Item |
 |---|------|
-| 5.1 | **(Needs Discussion)** The Full pack is 331.9 MB, not 395: every texture set the .exe does not already carry is in it. What could fill the last 63 MB with real assets: the 59 Poly Haven HD models of `assets_hd.config.mjs` (the HD edition's tree, rock and prop variants: about 60 to 80 MB, but the game reads them from the build's own folder today, so a reader is needed), or second variants of the most-seen surfaces (another brick, plaster, asphalt: the facades would need a rule to alternate them) |
+| 5.1 | **(Needs Discussion)** The Full pack is 366.3 MB of 395. Every texture set the .exe does not already carry is in it, with the furniture. What could fill the last 28.7 MB with real assets: more furniture kinds need matching pieces in the game first (Poly Haven has no shop counters, fridges or vending machines); second variants of the most-seen surfaces (another brick, plaster, asphalt) need a rule in the facades to alternate them. The 59 HD tree, rock and prop models are already in the .exe, so they would be duplicates. All hosts used (Poly Haven) were reachable; no other source was needed |
 | 5.2 | **(Needs Discussion)** Mini's pack is 5.4 MB of 8: all 85 sets at Light's sizes. Larger ones would cost Mini's laptops memory; the sky is not used at Mini's texture tier |
 | 5.3 | **(Needs Discussion)** The Full pack's reading path (`assets/hdpack.js` from the packs container) is written and loads in node, but could not be tried in a page: the HD build needs its asset folder served beside it and the real container. To try on the asset machine with the packs branch merged |
 | 5.4 | **(Needs Discussion)** `assets/packs.js` test hook (2.5.6) |
