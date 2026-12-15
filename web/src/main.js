@@ -10,6 +10,7 @@ import { Input } from './core/input.js';
 import { UI } from './ui/ui.js';
 import { World } from './world/world.js';
 import { preloadMiami } from './world/miami/data.js';
+import { optStart } from './assets/optpack.js';
 import { Game } from './game/game.js';
 import { GameAudio } from './audio/audio.js';
 import { SoundTest } from './ui/soundtest.js';
@@ -168,6 +169,7 @@ async function main() {
     resize();
 
     await preloadMiami();       // (the Miami quarter's map data, unpacked before the plan of the land is made)
+    await optStart();           // (round 31) the Optimization pack's data for this city, if installed (assets/optpack.js)
     const world = new World(renderer, scene, quality, 1);
     // the embedded textures and props first (nothing to do in a lite build)
     const pbr = await loadPbr(renderer, settings, (f, t) => ui.progress(0.3 + f * 0.2, t));

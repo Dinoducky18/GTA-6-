@@ -243,6 +243,7 @@ export const DEFAULTS = {
     floorTarget: 30,       // ... the frame rate it holds the slowest 1 % of frames at: 30 or 60
     fpsCap: 'auto',        // the frame rate: 'auto' (the highest even rate the device holds), 60, 45, 30, or 0 for every refresh
     fpv: 2,                // (settings saved before the frame rate's Automatic are looked at once: loadSettings)
+    watchdog: true,        // round 31: the glitch watchdog frees a stuck player (game/watchdog.js)
     showFps: true,         // the frame counter in the corner of the screen (game.js)
     dynRes: 'auto',        // (round 20) dynamic resolution (core/dynres.js): 'auto' (on at Very low to Medium, at High and up once the cap is missed) | 'on' | 'off'
     perfGraph: false,      // (round 20) the frame-time graph (ui/framegraph.js; F3 shows and hides it)
