@@ -122,6 +122,18 @@ function copyDir(src, dst) {
     }
 }
 
+// (round 31) the app's own scripts, and the files shared with the game that are staged beside them (name in the app -> source)
+export const APP_FILES = ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js', 'hdtex.js', 'packs.js'];
+export const APP_SHARED = { 'pack_format.mjs': path.join(DESKTOP, '..', 'web', 'src', 'assets', 'pack_format.js') };
+// Every local file a staged script loads: require('./x.js'), and (round 31) the modules it imports by file name
+// (path.join(__dirname, 'x.mjs') handed to import(): desktop/packs.js)
+export function stagedNeeds(src) {
+    const out = [];
+    for (const m of src.matchAll(/require\(\s*['"](\.\/[^'"]+)['"]\s*\)/g)) out.push(m[1]);
+    for (const m of src.matchAll(/path\.join\(__dirname,\s*['"]([A-Za-z0-9_.-]+\.m?js)['"]\)/g)) out.push('./' + m[1]);
+    return out;
+}
+
 async function main() {
     const t0 = Date.now();
     for (const ed of WANT) if (!EDITIONS[ed]) throw new Error(`unknown edition "${ed}" (full, light, mini)`);
@@ -134,14 +146,16 @@ async function main() {
     // ---- 2. stage ----
     fs.rmSync(STAGE, { recursive: true, force: true });
     fs.mkdirSync(path.join(STAGE, 'game'), { recursive: true });
-    for (const f of ['main.js', 'preload.js', 'aicache.js', 'oldsaves.js', 'report.js', 'hdpack.js', 'hdtex.js']) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    for (const f of APP_FILES) fs.copyFileSync(path.join(DESKTOP, f), path.join(STAGE, f));
+    // (round 31) the pack format, shared with the game and the pack tool, staged as an ES module beside desktop/packs.js
+    for (const [to, from] of Object.entries(APP_SHARED)) fs.copyFileSync(from, path.join(STAGE, to));
     // (round 27) every local file the app's own scripts require must be staged: a missing one only shows on the
     // player's PC as "Cannot find module" at start (round 26's hdtex.js), so the build stops here instead
     for (const f of fs.readdirSync(STAGE).filter((x) => x.endsWith('.js'))) {
         const src = fs.readFileSync(path.join(STAGE, f), 'utf8');
-        for (const m of src.matchAll(/require\(\s*['"](\.\/[^'"]+)['"]\s*\)/g)) {
-            if (m[1] === './test-hooks.js') continue;   // optional, loaded inside try only in test builds
-            if (!fs.existsSync(path.join(STAGE, m[1]))) throw new Error(`${f} requires ${m[1]}, which is not staged: add it to the file list above`);
+        for (const m of stagedNeeds(src)) {
+            if (m === './test-hooks.js') continue;   // optional, loaded inside try only in test builds
+            if (!fs.existsSync(path.join(STAGE, m))) throw new Error(`${f} requires ${m}, which is not staged: add it to the file list above`);
         }
     }
     if (flag('--test-hooks')) fs.copyFileSync(path.join(DESKTOP, 'test-hooks.js'), path.join(STAGE, 'test-hooks.js'));
@@ -299,4 +313,5 @@ each edition, and stay when you delete or replace this folder.
 `;
 }
 
-main().catch((e) => { console.error('[build-app] FAILED:', e.message); process.exit(1); });
+// (round 31: run only as a program; the tests import the staging lists above without building)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error('[build-app] FAILED:', e.message); process.exit(1); });

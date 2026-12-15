@@ -27,6 +27,8 @@
 //   people/<name>.<webp|glb|json|bin>   the people pack's files (the build's web/assets/people and web/models/people)
 // Every file must belong to an entry and every entry's files must be there: nothing unlisted is ever stored.
 
+import { PACK_CAPS } from './pack_format.js';      // (round 31: the one table of pack size limits)
+
 export const LOOK = {
     MAGIC: 'SBSLOOK1', FORMAT: 'sbs-look-pack', VERSION: 1, EXT: 'sbslook', FILE: 'SBS-Look-Pack.sbslook',
     CONTENT_EXT: 'sbscontent', CONTENT_FILE: 'SBS-Content-Pack.sbscontent',
@@ -34,7 +36,8 @@ export const LOOK = {
     // The whole file, bytes (Gmail takes 25 MB a message; the owner's limit). THE ONE PLACE the pack size limit is set: the
     // pack tool (web/tools/lookpack.mjs), the build's messages and the game's check when a player loads a pack all read it.
     // (round 30: the owner set it to 23 MB)
-    CAP: 23000000,
+    // (round 31: read from pack_format.js PACK_CAPS, the one table for every pack; a Light pack's cap, 23,000,000 bytes)
+    CAP: PACK_CAPS.light.content,
     MAX_HEADER: 2 * 1048576, MAX_FILE: 16 * 1048576, MIN_FILE: 12, MAX_FILES: 1200,
 };
 const NAME_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -104,7 +107,7 @@ export function checkHeader(h, indexHash) {
     return checkIndex(ix, content);
 }
 // (round 26) the files and entries of one kind's index (also each half of the one pack)
-function checkIndex(ix, content) {
+export function checkIndex(ix, content) {
     if (!ix.files.length || ix.files.length > LOOK.MAX_FILES) throw fail(`the pack lists ${ix.files.length} files (1 to ${LOOK.MAX_FILES} allowed)`);
     // the files
     const byPath = new Map();

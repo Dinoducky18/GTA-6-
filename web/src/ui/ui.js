@@ -15,7 +15,8 @@
 import { aiSettingsRows } from '../assets/aiupscale/ui.js';
 import { nvSettingsRows } from '../audio/neuralvoice/ui.js';
 import { hdPackSettingsRows } from '../assets/hdpack.js';
-import { lookSettingsRows } from '../assets/lookpack.js';
+import { lookSettingsRows, lookInstall } from '../assets/lookpack.js';
+import { packsSettingsRows } from '../assets/packs.js';
 import { DEFAULTS, QUALITY, saveSettings, crashDetailOf, qualityOf, AA_MODES } from '../core/settings.js';
 import { GFX_INFO, gfxNote } from './gfxinfo.js';
 import { WEATHERS } from '../world/sky.js';
@@ -41,6 +42,7 @@ const TAB_GROUPS = [
     ['Sound', ['Sound', 'My Music']],
     ['Controls', ['Controls', 'Controller', 'Keys and buttons']],
     ['Interface', ['Interface', 'Accessibility', 'Support']],
+    ['Packs', ['Packs']],          // (round 31: the four optional packs, assets/packs.js)
 ];
 const TAB_DESC = {
     Picture: 'How the world looks and how smoothly it runs. Pick a preset card first, then change single settings below it if you like.',
@@ -55,6 +57,7 @@ const TAB_DESC = {
     Interface: 'Menu motion and the phone.',
     Accessibility: 'Bigger text, easier subtitles and colour-blind-safe markers.',
     Support: 'A report to send when something goes wrong.',
+    Packs: 'Optional extra files: more content, sharper textures, faster loading, more for multiplayer. The game is complete without them.',
 };
 // (round 30) the preset cards: what each level shows, in a few plain words
 const PRESETS = {
@@ -461,6 +464,9 @@ export class UI {
         row('Subtitle size', select('subSize', [1, 1.2, 1.4], ['Normal', 'Large', 'Largest']), 'What people say in missions and on the phone, at the bottom of the screen.');
         row('Subtitle background', select('subBg', ['soft', 'solid', 'none'], ['A light shade (the default)', 'A solid dark box: easiest to read over a bright street', 'None: the words alone, with an outline']));
         row('Colour-blind markers', toggle('cbMarkers'), 'Map and minimap markers and the route lines in colours that stay apart for every kind of colour blindness; the objective\'s route is also dashed, the waypoint\'s solid.');
+        // (round 31) the four optional packs: what each adds, installed or not, its size and version (assets/packs.js)
+        section('Packs');
+        packsSettingsRows(row, (label, fn, cls) => this.button(label, fn, cls), () => { if (this.handlers.restart) this.handlers.restart(); }, lookInstall);
         for (const hook of this.settingsHooks) { try { hook({ section, row, select, range, toggle, form: f }); } catch (e) { console.error(e); } }
 
         // the tabs
