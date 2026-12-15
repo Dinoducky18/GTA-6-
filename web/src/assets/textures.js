@@ -22,6 +22,7 @@ import { assetIndex, assetBlob, hasAsset } from './store.js';
 import { buildSurfacesKtx2, buildSurfacesHybrid } from './surfaces_ktx2.js';
 import { hasCodec } from './codecs.js';
 import { texTierOf } from '../core/settings.js';
+import { HDL } from './hdlook.js';
 
 export const TEXTURE_TIERS = [
     { name: 'colour only, 256 (the most-seen surfaces, brick and the roads, at 512)', col: 256, hero: 512, nor: 0, ar: 0, aniso: 2, atlas: 256, model: 128, modelMaps: false },
@@ -38,7 +39,8 @@ export function textureTier(settings) {
     // (round 30: one rule with core/settings.js: a tier by hand or from the device, then Settings, Texture quality, then the level's;
     // Very low is Low's textures: it had no entry and so took the default, tier 2, 1024 px and normal maps, 350 MB of texture
     // memory for a picture drawn at 0.4 megapixels)
-    return texTierOf(settings);
+    // (round 31: with the HD pack's sharper sets installed, one tier up: assets/hdlook.js)
+    return Math.min(3, texTierOf(settings) + (HDL.tierUp || 0));
 }
 
 // Bytes of texture memory made here (with mipmaps), for the frame counter and reports.

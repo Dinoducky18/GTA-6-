@@ -18,7 +18,9 @@ import { AI, aiPlan, aiPlanDone, aiStart } from '../../assets/aiupscale/index.js
 import { aiIndicator } from '../../assets/aiupscale/ui.js';
 import { lookApply, LP } from '../../assets/lookpack.js';
 import { procApply, PT } from '../../assets/proctex.js';
+import { hdLookApply, HDL } from '../../assets/hdlook.js';
 import { MINI_SURF_ON } from '../../core/mini26.js';
+import { MINI } from '../../core/edition.js';
 
 export const PBR = { ready: false, tier: -1, surf: null, noise: null, atlas: {}, models: {}, zones: null, stats: textureStats };
 
@@ -31,6 +33,9 @@ const frame = () => new Promise((r) => setTimeout(r, 0));
 export async function loadPbr(renderer, settings, progress) {
     // (round 24: the Look pack, if one was read at this start, is laid over the page's assets first; nothing without one)
     { const tier = textureTier(settings); lookApply(tier, TEXTURE_TIERS[tier]); }
+    // (round 31: the HD pack's pictures, if the pack is installed: sharper surface sets and sky; in Mini only with its
+    // Modern look's surfaces on, as photographs in place of the painted ones; nothing without the pack)
+    if (!MINI || MINI_SURF_ON) await hdLookApply();
     // (round 26: the Mini edition's Modern look with Surface detail on (core/mini26.js) and no Look pack: texture sets painted in
     // the browser, kept in IndexedDB)
     if (MINI_SURF_ON && !LP.on && !hasAssets()) { const tier = textureTier(settings); await procApply(TEXTURE_TIERS[tier], (f) => progress(f * 0.5, PT.cached ? 'Reading the painted textures' : 'Painting the textures (first start only)')); }
@@ -89,7 +94,7 @@ async function readPbr(renderer, settings, progress) {
         await step('Unpacking the textures');
     }
     if (ix.panorama && hasAsset(`${ix.panorama}.webp`) && tier > 0) {
-        const w = tier >= 2 ? 1024 : 512;
+        const w = tier >= 2 ? (HDL.sky ? Math.min(HDL.sky, 4096) : 1024) : HDL.sky ? 1024 : 512;      // (round 31: the HD pack's sky at its own size)
         const img = await decodeImage(assetBlob(`${ix.panorama}.webp`), w);
         const c = document.createElement('canvas');
         c.width = w; c.height = w / 2;
