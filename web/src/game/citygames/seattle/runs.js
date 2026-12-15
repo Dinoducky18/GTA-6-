@@ -10,6 +10,7 @@
 // 15 % and 35 % slower; over three times it the run is lost. Pay by the medal.
 
 import { gatesThrough, junctionAway } from '../atlanta/roads.js';
+import { usd } from '../../prices.js';      // (round 31: 2026 dollars, prices.js): the purses are rewards
 
 const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
 const wheels = (g) => { const v = g.mode === 'drive' ? g.vehicle : null; return v && (v.type === 'car' || v.type === 'bike') ? v : null; };
@@ -59,7 +60,7 @@ export function hillBomb(CG, game) {
                     if (g.audio) g.audio.beep(2);
                     if (s.i >= G.length) {
                         const t = s.t, medal = CG.medal(t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: PURSE[medal || 'none'], medal, text: `${(G.len / 1000).toFixed(1)} km down the hill in ${fmt(t)}` };
+                        run.result = { score: Math.round(t * 100) / 100, unit: 's', low: true, pay: usd('reward', PURSE[medal || 'none']), medal, text: `${(G.len / 1000).toFixed(1)} km down the hill in ${fmt(t)}` };
                         return 'done';
                     }
                     s.note = '';
@@ -124,7 +125,7 @@ export function fishRun(CG, game) {
                 if (g.audio) g.audio.beep(2);
                 if (s.i >= G.length) {
                     const medal = CG.medal(s.t, [G.par, G.par * 1.15, G.par * 1.35], true);
-                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: PURSE[medal || 'none'], medal, text: `four orders delivered in ${fmt(s.t)}` };
+                    run.result = { score: Math.round(s.t * 100) / 100, unit: 's', low: true, pay: usd('reward', PURSE[medal || 'none']), medal, text: `four orders delivered in ${fmt(s.t)}` };
                     return 'done';
                 }
             }

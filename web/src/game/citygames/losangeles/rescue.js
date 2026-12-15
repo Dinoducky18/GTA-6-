@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import { box, part, merge, hintedMaterial } from '../../../core/geom.js';
 import { LA_SITES } from '../../../world/cities/losangeles/sites.js';
 import { clock } from './util.js';
+import { usd } from '../../prices.js';
 
-const PAY = { GOLD: 1600, SILVER: 1000, BRONZE: 600 };
+const PAY = { GOLD: usd('reward', 1600), SILVER: usd('reward', 1000), BRONZE: usd('reward', 600) };      // (round 31: 2026 dollars, prices.js)
 const NEAR = 3.5;          // metres from the swimmer to take hold of them
 const SAND = 7;            // metres from the point on the sand to finish
 
@@ -71,7 +72,7 @@ export function rescue(CG, game) {
             // (held: they come along a metre behind)
             if (mesh) { const yaw = game.player ? game.player.yaw || 0 : 0; mesh.position.set(P.x - Math.sin(yaw) * 1.1, Math.max(-0.1, game.world.groundAt(P.x, P.z) - 0.1), P.z - Math.cos(yaw) * 1.1); }
             if (!CG.near(s.sand, SAND)) return undefined;
-            const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, s.marks, true), pay = 300 + (PAY[medal] || 0);
+            const t = Math.round(run.t * 100) / 100, medal = CG.medal(t, s.marks, true), pay = usd('reward', 300) + (PAY[medal] || 0);
             run.result = { score: t, unit: 's', low: true, pay, medal, text: `brought back in ${clock(t)}${medal ? '' : ` (bronze is ${clock(s.marks[2])})`}` };
             return 'done';
         },

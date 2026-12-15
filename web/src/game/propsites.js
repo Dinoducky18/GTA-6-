@@ -25,6 +25,7 @@ import { DISTRICTS, ROAD, ROAD_BY_ID } from '../world/plan.js';
 import { MIAMI_D0 } from '../world/miami/consts.js';
 import { CITY, CITYMAP } from '../core/city.js';
 import { classify, partStoreys } from '../world/interiors/layout.js';
+import { HOME_USD, BIZ_USD, F, tidy } from './prices.js';
 
 const R = ROAD;
 const CHUNK = 200;
@@ -92,6 +93,16 @@ export const BIZ = {
     airboat: { price: 85000, income: 4600, vehicle: 'boat', label: 'Airboat tours' },
     dealership: { price: 240000, income: 8400, vehicle: 'car', label: 'Car dealership' },
 };
+// (round 31) 2026 dollars, in one place (prices.js): a business costs what one of its kind sells for (BIZ_USD);
+// its takings are the old ones x F.reward, like every other way of earning (so a business takes longer
+// to pay for itself than before: Needs Discussion). A home costs HOME_USD for its kind; a second home of
+// the same kind keeps the old difference between the two.
+for (const [k, b] of Object.entries(BIZ)) { b.income = tidy(b.income * F.reward); b.price = BIZ_USD[k] ?? tidy(b.price * F.reward); }
+{
+    const ref = {};
+    for (const list of Object.values(HOMES)) for (const e of list) if (ref[e[0]] === undefined) ref[e[0]] = e[2];
+    for (const list of Object.values(HOMES)) for (const e of list) e[2] = HOME_USD[e[0]] ? tidy(HOME_USD[e[0]] * e[2] / ref[e[0]]) : tidy(e[2] * F.reward);
+}
 
 export function planProperty(plan, C, opts = {}) {
     const nodes = plan.nodes, edges = plan.edges;

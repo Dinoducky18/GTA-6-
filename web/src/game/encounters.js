@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/rng.js';
 import { setPartOpen } from '../vehicles/carparts.js';
+import { usd, rate } from './prices.js';
 import { Patrols, Pursuit } from './jobkit.js';
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -109,6 +110,7 @@ class Enc {
         b.x = t.x; b.z = t.z; b.label = this.label; b.kind = this.what || this.label;
         out.push(b);
     }
+    // (round 31: 2026 dollars, prices.js: every street event's pay below is a reward, rate('reward', ...) at the caller)
     done(msg, pay, big) {
         const g = this.g;
         pay = this.map.pay(pay, this.kind);
@@ -184,7 +186,7 @@ class Chase extends Enc {
             if (p) this.J.sayDeck('job.surrender', { ...this.lookOf(p), who: 'getaway', emo: 'scared' });
             this.released = true;
             this.patrols.release();
-            this.done('The police thank you', 500 + this.left() * 4, 'STOPPED THEM');
+            this.done('The police thank you', rate('reward', 500 + this.left() * 4), 'STOPPED THEM');
         } else if (st === 'lost' || this.time > this.limit) this.fail('They got away');
     }
     hud() { const f = this.pur.flats(); return [`${Math.round(this.dist)} m`, `${Math.ceil(this.left())} s`, f ? `${f} tyre${f > 1 ? 's' : ''} out` : 'ram it, box it in, or shoot its tyres']; }
@@ -211,7 +213,7 @@ class Drunk extends Enc {
             const p = pur.bail(false);
             if (p) { p.cower = false; this.J.sayDeck('job.drunk', { ...this.lookOf(p), who: 'drunk' }); }
             this.released = true;
-            this.done('The keys are off him. The police send their thanks', 220 + this.left() * 2, 'STOPPED');
+            this.done('The keys are off him. The police send their thanks', rate('reward', 220 + this.left() * 2), 'STOPPED');
         } else if (st === 'lost' || this.time > this.limit) this.fail('The drunk driver is gone');
     }
     hud() { return [`${Math.round(this.dist)} m`, `${Math.ceil(this.left())} s`, 'block its way or nudge it to a stop']; }
@@ -232,7 +234,7 @@ class Robbery extends Enc {
         robber.x = s.x + Math.sin(a) * 5; robber.z = s.z + Math.cos(a) * 5; robber.hp = 70; robber.fair = true; robber.fighting = true;
         peds.flee(robber, s.x, s.z, 14);
         this.keeper = keeper; this.robber = robber;
-        this.state = 'robber'; this.cash = 400 + Math.round(this.J.rng.next() * 8) * 100;
+        this.state = 'robber'; this.cash = usd('reward', 400 + Math.round(this.J.rng.next() * 8) * 100);
         this.bag = { x: 0, y: 0, z: 0, n: 1, s: 0.75, gone: true }; this.bagList = [this.bag];
         this.limit = 80; this.target = robber; this.label = 'Robber'; this.what = 'robbery: knock him down and take the bag back'; this.shoutT = 0.2; this.grab = 0;
         return this.open('ROBBERY', 'A robber is running from the shop with the takings! Catch him or bring him down.');
@@ -277,7 +279,7 @@ class Robbery extends Enc {
             if (this.dist < 3.2 && foot) {
                 this.state = 'done';
                 if (this.alive(k)) J.sayDeck('job.keeperThanks', { ...this.lookOf(k), who: 'keeper', name: 'Shopkeeper' });
-                this.done('The shopkeeper\'s reward', 150 + this.cash * 0.25, 'BAG RETURNED');
+                this.done('The shopkeeper\'s reward', usd('reward', 150) + this.cash * 0.25, 'BAG RETURNED');
                 return;
             }
             // off with it: the money is yours, and so is the crime
@@ -351,7 +353,7 @@ class Lift extends Enc {
             if (this.dist < 30 && this.line < this.talk.length) { this.line = this.talk.length; J.say(this.talk[this.talk.length - 1], { ...this.look, who: 'rider', name: 'Passenger' }); }
             if (this.dist < 8 && v.speed < 2) {
                 if (sq) sq.fare(v, false);
-                this.done('"Thanks for the lift!"', 40 + this.rideDist * 0.06 + this.left() * 1.5);
+                this.done('"Thanks for the lift!"', rate('reward', 40 + this.rideDist * 0.06 + this.left() * 1.5));
             }
         }
     }
@@ -410,7 +412,7 @@ class Breakdown extends Enc {
             if (d < 8) {
                 bd.controls.handbrake = 1;
                 if (this.owner) J.sayDeck('job.strandedThanks', { ...this.lookOf(this.owner), who: 'stranded', name: 'Driver' });
-                this.done('Pushed to the lay-by', 90 + this.left() * 0.6, 'THANKS');
+                this.done('Pushed to the lay-by', rate('reward', 90 + this.left() * 0.6), 'THANKS');
                 return;
             }
             if (tow && v) {
@@ -432,7 +434,7 @@ class Breakdown extends Enc {
             this.dist = dist2(P, this.target);
             if (v && dist2(v.group.position, this.target) < 11 && v.speed < 1.6) {
                 this.wantsE = true; g.ui.hint('E: set it down');
-                if (g.input.consume('start')) { H.detach(); this.done('Towed to the yard', 160 + dist2(this.from, this.target) * 0.12, 'THANKS'); }
+                if (g.input.consume('start')) { H.detach(); this.done('Towed to the yard', rate('reward', 160 + dist2(this.from, this.target) * 0.12), 'THANKS'); }
             }
         }
     }
@@ -496,7 +498,7 @@ class Fight extends Enc {
                         J.sayDeck('job.fighterDone', { ...this.lookOf(a), who: 'fighter' });
                         peds.flee(b, a.x, a.z, 8);
                         this.state = 'over';
-                        this.done('You broke it up. A shopkeeper who watched presses a note into your hand', 80, 'PEACE');
+                        this.done('You broke it up. A shopkeeper who watched presses a note into your hand', usd('reward', 80), 'PEACE');
                     } else {
                         J.sayDeck('job.fighter', { ...this.lookOf(a), who: 'fighter', mood: 'angry', emo: 'angry' });
                         J.hostiles.add(a, 'fist');
@@ -508,7 +510,7 @@ class Fight extends Enc {
         } else if (this.state === 'turned') {
             this.dist = dist2(P, a);
             if (!this.alive(a)) { this.fail('He is gone'); return; }
-            if (this.isDown(a)) { J.hostiles.remove(a); a.fair = false; this.state = 'over'; this.done('He will think twice next time', 140, 'SETTLED'); return; }
+            if (this.isDown(a)) { J.hostiles.remove(a); a.fair = false; this.state = 'over'; this.done('He will think twice next time', usd('reward', 140), 'SETTLED'); return; }
             if (this.time > this.limit || this.dist > 80) { J.hostiles.clear(true); this.fail('He lost interest'); }
         }
     }
@@ -561,7 +563,7 @@ class LostDog extends Enc {
                 if (home) { home.x = o.x; home.z = o.z; home.r = 3; }
                 dog.state = 'sit'; dog.t = 20;
                 J.sayDeck('job.owner', { ...this.lookOf(o), who: 'owner', name: 'Owner' }, { name: this.name });
-                this.done(`${this.name} is home`, 180 + this.left() * 0.5, 'REUNITED');
+                this.done(`${this.name} is home`, rate('reward', 180 + this.left() * 0.5), 'REUNITED');
             }
         }
     }
@@ -621,7 +623,7 @@ class Loose extends Enc {
                 if (dP < 28) { a.state = 'walk'; a.tx = this.field.x; a.tz = this.field.z; a.t = 12; a.trot = true; a.crouch = 0; }
                 else if (a.state === 'walk') { a.state = 'graze'; a.t = 6; }
             }
-            if (this.dist < 6) { a.trot = false; this.done(`The ${this.animal} is back in its field. The farmer is grateful`, 150 + this.left() * 0.4, 'BACK HOME'); }
+            if (this.dist < 6) { a.trot = false; this.done(`The ${this.animal} is back in its field. The farmer is grateful`, rate('reward', 150 + this.left() * 0.4), 'BACK HOME'); }
         }
     }
     hud() { return [`${Math.round(this.dist)} m`, `${Math.ceil(this.left())} s`, this.state === 'find' ? 'walk up to it' : 'walk behind it']; }
@@ -657,7 +659,7 @@ class Bounty extends Enc {
         return this.open('BOUNTY', `${this.who} was seen in ${g.world.districtName(sp.x, sp.z)}. ${how} Bring him down: ${this.limit} s.`);
     }
     collect() {
-        const pay = 600 + (this.site.id % 5) * 100 + (this.way === 'runs' ? 0 : 250);
+        const pay = usd('reward', 600 + (this.site.id % 5) * 100 + (this.way === 'runs' ? 0 : 250));
         this.J.hostiles.clear(true);
         this.done('Bounty paid', pay, 'BOUNTY COLLECTED');
     }
@@ -777,7 +779,7 @@ class Rampage extends Enc {
         if (this.way === 'melee' && W && W.stats && !W.stats.melee) g.ui.hint('Bat only: guns do not count here (0 picks the bat)');
         if (this.way === 'car' && g.mode !== 'drive') g.ui.hint('Get into a car (F) and run them down');
         if (this.n >= this.want || this.time > this.limit) {
-            const won = this.n >= this.want, pay = won ? 800 + Math.round(this.left()) * 10 : this.n * 40;
+            const won = this.n >= this.want, pay = rate('reward', won ? 800 + Math.round(this.left()) * 10 : this.n * 40);
             const got = this.map.pay(pay, 'rampage'), rec = this.map.record(this.site, this.n);
             g.ui.big(won ? 'RAMPAGE COMPLETE' : 'RAMPAGE OVER', 2.5);
             this.E.finished(this);

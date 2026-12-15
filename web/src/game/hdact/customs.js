@@ -24,6 +24,10 @@ import * as THREE from 'three';
 import { SPECS } from '../../vehicles/carmodels.js';
 import { RIMS } from '../../vehicles/carmodels.js';
 import { RIM_NAMES } from '../../vehicles/wheels.js';
+import { usd } from '../prices.js';
+
+// (round 31: 2026 dollars, prices.js) the body shop's parts, rims and tint: the garage factor (tuning)
+const T = (v) => usd('tuning', v);
 
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,19 +36,19 @@ const _f = new THREE.Vector3();
 
 // The performance lines: car.tune keys, the level names and what each level costs.
 export const PERF = [
-    { key: 'engine', name: 'Engine', levels: ['Stock', 'Stage 1: tune and exhaust', 'Stage 2: cams and intake', 'Stage 3: forged internals'], prices: [0, 1500, 3500, 7000] },
-    { key: 'turbo', name: 'Turbo', levels: ['None', 'Small single turbo', 'Twin turbos', 'Big single turbo'], prices: [0, 2500, 5000, 9000] },
-    { key: 'brakes', name: 'Brakes', levels: ['Stock', 'Big brake kit', 'Carbon-ceramic'], prices: [0, 1200, 2500] },
-    { key: 'tyres', name: 'Tyres', levels: ['Stock', 'Sport tyres', 'Semi-slicks'], prices: [0, 800, 1600] },
-    { key: 'suspension', name: 'Suspension', levels: ['Stock', 'Sport springs', 'Coilovers', 'Race suspension'], prices: [0, 1000, 1800, 2400] },
-    { key: 'nitrous', name: 'Nitrous', levels: ['None', 'Small bottle (6 s of boost)', 'Twin bottles (9 s)', 'Race kit (12 s)'], prices: [0, 3000, 6000, 10000] },
+    { key: 'engine', name: 'Engine', levels: ['Stock', 'Stage 1: tune and exhaust', 'Stage 2: cams and intake', 'Stage 3: forged internals'], prices: [0, 1500, 3500, 7000].map(T) },
+    { key: 'turbo', name: 'Turbo', levels: ['None', 'Small single turbo', 'Twin turbos', 'Big single turbo'], prices: [0, 2500, 5000, 9000].map(T) },
+    { key: 'brakes', name: 'Brakes', levels: ['Stock', 'Big brake kit', 'Carbon-ceramic'], prices: [0, 1200, 2500].map(T) },
+    { key: 'tyres', name: 'Tyres', levels: ['Stock', 'Sport tyres', 'Semi-slicks'], prices: [0, 800, 1600].map(T) },
+    { key: 'suspension', name: 'Suspension', levels: ['Stock', 'Sport springs', 'Coilovers', 'Race suspension'], prices: [0, 1000, 1800, 2400].map(T) },
+    { key: 'nitrous', name: 'Nitrous', levels: ['None', 'Small bottle (6 s of boost)', 'Twin bottles (9 s)', 'Race kit (12 s)'], prices: [0, 3000, 6000, 10000].map(T) },
 ];
 const PERF_BY = Object.fromEntries(PERF.map((p) => [p.key, p]));
 export const NOS = { secs: [0, 6, 9, 12], power: 1.45, push: 3.5, refill: 1 / 8 };
-export const RIM_PRICE = { five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 };
+export const RIM_PRICE = Object.fromEntries(Object.entries({ five: 400, five2: 1100, six: 500, seven: 600, ten: 800, multi: 950, mesh: 900, turbine: 1000, blade: 1200, dish: 700, tele: 650, minilite: 450, wire: 850, aero: 500, steel: 300, steelie: 150, cap: 100, truck: 350 }).map(([k, v]) => [k, T(v)]));
 export const RIM_COLORS = [[0xc8ccd0, 'Silver'], [0x1a1a1a, 'Black'], [0xc9a13a, 'Gold'], [0xf2f2f2, 'White'], [0x4a4e54, 'Gunmetal'], [0xc8102e, 'Red'], [0x00abeb, 'Sky blue'], [0xffc837, 'Yellow']];
-export const RIM_COLOR_PRICE = 150;
-export const TINTS = [[0.05, 'None', 0], [0.35, 'Light', 100], [0.65, 'Dark', 200], [0.9, 'Limo', 300]];
+export const RIM_COLOR_PRICE = T(150);
+export const TINTS = [[0.05, 'None', 0], [0.35, 'Light', T(100)], [0.65, 'Dark', T(200)], [0.9, 'Limo', T(300)]];
 
 // What a model makes with a tune (the sums of Car.applyTune and the tuning garage's read-out).
 export function perfNumbers(kind, tune) {
@@ -98,9 +102,9 @@ export class Customs {
     cartWheels(b, d) {
         const out = [];
         if (!b.wh || !d.wh) return out;
-        if (d.wh.rim !== b.wh.rim) out.push(['wh.rim', `Rims: ${RIM_NAMES[d.wh.rim] || d.wh.rim}`, RIM_PRICE[d.wh.rim] || 500]);
+        if (d.wh.rim !== b.wh.rim) out.push(['wh.rim', `Rims: ${RIM_NAMES[d.wh.rim] || d.wh.rim}`, RIM_PRICE[d.wh.rim] || T(500)]);
         if (d.wh.rimColor !== b.wh.rimColor) out.push(['wh.rimColor', 'Rim colour', RIM_COLOR_PRICE]);
-        if (Math.abs(d.wh.tint - b.wh.tint) > 0.001) { const t = TINTS.find((x) => Math.abs(x[0] - d.wh.tint) < 0.01); out.push(['wh.tint', `Window tint: ${t ? t[1].toLowerCase() : 'custom'}`, t ? t[2] : 100]); }
+        if (Math.abs(d.wh.tint - b.wh.tint) > 0.001) { const t = TINTS.find((x) => Math.abs(x[0] - d.wh.tint) < 0.01); out.push(['wh.tint', `Window tint: ${t ? t[1].toLowerCase() : 'custom'}`, t ? t[2] : T(100)]); }
         return out;
     }
     applyPerf(car, st) {

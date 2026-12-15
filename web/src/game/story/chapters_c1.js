@@ -26,6 +26,8 @@
 //
 // All names, places and lines are invented for this game.
 
+import { usd } from '../prices.js';
+
 export const C1_CAST = {
     ashgrove: { name: 'Corwin Ashgrove', roster: 'office_12', role: 'chairman of the Port Meridian Central Bank, who washed Marsh\'s money', color: '#c9b37e' },
     silas: { name: 'Silas Venn', roster: 'nightlife_03', role: 'a fixer who cleans money for a living, for a fifth of it', color: '#b07cff' },
@@ -54,13 +56,14 @@ export const RESERVE = { district: 'civic', zone: 'centre', pick: 3, or: { distr
 export const SAFEHOUSE = { district: 'old', zone: 'old town', pick: 14, or: { district: 'old', pick: 4 } };
 
 // ---------------------------------------------------------------------- the five chapters
+// (round 31: 2026 dollars, prices.js)
 export const CHAPTERS = [
     {
         id: 'c1_marked', chapter: 1, name: 'Chapter 1: Marked Money', county: 0, who: null, kind: 'story', giver: 'hester',
         at: { district: 'old', zone: 'old town', pick: 12, or: { district: 'old', pick: 2 } },
         blurb: 'After Corbel Savings: the bills the four took are turning up with a pattern of tiny ink dots. Hester knows who prints dots like that.',
         tip: 'Stay back for the pictures: the zoom on the camera is better than your legs.',
-        reward: { money: 4000, rep: 15 },
+        reward: { money: usd('reward', 4000), rep: 15 },
         steps: [
             call('hester', [['hester', 'Your Corbel money. Somebody dotted the serial numbers in invisible ink. Not the police. The police cannot afford ink.'], ['me', 'Then who?'], ['hester', 'The Central Bank\'s own courier is moving a case of the same notes tonight, at the market square. Bring me his face and whoever takes the case.']], { text: 'Hester is calling' }),
             { type: 'photo', at: { district: 'old', zone: 'old town', from: 'start', dist: [160, 320] }, person: 'perrin', person2: 'ashgrove', range: 70, near: 10, text: 'Photograph the courier and the man he meets (stay back)', label: 'The handover', checkpoint: true },
@@ -73,7 +76,7 @@ export const CHAPTERS = [
         outro: [
             { if: { c1_tomas: 'back' }, lines: [['hester', 'One more thing. The port, that night. Tomas was not in the water. Ashgrove\'s people pulled him out and kept him. He walked out of their boathouse this morning.'], [3, 'I told you I am good with locks.']] },
             { if: { c1_wash: 'silas' }, lines: [['silas', 'Clean as a hospital sheet by Friday. My fee is a fifth, and my discretion is free. Mostly.']] },
-            { if: { c1_wash: 'burn' }, lines: [[1, 'Two hundred thousand in a barrel. I will dream about that smell.'], [0, 'Better than dreaming about handcuffs.']] },
+            { if: { c1_wash: 'burn' }, lines: [[1, 'Over a million dollars in a barrel. I will dream about that smell.'], [0, 'Better than dreaming about handcuffs.']] },
         ],
     },
     {
@@ -81,7 +84,7 @@ export const CHAPTERS = [
         at: { district: 'marina', or: { district: 'beach', zone: 'centre', pick: 1 } },
         blurb: 'After the Larkspur Transfer: Larkspur\'s route sheets came from a yacht moored off the marina. Silas wants the book they were copied from. So does Ashgrove.',
         tip: 'Take a boat from the pier. The float is orange, and it drifts.',
-        reward: { money: 6000, rep: 15 },
+        reward: { money: usd('reward', 6000), rep: 15 },
         steps: [
             sc([['silas', 'You did the Larkspur truck. Lovely work. The route sheets came off that white yacht, the one pretending to be a hotel.'], ['me', 'And you want them back?'], ['silas', 'I want the book they came from. The skipper drops it over the side in a float if anyone boards. So nobody boards. You just wait for him to panic.'], [0, 'And how do we make him panic?'], ['silas', 'Drive a boat at him very fast and look like the coastguard.']]),
             go({ spot: 'boats', from: 'start', dist: [0, 400] }, 'Take a boat from the pier', { boat: true, r: 60, checkpoint: true, label: 'Boats' }),
@@ -102,7 +105,7 @@ export const CHAPTERS = [
         at: { district: 'downtown', zone: 'centre', pick: 8, or: { district: 'midtown', pick: 3 } },
         blurb: 'After Halvard & Crane: a police inspector knows exactly who opened that vault. She does not want an arrest. She wants Ashgrove\'s server, from the roof of his tower.',
         tip: 'Tomas goes in by the roof; Lena covers him from across the street (hold Z to switch).',
-        reward: { money: 7500, rep: 18 },
+        reward: { money: usd('reward', 7500), rep: 18 },
         steps: [
             call('delphine', [['delphine', 'This is Inspector Hale, fraud squad. Do not hang up. If I wanted you arrested you would be in the back of a van, not on the phone.'], ['me', 'What do you want?'], ['delphine', 'Ashgrove keeps his real books on a server on the top floor of his tower. I cannot get a warrant. You can get a ladder.']], { text: 'An inspector is calling' }),
             { type: 'steal', at: { district: ['industry', 'foundry'], zone: 'industrial', or: { district: 'industry', pick: 3 } }, car: 'van', paint: 0xd8d8d0, text: 'Steal the window cleaners\' van (the rope gear is inside)', label: 'Cleaners\' van', checkpoint: true },
@@ -127,7 +130,7 @@ export const CHAPTERS = [
         at: { district: 'industry', zone: 'industrial', pick: 11, or: { district: 'industry', pick: 5 } },
         blurb: 'After the Central Bank: six bags in a lock-up, and one person outside the crew who knows where. The one you trusted.',
         tip: 'Hold the lock-up, then catch the car. A bag in a boot is still your bag.',
-        reward: { money: 9000, rep: 20 },
+        reward: { money: usd('reward', 9000), rep: 20 },
         steps: [
             call('hester', [['hester', 'The Central Bank job is on every screen in the county. Where is the money?'], ['me', 'In a lock-up nobody knows about.'], ['hester', 'Somebody knows. I just watched a car full of Ashgrove\'s men turn into your street.']], { text: 'Hester is calling' }),
             go({ district: 'industry', zone: 'industrial', from: 'start', dist: [200, 450] }, 'Get to the lock-up', { car: true, r: 20, checkpoint: true, label: 'The lock-up' }),
@@ -149,7 +152,7 @@ export const CHAPTERS = [
         at: SAFEHOUSE,
         blurb: 'All four at the old laundrette, and a board with one name on it: the Meridian Reserve, Ashgrove\'s vault under the Civic Centre. Look at it first.',
         tip: 'Photograph the vents, the guard post and the loading bay: each one becomes a way in.',
-        reward: { money: 5000, rep: 20 },
+        reward: { money: usd('reward', 5000), rep: 20 },
         steps: [
             sc([[0, 'Ashgrove keeps his own money in a vault under the Civic Centre. No customers. No tellers. Just him.'], [1, 'And guards.'], [3, 'And a vault door older than me. I have met its grandmother.'], [2, 'Then we look at it properly before anybody touches anything.']]),
             go(RESERVE, 'Go and look at the Meridian Reserve', { r: 30, checkpoint: true, label: 'Meridian Reserve' }),
@@ -168,13 +171,14 @@ export const CHAPTERS = [
 
 // ---------------------------------------------------------------------- the prep jobs (Act 6)
 // Each opens part of the final heist's board: an approach (tunnel, loud, inside) or a way out (boat).
+// (round 31: 2026 dollars, prices.js)
 export const PREP = [
     {
         id: 'fp_tunnel', name: 'Prep: Under the Avenue', county: 0, who: null, kind: 'side', giver: 'ines', opens: { plan: 'tunnel' },
         at: SAFEHOUSE,
         blurb: 'The storm drain under the avenue runs past the Reserve\'s floor. Borrow a utility truck and set the survey charges.',
         tip: 'Utility trucks park by the works; nobody questions a man in a hard hat.',
-        reward: { money: 1500, rep: 6 },
+        reward: { money: usd('reward', 1500), rep: 6 },
         steps: [
             call('ines', [['ines', 'The city surveys the storm drains every spring. This year, it is surveying early. In a borrowed truck.']], { text: 'Ines is calling' }),
             { type: 'steal', at: { district: ['industry', 'foundry'], zone: 'industrial', or: { district: 'industry', pick: 8 } }, car: 'pickup', paint: 0xe8a020, text: 'Steal the utility truck', label: 'Utility truck', checkpoint: true },
@@ -188,7 +192,7 @@ export const PREP = [
         at: SAFEHOUSE,
         blurb: 'A loud job needs every police car looking the wrong way. A lorry of festival fireworks and two substations will do it.',
         tip: 'The charges go on the substations; the fireworks go off on the night.',
-        reward: { money: 1500, rep: 6 },
+        reward: { money: usd('reward', 1500), rep: 6 },
         steps: [
             call(1, [[1, 'Festival lorry, full of rockets, parked at the depot. They will not miss it until the festival.'], ['me', 'When is the festival?'], [1, 'Tuesday. We will have done it by Monday.']], { text: 'Dez is calling' }),
             { type: 'steal', at: { district: ['docks', 'industry'], zone: 'industrial', or: { district: 'industry', pick: 10 } }, car: 'cascadia', paint: 0xb02a2a, text: 'Steal the fireworks lorry', label: 'Fireworks lorry', checkpoint: true },
@@ -203,7 +207,7 @@ export const PREP = [
         at: SAFEHOUSE,
         blurb: 'The Reserve\'s night auditor walks in past every guard with a badge. Lena needs her face, her route, and a copy of the badge.',
         tip: 'Follow at a distance; copy the badge at the print shop terminal (arrow keys).',
-        reward: { money: 1500, rep: 6 },
+        reward: { money: usd('reward', 1500), rep: 6 },
         steps: [
             call('hester', [['hester', 'Marguerite Sol. Night auditor. Nobody looks at her twice, which is why I looked at her three times.'], [2, 'And she has a badge.'], ['hester', 'She has the only badge that opens the vault corridor after midnight.']], { text: 'Hester is calling' }),
             { type: 'photo', at: { district: 'midtown', zone: 'centre', or: { district: 'midtown', pick: 5 } }, person: 'marguerite', range: 60, near: 8, text: 'Photograph the auditor (her face goes on the copy)', label: 'The auditor', checkpoint: true },
@@ -217,7 +221,7 @@ export const PREP = [
         at: SAFEHOUSE,
         blurb: 'A way out the police will not expect: a fast boat left in a canal near the Civic Centre. Mara drives it there.',
         tip: 'Any boat from the pier will do; leave it at the canal mouth.',
-        reward: { money: 1200, rep: 5 },
+        reward: { money: usd('reward', 1200), rep: 5 },
         steps: [
             call(0, [[0, 'Every getaway in this city goes by road. So every police car in this city waits on the road.'], ['ines', 'So you will go by water.'], [0, 'So I will go by water.']], { text: 'Mara thinks it over' }),
             go({ spot: 'boats', from: 'start', dist: [0, 600] }, 'Take a fast boat from the pier', { boat: true, r: 60, checkpoint: true, label: 'Boats' }),
@@ -230,12 +234,13 @@ export const PREP = [
 // Planned on its own board (finale/board.js): the plan and the way out are flags the steps read.
 // Stages: the approach (location 1), the vault (location 2), Ashgrove's men, the escape (location 3).
 const T = { same: 'target' };
+// (round 31: 2026 dollars, prices.js)
 export const FINALE = {
     id: 'fin_meridian', name: 'The Meridian Job', county: 0, who: null, kind: 'story', giver: 'ines', finale: true,
     at: SAFEHOUSE, target: RESERVE,
     blurb: 'Ashgrove\'s private vault under the Civic Centre. Three ways in (each opened by a prep job), a car or a boat out, and all four of you. The last job.',
     tip: 'The plan is chosen on the board at the laundrette. Follow the yellow marker; hold Z when the crew needs you to switch.',
-    reward: { money: 25000, rep: 60, property: 'home' },
+    reward: { money: usd('reward', 25000), rep: 60, property: 'home' },
     steps: [
         sc([['ines', 'Last time on the board. Everybody knows their part?'], [0, 'I drive.'], [1, 'I carry.'], [2, 'I watch.'], [3, 'I open.'], ['ines', 'Then go and get rich, and do not come back here. I mean that kindly.']]),
         // ---- stage 1: the way in
@@ -300,7 +305,8 @@ export const LOYALTY = {
 };
 
 // The take of the final heist by plan (before the split), and the unique car it pays for.
-export const FINALE_TAKE = { tunnel: 1600000, loud: 1300000, inside: 1800000 };
+// (round 31: 2026 dollars, prices.js)
+export const FINALE_TAKE = { tunnel: usd('reward', 1600000), loud: usd('reward', 1300000), inside: usd('reward', 1800000) };
 export const UNIQUE_CAR = { kind: 'super', name: 'Afterlight GT', paint: 0xffc837, finish: 'pearl', rim: 'five', rimColor: 0x051a53, tint: 0.55, tune: { engine: 3, gearbox: 3, turbo: 3, suspension: 3, super: 2, brakes: 2, tyres: 2 }, bought: true };
 
 // Every mission this piece adds, in story order.

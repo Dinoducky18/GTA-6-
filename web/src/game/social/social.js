@@ -43,6 +43,7 @@ import { Recorder, ClipViewer } from './replay.js';
 import { News } from './news.js';
 import { feedApp } from './feedapp.js';
 import * as T from './text.js';
+import { usd, rate } from '../prices.js';
 import { voiceKey } from '../../audio/speech.js';
 
 const MAX_POSTS = 50, KEEP_REPLAYS = 6, PIC_BUDGET = 260000;
@@ -228,7 +229,7 @@ export class Social {
         }
         // missions done are talked about
         const M = g.missions;
-        if (M && M.on) M.on('done', (info) => { this.gain(250 + Math.round((info && info.money ? info.money : 0) / 40)); this.post({ user: T.username(this.nextId * 3 + 7), text: T.fill(T.pick(['Something big just went down in {place}. Everyone is talking about {who}', 'Not saying who, but {who} was seen leaving {place} in a hurry 👀', 'The rumours about {who} are TRUE']), { place: this.place(), who: this.whoName() }), ckind: 'fan' }); });
+        if (M && M.on) M.on('done', (info) => { this.gain(250 + Math.round((info && info.money ? info.money : 0) / rate('reward', 40))); /* (round 31: missions pay 2026 dollars) */ this.post({ user: T.username(this.nextId * 3 + 7), text: T.fill(T.pick(['Something big just went down in {place}. Everyone is talking about {who}', 'Not saying who, but {who} was seen leaving {place} in a hurry 👀', 'The rumours about {who} are TRUE']), { place: this.place(), who: this.whoName() }), ckind: 'fan' }); });
         // the phone: the Feed app, or the Instagram app of the phone's own piece reading this feed
         const ph = g.phone;
         if (ph) {
@@ -376,7 +377,7 @@ export class Social {
         if (level > this.peak) {
             this.peak = level;
             // a local business wants in
-            const money = [0, 500, 2000, 6000, 15000, 40000][level] || 0;
+            const money = usd('reward', [0, 500, 2000, 6000, 15000, 40000][level] || 0);      // (round 31: 2026 dollars, prices.js)
             if (money) {
                 const brand = T.SPONSORS[(level * 3 + Math.floor(hash(this.followers) * 8)) % T.SPONSORS.length];
                 g.money += money;

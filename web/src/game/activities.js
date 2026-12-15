@@ -10,6 +10,7 @@ import { CountyActivities } from './activities_county.js';
 import { MapActivities } from './activities_map.js';
 import { KeysActivities } from './keys.js';
 import { MINI } from '../core/edition.js';
+import { usd, rate, money } from './prices.js';
 
 const RACE_NAMES = ['Harbor Sprint', 'Old Town Dash', 'Hill Climb', 'Ridge Run', 'Rust Run', 'Island Grand Prix'];
 // What a marker is on the maps: the legend's kind, an icon, a colour, a name.
@@ -274,7 +275,7 @@ export class Activities {
         const g = this.game, c = this.current, race = c.race;
         const t = c.time;
         const medal = t <= race.par ? 'GOLD' : t <= race.par * 1.15 ? 'SILVER' : t <= race.par * 1.3 ? 'BRONZE' : null;
-        const pay = medal === 'GOLD' ? 1500 : medal === 'SILVER' ? 900 : medal === 'BRONZE' ? 500 : 150;
+        const pay = usd('reward', medal === 'GOLD' ? 1500 : medal === 'SILVER' ? 900 : medal === 'BRONZE' ? 500 : 150);   // (round 31: 2026 dollars, prices.js)
         g.money += pay;
         const best = g.progress.races[race.id];
         const record = !best || t < best;
@@ -362,8 +363,8 @@ export class Activities {
                 }
             } else {
                 if (g.people) g.people.seq.fare(v, false);
-                const fare = Math.round(25 + c.dist * 0.05);
-                const tip = left > 0 ? Math.round(left * 1.5) : 0;
+                const fare = Math.round(rate('job', 25 + c.dist * 0.05));   // (round 31: 2026 dollars, prices.js: legal job pay)
+                const tip = left > 0 ? Math.round(rate('job', left * 1.5)) : 0;
                 g.money += fare + tip;
                 c.earned += fare + tip; c.fares++;
                 g.ui.message(`Fare $${fare}${tip ? ` + tip $${tip}` : ''}`, 3);
@@ -457,9 +458,9 @@ export class Activities {
                 // (a car put back on the road is not a jump either: too far for the time)
                 if (t > 0.9 && dist > 12 && dist < t * 90) {
                     const r = this.air.ramp;
-                    let pay = Math.round(40 + dist * 4 + t * 30);
+                    let pay = Math.round(rate('reward', 40 + dist * 4 + t * 30));   // (round 31: 2026 dollars, prices.js)
                     let txt = `STUNT JUMP ${Math.round(dist)} m`;
-                    if (r && !g.progress.stunts.includes(r.id)) { g.progress.stunts.push(r.id); pay += 300; txt = `UNIQUE ${txt}`; }
+                    if (r && !g.progress.stunts.includes(r.id)) { g.progress.stunts.push(r.id); pay += usd('reward', 300); txt = `UNIQUE ${txt}`; }
                     g.money += pay;
                     g.ui.big(txt, 2.5);
                     g.ui.message(`${t.toFixed(1)} s in the air  +$${pay}  (${g.progress.stunts.length}/${this.ramps.length} ramps)`, 3);
@@ -522,11 +523,11 @@ export class Activities {
             c.mesh.position.y = c.y + Math.sin(t * 2 + c.id) * 0.15;
             if (Math.abs(P.x - c.x) < 3.2 && Math.abs(P.z - c.z) < 3.2 && Math.abs(P.y - c.y) < 4) {
                 g.progress.postcards.push(c.id);
-                g.money += 100;
+                g.money += usd('reward', 100);   // (round 31: 2026 dollars, prices.js)
                 const inD = this.cards.filter((k) => k.district === c.district && g.progress.postcards.includes(k.id)).length;
                 g.ui.big('POSTCARD', 1.8);
-                g.ui.message(`${DISTRICTS[c.district].name}: ${inD}/5  (${g.progress.postcards.filter((id) => id < 40).length}/40)  +$100${inD === 5 ? '  District complete! +$500' : ''}`, 3.5);
-                if (inD === 5) g.money += 500;
+                g.ui.message(`${DISTRICTS[c.district].name}: ${inD}/5  (${g.progress.postcards.filter((id) => id < 40).length}/40)  +${money(usd('reward', 100))}${inD === 5 ? `  District complete! +${money(usd('reward', 500))}` : ''}`, 3.5);
+                if (inD === 5) g.money += usd('reward', 500);
                 if (g.audio) g.audio.cash();
                 g.autosaveSoon('postcard');
             }

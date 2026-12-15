@@ -27,7 +27,12 @@
 //
 // Each chain looks the same everywhere: the same sign colours, the same band.
 
-const I = (id, name, price, aisle, o = {}) => ({ id, name, price, aisle, ...o });
+import { usd } from '../game/prices.js';
+
+// (round 31: 2026 dollars, prices.js) the catalogue's figures are old (about 2020) shop prices:
+// x the consumer price index ('retail'); the body repair kit is a car repair ('tuning'). The
+// phones keep their figure: it is already the maker's launch price of a 2024 model.
+const I = (id, name, price, aisle, o = {}) => ({ id, name, price: o.phone ? price : usd(o.car === 'repair' ? 'tuning' : 'retail', price), aisle, ...o });
 
 // The phones a store can sell: the look of the phone (game/stores.js paints its case).
 export const PHONES = {

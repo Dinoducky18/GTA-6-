@@ -19,6 +19,7 @@
 // Nothing here draws or touches the page.
 
 import { computeEngine, stockDesign, engineMass, cleanDesign, FUELS } from './enginedesign.js';
+import { usd } from '../game/prices.js';
 
 const G = 9.81, MPH60 = 26.8224, QM = 402.336, FT = 0.3048;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -60,9 +61,14 @@ export const PARTS = {
     cooling: { name: 'Cooling', opts: [['stock', 'Factory radiator', 0, { rel: 0 }], ['uprated', 'Uprated radiator and oil cooler', 1400, { rel: 5, kg: 4 }], ['race', 'Race radiator, oil and intercooler', 3800, { rel: 10, kg: 9 }]] },
     wing: { name: 'Rear wing', opts: [['none', 'None', 0, { df: 0, cd: 0 }], ['duck', 'Duck-tail', 900, { df: 0.03, cd: 0.004, kg: 3 }], ['low', 'Low wing', 1500, { df: 0.07, cd: 0.012, kg: 5 }], ['mid', 'Swan-neck wing', 2800, { df: 0.14, cd: 0.03, kg: 7 }], ['gt', 'GT wing (big)', 4500, { df: 0.26, cd: 0.06, kg: 9 }]] },
 };
+// (round 31: 2026 dollars, prices.js) every part's price, the engine builds, the tuning team and the set-up work: the
+// old figures x 'tuning', each converted once (the tables below, and enginePrice / buildPrice / tuneCost)
+for (const P of Object.values(PARTS)) for (const o of P.opts) o[2] = usd('tuning', o[2]);
 // weight reduction: id, name, price, kg
 export const WEIGHT = [['spare', 'Spare wheel and tools out', 0, 22], ['carpet', 'Carpets and sound deadening out', 200, 28], ['seats', 'Lightweight bucket seats', 2200, 34], ['rear', 'Rear seats out', 150, 30], ['carbon', 'Carbon bonnet, boot and doors', 7500, 45], ['glass', 'Polycarbonate windows', 2800, 18], ['strip', 'Full strip (no air-con, radio, trim)', 900, 60]];
 export const AERO = [['splitter', 'Front splitter', 1200, 0.04, 0.005, 4], ['diffuser', 'Rear diffuser', 1600, 0.05, 0, 5], ['canards', 'Canards (dive planes)', 600, 0.025, 0.008, 1]];
+for (const o of WEIGHT) o[2] = usd('tuning', o[2]);
+for (const o of AERO) o[2] = usd('tuning', o[2]);
 export const TUNE_GOALS = { balanced: 'Balanced', accel: 'Acceleration', top: 'Top speed', economy: 'Economy', drift: 'Drift' };
 const OPT = (cat, id) => { const o = PARTS[cat].opts.find((x) => x[0] === id); return o ? o[3] : PARTS[cat].opts[0][3]; };
 
@@ -503,7 +509,7 @@ export function makeTuner(ctx, goal = 'balanced', opts = {}) {
 }
 
 // What a tuning session costs: alone it is free but slow; each mechanic costs money and is quicker.
-export function tuneCost(team) { return team ? 1500 + 900 * team : 0; }
+export function tuneCost(team) { return team ? usd('tuning', 1500 + 900 * team) : 0; }
 export function tuneHours(team) { return team ? Math.max(1, 4 - team) : 6; }
 // What an engine build costs (parts and labour), from the design.
 export function enginePrice(d) {
@@ -514,7 +520,7 @@ export function enginePrice(d) {
     if (d.fuel === 'methanol' || d.fuel === 'race') p += 1500;
     if (d.hybrid) p += 6000;
     if (d.nitrous) p += 1800 + d.nitrous * 6;
-    return Math.round(p / 100) * 100;
+    return usd('tuning', Math.round(p / 100) * 100);
 }
 export function buildPrice(b, base) {
     if (!b) return 0;
@@ -522,15 +528,17 @@ export function buildPrice(b, base) {
     for (const cat of Object.keys(PARTS)) { if (b[cat] === undefined) continue; const o = PARTS[cat].opts.find((x) => x[0] === b[cat]); if (o) p += o[2]; }
     for (const w of b.weight || []) { const o = WEIGHT.find((x) => x[0] === w); if (o) p += o[2]; }
     for (const [id, , pr] of AERO) if (b[id]) p += pr;
-    if (b.ratios) p += 1200;
-    if (b.final) p += 600;
-    if (b.ride) p += 300;
-    if (b.camber || b.toe) p += 250;
-    if (b.arbF !== 1 || b.arbR !== 1) p += 700;
-    if (b.width) p += 300 * Math.abs(b.width);
-    if (b.rimSize > 0) p += 400 * b.rimSize;
-    if (b.nosShot) p += 800 + b.nosShot * 5;
+    // the set-up work (old figures, converted together)
+    let w = 0;
+    if (b.ratios) w += 1200;
+    if (b.final) w += 600;
+    if (b.ride) w += 300;
+    if (b.camber || b.toe) w += 250;
+    if (b.arbF !== 1 || b.arbR !== 1) w += 700;
+    if (b.width) w += 300 * Math.abs(b.width);
+    if (b.rimSize > 0) w += 400 * b.rimSize;
+    if (b.nosShot) w += 800 + b.nosShot * 5;
     void base;
-    return p;
+    return p + usd('tuning', w);
 }
 

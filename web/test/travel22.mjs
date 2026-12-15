@@ -64,8 +64,8 @@ try {
         return { cap, poor, went, kept, pending: T.rec.pending.length, saved: g.saveOk };
     });
     log(`wallet rules: ${JSON.stringify(rules)}`);
-    if (rules.cap !== 25000) fail(`the cap is ${rules.cap}, not 25000`);
-    if (rules.poor + Math.max(20, Math.round(rules.poor * 0.04)) > 100) fail(`a character with $100 could carry $${rules.poor}`);
+    if (rules.cap !== 200000) fail(`the cap is ${rules.cap}, not 200000`);      // (round 31: 2026 dollars, $25,000 x 8)
+    if (rules.poor + Math.max(26, Math.round(rules.poor * 0.04)) > 100) fail(`a character with $100 could carry $${rules.poor}`);
     if (rules.kept !== 6000 || rules.pending) fail(`with the record's storage refused, money was taken: ${JSON.stringify(rules)}`);
     // ---- the phone: the Flights app, a ticket, the way to the flight point
     const ph = await page.evaluate((city) => {
@@ -76,7 +76,7 @@ try {
         return { cities, amounts, trav, ok, ticket: T.ticket, way: !!(g.nav.waypoint || g.nav.target || g.nav.dest), app: g.phone.apps.some((a) => a.id === 'flights') };
     }, CITY);
     log(`phone: ${JSON.stringify(ph)}`);
-    if (!ph.app || !ph.cities.includes(CITY) || !ph.amounts.includes(2500) || ph.trav.length < 3) fail('the Flights app does not show the cities, the wallet and the record');
+    if (!ph.app || !ph.cities.includes(CITY) || !ph.amounts.includes(4000) || ph.trav.length < 3) fail('the Flights app does not show the cities, the wallet and the record');
     if (!ph.ok || !ph.ticket || ph.ticket.amount !== 2000) fail('no ticket was booked');
     // ---- the flight point: the desk, the departure scene to its end
     const pt = await toPoint(page);
@@ -105,12 +105,12 @@ try {
     if (sc.t > 8) fail(`the arrival scene ran ${sc.t.toFixed(1)} s`);
     await page.waitForFunction(() => window.__NH.state === 'playing', null, { timeout: 60000 });
     await page.waitForTimeout(900);
-    let a = await page.evaluate(() => { const g = window.__NH, T = g.travel, P = g.playerPos(), p = T.points()[0]; return { city: g.cities.here.id, d: Math.round(Math.hypot(P.x - p.x, P.z - p.z)), mode: g.mode, y: +(P.y - g.world.groundAt(P.x, P.z, 300)).toFixed(1), who: g.who, money: g.money, first: g.roster.chars[0].name, delivered: T.lastDelivery, card: !!document.getElementById('flightcard'), note: (document.getElementById('travelnote') || {}).textContent }; });
+    let a = await page.evaluate(() => { const g = window.__NH, T = g.travel, P = g.playerPos(), p = T.points()[0]; return { city: g.cities.here.id, d: Math.round(Math.hypot(P.x - p.x, P.z - p.z)), mode: g.mode, y: +(P.y - g.world.groundAt(P.x, P.z, 300)).toFixed(1), who: g.who, money: g.money, start: g.roster.chars[0].def.money, first: g.roster.chars[0].name, delivered: T.lastDelivery, card: !!document.getElementById('flightcard'), note: (document.getElementById('travelnote') || {}).textContent }; });
     let r = await rec(page);
     log(`arrived: ${JSON.stringify(a)}`); log(`record: ${JSON.stringify(r)}`);
     if (a.city !== CITY) fail(`arrived in ${a.city}`);
     if (a.d > 15 || a.mode !== 'foot' || Math.abs(a.y) > 2) fail('the character is not standing at the destination\'s flight point');
-    if (a.money !== 2500) fail(`the first character has $${a.money}, not $500 + $2,000`);
+    if (a.money !== a.start + 2000) fail(`the first character has $${a.money}, not their starting cash $${a.start} + $2,000`);      // (round 31: starting cash from prices.js)
     if (a.card) fail('the loading card is still up');
     if (!r || r.flights !== 1 || r.moved !== 2000 || r.fees !== 80 || r.pending.length || !r.visited.miami || !r.visited[CITY]) fail('the record is wrong after the first flight');
     // ---- back, both scenes skipped (a key, then a click), from a character who is not the first

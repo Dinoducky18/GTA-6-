@@ -19,6 +19,7 @@ import { setPartOpen } from '../../vehicles/carparts.js';
 import { Boat } from '../../vehicles/boat.js';
 import { Patrols, Pursuit, Driver } from '../jobkit.js';
 import { LINES, pick } from './lines.js';
+import { usd, rate } from '../prices.js';      // (round 31: 2026 dollars: every street event's pay, cut, bet and loot is a reward)
 
 const _d = new THREE.Vector3(), _v = new THREE.Vector3();
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -197,7 +198,7 @@ class Robbery extends StreetEvent {
         clerk.cower = true; robber.fair = true; robber.hp = 60;
         this.face(robber, clerk); this.face(clerk, robber);
         this.clerk = clerk; this.robber = robber; this.x = s.x; this.z = s.z;
-        this.cash = 300 + Math.round(Math.random() * 8) * 50; this.talkT = 0.5; this.side = 0;
+        this.cash = usd('reward', 300 + Math.round(Math.random() * 8) * 50); this.talkT = 0.5; this.side = 0;
         this.intro = 'A shop is being held up just ahead. Stop it (E), join in (G), or walk away.';
         return true;
     }
@@ -235,7 +236,7 @@ class Robbery extends StreetEvent {
     stopped() {
         this.J.hostiles.remove(this.robber); this.robber.fair = false;
         if (this.alive(this.clerk)) this.say(this.clerk, 'clerkThanks', { name: 'Shopkeeper' });
-        this.end('stopped', { pay: 200, rep: 8, side: 'good', post: 'good', big: 'ROBBERY STOPPED', msg: 'The shopkeeper\'s thanks', why: 'stopped a shop robbery' });
+        this.end('stopped', { pay: usd('reward', 200), rep: 8, side: 'good', post: 'good', big: 'ROBBERY STOPPED', msg: 'The shopkeeper\'s thanks', why: 'stopped a shop robbery' });
     }
     ignore() { const r = this.robber; if (this.alive(r)) { this.say(r, 'robberFlee', { name: 'Robber' }); this.g.peds.flee(r, this.x, this.z, 12); } }
     solve() { const r = this.robber; if (this.state === 'fight' && this.alive(r)) this.g.peds.shoved(r, 1, 0); }
@@ -304,7 +305,7 @@ class Crash extends StreetEvent {
             if (dist2(v.group.position, this.dest) < 12 && v.speed < 2.5) {
                 this.alight();
                 const left = Math.max(0, this.limit2 - this.t);
-                this.end('hospital', { pay: 120 + left * 3, rep: left > 0 ? 8 : 4, side: 'good', post: 'good', big: 'SAVED', msg: left > 0 ? 'They made it in time. The family\'s thanks' : 'They made it, just', why: 'drove a crash victim to hospital' });
+                this.end('hospital', { pay: rate('reward', 120 + left * 3), rep: left > 0 ? 8 : 4, side: 'good', post: 'good', big: 'SAVED', msg: left > 0 ? 'They made it in time. The family\'s thanks' : 'They made it, just', why: 'drove a crash victim to hospital' });
             }
         }
     }
@@ -352,7 +353,7 @@ class Chase extends StreetEvent {
                 const p = this.pur.bail(false);
                 if (p) { this.peds.push(p); p.mission = true; this.say(p, 'hitrunDriver', { name: 'Driver', emo: 'scared' }); }
                 this.patrols.release();
-                this.end('stopped', { pay: 400, rep: 6, side: 'good', post: 'good', big: 'SUSPECT STOPPED', msg: 'The police thank you', why: 'helped the police stop a getaway car' });
+                this.end('stopped', { pay: usd('reward', 400), rep: 6, side: 'good', post: 'good', big: 'SUSPECT STOPPED', msg: 'The police thank you', why: 'helped the police stop a getaway car' });
             } else if (st === 'lost' || this.t > 90) this.end('lost', { msg: 'The getaway car escaped', rep: 1 });
         }
     }
@@ -365,7 +366,7 @@ class Chase extends StreetEvent {
             if (C && C.setWanted) { try { C.setWanted(1, 'You got in the way of a police chase', { pos: P }); } catch (e) { g.police.crime('cop', P); } } else if (g.police) g.police.crime('cop', P);
             this.patrols.release(true);
             if (g.phone && g.phone.notify) setTimeout(() => { try { g.phone.notify({ from: 'Unknown number', text: 'Thanks for the help back there. Check your account.' }); } catch (e) { /* no phone */ } }, 9000);
-            this.end('blocked', { pay: 350, rep: -6, side: 'bad', post: 'bad', big: 'ACCOMPLICE', msg: 'The getaway driver owes you', why: 'blocked the police in a chase' });
+            this.end('blocked', { pay: usd('reward', 350), rep: -6, side: 'bad', post: 'bad', big: 'ACCOMPLICE', msg: 'The getaway driver owes you', why: 'blocked the police in a chase' });
         }
     }
     solve() { if (this.state === 'join') this.getaway.damage = (this.getaway.damage || 0) + 2; }
@@ -383,7 +384,8 @@ class Race extends StreetEvent {
         const car = this.carAt(FAST[Math.floor(Math.random() * FAST.length)], s.x, s.z, s.yaw, [0xff2a6d, 0x05d9e8, 0xf9c80e, 0x7cff00][Math.floor(Math.random() * 4)]);
         car.hasDriver = true; car.awake = true; car.controls.brake = 1; car.lightsOn = true;
         this.racer = car; this.x = s.x; this.z = s.z;
-        this.bet = Math.max(50, Math.min(500, Math.floor((g.money || 0) * 0.1 / 50) * 50 || 200));
+        const B = usd('reward', 50);
+        this.bet = Math.max(B, Math.min(usd('reward', 500), Math.floor((g.money || 0) * 0.1 / B) * B || usd('reward', 200)));
         this.has2 = true; this.revT = 0.3;
         this.intro = `A driver pulls up and revs at you: a street race for $${this.bet}. E to race, G to wave them off.`;
         return true;
@@ -473,7 +475,7 @@ class Ride extends StreetEvent {
                 this.alight();
                 const left = Math.max(0, this.limit2 - this.t);
                 this.J.say(pick(LINES.riderThanks), { ...this.rider, name: 'Passenger' });
-                this.end('driven', { pay: 30 + this.rideD * 0.05 + left * 1.5, rep: 3, side: 'good', post: 'good', msg: left > 0 ? 'Fare and a tip' : 'Fare, no tip: too slow', why: 'gave a stranger a ride' });
+                this.end('driven', { pay: rate('reward', 30 + this.rideD * 0.05 + left * 1.5), rep: 3, side: 'good', post: 'good', msg: left > 0 ? 'Fare and a tip' : 'Fare, no tip: too slow', why: 'gave a stranger a ride' });
             } else if (this.t > this.limit2 + 60) this.end('failed', { msg: 'Your passenger got out and walked' });
         }
     }
@@ -498,7 +500,7 @@ class Snatch extends StreetEvent {
         thief.fair = true; thief.hp = 45;
         g.peds.flee(thief, g.playerPos().x, g.playerPos().z, 14);
         this.victim = victim; this.thief = thief; this.x = thief.x; this.z = thief.z;
-        this.cash = 80 + Math.round(Math.random() * 17) * 10; this.grab = 0; this.shoutT = 0.3;
+        this.cash = usd('reward', 80 + Math.round(Math.random() * 17) * 10); this.grab = 0; this.shoutT = 0.3;
         this.bagL = [{ x: 0, y: 0, z: 0, n: 1, s: 0.55, gone: true }];
         this.intro = 'A thief just grabbed someone\'s bag! Run them down, then give it back or keep it.';
         return true;
@@ -546,7 +548,7 @@ class Snatch extends StreetEvent {
     choose(n) { if (this.state !== 'held') return; if (n === 1) this.giveBack(); else this.keep(); }
     giveBack() {
         if (this.alive(this.victim)) this.say(this.victim, 'victimThanks', { name: 'Owner' });
-        this.end('returned', { pay: 60, rep: 5, side: 'good', post: 'good', big: 'BAG RETURNED', msg: 'A reward from its owner', why: 'caught a bag snatcher' });
+        this.end('returned', { pay: usd('reward', 60), rep: 5, side: 'good', post: 'good', big: 'BAG RETURNED', msg: 'A reward from its owner', why: 'caught a bag snatcher' });
     }
     keep() {
         const g = this.g, C = g.crimes, P = g.playerPos();
@@ -596,7 +598,7 @@ class Breakdown extends StreetEvent {
             if (dist2(bd.group.position, this.goal) < 8) {
                 bd.controls.handbrake = 1;
                 if (this.alive(o)) this.say(o, 'strandedThanks', { name: 'Driver' });
-                this.end('pushed', { pay: 80, rep: 4, side: 'good', post: 'good', big: 'THANKS', msg: 'The driver\'s thanks', why: 'pushed a broken-down car off the road' });
+                this.end('pushed', { pay: usd('reward', 80), rep: 4, side: 'good', post: 'good', big: 'THANKS', msg: 'The driver\'s thanks', why: 'pushed a broken-down car off the road' });
             } else if (this.t > 120) this.end('failed', { msg: 'They called a tow truck in the end', rep: 1 });
         }
     }
@@ -611,7 +613,7 @@ class Breakdown extends StreetEvent {
             this.ring(this.goal);
             g.ui.message('Push the car with yours to the yellow ring ahead. Gently.', 4);
         } else {
-            const cash = 100 + Math.round(Math.random() * 15) * 10, C = g.crimes, P = g.playerPos();
+            const cash = usd('reward', 100 + Math.round(Math.random() * 15) * 10), C = g.crimes, P = g.playerPos();
             if (this.alive(o)) { this.say(o, 'strandedRobbed', { name: 'Driver', emo: 'scared' }); o.wave = 0; }
             if (C) { try { C.report('mugging', P, { detail: 'robbed a stranded driver', victim: this.alive(o) ? o : undefined }); } catch (e) { /* the law's own business */ } }
             if (this.alive(o)) { o.mission = false; g.peds.flee(o, P.x, P.z, 10); }
@@ -669,7 +671,7 @@ class Gang extends StreetEvent {
         } else if (this.state === 'brawl') {
             this.target = crew.find((p) => this.alive(p) && !this.isDown(p)) || this;
             if (g.weapons && (g.weapons.down || g.weapons.health <= 0)) { this.end('beaten', { msg: 'They left you on the pavement', rep: 1 }); return; }
-            if (crew.every((p) => !this.alive(p) || this.isDown(p))) { this.end('won', { pay: 120, rep: -4, post: 'bad', big: 'LAST ONE STANDING', msg: 'What fell out of their pockets', why: 'beat up a street crew' }); return; }
+            if (crew.every((p) => !this.alive(p) || this.isDown(p))) { this.end('won', { pay: usd('reward', 120), rep: -4, post: 'bad', big: 'LAST ONE STANDING', msg: 'What fell out of their pockets', why: 'beat up a street crew' }); return; }
             if (this.t > 90) { this.J.hostiles.clear(true); this.end('failed', { msg: 'They ran for it' }); }
         }
     }
@@ -723,7 +725,7 @@ class Tourist extends StreetEvent {
     choose(n) {
         const p = this.p;
         p.wave = 0;
-        if (n === 1) { this.say(p, 'touristThanks', { name: 'Tourist' }); this.end('helped', { pay: 20, rep: 2, side: 'good', post: 'good', msg: 'A tip from a grateful tourist', why: 'helped a lost tourist' }); }
+        if (n === 1) { this.say(p, 'touristThanks', { name: 'Tourist' }); this.end('helped', { pay: usd('reward', 20), rep: 2, side: 'good', post: 'good', msg: 'A tip from a grateful tourist', why: 'helped a lost tourist' }); }
         else { this.say(p, 'touristPrank', { name: 'Tourist' }); this.end('pranked', { rep: -2, side: 'bad', post: 'bad', postText: 'A local in {place} sent us the wrong way on purpose. Some welcome.', msg: 'You sent them off the wrong way', why: 'sent a tourist the wrong way' }); }
         if (this.alive(p)) { p.mission = false; p.mode = 'walk'; }
     }
@@ -754,7 +756,7 @@ class HitRun extends StreetEvent {
             if (st === 'stopped') {
                 const d = this.pur.bail(false);
                 if (d) { this.peds.push(d); d.mission = true; this.say(d, 'hitrunDriver', { name: 'Driver', emo: 'scared' }); }
-                this.end('caught', { pay: 300, rep: 6, side: 'good', post: 'good', big: 'DRIVER CAUGHT', msg: 'A reward from the police', why: 'caught a hit-and-run driver' });
+                this.end('caught', { pay: usd('reward', 300), rep: 6, side: 'good', post: 'good', big: 'DRIVER CAUGHT', msg: 'A reward from the police', why: 'caught a hit-and-run driver' });
             } else if (st === 'lost' || this.t > 90) this.end('lost', { msg: 'The driver got away', rep: 1 });
         } else if (this.state === 'wait') {
             this.wait -= dt;
@@ -794,7 +796,7 @@ class Armored extends StreetEvent {
         this.bagL = [{ x: bx - fx * 0.8, y: g.world.groundAt(bx, bz), z: bz - fz * 0.8, n: 3, s: 0.8, gone: false }];
         this.J.drawSacks(this.bagL);
         this.x = bx; this.z = bz; this.talkT = 0.5;
-        this.cash = 1500 + Math.round(Math.random() * 10) * 100;
+        this.cash = usd('reward', 1500 + Math.round(Math.random() * 10) * 100);
         this.intro = 'An armoured van is being robbed! Stop the robbers (E) or grab the cash yourself (G).';
         return true;
     }
@@ -832,7 +834,7 @@ class Armored extends StreetEvent {
     stopped() {
         this.J.hostiles.clear(false);
         this.bagL[0].gone = true; this.J.drawSacks(null);
-        this.end('stopped', { pay: 600, rep: 10, side: 'good', post: 'good', big: 'ROBBERY FOILED', msg: 'A reward from the security firm', why: 'stopped an armoured van robbery' });
+        this.end('stopped', { pay: usd('reward', 600), rep: 10, side: 'good', post: 'good', big: 'ROBBERY FOILED', msg: 'A reward from the security firm', why: 'stopped an armoured van robbery' });
     }
     solve() {
         const g = this.g;
@@ -914,7 +916,7 @@ class BoatTrouble extends StreetEvent {
             if (this.wait <= 0) this.end('called', { rep: 3, side: 'good', post: 'good', msg: 'A coast guard launch tows them in', why: 'called the coast guard for a boat in trouble' });
         } else if (this.state === 'reach') {
             this.target = this.boat.group.position;
-            if (this.dist < 12 || this.reached) { this.J.say(pick(LINES.boaterThanks), { name: 'Boater' }); this.end('rescued', { pay: 150, rep: 6, side: 'good', post: 'good', big: 'RESCUED', msg: 'The boater\'s thanks', why: 'went out to a boat in trouble' }); }
+            if (this.dist < 12 || this.reached) { this.J.say(pick(LINES.boaterThanks), { name: 'Boater' }); this.end('rescued', { pay: usd('reward', 150), rep: 6, side: 'good', post: 'good', big: 'RESCUED', msg: 'The boater\'s thanks', why: 'went out to a boat in trouble' }); }
             else if (this.t > 120) this.end('failed', { msg: 'The coast guard got there first', rep: 1 });
         }
     }

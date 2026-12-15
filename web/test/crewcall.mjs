@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -253,7 +254,7 @@ check('split', 'jobs with 2, 3 and 4 people (a hired hand among them): the squad
         if (r.res.split.ways !== n || sh.length !== n || sh.some((x) => Math.abs(x - r.res.split.take / n) > 1)) fails.push(`${n}: not split ${n} ways: ${JSON.stringify(r.res.split)}`);
         const gained = r.res.money[who] - r.set.before[who];
         // (the job's own small extras, a pick-up or a bonus, may come on top of the share)
-        if (gained < r.res.split.take / n - 2 || gained > r.res.split.take / n + 5000) fails.push(`${n}: the player got ${gained}, not ${Math.round(r.res.split.take / n)}`);
+        if (gained < r.res.split.take / n - 2 || gained > r.res.split.take / n + usd('reward', 5000)) fails.push(`${n}: the player got ${gained}, not ${Math.round(r.res.split.take / n)}`);
         if (keys.includes('h:juno') && !r.set.mates.some((m) => m.name === 'Juno Szabo')) fails.push('the hired hand was not in the squad under her own name');
         if (r.res.crewAfter !== 0) fails.push(`${n}: the crew list was not spent after the job`);
     }

@@ -12,6 +12,7 @@ import { gunHooks, COL } from './gunmesh.js';
 import { carMaterial } from '../vehicles/carmaterial.js';
 import { GUN_PATTERNS } from '../vehicles/carlook.js';
 import { LAMPK, code } from '../vehicles/carkit.js';
+import { usd } from './prices.js';
 
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 
@@ -40,7 +41,10 @@ for (const [id, [name, col, price, rough, metal]] of Object.entries(PAT)) {
 }
 export const SIGHTS = { factory: ['Factory', null, 0], green: ['Green', 0x2aff6a, 120], red: ['Red', 0xff2a1a, 120], orange: ['Orange', 0xff8a1a, 120], yellow: ['Yellow', 0xffe23a, 120], blue: ['Blue', 0x3a7aff, 120] };
 export const LASERS = { red: ['Red', 0xff2418, 0], green: ['Green', 0x22ff55, 350], blue: ['Blue', 0x2a6aff, 450] };
-export const ENGRAVE_PRICE = 1500;
+export const ENGRAVE_PRICE = usd('retail', 1500);
+// (round 31: 2026 dollars, prices.js) a gun's coatings, sights and lasers are gun work at about 2020 shop prices: x 'retail', once, here
+for (const f of Object.values(GUN_FINISHES)) f.price = usd('retail', f.price);
+for (const t of [SIGHTS, LASERS]) for (const v of Object.values(t)) v[2] = usd('retail', v[2]);
 export const ZONES = [['slide', 'Slide / receiver'], ['frame', 'Frame'], ['furn', 'Furniture: grips, stock, handguard']];
 export const FIN_NONE = { slide: 'factory', frame: 'factory', furn: 'factory', engrave: false, sight: 'factory', laser: 'red' };
 

@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { ROAD_BY_ID } from '../world/plan.js';
 import { wrapAngle } from '../core/rng.js';
-import { CRIME } from './law.js';
+import { CRIME, FINE_OTHER } from './law.js';
 import { prebuild } from '../vehicles/carprebuild.js';
 import { isBuilt } from '../vehicles/carbody.js';
 import { carMaterial, setFinish } from '../vehicles/carmaterial.js';
@@ -137,7 +137,7 @@ export class Response {
             // (what was only reported is pinned on him now that they have him, if it was recent)
             if (e.status === 2 && C.now() - (e.day * 24 + e.hour) > 24) continue;
             e.status = 4; e.note = 'convicted';
-            fine += (CRIME[e.type] ? CRIME[e.type].fine : 200); n++;
+            fine += (CRIME[e.type] ? CRIME[e.type].fine : FINE_OTHER); n++;
         }
         fine = Math.min(Math.max(0, Math.round(g.money)), fine);
         g.money -= fine;

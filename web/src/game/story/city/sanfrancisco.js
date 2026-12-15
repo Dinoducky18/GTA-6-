@@ -6,10 +6,13 @@
 // the same company holds the city's contract to "make them safe"; and when a real quake comes, Ashgrove means to blame
 // its damage on the four, whose names are already on his security reports. The end, on the morning the ground moves:
 // the proof goes to a fraud inspector at City Hall, or the four keep the deeds. Every place is a rule (a kind of
-// district, a landmark by its id, the map's own spots). Plain data: nothing is imported.
+// district, a landmark by its id, the map's own spots). Plain data: only prices.js is imported.
+
+import { usd } from '../../prices.js';
 
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 
+// (round 31: 2026 dollars, prices.js)
 export default {
     city: 'sanfrancisco', title: 'Fault Line', endingFlag: 'sf_end',
     blurb: 'The old painted houses are being condemned one street at a time, and a start-up in SoMa is buying every one. A tenants\' organiser wants to know who signs the papers.',
@@ -29,7 +32,7 @@ export default {
             at: { district: 'midtown', pick: 1 },
             blurb: 'Honora needs the courier van that carries Keystone\'s condemnation notices. Espie drove vans on these hills for nine years and never once rolled back.',
             ring: 'Esperanza? Honora Quist, from the laundromat. Keystone sends its notices round in a van every morning, and three of my families got one yesterday. I want the next batch before it gets delivered. Come to Union Square.',
-            reward: { money: 1800, rep: 10 },
+            reward: { money: usd('reward', 1800), rep: 10 },
             steps: [
                 sc([['sf_honora', 'White van, no name on it. It parks by the square while the driver buys coffee. Inside are the notices for next week, and the survey every one is signed against.'], [0, 'And then?'], ['sf_honora', 'Then you get it over the hill and down to the Mission before his coffee is cold.'], [0, 'Over the hill. In a van. Fine. I have done it with a fridge in the back.']]),
                 { type: 'steal', at: { from: 'start', dist: [60, 150] }, car: 'van', paint: 0xf0f0ec, text: 'Take Keystone\'s courier van', label: 'The van', checkpoint: true },
@@ -44,7 +47,7 @@ export default {
             at: { landmark: 'city_sf_redbridge' },
             blurb: 'The engineer who signs the surveys runs a crew on the red bridge. Sefa painted that bridge for fifteen years; he knows when a truck on the deck is carrying the wrong thing.',
             ring: 'Mr Leiataua, Honora Quist. The engineer who condemns our houses is on the red bridge today with a Keystone truck. You know that bridge better than anyone. Come and look.',
-            reward: { money: 2400, rep: 12 },
+            reward: { money: usd('reward', 2400), rep: 12 },
             steps: [
                 sc([['sf_honora', 'His name is on every survey. Today he is on the bridge with a truck full of filing boxes. Why does a man take his files out on a bridge?'], [1, 'To drop them in the strait. Fifteen years up there, you learn what goes over the rail. Paint tins. Ex-wives\' letters. Evidence.'], ['sf_honora', 'Then stop the truck before the middle.'], [1, 'Lady, I am going to stop the truck.']]),
                 { type: 'goto', at: { from: 'start', dist: [200, 420] }, text: 'Get to the bridge approach before the truck goes out on the deck', car: true, r: 20, checkpoint: true, label: 'The approach' },
@@ -60,7 +63,7 @@ export default {
             at: { district: 'villas', pick: 1 },      // (a street of the Marina's side, away from the rotunda: the meeting is not to see her arrive)
             blurb: 'Corwin Ashgrove gives a gala every year at the rotunda by the lagoon. Ondine can shoot a clay off the bluffs at a hundred metres; tonight she only has to take a photograph.',
             ring: 'Ondine? Honora. Ashgrove is at the rotunda tonight with Rudd Kessler. I need the two of them in one picture, and I need it from across the lagoon.',
-            reward: { money: 2600, rep: 12 },
+            reward: { money: usd('reward', 2600), rep: 12 },
             steps: [
                 sc([['sf_honora', 'Kessler is ex-police. He signs Keystone\'s "safety reports", the ones that say the tenants were threatening. I want him and Ashgrove together.'], [2, 'A lagoon, a crowd in black ties, and fog coming in off the strait. I have shot in worse light.'], ['sf_honora', 'Photograph, Ondine. Not shot.'], [2, 'I heard you the first time.']]),
                 { type: 'photo', at: { landmark: 'city_sf_rotunda' }, person: 'sf_corwin', person2: 'sf_rudd', range: 70, near: 11, text: 'Photograph Ashgrove and Kessler at the gala (do not get close)', label: 'The gala', checkpoint: true },
@@ -75,7 +78,7 @@ export default {
             at: { district: 'towers', pick: 2 },
             blurb: 'Keystone keeps its real books on its own server in a tower downtown. Anselm built the badge system for that building, and his old badge still opens every door he ever fitted.',
             ring: 'Anselm, it is Honora. You fitted the doors at Keystone\'s tower. I need what is on their server, before the next notices go out.',
-            reward: { money: 3000, rep: 14 },
+            reward: { money: usd('reward', 3000), rep: 14 },
             steps: [
                 sc([['sf_honora', 'The forged surveys were typed somewhere. The money for the "safety" contract went somewhere. It is all on their own machine.'], [3, 'They never took my badge off the system. Nobody ever does. They just change the name on the door.'], ['sf_honora', 'There is an inspector at City Hall, Lorna Ishida. She has been counting the notices too. Take it to her, nobody else.'], [3, 'City Hall. I will wear a tie.']]),
                 { type: 'enter', at: { district: 'towers', from: 'start', dist: [150, 320] }, text: 'Get into Keystone\'s offices with the old badge', label: 'The offices', checkpoint: true },
@@ -91,7 +94,7 @@ export default {
             at: { district: 'towers', pick: 4 },
             blurb: 'The ground is moving: the quake is here, and Keystone\'s armoured car is taking the real surveys and the deeds out of the city while every siren is busy. All four are needed.',
             ring: 'That was a quake, and a big one. Ashgrove is moving his papers right now, while the city is counting its windows. If you four want your names off his reports, be at the ferry hall before he is.',
-            reward: { money: 9000, rep: 30 },
+            reward: { money: usd('reward', 9000), rep: 30 },
             steps: [
                 sc([['sf_ishida', 'He takes them down the Embarcadero in an armoured car, to a boat at the ferry hall. I will be on the water.'], [0, 'Then the car has to stop before the boat. With us behind it.'], [2, 'Kessler\'s men will be on the piers.'], [1, 'And the papers?'], ['sf_ishida', 'Evidence. Every deed, Mr Leiataua. Count them twice.'], [3, 'I will put the forged surveys on every screen in Keystone\'s lobby. Call it a seismic report.']]),
                 { type: 'switch', to: 0, at: { same: 'start' }, text: 'Switch to Espie (hold Z): she drives', onStart: [['disaster', 'earthquake']] },

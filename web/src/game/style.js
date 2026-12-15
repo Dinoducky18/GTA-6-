@@ -26,17 +26,20 @@
 // the named outfits. A save without it starts each of them in their own clothes.
 
 import * as THREE from 'three';
-import { ITEMS, ITEM, BANDS, CATS, SLOTS, SLOT_NAMES, STARTING, TOP_MESH, SET_CUTS, SET_COLORS, LEGS_MESH, LEG_CUT, TOP_BLOCK, UNLOCKS, HAIR_NAMES, HAIR_PRICE, HAIR_COLORS, BEARDS, BROWS, colorName } from './styledata.js';
+import { ITEMS, ITEM, BANDS, CATS, SLOTS, SLOT_NAMES, STARTING, TOP_MESH, SET_CUTS, SET_COLORS, LEGS_MESH, LEG_CUT, TOP_BLOCK, UNLOCKS, HAIR_NAMES, HAIR_PRICE, HAIR_COLORS, BEARDS, BROWS, BARBER_DEFAULT, colorName } from './styledata.js';
 import { DESIGNS, DESIGN, PLACES, PLACE, REMOVAL, fits, designCanvas, bakeInk } from './tattoos.js';
 import { planStyleSites } from './stylesites.js';
 import { rosterEntry, legacyMesh, HAIR_STYLES } from './humanroster.js';
 import { OUTFITS } from '../crime/record.js';
 import { applyBrands, brandSites, BRANDS } from '../data/clothing_brands.js';
 import { logoDataURL, logoCanvas } from '../data/logos.js';
+import { usd } from './prices.js';
 import { itemLogos } from './clothlogos.js';      // ROUND 12 LOGOS: brand marks on worn clothes
 
 const $ = (id) => document.getElementById(id);
 const cash = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
+// (round 31: 2026 dollars, prices.js) a big buy and a rich-looking outfit, by the old clothes prices x 'retail'
+const BIG_BUY = usd('retail', 400), RICH_WORN = usd('retail', 2000);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0').slice(-6)}`;
 const IDS = ['mara', 'dez', 'lena', 'tomas'];
@@ -506,10 +509,10 @@ export class Style {
         if (!d) return out;
         if (this.mode === 'clothes') { for (const s of SLOTS) { const it = ITEM.get(d.worn[s]); if (it && !d.owned.has(it.id)) out.push([it.name, it.price]); } }
         else if (this.mode === 'barber') {
-            if (d.hair.style !== b.hair.style) out.push([`${HAIR_NAMES[d.hair.style]} cut`, HAIR_PRICE[d.hair.style] || 30]);
-            if (d.hair.color !== b.hair.color) { const c = HAIR_COLORS.find((x) => x[1] === d.hair.color); out.push([`${c ? c[0] : 'New'} colour`, c ? c[2] : 35]); }
-            if (d.hair.beard !== b.hair.beard) { const x = BEARDS.find((y) => y[0] === d.hair.beard); out.push([x ? x[1] : 'Shave', x ? x[2] : 10]); }
-            if (d.hair.brow !== b.hair.brow) { const x = BROWS[d.hair.brow] || BROWS[0]; out.push([`${x[1]} eyebrows`, x[2] || 12]); }
+            if (d.hair.style !== b.hair.style) out.push([`${HAIR_NAMES[d.hair.style]} cut`, HAIR_PRICE[d.hair.style] || BARBER_DEFAULT.cut]);
+            if (d.hair.color !== b.hair.color) { const c = HAIR_COLORS.find((x) => x[1] === d.hair.color); out.push([`${c ? c[0] : 'New'} colour`, c ? c[2] : BARBER_DEFAULT.colour]); }
+            if (d.hair.beard !== b.hair.beard) { const x = BEARDS.find((y) => y[0] === d.hair.beard); out.push([x ? x[1] : 'Shave', x ? x[2] : BARBER_DEFAULT.beard]); }
+            if (d.hair.brow !== b.hair.brow) { const x = BROWS[d.hair.brow] || BROWS[0]; out.push([`${x[1]} eyebrows`, x[2] || BARBER_DEFAULT.brow]); }
         } else if (this.mode === 'tattoo') {
             for (const p of PLACES) {
                 const now = d.tats[p.id], was = b.tats[p.id];
@@ -603,10 +606,10 @@ export class Style {
     }
     pageBarber() {
         const d = this.draft.hair, b = this.base.hair;
-        if (this.tab === 'hair') return this.group('Cut', `<div class="opts">${HAIR_STYLES.map((s) => this.btn('hair', s, HAIR_NAMES[s], d.style === s, s === b.style ? 'now' : cash(HAIR_PRICE[s] || 30))).join('')}</div>`, 'sixteen cuts; a hat hides most of them');
+        if (this.tab === 'hair') return this.group('Cut', `<div class="opts">${HAIR_STYLES.map((s) => this.btn('hair', s, HAIR_NAMES[s], d.style === s, s === b.style ? 'now' : cash(HAIR_PRICE[s] || BARBER_DEFAULT.cut))).join('')}</div>`, 'sixteen cuts; a hat hides most of them');
         if (this.tab === 'colour') return this.group('Colour', `<div class="opts stcolors">${HAIR_COLORS.map((c) => this.btn('haircol', c[1], `${this.dot(c[1])}${c[0]}`, d.color === c[1], c[1] === b.color ? 'now' : cash(c[2]))).join('')}</div>`, 'eyebrows follow');
         if (this.tab === 'beard') return this.group('Beard', `<div class="opts">${BEARDS.map((x) => this.btn('beard', x[0], x[1], d.beard === x[0], x[0] === b.beard ? 'now' : cash(x[2]))).join('')}</div>`);
-        return this.group('Eyebrows', `<div class="opts">${BROWS.map((x, k) => this.btn('brow', k, x[1], d.brow === k, k === b.brow ? 'now' : cash(x[2] || 12))).join('')}</div>`);
+        return this.group('Eyebrows', `<div class="opts">${BROWS.map((x, k) => this.btn('brow', k, x[1], d.brow === k, k === b.brow ? 'now' : cash(x[2] || BARBER_DEFAULT.brow))).join('')}</div>`);
     }
     pageTattoo() {
         const d = this.draft, pl = PLACE.get(this.place) || PLACES[0], cur = d.tats[pl.id];
@@ -689,7 +692,7 @@ export class Style {
             this.commit();
             this.apply();
             g.ui.toast(total > 0 ? `${this.mode === 'clothes' ? 'Bought and on' : this.mode === 'barber' ? 'Done' : 'Inked'}: ${cash(total)}` : 'Changed', { kind: 'good', key: 'style', secs: 2.5 });
-            if (this.site && total >= 400) this.remark(this.site, total);
+            if (this.site && total >= BIG_BUY) this.remark(this.site, total);
             else if (g.charVoice && total > 0) g.charVoice.say('shop');
             this.render();
             if (g.autosaveSoon) g.autosaveSoon('shop');
@@ -714,12 +717,12 @@ export class Style {
         let text;
         if (D) {
             // the dialogue (dialogue_npc.js): no line again soon, by the shop and by who is shopping
-            const deck = W.mask ? 'shop.mask' : worth >= 2000 ? 'shop.rich' : `shop.${site.kind}`;
+            const deck = W.mask ? 'shop.mask' : worth >= RICH_WORN ? 'shop.rich' : `shop.${site.kind}`;
             text = D.line(deck, { p: site.band === 2 ? 'designer' : 'budget', h: undefined }, `keeper:${site.id}`, { shop: site.brand || site.name });
         }
         if (!text) {
             if (W.mask) text = pick(GREET.mask);
-            else if (worth >= 2000) text = pick(site.kind === 'clothes' && site.band === 2 ? GREET.richDesigner : GREET.rich);
+            else if (worth >= RICH_WORN) text = pick(site.kind === 'clothes' && site.band === 2 ? GREET.richDesigner : GREET.rich);
             else text = site.kind === 'clothes' ? pick(GREET.clothes[site.band === 2 ? 1 : 0]).replace('%s', site.brand || site.name) : pick(GREET[site.kind]);
         }
         this.say(site, text);
@@ -727,8 +730,8 @@ export class Style {
     remark(site, total) {
         const D = this.game.dialogue;
         const pick = (a) => a[Math.floor(Math.random() * a.length) % a.length];
-        const text = D ? D.line('shop.thanks', { f: total >= 2000 ? ['big'] : [] }, `keeper:${site.id}`) : '';
-        this.say(site, text || (total >= 2000 ? pick(['A pleasure. Do come again.', 'Excellent taste, if I may say.']) : pick(['Suits you.', 'Good choice. Wear it well.'])));
+        const text = D ? D.line('shop.thanks', { f: total >= RICH_WORN ? ['big'] : [] }, `keeper:${site.id}`) : '';
+        this.say(site, text || (total >= RICH_WORN ? pick(['A pleasure. Do come again.', 'Excellent taste, if I may say.']) : pick(['Suits you.', 'Good choice. Wear it well.'])));
     }
 
     // ------------------------------------------------------------------ the camera, while the screen is open

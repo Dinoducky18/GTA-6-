@@ -197,7 +197,7 @@ export default {
             own: { name: 'Cream racing tee and faded jeans' },
             voice: { pitch: 1.04, rate: 1.08, tone: 'dry, quick, a Valley drawl' },
             skills: { driving: 0.9, shooting: 0.3, stealth: 0.4, strength: 0.35 },
-            money: 700, car: { kind: 'muscle', paint: 0xd8601a, finish: 'matte', rim: 'five', rimColor: 0x1c1c1c, tint: 0.3, tune: {} },
+            car: { kind: 'muscle', paint: 0xd8601a, finish: 'matte', rim: 'five', rimColor: 0x1c1c1c, tint: 0.3, tune: {} },
             kit: [['glock17', 2]], home: 0, haunt: 'taxi', doing: 'by the taxi rank, timing the lights down the boulevard',
         },
         {
@@ -212,7 +212,7 @@ export default {
             own: { name: 'Black work shirt and pressed khakis' },
             voice: { pitch: 0.82, rate: 0.9, tone: 'slow, warm, East LA' },
             skills: { driving: 0.5, shooting: 0.3, stealth: 0.2, strength: 0.95 },
-            money: 1000, car: { kind: 'saloon', paint: 0x8a0e1a, finish: 'metallic', rim: 'five', rimColor: 0xd8c070, tint: 0.2, tune: {} },
+            car: { kind: 'saloon', paint: 0x8a0e1a, finish: 'metallic', rim: 'five', rimColor: 0xd8c070, tint: 0.2, tune: {} },
             kit: [['crowbar', 0], ['bat', 0]], home: 3, haunt: 'chop', doing: 'outside the breakers, pricing a set of wire wheels',
         },
         {
@@ -227,7 +227,7 @@ export default {
             own: { name: 'Wine silk blouse and black slacks' },
             voice: { pitch: 0.96, rate: 0.94, tone: 'level, exact, amused' },
             skills: { driving: 0.45, shooting: 0.95, stealth: 0.5, strength: 0.2 },
-            money: 2600, car: { kind: 'suv', paint: 0xe8e8ea, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.5, tune: {} },
+            car: { kind: 'suv', paint: 0xe8e8ea, finish: 'metallic', rim: 'five', rimColor: 0x2a2a2a, tint: 0.5, tune: {} },
             kit: [['glock17', 2], ['r700', 2]], home: 2, haunt: 'gunshop', doing: 'outside the gun shop, reading the range board',
         },
         {
@@ -242,7 +242,7 @@ export default {
             own: { name: 'White valet shirt, black waistcoat and trousers' },
             voice: { pitch: 1.1, rate: 1.05, tone: 'bright, Midwestern, always auditioning' },
             skills: { driving: 0.6, shooting: 0.25, stealth: 0.95, strength: 0.3 },
-            money: 400, car: { kind: 'hatch', paint: 0x4a6a8a, finish: 'gloss', rim: 'five', rimColor: 0x8a8e92, tint: 0.15, tune: {} },
+            car: { kind: 'hatch', paint: 0x4a6a8a, finish: 'gloss', rim: 'five', rimColor: 0x8a8e92, tint: 0.15, tune: {} },
             kit: [['knife', 0], ['lockpick', 0]], home: 1, haunt: 'hardware', doing: 'at the hardware shop, trying keys in a display lock',
         },
     ],

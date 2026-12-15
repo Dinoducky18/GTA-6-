@@ -32,7 +32,7 @@ try {
     const site = await page.evaluate(() => {
         const g = window.__NH, W = g.workshop;
         const s = W.sites.find((x) => x.kind === 'tune') || W.sites[0];
-        g.money = 250000;
+        g.money = 1000000;      // (round 31: the workshop in 2026 dollars)
         const yaw = Math.atan2(s.ox, s.oz);
         const x = s.dx - s.ox * 13, z = s.dz - s.oz * 13;
         if (g.mode === 'drive') g.exitVehicle(true);

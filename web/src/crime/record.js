@@ -8,6 +8,7 @@ import { GUNS } from '../data/guns.js';
 import { gunOf } from '../game/weapondata.js';
 import { CRIME, STATUS } from './law.js';
 import { TOOLS } from './cartheft.js';
+import { usd } from '../game/prices.js';
 
 const $ = (id) => document.getElementById(id);
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
@@ -23,15 +24,17 @@ const BLURB = {
     bat: 'Two or three blows put someone down.',
     knife: 'Quick and quiet.',
 };
+// (round 31: 2026 dollars, prices.js) the outfits and the refills at old (about 2020) shop prices x 'retail'
+const REFILL = usd('retail', 15), PICKS = usd('retail', 60);
 export const OUTFITS = [
-    { id: 'hoodie', name: 'Grey hoodie and jeans', shirt: 0x6e737b, pants: 0x2a3a5a, sleeves: 1, shorts: false, price: 60 },
-    { id: 'suit', name: 'Black suit', shirt: 0x15171c, pants: 0x15171c, sleeves: 1, shorts: false, price: 320 },
-    { id: 'hivis', name: 'Hi-vis jacket and work trousers', shirt: 0xd8e020, pants: 0x3a3a3a, sleeves: 1, shorts: false, price: 45 },
-    { id: 'track', name: 'Red tracksuit', shirt: 0xb02a2a, pants: 0xb02a2a, sleeves: 1, shorts: false, price: 80 },
-    { id: 'chinos', name: 'White shirt and chinos', shirt: 0xf2f2f2, pants: 0xa09070, sleeves: 0, shorts: false, price: 110 },
-    { id: 'parka', name: 'Green parka', shirt: 0x2a7a4a, pants: 0x1a1a1a, sleeves: 1, shorts: false, price: 140 },
-    { id: 'beach', name: 'Orange shirt and shorts', shirt: 0xf08a3a, pants: 0x8a8070, sleeves: 0, shorts: true, price: 50 },
-    { id: 'overalls', name: 'Navy overalls', shirt: 0x16335f, pants: 0x16335f, sleeves: 1, shorts: false, price: 70 },
+    { id: 'hoodie', name: 'Grey hoodie and jeans', shirt: 0x6e737b, pants: 0x2a3a5a, sleeves: 1, shorts: false, price: usd('retail', 60) },
+    { id: 'suit', name: 'Black suit', shirt: 0x15171c, pants: 0x15171c, sleeves: 1, shorts: false, price: usd('retail', 320) },
+    { id: 'hivis', name: 'Hi-vis jacket and work trousers', shirt: 0xd8e020, pants: 0x3a3a3a, sleeves: 1, shorts: false, price: usd('retail', 45) },
+    { id: 'track', name: 'Red tracksuit', shirt: 0xb02a2a, pants: 0xb02a2a, sleeves: 1, shorts: false, price: usd('retail', 80) },
+    { id: 'chinos', name: 'White shirt and chinos', shirt: 0xf2f2f2, pants: 0xa09070, sleeves: 0, shorts: false, price: usd('retail', 110) },
+    { id: 'parka', name: 'Green parka', shirt: 0x2a7a4a, pants: 0x1a1a1a, sleeves: 1, shorts: false, price: usd('retail', 140) },
+    { id: 'beach', name: 'Orange shirt and shorts', shirt: 0xf08a3a, pants: 0x8a8070, sleeves: 0, shorts: true, price: usd('retail', 50) },
+    { id: 'overalls', name: 'Navy overalls', shirt: 0x16335f, pants: 0x16335f, sleeves: 1, shorts: false, price: usd('retail', 70) },
 ];
 
 export class RecordScreen {
@@ -115,9 +118,9 @@ export class RecordScreen {
             for (const id of HARDWARE) {
                 const gun = gunOf(id), own = L.has(id), it = L.inv[id];
                 let state = '', opts = '';
-                if (id === 'jerrycan') { state = own ? `${it.mag}% full` : ''; opts = own ? (it.mag < 100 ? this.btn('fill', id, 'Fill it up', 15) : '<span class="small">full</span>') : this.btn('buy', id, 'Buy, full', gun.$); }
-                else if (id === 'spraycan') { state = own ? `${Math.round(it.mag)}% left` : ''; opts = own ? (it.mag < 100 ? this.btn('fill', id, 'A new can', 15) : '<span class="small">full</span>') : this.btn('buy', id, 'Buy', gun.$); }
-                else if (id === 'lockpick') { state = own ? `${it.mag} picks` : ''; opts = own ? (it.mag < 5 ? this.btn('fill', id, 'A new set', 60) : '<span class="small">a full set</span>') : this.btn('buy', id, 'Buy', gun.$); }
+                if (id === 'jerrycan') { state = own ? `${it.mag}% full` : ''; opts = own ? (it.mag < 100 ? this.btn('fill', id, 'Fill it up', REFILL) : '<span class="small">full</span>') : this.btn('buy', id, 'Buy, full', gun.$); }
+                else if (id === 'spraycan') { state = own ? `${Math.round(it.mag)}% left` : ''; opts = own ? (it.mag < 100 ? this.btn('fill', id, 'A new can', REFILL) : '<span class="small">full</span>') : this.btn('buy', id, 'Buy', gun.$); }
+                else if (id === 'lockpick') { state = own ? `${it.mag} picks` : ''; opts = own ? (it.mag < 5 ? this.btn('fill', id, 'A new set', PICKS) : '<span class="small">a full set</span>') : this.btn('buy', id, 'Buy', gun.$); }
                 else if (id === 'molotov') { const n = own ? it.mag + (L.ammo.bottle || 0) : 0; state = own ? `${n} of 6` : ''; opts = n < 6 ? this.btn(own ? 'bottle' : 'buy', id, own ? 'One more' : 'Buy one', gun.$) : '<span class="small">all you can carry</span>'; }
                 else opts = own ? '<span class="small">owned</span>' : this.btn('buy', id, 'Buy', gun.$);
                 h += this.row(gun.model, BLURB[id], state, opts);
@@ -173,7 +176,7 @@ export class RecordScreen {
             g.weapons.equip(v, true);
         } else if (what === 'fill') {
             const it = L.inv[v], gun = gunOf(v);
-            if (!it || !this.pay(v === 'lockpick' ? 60 : 15)) return;
+            if (!it || !this.pay(v === 'lockpick' ? PICKS : REFILL)) return;
             it.mag = gun.mag[0];
         } else if (what === 'bottle') {
             const gun = gunOf(v), it = L.inv[v];

@@ -37,6 +37,7 @@ import { MINI } from '../core/edition.js';
 import { applyDesign } from './cardesign.js';
 import { applyBody } from './carbodydef.js';
 import { physFor } from './realperf.js';
+import { carUsd } from '../game/prices.js';    // (round 31: what a model costs in 2026 dollars; `price` stays the catalogue's own value index for tiers and trims)
 
 const STYLES = {
     saloon: { cls: 'saloon', doors: 4, boot: 'lid', tumble: 24, shoulder: 0.045, crown: 0.035, lean: 0.14, tailLean: 0.09, crease: true, k: { noseH: 0.5, cowl: 0.16, cowlH: 0.675, ws: 28, roofEnd: 0.9, roofDrop: 0.045, rw: 23, deckH: 0.745, tailH: 0.73, cPillar: 0.34 }, face: 'modern', tail: 'wide', rim: 'split' },
@@ -433,7 +434,7 @@ for (const e0 of LIST) {
     const st = STYLES[e.style], o = e.o;
     const [L, W, H, wb, fo, track] = e.dim;
     const k = st.k;
-    const P = { id: e.id, make: e.make, model: e.model, year: e.year, style: e.style, price: e.price, L, W, H, wb, fo, track, clr: o.clr ?? (TRUCKS.has(e.style) ? 0.28 : e.style === 'suv' || e.style === 'pickup' ? 0.22 : e.style === 'van' ? 0.17 : e.style === 'super' ? 0.115 : 0.14), wr: e.tyre[0], tw: e.tyre[1] };
+    const P = { id: e.id, make: e.make, model: e.model, year: e.year, style: e.style, price: e.price, usd: carUsd(e.id, e.price), L, W, H, wb, fo, track, clr: o.clr ?? (TRUCKS.has(e.style) ? 0.28 : e.style === 'suv' || e.style === 'pickup' ? 0.22 : e.style === 'van' ? 0.17 : e.style === 'super' ? 0.115 : 0.14), wr: e.tyre[0], tw: e.tyre[1] };
     for (const key of Object.keys(st)) if (key !== 'k') P[key] = st[key];
     // the style's shares of the car's own size
     P.noseH = k.noseH * H;
@@ -500,7 +501,7 @@ export function applyProfiles(SPECS) {
 
 // What the showroom sells besides the first seven.
 export function showroomExtras(have) {
-    return Object.entries(PROFILES).filter(([id, p]) => p.price > 0 && !have.includes(id)).sort((a, b) => a[1].price - b[1].price).map(([id, p]) => [id, p.price]);
+    return Object.entries(PROFILES).filter(([id, p]) => p.price > 0 && !have.includes(id)).sort((a, b) => a[1].usd - b[1].usd).map(([id, p]) => [id, p.usd]);     // (round 31: 2026 dollars)
 }
 
 // Which models stand in for a kind the island's generator knows, so parked cars vary,

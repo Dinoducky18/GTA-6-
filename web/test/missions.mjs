@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { usd } from '../src/game/prices.js';          // (round 31: the amounts below in 2026 dollars)
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -109,7 +110,7 @@ check('play', 'a mission is played through by script to the end, with its payout
     const after = await ev(() => ({ money: window.__NH.money, done: window.__NH.missions.isDone('crane_shift') }));
     log(`  crane_shift passed in ${Math.round(r.res.time)} s, paid ${r.res.money}, steps ${r.seen.join(' ')}`);
     if (!after.done) return 'not marked done';
-    if (after.money < before + 2000) return `paid ${after.money - before}, not the reward`;
+    if (after.money < before + usd('reward', 2000)) return `paid ${after.money - before}, not the reward`;
     return null;
 });
 
@@ -134,7 +135,7 @@ check('heist', 'a heist is planned and played through by script, with the split'
     log(`  glasshouse passed: ${r.res.lines.join(' | ')}; steps ${r.seen.join(' ')}`);
     const gained = after.money - r0.money + after.others.reduce((a, b, i) => a + (b - r0.others[i]), 0);
     if (!after.done) return 'not marked done';
-    if (gained < 20000) return `the crew gained only ${gained}`;
+    if (gained < usd('reward', 20000)) return `the crew gained only ${gained}`;
     if (after.flags.approach !== 'quiet') return 'the approach was not remembered';
     return null;
 });

@@ -38,6 +38,7 @@ import { Hitch, WaterJet, Patrols, Hostiles, Marks, Pursuit } from './jobkit.js'
 import { Encounters } from './encounters.js';
 import { jobSelfTest } from './jobtests.js';
 import { voiceKey } from '../audio/speech.js';
+import { usd, rate, money } from './prices.js';
 
 export const JOBS = {
     tow: { name: 'tow truck', title: 'TOW TRUCK', vehicle: 'wrecker', also: [], hint: 'start a tow shift', reward: 'damage to a towed car costs half as much' },
@@ -420,7 +421,7 @@ export class Jobs {
         let k = 1 + 0.12 * (c.level - 1);
         if ((c.job === 'rubbish' || c.job === 'bus') && r.r) k *= 1.2;
         if (c.job === 'police' && r.r) k *= 1.5;
-        pay = this.map.pay(Math.max(10, pay * k), c.job);
+        pay = this.map.pay(Math.max(usd('job', 10), pay * k), c.job);   // (round 31: 2026 dollars, prices.js: each call's pay below is rate('job', ...))
         c.earned += pay; c.done++; c.calls++;
         r.n++; r.lv = Math.max(r.lv, c.level); r.best = Math.max(r.best, c.earned);
         const P = g.playerPos(), county = clamp(this.world.countyAt ? this.world.countyAt(P.x, P.z) : 0, 0, 2) | 0;
@@ -429,9 +430,9 @@ export class Jobs {
         g.ui.message(`${text}: +$${pay}. Level ${c.level} done.`, 3.5);
         if (c.level >= 10 && !r.r) {
             r.r = 1;
-            this.map.pay(2000, c.job);
+            this.map.pay(usd('job', 2000), c.job);
             g.ui.big('TEN LEVELS', 3);
-            g.ui.toast(`Ten ${JOBS[c.job].title.toLowerCase()} levels in one shift: *+$2,000*, and from now on ${JOBS[c.job].reward}`, { kind: 'mission', icon: 'check', secs: 8 });
+            g.ui.toast(`Ten ${JOBS[c.job].title.toLowerCase()} levels in one shift: *+${money(usd('job', 2000))}*, and from now on ${JOBS[c.job].reward}`, { kind: 'mission', icon: 'check', secs: 8 });
             if (c.job === 'ambulance') this.entered(c.car);
         }
         c.level++;
@@ -649,12 +650,12 @@ class TowRun extends Run {
                 g.ui.hint('E: set it down');
                 if (g.input.consume('start')) {
                     const dmg = Math.max(0, (bd.damage || 0) - this.dmg0);
-                    const cost = Math.round(dmg * 600 * (J.perk('tow') ? 0.5 : 1));
-                    const base = 150 + dist2(this.from, c.target) * 0.12 + this.left() * 2;
+                    const cost = Math.round(rate('job', dmg * 600 * (J.perk('tow') ? 0.5 : 1)));
+                    const base = rate('job', 150 + dist2(this.from, c.target) * 0.12 + this.left() * 2);
                     H.detach();
                     bd.mission = false; bd.jobCar = false; bd.npcBrake = true; bd.wokeAt = g.realTime - 60;
                     this.bd = null;
-                    J.levelDone(c, Math.max(30, base - cost), cost ? `Delivered, with $${cost} of damage to it` : 'Delivered without a scratch');
+                    J.levelDone(c, Math.max(usd('job', 30), base - cost), cost ? `Delivered, with $${cost} of damage to it` : 'Delivered without a scratch');
                     this.next();
                 }
             }
@@ -662,7 +663,7 @@ class TowRun extends Run {
     }
     hud() {
         const bd = this.bd;
-        if (this.stage === 'tow' && bd) { const dmg = Math.max(0, (bd.damage || 0) - this.dmg0); return [`${Math.round(this.dist)} m`, `${Math.ceil(this.left())} s bonus`, `damage $${Math.round(dmg * 600 * (this.J.perk('tow') ? 0.5 : 1))}`]; }
+        if (this.stage === 'tow' && bd) { const dmg = Math.max(0, (bd.damage || 0) - this.dmg0); return [`${Math.round(this.dist)} m`, `${Math.ceil(this.left())} s bonus`, `damage $${Math.round(rate('job', dmg * 600 * (this.J.perk('tow') ? 0.5 : 1)))}`]; }
         return super.hud();
     }
     mark(M) { const bd = this.bd; if (bd && this.stage === 'go') M.add(bd.group.position.x, bd.group.position.y + 1.6, bd.group.position.z, 0xffa94d); }
@@ -790,7 +791,7 @@ class AmbulanceRun extends Run {
             if (this.health <= 0) { v.siren = false; J.over(c, 'The patient did not make it'); return; }
             if (stoppedBy(v, c.target, 12) && g.vehicle === v) {
                 v.siren = false;
-                const pay = (130 + this.rideDist * 0.1) * (0.4 + this.health / 100 * 0.6) + this.left() * 1.5;
+                const pay = rate('job', (130 + this.rideDist * 0.1) * (0.4 + this.health / 100 * 0.6) + this.left() * 1.5);
                 J.sayDeck('job.patientThanks', { who: 'patient', at: vp, name: 'Patient', emo: 'tired' });
                 J.levelDone(c, pay, `Patient delivered at ${Math.round(this.health)}% health`);
                 this.next();
@@ -938,7 +939,7 @@ class FireRun extends Run {
             if (this.n === 0) {
                 const car = this.car;
                 if (car) { car.mission = false; car.jobCar = false; car.npcBrake = true; car.wokeAt = g.realTime - 60; this.car = null; }
-                J.levelDone(c, 220 + this.left() * 3 + (this.spot.dist || 0) * 0.08, 'Fire out');
+                J.levelDone(c, rate('job', 220 + this.left() * 3 + (this.spot.dist || 0) * 0.08), 'Fire out');
                 this.next();
                 return;
             }
@@ -1034,9 +1035,9 @@ class TaxiRun extends Run {
             if (this.chatT <= 0 && this.smooth > 40 && this.chatN < 2) { this.chatN++; this.chatT = 20 + J.rng.next() * 15; J.sayDeck('taxi.chat', { female: this.female, pitch: this.pitch, who: this.fareKey || 'fare', at: vp, name: 'Fare', chat: true }); }
             if (stoppedBy(v, c.target, 8, 2) && g.vehicle === v) {
                 if (sq) sq.fare(v, false);
-                const fare = (25 + this.rideDist * 0.05) * (v.kind === 'taxi' ? 1.25 : 1);
+                const fare = rate('job', (25 + this.rideDist * 0.05) * (v.kind === 'taxi' ? 1.25 : 1));
                 const quick = this.left() / Math.max(1, this.par);
-                let tip = Math.max(0, (this.smooth - 35) / 65) * (8 + this.rideDist * 0.02) + quick * 30;
+                let tip = rate('job', Math.max(0, (this.smooth - 35) / 65) * (8 + this.rideDist * 0.02) + quick * 30);
                 if (J.perk('taxi')) tip *= 2;
                 tip = Math.round(tip);
                 this.fed = false;
@@ -1108,7 +1109,7 @@ class RubbishRun extends Run {
                 }
             } else this.hold = 0;
         } else if (stoppedBy(v, c.target, 11) && g.vehicle === v) {
-            J.levelDone(c, 60 + this.stops.length * 24 + this.left() * 1.5, `Round done: ${this.stops.length} lots tipped`);
+            J.levelDone(c, rate('job', 60 + this.stops.length * 24 + this.left() * 1.5), `Round done: ${this.stops.length} lots tipped`);
             this.next();
         }
     }
@@ -1174,7 +1175,7 @@ class BusRun extends Run {
                 this.idx++;
                 if (this.idx >= this.stops.length) {
                     const n = this.stops.length;
-                    J.levelDone(c, 40 + this.fares * 6 + this.onTime * 28, `Route done: ${this.fares} fares, on time at ${this.onTime} of ${n} stops`);
+                    J.levelDone(c, rate('job', 40 + this.fares * 6 + this.onTime * 28), `Route done: ${this.fares} fares, on time at ${this.onTime} of ${n} stops`);
                     this.next();
                     return;
                 }
@@ -1256,7 +1257,7 @@ class PoliceRun extends Run {
             if (p) J.sayDeck('job.surrender', { actor: p, at: p, female: p.look && p.look.female, who: 'offender', emo: 'scared' });
             this.patrols.release();
             c.car.siren = false;
-            J.levelDone(c, 300 + this.left() * 2, { rammed: 'Rammed off the road', boxed: 'Boxed in', tyres: 'Tyres shot out', wrecked: 'Wrecked' }[pur.how] || 'Stopped');
+            J.levelDone(c, rate('job', 300 + this.left() * 2), { rammed: 'Rammed off the road', boxed: 'Boxed in', tyres: 'Tyres shot out', wrecked: 'Wrecked' }[pur.how] || 'Stopped');
             this.stage = 'done'; this.t = 5; c.target = null; c.label = 'Offender in custody';
             return;
         }

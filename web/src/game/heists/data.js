@@ -14,6 +14,7 @@
 // The steps that are not the missions' own kinds are in heists/steps.js: scout, buy,
 // switchcar, sneak, crew, bags, blow, getaway, swap, drop.
 
+import { usd } from '../prices.js';
 const sc = (lines, at) => ({ type: 'scene', lines, at });
 const T = '@target';
 const near = (a, b) => ({ from: 'target', dist: [a, b] });
@@ -36,9 +37,10 @@ const overwatch = (n, text) => [
     { type: 'kill', at: T, n, accuracy: 0.16, spread: 9, hp: 60, free: true, only: 'loud', text: text || 'From overwatch: drop the guards coming for the inside (Z: back to the inside)', label: 'Guards' },
 ];
 
+// (round 31: 2026 dollars, prices.js)
 // the set-ups every heist has in some form
 const scout = (id, name, things, line) => ({
-    id, name: `${name}: Scout It`, for: 'both', reward: { money: 1000 },
+    id, name: `${name}: Scout It`, for: 'both', reward: { money: usd('reward', 1000) },
     blurb: 'Photograph the guards, the cameras and the way in with the phone camera. Every photo goes up on the board.',
     at: '@at',
     steps: [
@@ -49,7 +51,7 @@ const scout = (id, name, things, line) => ({
     ],
 });
 const switchCar = (id, name, kind, paint, where, line) => ({
-    id, name: `${name}: The Switch Car`, for: 'both', reward: { money: 1000 },
+    id, name: `${name}: The Switch Car`, for: 'both', reward: { money: usd('reward', 1000) },
     blurb: 'A clean car nobody is looking for, left where the getaway will change cars.',
     at: '@at',
     steps: [
@@ -59,7 +61,7 @@ const switchCar = (id, name, kind, paint, where, line) => ({
     ],
 });
 const buyGear = (id, name, items, line) => ({
-    id, name: `${name}: Gear`, for: 'loud', reward: { money: 500 },
+    id, name: `${name}: Gear`, for: 'loud', reward: { money: usd('reward', 500) },
     blurb: `Buy what the loud way needs: ${items.join(', ')}.`,
     at: '@at',
     steps: [
@@ -69,13 +71,14 @@ const buyGear = (id, name, items, line) => ({
     ],
 });
 
+// (round 31: 2026 dollars, prices.js)
 export const CREW_HEISTS = [
     // ------------------------------------------------------------------ 1 a downtown bank
     {
         id: 'cr_halcyon', track: 'crew', tier: 1, site: 'cr_halcyon', name: 'The Halcyon Trust', county: 0, giver: 'cyrus', needs: ['prologue'],
         at: '@at', target: T,
         blurb: 'An old bank downtown with a vault older than its manager. Quietly with the cameras looped and the vault cracked; or loudly, with drills and the police on the way.',
-        base: { quiet: 180000, loud: 150000 }, stars: { quiet: 2, loud: 4 },
+        base: { quiet: usd('reward', 180000), loud: usd('reward', 150000) }, stars: { quiet: 2, loud: 4 },
         roles: { inside: 'into the vault', wheel: 'the getaway, then overwatch' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['saloon', 'muscle', 'van'],
@@ -84,7 +87,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crh_scout', 'Halcyon', [{ what: 'guard', off: [7, 3] }, { what: 'camera', off: [-5, 2] }, { what: 'vault', off: [0, -4] }], 'The Halcyon has two guards, three cameras and a vault door from before the war. I want pictures of all of it.'),
             switchCar('crh_car', 'Halcyon', 'saloon', 0x7a7f86, { district: 'old', zone: 'old town', from: 'start', dist: [150, 300] }, 'A grey saloon. The most forgettable car in the city. Take one and leave it in the Old Quarter.'),
-            { id: 'crh_card', name: 'Halcyon: The Keycard', for: 'quiet', reward: { money: 800 },
+            { id: 'crh_card', name: 'Halcyon: The Keycard', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'The night manager keeps a keycard in her car. Follow her and lift it.',
                 at: '@at',
                 steps: [
@@ -120,7 +123,7 @@ export const CREW_HEISTS = [
         id: 'cr_seaglass', track: 'crew', tier: 2, site: 'cr_seaglass', name: 'Seaglass & Pearl', county: 0, giver: 'cyrus', needs: ['cr_halcyon'],
         at: '@at', target: T,
         blurb: 'A jewellers on the Coral Beach front, the week a shipment of pearls comes in. In through the roof hatch with the cameras looped, or smash and grab with the beach watching.',
-        base: { quiet: 240000, loud: 200000 }, stars: { quiet: 2, loud: 4 },
+        base: { quiet: usd('reward', 240000), loud: usd('reward', 200000) }, stars: { quiet: 2, loud: 4 },
         roles: { inside: 'into the shop', wheel: 'the car on the beachfront' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['super', 'muscle', 'hatch'],
@@ -129,7 +132,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crs_scout', 'Seaglass', [{ what: 'guard', off: [5, 5] }, { what: 'camera', off: [-4, 4] }, { what: 'case', off: [1, -3] }], 'One doorman, cameras over the door and the till, and the pearls in the long case at the back. Photograph the lot.'),
             switchCar('crs_car', 'Seaglass', 'hatch', 0xd8d4c8, { district: 'deco', from: 'start', dist: [200, 400] }, 'Something small and cream-coloured. Coral Beach is full of them. Leave it behind the hotels.'),
-            { id: 'crs_uniform', name: 'Seaglass: The Uniform', for: 'quiet', reward: { money: 800 },
+            { id: 'crs_uniform', name: 'Seaglass: The Uniform', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'An alarm engineer\'s overalls and badge, from the firm\'s van.',
                 at: '@at',
                 steps: [
@@ -161,7 +164,7 @@ export const CREW_HEISTS = [
         id: 'cr_sirocco', track: 'crew', tier: 3, site: 'cr_sirocco', name: 'The Sirocco Back Office', county: 0, giver: 'cyrus', needs: ['cr_seaglass'],
         at: '@at', target: T,
         blurb: 'Club Sirocco on the strip counts a weekend of cash in a back office. Through the kitchen corridor while the music is loud, or through the bouncers with the lights on.',
-        base: { quiet: 300000, loud: 260000 }, stars: { quiet: 2, loud: 4 },
+        base: { quiet: usd('reward', 300000), loud: usd('reward', 260000) }, stars: { quiet: 2, loud: 4 },
         roles: { inside: 'into the back office', wheel: 'the car in the alley' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['muscle', 'saloon', 'super'],
@@ -171,7 +174,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crc_scout', 'Sirocco', [{ what: 'guard', off: [6, 2] }, { what: 'guard', off: [-6, 3] }, { what: 'camera', off: [0, 5] }, { what: 'door', off: [2, -4] }], 'Two bouncers, one camera on the alley and the kitchen door nobody locks. Pictures, please.'),
             switchCar('crc_car', 'Sirocco', 'saloon', 0x2c2f36, { district: 'towers', from: 'start', dist: [250, 500] }, 'A dark saloon from Bayfront. Leave it in a car park where nobody looks at dark saloons.'),
-            { id: 'crc_pass', name: 'Sirocco: The Staff Pass', for: 'quiet', reward: { money: 800 },
+            { id: 'crc_pass', name: 'Sirocco: The Staff Pass', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'The bar manager rides home on the night bus route with the staff pass on her belt. Her car is easier.',
                 at: '@at',
                 steps: [
@@ -206,7 +209,7 @@ export const CREW_HEISTS = [
         id: 'cr_ironside', track: 'crew', tier: 4, site: 'cr_ironside', name: 'The Ironside Run', county: 0, giver: 'cyrus', needs: ['cr_sirocco'],
         at: '@at', target: T,
         blurb: 'An Ironside Cash Logistics armoured truck takes the highway past the airport. A stinger across the lane and the tracker killed; or a heavy truck into its side.',
-        base: { quiet: 360000, loud: 330000 }, stars: { quiet: 3, loud: 4 },
+        base: { quiet: usd('reward', 360000), loud: usd('reward', 330000) }, stars: { quiet: 3, loud: 4 },
         roles: { inside: 'stops the truck and opens it', wheel: 'overwatch with the rifle, then the getaway' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['muscle', 'pickup', 'super'],
@@ -215,7 +218,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('cri_scout', 'Ironside', [{ what: 'truck', off: [0, 0] }, { what: 'guard', off: [4, 3] }, { what: 'camera', off: [-3, -2] }], 'The truck stops for fuel by the airport. Photograph it, the guard, and the camera on its roof.'),
             switchCar('cri_car', 'Ironside', 'pickup', 0x8a3a2a, { district: 'industry', from: 'start', dist: [150, 350] }, 'A pickup with mud on it. Leave it by the park where the road bends.'),
-            { id: 'cri_stinger', name: 'Ironside: The Stinger', for: 'quiet', reward: { money: 800 },
+            { id: 'cri_stinger', name: 'Ironside: The Stinger', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'A police stinger strip from a patrol car\'s boot.',
                 at: '@at',
                 steps: [
@@ -247,7 +250,7 @@ export const CREW_HEISTS = [
         id: 'cr_brisa', track: 'crew', tier: 5, site: 'cr_brisa', name: 'Villa Brisa', county: 0, giver: 'cyrus', needs: ['cr_ironside'],
         at: '@at', target: T,
         blurb: 'A shipping heir\'s party at a waterfront villa on Palm Isles; the guests\' jewels in the safe upstairs. In a dinner jacket among the guests, or over the wall with the party still going.',
-        base: { quiet: 440000, loud: 380000 }, stars: { quiet: 2, loud: 5 },
+        base: { quiet: usd('reward', 440000), loud: usd('reward', 380000) }, stars: { quiet: 2, loud: 5 },
         roles: { inside: 'at the party, then upstairs', wheel: 'the car at the gate' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['super', 'saloon', 'muscle'],
@@ -257,7 +260,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crb_scout', 'Brisa', [{ what: 'guard', off: [6, 4] }, { what: 'guard', off: [-6, 5] }, { what: 'camera', off: [0, 6] }, { what: 'safe', off: [0, -5] }], 'Bodyguards at the gate and on the lawn, a camera over the pool, and the window of the room with the safe. From the water side, if you can.'),
             switchCar('crb_car', 'Brisa', 'super', 0xf2f2ee, { district: 'marina', from: 'start', dist: [200, 400] }, 'At a party like this, the getaway changes into a white supercar. Nobody stops a white supercar on Palm Isles.'),
-            { id: 'crb_invite', name: 'Brisa: The Invitation', for: 'quiet', reward: { money: 800 },
+            { id: 'crb_invite', name: 'Brisa: The Invitation', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'A guest\'s invitation, from his car at the yacht club.',
                 at: '@at',
                 steps: [
@@ -291,7 +294,7 @@ export const CREW_HEISTS = [
         id: 'cr_kestrel', track: 'crew', tier: 6, site: 'cr_kestrel', name: 'The Kestrel Dawn', county: 0, giver: 'cyrus', needs: ['cr_brisa'],
         at: '@at', target: T,
         blurb: 'A container ship at the Seaport with one container of gold that is not on its list. Past the dock guards with forged papers, or through the gate with the cranes for cover.',
-        base: { quiet: 520000, loud: 460000 }, stars: { quiet: 3, loud: 5 },
+        base: { quiet: usd('reward', 520000), loud: usd('reward', 460000) }, stars: { quiet: 3, loud: 5 },
         roles: { inside: 'onto the quay, into the container', wheel: 'up a crane with the rifle, then the getaway' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['van', 'pickup', 'muscle'],
@@ -300,7 +303,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crk_scout', 'Kestrel', [{ what: 'guard', off: [6, 3] }, { what: 'guard', off: [-6, 4] }, { what: 'camera', off: [3, 6] }, { what: 'container', off: [0, -6] }], 'The gate, the guards, the camera on the crane and container KDU 4471. Get the number in the picture.'),
             switchCar('crk_car', 'Kestrel', 'van', 0x4a5a6a, { district: 'industry', from: 'start', dist: [200, 400] }, 'Gold is heavy. The switch car is a van. Leave it by the airport cargo sheds.'),
-            { id: 'crk_papers', name: 'Kestrel: The Papers', for: 'quiet', reward: { money: 800 },
+            { id: 'crk_papers', name: 'Kestrel: The Papers', for: 'quiet', reward: { money: usd('reward', 800) },
                 blurb: 'A customs agent\'s stamp and papers, from his car outside the port office.',
                 at: '@at',
                 steps: [
@@ -332,7 +335,7 @@ export const CREW_HEISTS = [
         id: 'cr_reserve', track: 'crew', tier: 7, site: 'cr_reserve', name: 'The Central Reserve', county: 0, giver: 'cyrus', needs: ['cr_kestrel'],
         at: '@at', target: T,
         blurb: 'The city\'s central reserve vault, under the Bayfront towers. Everything the crew has done was practice. And the Brackwater crew has heard about it too.',
-        base: { quiet: 1600000, loud: 1400000 }, stars: { quiet: 3, loud: 5 },
+        base: { quiet: usd('reward', 1600000), loud: usd('reward', 1400000) }, stars: { quiet: 3, loud: 5 },
         roles: { inside: 'down to the vault', wheel: 'overwatch from the tower opposite, then the getaway' },
         crew: ['driver', 'hacker', 'gunman'],
         getaway: ['van', 'super', 'muscle'],
@@ -341,7 +344,7 @@ export const CREW_HEISTS = [
         setups: [
             scout('crr_scout', 'Reserve', [{ what: 'guard', off: [7, 3] }, { what: 'guard', off: [-7, 3] }, { what: 'camera', off: [4, 6] }, { what: 'camera', off: [-4, 6] }, { what: 'vault', off: [0, -6] }], 'Guards at both doors, cameras everywhere, and a vault door the size of a garage. I need all of it on the wall.'),
             switchCar('crr_car', 'Reserve', 'van', 0x2a2e34, { district: 'towers', from: 'start', dist: [200, 400] }, 'A plain black van. Leave it by the stadium. Lock it this time.'),
-            { id: 'crr_codes', name: 'Reserve: The Codes', for: 'quiet', reward: { money: 1500 },
+            { id: 'crr_codes', name: 'Reserve: The Codes', for: 'quiet', reward: { money: usd('reward', 1500) },
                 blurb: 'The vault manager\'s code tablet: follow his car and take it when he stops.',
                 at: '@at',
                 steps: [
@@ -384,13 +387,14 @@ export const CREW_HEISTS = [
 
 // What each piece of gear costs (heists/steps.js buy). 'explosives' is only sold where the
 // game has explosives (game.explosives).
+// (round 31: 2026 dollars, prices.js)
 export const GEAR = {
-    masks: { name: 'Masks', cost: 300 },
-    hammers: { name: 'Hammers', cost: 200 },
-    drills: { name: 'A heavy drill', cost: 2500 },
-    thermite: { name: 'Thermite', cost: 3500 },
-    armour: { name: 'Body armour', cost: 2000 },
-    explosives: { name: 'Breaching charges', cost: 6000, needs: 'explosives' },
+    masks: { name: 'Masks', cost: usd('reward', 300) },
+    hammers: { name: 'Hammers', cost: usd('reward', 200) },
+    drills: { name: 'A heavy drill', cost: usd('reward', 2500) },
+    thermite: { name: 'Thermite', cost: usd('reward', 3500) },
+    armour: { name: 'Body armour', cost: usd('reward', 2000) },
+    explosives: { name: 'Breaching charges', cost: usd('reward', 6000), needs: 'explosives' },
 };
 
 // The cars the board offers, by kind (a car of the catalogue), with what each is good for.

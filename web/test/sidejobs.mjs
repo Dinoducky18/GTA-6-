@@ -12,6 +12,7 @@
 // The Side Jobs app on the phone, the map's two new kinds, the achievements, a reload.
 // Exit code 1 on a failure or a page error.
 import { startGame } from './lib/play.mjs';
+import { usd } from '../src/game/prices.js';          // (round 31: the purse in 2026 dollars)
 
 const { browser, page, problems } = await startGame();
 const fails = [];
@@ -118,7 +119,7 @@ try {
     check(!lad.err, `ladder started with E at the meet (${lad.err || lad.hint})`);
     if (!lad.err) {
         check(lad.held && lad.rivalMoved, 'the countdown held the car, then the rival drove');
-        check(lad.won && lad.rung === 1 && lad.part === 1 && lad.paid === 1200, `won against rival 1 (${lad.rival}, ${lad.gates} gates, ${lad.total} m): +$${lad.paid}, a tyre part, rung ${lad.rung}`);
+        check(lad.won && lad.rung === 1 && lad.part === 1 && lad.paid === usd('reward', 1200), `won against rival 1 (${lad.rival}, ${lad.gates} gates, ${lad.total} m): +$${lad.paid}, a tyre part, rung ${lad.rung}`);
         check(lad.cardJob === 'ladder' && lad.removed, 'the summary card showed and the rival car is gone');
         check(lad.lost && lad.rec.losses === 1 && lad.rec.rung === 1, `the second rival (${lad.second}) won when first to the line`);
     }

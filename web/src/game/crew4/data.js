@@ -18,6 +18,7 @@
 // Places are rules of missions/where.js. Another map moves them with
 // game.fourSites = { f4_branch: { target: { x, z } } } before the game starts.
 
+import { usd } from '../prices.js';
 const T = { same: 'target' };
 const sc = (lines) => ({ type: 'brief4', lines });
 
@@ -42,6 +43,7 @@ const bankSteps = (id) => [
     { type: 'escape4', text: 'The escape: to the switch car, lose the police, the drop', checkpoint: true },
 ];
 
+// (round 31: 2026 dollars, prices.js)
 export const FOUR_HEISTS = [
     {
         id: 'f4_branch', track: 'four', kind: 'heist', bank: 'Corbel Savings', tier: 1, name: 'The Four: Corbel Savings', county: 0, giver: 'four', needs: ['prologue'],
@@ -50,7 +52,7 @@ export const FOUR_HEISTS = [
         plant: { district: 'old', zone: 'old town', pick: 23, or: { district: 'old', pick: 18 } },
         drop: { district: 'industry', zone: 'industrial', pick: 15, or: { district: 'industry', pick: 4 } },
         blurb: 'The four of you, together for the first time: a small branch bank in the Old Quarter, Corbel Savings. A soft vault, two guards and a counter of tellers.',
-        base: { quiet: 220000, loud: 190000 }, stars: { quiet: 2, loud: 3 },
+        base: { quiet: usd('reward', 220000), loud: usd('reward', 190000) }, stars: { quiet: 2, loud: 3 },
         roles: ROLES, crew: [],
         getaway: ['van', 'saloon', 'muscle'],
         paths: [{ id: 'lanes', name: 'Old Quarter lanes', note: 'alleys the patrol cars hate', heat: 0 }, { id: 'avenue', name: 'The avenue', note: 'quick, and watched', heat: 1 }],
@@ -58,7 +60,7 @@ export const FOUR_HEISTS = [
         setups: [
             { id: 'f4b_meet', name: 'The Four: The Meeting', for: 'both', reward: { money: 0 }, blurb: 'All four at the safehouse for the first time: the plan, who does what.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [{ type: 'meet', text: 'The four meet at the safehouse' }] },
-            { id: 'f4b_scout', name: 'Corbel Savings: Scout It', for: 'both', reward: { money: 800 }, blurb: 'Photograph the guard, the camera and the vault door.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4b_scout', name: 'Corbel Savings: Scout It', for: 'both', reward: { money: usd('reward', 800) }, blurb: 'Photograph the guard, the camera and the vault door.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'goto', at: { from: 'target', dist: [40, 70] }, text: 'Go and look the bank over', r: 20, checkpoint: true, label: 'Corbel Savings' },
                     { type: 'scout', at: T, things: [{ what: 'guard', off: [6, 3] }, { what: 'camera', off: [-5, 3] }, { what: 'vault', off: [0, -4] }], text: 'Photograph what matters (aim, E, or the phone camera)' },
@@ -74,13 +76,13 @@ export const FOUR_HEISTS = [
         plant: { district: 'foundry', pick: 3, or: { district: 'industry', pick: 13 } },
         drop: { district: 'old', zone: 'old town', pick: 30, or: { district: 'old', pick: 6 } },
         blurb: 'A Larkspur Security armoured truck on its run through the industrial district. Stop it at the lights, keep the guards down, burn the doors open. The gunman can take the rifle up high.',
-        base: { quiet: 380000, loud: 340000 }, stars: { quiet: 3, loud: 4 },
+        base: { quiet: usd('reward', 380000), loud: usd('reward', 340000) }, stars: { quiet: 3, loud: 4 },
         roles: ROLES, crew: [], sniper: true,
         getaway: ['pickup', 'van', 'muscle'],
         paths: [{ id: 'yards', name: 'Through the yards', note: 'service roads and loading bays', heat: 0 }, { id: 'highway', name: 'Onto the highway', note: 'fast, and the police are fast too', heat: 1 }],
         bags: { n: 4, kg: 20 }, hostages: { quiet: 0, loud: 0 }, guards: { quiet: 2, loud: 3 }, waves: { quiet: 1, loud: 2 }, vaultSecs: { quiet: 25, loud: 20 },
         setups: [
-            { id: 'f4a_scout', name: 'Larkspur: Scout It', for: 'both', reward: { money: 800 }, blurb: 'Photograph the stop at the lights and the camera over the road.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4a_scout', name: 'Larkspur: Scout It', for: 'both', reward: { money: usd('reward', 800) }, blurb: 'Photograph the stop at the lights and the camera over the road.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'goto', at: { from: 'target', dist: [40, 70] }, text: 'Go and look at the lights', r: 20, checkpoint: true, label: 'The lights' },
                     { type: 'scout', at: T, things: [{ what: 'truck', off: [0, 0] }, { what: 'camera', off: [-4, 3] }], text: 'Photograph the truck and the camera' },
@@ -105,19 +107,19 @@ export const FOUR_HEISTS = [
         plant: { district: 'old', zone: 'old town', pick: 26, or: { district: 'old', pick: 15 } },
         drop: { district: 'industry', zone: 'industrial', pick: 21, or: { district: 'industry', pick: 7 } },
         blurb: 'A downtown bank with a real vault and a time lock: Halvard & Crane Mercantile. It takes longer, the police come faster, and the tactical team comes too.',
-        base: { quiet: 900000, loud: 780000 }, stars: { quiet: 3, loud: 4 },
+        base: { quiet: usd('reward', 900000), loud: usd('reward', 780000) }, stars: { quiet: 3, loud: 4 },
         roles: ROLES, crew: [],
         getaway: ['van', 'muscle', 'super'],
         paths: [{ id: 'back', name: 'Back streets', note: 'slower, fewer patrols', heat: 0 }, { id: 'boulevard', name: 'The boulevard', note: 'fast, in plain sight', heat: 1 }],
         bags: { n: 5, kg: 20 }, hostages: { quiet: 3, loud: 7 }, guards: { quiet: 2, loud: 3 }, waves: { quiet: 2, loud: 3 }, vaultSecs: { quiet: 60, loud: 45 },
         setups: [
-            { id: 'f4v_scout', name: 'Halvard & Crane: Scout It', for: 'both', reward: { money: 1000 }, blurb: 'Photograph the guards, the cameras and the vault door.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4v_scout', name: 'Halvard & Crane: Scout It', for: 'both', reward: { money: usd('reward', 1000) }, blurb: 'Photograph the guards, the cameras and the vault door.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'goto', at: { from: 'target', dist: [40, 70] }, text: 'Go and look the bank over', r: 20, checkpoint: true, label: 'Halvard & Crane' },
                     { type: 'scout', at: T, things: [{ what: 'guard', off: [7, 3] }, { what: 'guard', off: [-7, 3] }, { what: 'camera', off: [4, 5] }, { what: 'vault', off: [0, -5] }], text: 'Photograph what matters' },
                     { type: 'escape', dist: 140, text: 'Walk away' },
                 ] },
-            { id: 'f4v_car', name: 'Halvard & Crane: The Switch Car', for: 'both', reward: { money: 1000 }, blurb: 'A clean car nobody is looking for, left where the getaway changes cars.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4v_car', name: 'Halvard & Crane: The Switch Car', for: 'both', reward: { money: usd('reward', 1000) }, blurb: 'A clean car nobody is looking for, left where the getaway changes cars.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'steal', at: { district: 'old', zone: 'old town', from: 'start', dist: [150, 300] }, car: 'saloon', paint: 0x6a6f76, text: 'Steal the switch car', label: 'Switch car', checkpoint: true },
                     { type: 'switchcar', at: { district: 'old', zone: 'old town', pick: 26, or: { district: 'old', pick: 15 } }, text: 'Leave it where the getaway will change cars', label: 'Switch point' },
@@ -132,24 +134,24 @@ export const FOUR_HEISTS = [
         plant: { district: 'midtown', pick: 6, or: { district: 'downtown', pick: 11 } },
         drop: { district: 'ridge', pick: 5, or: { district: 'industry', pick: 17 } },
         blurb: 'Port Meridian Central Bank: the money of the whole county behind one door. Nobody has tried it. Six bags, every unit in the city and the helicopter.',
-        base: { quiet: 2600000, loud: 2200000 }, stars: { quiet: 3, loud: 5 },
+        base: { quiet: usd('reward', 2600000), loud: usd('reward', 2200000) }, stars: { quiet: 3, loud: 5 },
         roles: ROLES, crew: [],
         getaway: ['van', 'super', 'muscle'],
         paths: [{ id: 'tunnel', name: 'The service road', note: 'under the overpass and away', heat: 0 }, { id: 'bayshore', name: 'The bayshore drive', note: 'fast, open, watched from the air', heat: 1 }],
         bags: { n: 6, kg: 22 }, hostages: { quiet: 4, loud: 8 }, guards: { quiet: 2, loud: 4 }, waves: { quiet: 2, loud: 4 }, vaultSecs: { quiet: 70, loud: 55 },
         setups: [
-            { id: 'f4c_scout', name: 'Central Bank: Scout It', for: 'both', reward: { money: 1500 }, blurb: 'Guards at the doors, cameras everywhere, the vault door. All of it on the board.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4c_scout', name: 'Central Bank: Scout It', for: 'both', reward: { money: usd('reward', 1500) }, blurb: 'Guards at the doors, cameras everywhere, the vault door. All of it on the board.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'goto', at: { from: 'target', dist: [40, 70] }, text: 'Go and look the bank over', r: 20, checkpoint: true, label: 'Central Bank' },
                     { type: 'scout', at: T, things: [{ what: 'guard', off: [7, 3] }, { what: 'guard', off: [-7, 3] }, { what: 'camera', off: [4, 6] }, { what: 'camera', off: [-4, 6] }, { what: 'vault', off: [0, -6] }], text: 'Photograph what matters' },
                     { type: 'escape', dist: 140, text: 'Walk away' },
                 ] },
-            { id: 'f4c_car', name: 'Central Bank: The Switch Car', for: 'both', reward: { money: 1000 }, blurb: 'A plain van, left by the overpass.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4c_car', name: 'Central Bank: The Switch Car', for: 'both', reward: { money: usd('reward', 1000) }, blurb: 'A plain van, left by the overpass.', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'steal', at: { district: 'midtown', from: 'start', dist: [150, 350] }, car: 'van', paint: 0x2a2e34, text: 'Steal the switch van', label: 'Switch van', checkpoint: true },
                     { type: 'switchcar', at: { district: 'midtown', pick: 6, or: { district: 'downtown', pick: 11 } }, text: 'Leave it where the getaway will change cars', label: 'Switch point' },
                 ] },
-            { id: 'f4c_gear', name: 'Central Bank: Gear', for: 'loud', reward: { money: 500 }, blurb: 'Armour, drills and thermite (and charges where the gun shop sells them).', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
+            { id: 'f4c_gear', name: 'Central Bank: Gear', for: 'loud', reward: { money: usd('reward', 500) }, blurb: 'Armour, drills and thermite (and charges where the gun shop sells them).', at: { district: 'industry', zone: 'industrial', pick: 7, or: { district: 'old', pick: 11 } },
                 steps: [
                     { type: 'buy', at: { spot: 'gunshops' }, items: ['masks', 'drills', 'thermite', 'armour', 'explosives'], text: 'Buy the gear', label: 'Gear' },
                 ] },

@@ -11,10 +11,12 @@ import { gunMaterial, drawGun, GUN_SCALE } from './gunmesh.js';
 import { gunMatFor, finishPage, finishBuy, finWith, isFactory } from './gunfinish.js';
 import { makeTextTexture } from '../world/textures.js';
 
+import { PRICE, money } from './prices.js';     // (round 31: 2026 dollars)
 const $ = (id) => document.getElementById(id);
-const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
-const ARMOUR_PRICE = 5;      // a point
-export const GRENADE_PRICE = 150, GRENADE_MAX = 12;
+const ARMOUR_PRICE = PRICE.gunshop.armourPoint;      // a point
+const HEAL_PRICE = PRICE.gunshop.healPoint;          // a point of health
+const RANGE_PRICE = PRICE.gunshop.rangeLane;
+export const GRENADE_PRICE = PRICE.gunshop.grenade, GRENADE_MAX = 12;
 const _f = new THREE.Vector3(), _r = new THREE.Vector3();
 // What each explosive does, in a line (the shop's page; game/ordnance.js does it)
 const EX_TEXT = {
@@ -290,7 +292,7 @@ export class GunShop {
         const need = Math.ceil(100 - L.armour);
         h += `<div class="row"><div><b>Body armour</b> <span class="small">takes most of a hit while it lasts</span><br><span class="have">${Math.round(L.armour)} / 100</span></div><div class="opts">${need > 0 ? this.btn('armour', 1, 'Body armour', need * ARMOUR_PRICE) : '<span class="small">as new</span>'}</div></div>`;
         const heal = Math.ceil(100 - L.health);
-        h += `<div class="row"><div><b>First aid</b> <span class="small">health also comes back by itself out of trouble</span><br><span class="have">${Math.round(L.health)} / 100</span></div><div class="opts">${heal > 0 ? this.btn('heal', 1, 'First aid kit', heal * 2) : '<span class="small">in good health</span>'}</div></div>`;
+        h += `<div class="row"><div><b>First aid</b> <span class="small">health also comes back by itself out of trouble</span><br><span class="have">${Math.round(L.health)} / 100</span></div><div class="opts">${heal > 0 ? this.btn('heal', 1, 'First aid kit', Math.ceil(heal * HEAL_PRICE)) : '<span class="small">in good health</span>'}</div></div>`;
         // hand grenades (N throws them: game/ordnance.js); the other explosives are under Guns, Explosives
         const have = L.ammo.frag || 0;
         h += `<div class="row"><div><b>M67 hand grenade</b> <span class="small">N throws it (hold to cook); it brings walls down. More explosives under Guns, Explosives</span><br><span class="have">${have} / ${GRENADE_MAX}</span></div><div class="opts">${have < GRENADE_MAX ? this.btn('grenade', 1, 'One grenade', GRENADE_PRICE) + this.btn('grenade', 4, 'Box of four', GRENADE_PRICE * 4) : '<span class="small">all you can carry</span>'}</div></div>`;
@@ -355,7 +357,7 @@ export class GunShop {
         return `<div class="detail"><h3>The range out back</h3>
             <p>Sixty seconds, steel targets from ten to fifty metres that stand up for a few seconds each. The closer to the middle and the further away, the more a hit scores. Ammunition is on the house while you are on the range; nobody outside hears a thing.</p>
             <p>Best score: <b>${best}</b> &nbsp; Prize money: a dollar a point, up to $400.</p>
-            <div class="opts">${this.btn('range', 1, 'Shoot a round on the range', 50)}</div></div>`;
+            <div class="opts">${this.btn('range', 1, 'Shoot a round on the range', RANGE_PRICE)}</div></div>`;
     }
 
     // Pointing at a part: the bars show the gun with it (the mesh too).
@@ -410,7 +412,7 @@ export class GunShop {
             L.armour = 100;
         } else if (what === 'heal') {
             const need = Math.ceil(100 - L.health);
-            if (need <= 0 || !this.pay(need * 2)) return;
+            if (need <= 0 || !this.pay(Math.ceil(need * HEAL_PRICE))) return;
             L.health = 100;
         } else if (what === 'grenade') {
             if (g.ordnance) g.ordnance.migrate();
@@ -442,7 +444,7 @@ export class GunShop {
             this.hoverKey = null;
         } else if (what === 'range') {
             if (!g.range) return;
-            if (!this.pay(50)) return;
+            if (!this.pay(RANGE_PRICE)) return;
             const m = this.marker;
             this.close();
             g.range.start(m);

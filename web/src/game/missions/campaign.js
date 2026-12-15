@@ -18,6 +18,8 @@
 // Endings: Clean Break (Hester trusted, Tomas saved), Kingpins (Odile trusted, Tomas
 // saved: the crew takes over her network), Last Light (Tomas left behind).
 
+import { usd } from '../prices.js';
+
 export const ACTS = [
     { n: 1, name: 'Strangers', blurb: 'Odile brings four strangers together and finds out what each of them is good for.',
         story: ['prologue', 'fare_game', 'crane_shift', 'long_shot', 'ledger'],
@@ -38,12 +40,13 @@ export const ENDINGS = {
 
 // The two missions the campaign adds to the twenty-five: its opening and its end.
 const sc = (lines, at) => ({ type: 'scene', lines, at });
+// (round 31: 2026 dollars, prices.js)
 export const STORY_MISSIONS = [
     {
         id: 'prologue', name: 'Four Strangers', county: 0, who: [0], kind: 'story', giver: 'odile',
         at: { district: 'old', zone: 'old town', pick: 0 },
         blurb: 'A note under the wiper of Mara\'s car: an address in the Old Quarter and a time. Three other people got the same note.',
-        reward: { money: 500, rep: 5 },
+        reward: { money: usd('reward', 500), rep: 5 },
         steps: [
             sc([['odile', 'Thank you for coming. All four of you, which I did not expect. I had a bet with myself.'], [1, 'Your note said you knew about the container.'], [2, 'Mine said you knew about the last target.'], [3, 'Mine was about a lock I fitted in ninety-eight. A very good lock.'], [0, 'Mine just had my plate number on it. That is how I knew you were serious.'], ['odile', 'I know a little about everyone. That is my trade. Yours is about to change.']]),
             { type: 'goto', at: { district: 'old', zone: 'old town', from: 'start', dist: [200, 400] }, text: 'Follow Odile\'s directions to the lock-up', car: true, r: 16, checkpoint: true, label: 'The lock-up' },
@@ -54,7 +57,7 @@ export const STORY_MISSIONS = [
         id: 'last_light', name: 'Last Light', county: 0, who: null, kind: 'story', giver: 'hester',
         at: { district: 'docks', zone: 'industrial', pick: 9 },
         blurb: 'Odile calls everyone to the container port for the last split. Somebody else has been told to be there too.',
-        reward: { money: 10000, rep: 40 },
+        reward: { money: usd('reward', 10000), rep: 40 },
         steps: [
             sc([['hester', 'Before you go to the port. Marsh has been buying people all week. Somebody close to you.'], ['me', 'Odile.'], ['hester', 'I did not say that. I would never say that. Out loud.']], undefined),
             { type: 'goto', at: { district: 'docks', zone: 'industrial', from: 'start', dist: [250, 450] }, text: 'Go to the container port for the split', car: true, r: 22, checkpoint: true, label: 'The split' },

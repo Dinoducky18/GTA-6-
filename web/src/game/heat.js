@@ -52,6 +52,7 @@
 
 import { heatApp } from './phone/heatapp.js';
 import { COUNTY_NAMES } from '../data/miami.js';
+import { usd } from './prices.js';
 
 // ---------------------------------------------------------------------- the numbers
 export const TIERS = [
@@ -80,8 +81,9 @@ export const K = {
     maskedCamera: 0.35,        // a camera that saw only a mask counts this much
     maxWitness: 4, maxCamera: 3, maxItem: 3,
     loudStart: 10,             // a loud job starts the case this far along
-    // what lowering it costs
-    price: { witness: 1000, footage: 3000, cleaner: 1500, lawyer: 5000, detective: 8000 },
+    // what lowering it costs (round 31: 2026 dollars, prices.js: balanced against what a big job pays, x 'reward')
+    price: { witness: usd('reward', 1000), footage: usd('reward', 3000), cleaner: usd('reward', 1500), lawyer: usd('reward', 5000), detective: usd('reward', 8000) },
+    raidCap: usd('reward', 20000),     // the most cash a raid on a home seizes
     lawyerCut: 30, detectiveCut: 15, detectiveHeat: 25,
     itemsHours: 2,             // dropped items can be picked up again this long
     witnessHours: 1,           // witnesses can be scared off this long after the job
@@ -380,7 +382,7 @@ export class Heat {
             if (g.business.note) g.business.note(`${site.name}: police raid, ${money(lost)} seized and the stock`, -lost);
             text = `Police raided ${site.name}: ${money(lost)} seized from the safe and the stock taken as evidence.`;
         } else {
-            const take = Math.min(20000, Math.round(Math.max(0, g.money) * 0.15));
+            const take = Math.min(K.raidCap, Math.round(Math.max(0, g.money) * 0.15));
             g.money -= take;
             text = `Police raided ${w.site.name}: ${money(take)} in cash seized.`;
         }

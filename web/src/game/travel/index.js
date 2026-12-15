@@ -1,7 +1,7 @@
 // Travel between cities as part of the game (round 22): money carried, a record kept, flying as a place.
 //
 //   the wallet      at a flight point (E: the flight desk) or in the phone's Flights app, choose how much of the
-//                   active character's money to take: at most $25,000 a flight, for a fee of 4 % (at least $20)
+//                   active character's money to take: at most WALLET.cap a flight ($200,000), for a fee of 4 % (at least WALLET.min, $26)
 //                   paid on top. It arrives with the first character of the destination city.
 //   the record      cities visited, flights, money moved, fees paid, stories finished: one record for all
 //                   cities, in its own key (travel/traveller.js), shown on the title screen and in Flights.

@@ -17,7 +17,10 @@
 //   crimes.on('robbery:start' | 'robbery:end', ({ place, how, cash }) => ...)
 //   place.manual = true      the place is not started by pointing a gun: only by start()
 
+import { usd, money } from '../game/prices.js';
+
 const HOURS = { store: [7, 23], bank: [9, 17] };
+// (round 31: 2026 dollars, prices.js) the takings of a till, a bank and the bag: crime takings, x 'reward' where they are rolled
 const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 export class Robbery {
@@ -172,7 +175,7 @@ export class Robbery {
         s.state = 'held'; s.t = 0; s.lost = 0;
         if (!(s.dur > 0)) s.dur = s.kind === 'bank' ? 30 : 7;
         const r = hash(s.x + C.day * 3.7, s.z);
-        if (!s.fixedCash) s.cash = s.kind === 'bank' ? Math.round((14000 + r * 18000) / 100) * 100 : Math.round((320 + r * 900) / 10) * 10;
+        if (!s.fixedCash) s.cash = s.kind === 'bank' ? usd('reward', Math.round((14000 + r * 18000) / 100) * 100) : usd('reward', Math.round((320 + r * 900) / 10) * 10);
         if (k) k.cross = null;
         const at = k || s;
         s.entry = C.report(s.kind === 'bank' ? 'bankjob' : 'robbery', { x: at.x, y: at.y, z: at.z }, { detail: `held up ${s.name}${gun ? '' : ' with a blade'}`, victim: k, range: 32 });
@@ -224,13 +227,13 @@ export class Robbery {
             still: true, freeze: true,
             done: () => {
                 const r = hash(s.x + C.day * 3.7, s.z);
-                const cash = s.kind === 'bank' ? 2500 + Math.round(r * 30) * 100 : Math.round((140 + r * 380) / 10) * 10;
+                const cash = usd('reward', s.kind === 'bank' ? 2500 + Math.round(r * 30) * 100 : Math.round((140 + r * 380) / 10) * 10);
                 g.money += cash; if (g.audio) g.audio.cash();
                 C.stats.takings = (C.stats.takings || 0) + cash;
                 C.stats.robberies = (C.stats.robberies || 0) + 1;
                 this.done++;
                 s.state = 'done'; s.closedUntil = C.now() + 30; s.keeperDead = 0;
-                g.ui.message(`The till of ${s.name}: $${cash.toLocaleString('en-US')}`, 3);
+                g.ui.message(`The till of ${s.name}: ${money(cash)}`, 3);
                 const e = C.report(s.kind === 'bank' ? 'bankjob' : 'robbery', g.player.pos, { detail: `emptied the till of ${s.name}` });
                 if (s.kind === 'bank') C.alarm(s.x, s.z, { entry: e, call: 4, secs: 40, camera: true });
                 C.emit('robbery:end', { place: s, how: 'grab', cash });
