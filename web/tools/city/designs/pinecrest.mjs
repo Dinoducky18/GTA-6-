@@ -18,16 +18,18 @@ export default function pinecrest(S) {
     const silver = S.smooth([[6300, 2640], [6250, 3050], [6100, 3500], [5900, 3950], [5650, 4330]], 40);
     S.river(silver, 20, 'Silver Creek');
     // ---- the ground: low by the water, rising gently for 700 m, then steeply; the peaks on top
-    const peaks = [hill(1800, 5900, 1900, 230), hill(3800, 500, 1500, 70), hill(7500, 3500, 1300, 120), hill(4600, 7700, 1700, 140), hill(400, 3600, 1400, 110), hill(8000, 900, 1500, 120)];
+    const peaks = [hill(1800, 5900, 1900, 420), hill(3800, 300, 1500, 110), hill(7500, 3500, 1300, 260), hill(4600, 7700, 1700, 260), hill(600, 3900, 1300, 160), hill(8000, 900, 1500, 220), hill(2300, 600, 1300, 180)];
     // the valleys the roads out of the region follow (to the forests round it): low ground along each, so their grades stay gentle
-    const passes = [S.smooth([[6900, 1400], [7300, 900], [7600, 400], [7700, -300]], 40), S.smooth([[7000, 5450], [7600, 5300], [8300, 5300]], 40), S.smooth([[6150, 4950], [6100, 6200], [5900, 7000], [6000, 8300]], 40), S.smooth([[3700, 790], [3850, 450], [3800, -300]], 40)];
+    const passes = [S.smooth([[6900, 1400], [7300, 900], [7600, 400], [7700, -300]], 40), S.smooth([[7000, 5450], [7600, 5300], [8300, 5300]], 40), S.smooth([[6150, 4950], [6100, 6200], [5900, 7000], [6000, 8300]], 40), S.smooth([[3700, 790], [3850, 450], [3800, -300]], 40), S.smooth([[1300, 2200], [500, 1800], [0, 1650], [-300, 1620]], 40)];
     const segD = (x, z, l) => { let b = 1e9; for (let k = 0; k + 1 < l.length; k++) { const [ax, az] = l[k], [bx, bz] = l[k + 1], vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2)); b = Math.min(b, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return b; };
     S.heights((x, z) => {
         let d = S.shoreDist(x, z);
         for (const l of passes) d = Math.min(d, 260 + segD(x, z, l) * 0.8);
         let h = d < 40 ? d * 0.15 : d < 700 ? 6 + (d - 40) * 0.05 : 39 + (d - 700) * 0.12;
-        for (const f of peaks) h += f(x, z) * Math.min(1, Math.max(0, d - 300) / 500);
-        return Math.min(460, h);
+        // (the peaks fade out towards the area's edges, so the forests round the region meet gentle ground and keep their roads)
+        const fade = Math.min(1, Math.min(x, z, W - x, H - z) / 1100);
+        for (const f of peaks) h += f(x, z) * Math.min(1, Math.max(0, d - 300) / 500) * fade;
+        return Math.min(600, h);
     });
     // ---- land: the forests on the mountainsides (no lots there), the ski runs, the meadows
     S.zone([[0, 0], [2600, 0], [2900, 900], [2100, 1500], [900, 1200], [0, 900]], { landuse: 'forest', name: 'Headwaters Forest' });
