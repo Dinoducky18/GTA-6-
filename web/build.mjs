@@ -606,6 +606,21 @@ function cityBlocks(on) {
     }
     return out;
 }
+// (round 31) --with-content: the Content pack's files embedded in the page (a test build, or an all-in-one file), each in
+// its own block <script type="application/octet-stream" id="nh-content:<path>">; the game reads them through
+// src/assets/content.js exactly as it reads the installed pack. Without the flag the page carries none of it.
+async function contentBlocks(edition) {
+    const out = { html: '', bytes: 0, regions: [], files: 0 };
+    if (!process.argv.includes('--with-content')) return out;
+    const { collect } = await import(pathToFileURL(path.join(WEB, 'tools', 'packs', 'content.mjs')).href);
+    const files = await collect({ edition: edition === 'mini' ? 'mini' : edition === 'light' ? 'light' : 'full' });
+    for (const f of files) {
+        out.html += `<script type="application/octet-stream" id="nh-content:${f.path}">${Buffer.from(f.bytes).toString('base64')}</script>\n`;
+        out.bytes += f.bytes.length; out.files++;
+        const m = /^city\/([a-z]+)\.bin\.gz$/.exec(f.path); if (m) out.regions.push(m[1]);
+    }
+    return out;
+}
 function miamiBlock() {
     const f = path.join(WEB, 'models', 'miami', 'miami.bin.gz');
     if (!fs.existsSync(f)) return { html: '', bytes: 0 };
@@ -689,6 +704,8 @@ async function main() {
     // (ticks, stars, arrows in strings and comments) made the browser keep the whole 12 MB script as two bytes a
     // character, twice: the page's text and the script engine's copy of the source)
     const cities = cityBlocks(edition === 'full' || edition === 'hd' || edition === 'lite');
+    const content = await contentBlocks(edition);
+    if (content.files) { cities.ids.push(...content.regions); console.log(`embedding the Content pack: ${content.files} files, ${(content.bytes / 1e6).toFixed(2)} MB (regions: ${content.regions.join(', ') || 'none'})`); }
     // (round 22: the version the support report shows: the build's date and a short hash of the game's code)
     const version = `${stamp}.${crypto.createHash('sha256').update(cars.js + veh.js + world.js + js).digest('hex').slice(0, 8)}`;
     // (round 30) --signal-url https://...: the multiplayer room server (server/cloudflare/ or server/signal.mjs); without
@@ -734,7 +751,7 @@ async function main() {
     if (bkit.bytes) console.log(`embedding the building kit (${(bkit.bytes / 1024).toFixed(0)} KB)`);
     // (the Mini edition has no Miami quarter: its map data stays out of the file)
     const miami = mini ? { html: '', bytes: 0 } : miamiBlock();
-    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, phd.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
+    fs.writeSync(fd, head); fs.writeSync(fd, miami.html); fs.writeSync(fd, cities.html); fs.writeSync(fd, content.html); fs.writeSync(fd, codecs.html); fs.writeSync(fd, ai.html); fs.writeSync(fd, assets.html); fs.writeSync(fd, hdp.html); fs.writeSync(fd, phd.html); fs.writeSync(fd, people.html); fs.writeSync(fd, bkit.html); fs.writeSync(fd, tail);
     fs.closeSync(fd);
     fs.copyFileSync(outFile, oldFile);
     // Round 22 (voices): the neural voices' files (web/assets/voices/, from web/tools/voices/fetch_voices.mjs) go beside

@@ -12,6 +12,8 @@
 //   game.contentActivities.points     [{ set, i, x, z, y, got }] (resolved ones)
 import * as THREE from 'three';
 import { tierPay, tierRep } from './pay.js';
+import { hash } from '../missions/where.js';
+import { WORLD, DISTRICTS } from '../../world/plan.js';
 import { row, line, head } from '../phone/kit.js';
 
 const MAX = 400;
@@ -26,7 +28,11 @@ export class ContentActivities {
         this.list = data.activities;
         this.points = [];
         this.todo = [];
-        for (const a of this.list) (a.points || []).forEach((rule, i) => this.todo.push({ a, i, rule, tries: 0 }));
+        for (const a of this.list) {
+            (a.points || []).forEach((rule, i) => this.todo.push({ a, i, rule, tries: 0 }));
+            if (a.spread) this.todo.push({ a, spread: true, tries: 0 });
+            a.total = (a.points || []).length + (a.spread ? Math.min(60, a.spread.count || 0) : 0);
+        }
         this.t = 0; this.rt = 0;
         const geo = new THREE.OctahedronGeometry(0.55, 0);
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0.92 });
@@ -50,7 +56,9 @@ export class ContentActivities {
         const M = this.game.missions; if (!M || !M.where) return;
         const S = this.st.spots;
         for (let k = 0; k < n && this.todo.length; k++) {
-            const t = this.todo.shift(), key = `${t.a.id}:${t.i}`;
+            const t = this.todo.shift();
+            if (t.spread) { if (!this.spreadOut(t.a)) { if (++t.tries < 8) this.todo.push(t); } continue; }
+            const key = `${t.a.id}:${t.i}`;
             let p = S[key] && Number.isFinite(S[key].x) ? S[key] : null;
             if (!p) { try { p = M.where.resolve(t.rule, { points: {} }, `cp:${key}`); } catch (e) { p = null; } if (p) S[key] = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 }; }
             if (!p) { if (++t.tries < 8) this.todo.push(t); continue; }
@@ -59,6 +67,32 @@ export class ContentActivities {
             this.points.push({ a: t.a, i: t.i, x: p.x, z: p.z, y: w.groundAt(p.x, p.z, 300) + 1.1, got: this.gotList(t.a).includes(t.i) });
         }
         this.redraw();
+    }
+    // A set spread over the whole map by rule (a.spread: { count, kinds?: district kinds, gap?: metres between two }):
+    // places on land at a kerb, picked by a seeded hash of the set's id (the same on every machine and every game),
+    // at least `gap` apart and not at the start. Kept in the save like the others.
+    spreadOut(a) {
+        const g = this.game, w = g.world, plan = w.plan, M = g.missions, S = this.st.spots;
+        const sp = a.spread, n = Math.min(60, sp.count || 0), off = (a.points || []).length, gap = sp.gap || 260;
+        if (S[`${a.id}:${off}`]) { for (let i = 0; i < n; i++) { const p = S[`${a.id}:${off + i}`]; if (p) this.points.push({ a, i: off + i, x: p.x, z: p.z, y: w.groundAt(p.x, p.z, 300) + 1.1, got: this.gotList(a).includes(off + i) }); } return true; }
+        if (!M || !M.where || !plan) return false;
+        const R = plan.miami && plan.miami.w ? { x0: plan.miami.x0, z0: plan.miami.z0, w: plan.miami.w, h: plan.miami.h } : { x0: WORLD.x0 + 400, z0: WORLD.z0 + 400, w: WORLD.x1 - WORLD.x0 - 800, h: WORLD.z1 - WORLD.z0 - 800 };
+        const kinds = sp.kinds ? new Set(sp.kinds) : null, start = g.playerPos(), got = [];
+        for (let k = 0; got.length < n && k < n * 40; k++) {
+            const x = R.x0 + hash(`${a.id}:${k}:x`) * R.w, z = R.z0 + hash(`${a.id}:${k}:z`) * R.h;
+            if (plan.heightAt(x, z) < 0.5) continue;
+            const dId = plan.district(x, z), ds = dId === 255 ? null : DISTRICTS[dId];
+            if (!ds || (kinds && !kinds.has(ds.kind))) continue;
+            const p = M.where.kerb(x, z, 'kerb', 120);
+            if (!p || plan.heightAt(p.x, p.z) < 0.3) continue;
+            if ((p.x - start.x) ** 2 + (p.z - start.z) ** 2 < 220 * 220) continue;
+            if (got.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < gap * gap)) continue;
+            got.push(p);
+        }
+        if (got.length < Math.min(n, 3)) return false;
+        a.total = off + got.length;
+        got.forEach((p, i) => { S[`${a.id}:${off + i}`] = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 }; this.points.push({ a, i: off + i, x: p.x, z: p.z, y: w.groundAt(p.x, p.z, 300) + 1.1, got: this.gotList(a).includes(off + i) }); });
+        return true;
     }
     redraw() {
         const m = this._m, c = this._c, mesh = this.mesh;
@@ -97,7 +131,7 @@ export class ContentActivities {
         const g = this.game, a = p.a, got = this.gotList(a);
         p.got = true;
         if (!got.includes(p.i)) got.push(p.i);
-        const total = (a.points || []).length;
+        const total = a.total;
         if (g.audio && g.audio.beep) g.audio.beep(2);
         const what = a.kind === 'sight' ? `${a.name}: ${a.pointNames && a.pointNames[p.i] ? a.pointNames[p.i] : 'seen'}, a photo on your phone` : `${a.name}: ${got.length} of ${total}`;
         if (g.ui && g.ui.toast) g.ui.toast(what, { kind: 'mission', key: 'cpact', secs: 3 });
@@ -112,7 +146,7 @@ export class ContentActivities {
         this.redraw();
         if (g.autosaveSoon) g.autosaveSoon('collect');
     }
-    sets() { return this.list.map((a) => ({ id: a.id, kind: a.kind, name: a.name, found: this.gotList(a).length, total: (a.points || []).length, done: this.gotList(a).length >= (a.points || []).length })); }
+    sets() { return this.list.map((a) => ({ id: a.id, kind: a.kind, name: a.name, found: this.gotList(a).length, total: a.total, done: this.gotList(a).length >= a.total })); }
 
     hookPhone() {
         const ph = this.game.phone;
@@ -121,7 +155,7 @@ export class ContentActivities {
             head(s, 'Explore');
             line(s, 'Things to find and places to see here.', 'ph-text');
             for (const a of this.list) {
-                const got = this.gotList(a).length, total = (a.points || []).length;
+                const got = this.gotList(a).length, total = a.total;
                 row(s, { title: a.name, sub: a.blurb || '', right: `${got}/${total}`, icon: a.kind === 'sight' ? 'S' : 'C', pick: () => this.nearest(a) });
             }
             return null;
