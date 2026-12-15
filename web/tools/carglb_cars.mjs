@@ -685,21 +685,7 @@ export const CARS = {
             { m: /_Glass_069$/, as: 'glass' },
         ],
     },
-    golf1: {
-        title: 'Volkswagen Golf Mk1 GTI 1.6 (1976)', author: 'Nozich', uid: 'cf7574440ab9462f94fe50a491c884f0',
-        url: 'https://sketchfab.com/3d-models/volkswagen-golf-mk1-gti-16-1976-cf7574440ab9462f94fe50a491c884f0', licence: 'CC0 1.0',
-        nose: '-x', rules: [
-            { m: /^(Tire_Rubber|Rubber_Black)$/, n: /Ti|Re/, where: ([x, y]) => Math.abs(x) > 0.5 && y < 0.65, as: 'tyre' },
-            { m: /^(Wheel_Steel_Silver|Badge_Hub)$/, as: 'wheel' },
-            { m: /^Paint_Mars_Red$/, as: 'paint' },
-            { m: /^Headlamp_Glass$/, as: 'drop' },
-            { m: /^(Bulb|Reflector_Chrome)$/, where: front(1.4), as: K.HEAD, col: LENS_W },
-            { m: /^Taillamp_(Left|Right)$/, as: K.TAIL, col: LENS_R },
-            { m: /^Amber_Lens(_0)?$/, where: ([x]) => x > 0, as: K.IND_L, col: LENS_A },
-            { m: /^Amber_Lens(_0)?$/, as: K.IND_R, col: LENS_A },
-            { m: /^Window_Trim_Black$/, as: 'body' },
-        ],
-    },
+
     supra: {
         title: '2020 Toyota GR Supra', author: 'tangwang920', uid: '7ff658882f8a40468efdb1d389f184b4',
         url: 'https://sketchfab.com/3d-models/2020-toyota-gr-supra-7ff658882f8a40468efdb1d389f184b4', licence: 'CC BY 4.0',
