@@ -8,8 +8,8 @@
 // twice, without and with it, and the same street is pictured (web/test/shots/r31hd/06-pack-<edition>-<without|with>.jpg).
 // Checks: the pack is within its cap; with it the game reads every set and the sky, checks each picture (size and
 // SHA-256), builds its surfaces one texture tier higher (Light, Full) from the pack's pictures, and starts without a page
-// error; without it, nothing of the pack is used. Mini: only with its Modern look's surfaces (then photographs in place of
-// the painted textures). Exit code 1 on a failure.
+// error; without it, nothing of the pack is used. Mini: started with its Modern look's surfaces on (the look that draws
+// surface textures): the pack's photographs in place of the painted textures. Exit code 1 on a failure.
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -42,6 +42,8 @@ async function run(withPack) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::/.test(m.text())) errors.push(m.text().slice(0, 200)); });
+    // (Mini: its Modern look with the surfaces on, the only look that draws surface textures: web/src/core/mini26.js)
+    if (EDITION === 'mini') await page.addInitScript(() => { try { localStorage.setItem('sbs.mini.look', 'modern'); localStorage.setItem('sbs.mini.surf', 'on'); } catch (e) { /* no storage */ } });
     if (withPack) await page.addInitScript((p) => {
         const hd = {};
         for (const [k, v] of Object.entries(p)) { const bin = atob(v), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); hd[k] = u.buffer; }
