@@ -26,6 +26,7 @@ const hdtex = require('./hdtex.js');      // (round 26: the launcher's "Build HD
 const oldsaves = require('./oldsaves.js');     // (round 22) the older editions' saves, read for the HD game
 const report = require('./report.js');         // (round 22) "Save report to a file"
 const hdpack = require('./hdpack.js');
+const packs = require('./packs.js');           // (round 31) the four optional packs (.sbspk), read in place: desktop/packs.js
 const os = require('node:os');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -274,6 +275,9 @@ function resolveRequest(url) {
         if (u.hostname === 'hd' && rel.startsWith('/assets/')) {
             const file = path.normalize(path.join(HD_ASSETS, rel.slice('/assets/'.length)));
             if (!file.startsWith(HD_ASSETS + path.sep)) return null;
+            // (round 31: with no older HD pack installed, a Round 31 Full HD pack's hdpack/ files answer first, read in place
+            // from the pack by desktop/packs.js; only names its own index lists. Otherwise the build's placeholder below)
+            if (rel.startsWith('/assets/hdpack/')) return { file, cacheable: false, asset: true, packHd: rel.slice('/assets/hdpack/'.length) };
             return { file, cacheable: true, asset: true };
         }
         return null;
@@ -284,6 +288,10 @@ function resolveRequest(url) {
 async function handleAppRequest(request) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     const r = resolveRequest(request.url);
+    if (r && r.packHd && packsApi) {
+        const b = await packsApi.serveHd(r.packHd);
+        if (b) return new Response(request.method === 'HEAD' ? null : b, { status: 200, headers: { 'content-type': MIME[path.extname(r.packHd).toLowerCase()] || 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', 'cross-origin-resource-policy': 'same-origin', 'content-length': String(b.length) } });
+    }
     if (r && r.body) {
         return new Response(request.method === 'HEAD' ? null : r.body, { status: 200, headers: { 'content-type': r.type, 'content-security-policy': r.csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' } });
     }
@@ -669,6 +677,10 @@ report.install(ipcMain, { app, dialog, fromGame, getWin: () => win });
 oldsaves.install(ipcMain, { BrowserWindow, session, scheme: SCHEME, getWin: () => win, log: TEST ? (m) => console.log('SBS_TEST ' + m) : null });
 // (round 22: the optional HD texture pack: status, choose a file with the system's dialog, verify, remove)
 hdpack.install(ipcMain, app, fromApp, dialog, () => win, TEST && process.env.SBS_TEST_HDPACK ? () => process.env.SBS_TEST_HDPACK : null);
+// (round 31: the four optional packs, next to the .exe or in the app's own folder: list, read one listed file, check, choose, remove;
+// only the game page of the app's own origin may ask, and its edition decides which packs it gets: desktop/packs.js)
+const editionOfGame = (event) => { try { const h = new URL(event.senderFrame.url).hostname; return EDITIONS[h] ? h : null; } catch (e) { return null; } };
+const packsApi = packs.install(ipcMain, { app, fromApp: fromGame, editionOf: editionOfGame, dialog, getWindow: () => win, pick: TEST && process.env.SBS_TEST_PACK ? () => process.env.SBS_TEST_PACK : null, exeDir: TEST && process.env.SBS_TEST_PACK_DIR ? process.env.SBS_TEST_PACK_DIR : undefined });
 ipcMain.on('sbs:back-to-launcher', (event) => { if (fromApp(event)) showLauncher(true); });
 ipcMain.on('sbs:toggle-fullscreen', (event) => { if (fromApp(event) && win) win.setFullScreen(!win.isFullScreen()); });
 
