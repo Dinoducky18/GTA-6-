@@ -11,7 +11,7 @@ Branch `sbs-r31-ai-anim`, started from `main` fdbacf1. Base-game work in every e
 | 1.3 | People walking through each other | Near pairs found one inside the other **down by about half**: 13 to 26 % on `main`, 4 to 11 % now |
 | 1.4 | Cars through junctions | Turns driven at an even speed: speed error **0.11 to 0.20 on `main`, 0.01 now** (cars no longer surge and drag through every turn) |
 | 1.5 | Cars stopping dead | Hard stops from speed **down in 4 of 5 cities** (Miami 1.9 to 0.2 a car-minute, Seattle 4.8 to 0.6); no stuck cars and no jams in a 5-minute New York run |
-| 1.6 | Feet near the camera | Planted-foot slide **down 3 to 12 times** at walking and running speeds (for example 2 m/s: 5.2 to 1.6 cm a step; a slope at 2 m/s: 20.6 to 1.7 cm). The slow 0.8 m/s walk did **not** improve **(Needs Discussion)** (3.2) |
+| 1.6 | Feet near the camera | Planted-foot slide down at most speeds, most on slopes (2 m/s on a slope: 20.6 cm a step on `main`, 1.7 to 3.1 cm now; a sprint 5.0 to 0.4 cm). The slow 0.8 m/s walk did **not** improve **(Needs Discussion)** (3.2) |
 | 1.7 | Police | Officers running round to flank (or back to their car) no longer run through walls or cars. A pursuit-driving change was tried and **reverted**: it made the existing chase test worse (4.0) |
 | 1.8 | Children | Child rules unchanged (always beside an adult, never harmable, traffic brakes for them). They share the people's animation, so the foot fixes apply to them; `kids.mjs` passes |
 | 1.9 | Cost (Mini) | No measurable change: script time per frame 2.11 to 2.28 ms on `main`, 1.91 to 2.22 ms now (run-to-run noise is larger than any difference). The people AI itself costs about 0.005 ms a frame more (3.3) |
@@ -91,16 +91,18 @@ Software drawing (no graphics card), one browser at a time, every run under `tim
 | 3.1.9 | Car heading snaps (hilly cities) | 4.3 to 6.9 | 4.3 to 5.6 | San Francisco and Seattle only; other cities near 0 on both |
 | 3.1.10 | Car pairs overlapping (samples / distinct pairs) | 0 to 17 samples | 5 to 85 samples, 1 to 5 pairs | Noisy: one pair held together in a queue gives many samples. 12 distinct pairs in 5 minutes in New York **(Needs Discussion)** |
 
-### 3.2 Feet near the camera (`r31anim.mjs feet`, 4 people each, pinned as in the game; mean slide of a planted foot over one step)
+### 3.2 Feet near the camera (`r31anim.mjs feet`, 4 people each, pinned as in the game; mean slide of a planted foot over one step; "now" is two runs of the final code and the one before it)
 
 | # | Speed | `main` level ground | now | `main` slope | now |
 |---|-------|------|-----|------|-----|
-| 3.2.1 | 0.8 m/s (slow walk) | 5.9 cm | 7.9 cm | 3.8 cm | 3.3 cm |
+| 3.2.1 | 0.8 m/s (slow walk) | 5.9 cm | 6.3 to 7.9 cm | 3.8 cm | 3.3 to 7.5 cm |
 | 3.2.2 | 1.4 m/s (walk) | 1.3 cm | 0.2 cm | 3.0 cm | 0.2 cm |
-| 3.2.3 | 2.0 m/s (brisk) | 5.2 cm | 1.6 cm | 20.6 cm | 1.7 cm |
-| 3.2.4 | 3.2 m/s (jog) | 0.0 cm | 0.3 cm | | |
-| 3.2.5 | 4.5 m/s (run) | 3.3 cm | 1.4 cm | | |
+| 3.2.3 | 2.0 m/s (brisk) | 5.2 cm | 1.6 to 4.3 cm | 20.6 cm | 1.7 to 3.1 cm |
+| 3.2.4 | 3.2 m/s (jog) | 0.0 cm | 0.2 to 0.3 cm | | |
+| 3.2.5 | 4.5 m/s (run) | 3.3 cm | 1.4 to 2.8 cm | | |
 | 3.2.6 | 6.0 m/s (sprint) | 5.0 cm | 0.4 cm | | |
+
+The spread from run to run is large (each person starts the cycle at a random point). Holding the pace correction to 8 % (to keep a 2 m/s walk under 2.4 steps a second, an existing check) gave back part of the 2 m/s gain.
 
 Every swing lifts the foot at least 4 cm. The slow walk's worse number is partly how it is measured (a foot just lifting off counts as "down" for its first centimetre) **(Needs Discussion)**: whether to give the slowest captured walk its own clip.
 
@@ -122,14 +124,14 @@ Mini keeps its frame rate: the round's changes are within the run-to-run noise, 
 | 3.4.3 | boot | Light | pass (title in 23 s) | pass |
 | 3.4.4 | firstdrive | lite | pass | pass |
 | 3.4.5 | mini.mjs | Mini | pass | pass |
-| 3.4.6 | r30stuckpad | lite | pass (one earlier run failed "the game ran: 4 frames" in 4 s, a slow start under software drawing; passed on the rerun and on `main`) | pass |
+| 3.4.6 | r30stuckpad | lite | flaky on both builds: its "the game ran" check wants over 5 frames in the first 4 s under software drawing. 5 runs of this branch: 3 pass; 4 runs of `main`: 3 pass (the same "5 frames" failure). All its pad checks pass every time | flaky (same) |
 | 3.4.7 | kids | lite | pass | pass |
 | 3.4.8 | ai_traffic (signals, overlaps, flow, lanes, people) | lite | pass | pass |
-| 3.4.9 | ai_chase | lite | see 3.4.13 | pass |
-| 3.4.10 | r31ai --check (new) | lite | 7 of 7 limits met in the final runs | (limits sit between `main` and now) |
-| 3.4.11 | r31anim (new) | lite | see 3.4.13 | |
-| 3.4.12 | people_motion measure | lite | the "slides under 4 cm" check fails at 2 m/s (15 cm) **on `main` too** (15.5 cm). This check reads the feet of a far-away person (not pinned); near the camera they are pinned (3.2). Steps a second within limits | fails (the same check) |
-| 3.4.13 | Final runs on the final code | lite | RESULTS_FINAL | |
+| 3.4.9 | ai_chase | lite | pass (final code); prints 0 rams and the weaves count | pass |
+| 3.4.10 | r31ai --check (new) | lite | 7 of 7 limits met (Miami, 60 s; New York over 5 minutes; runs of the build before the pursuit revert and the 8 % pace limit, which do not touch these numbers) | (limits sit between `main` and now) |
+| 3.4.11 | r31anim (new) | lite | pass with the limits in 3.2 (level ground under 5 cm, slopes under 5 cm, slow walk under 10 cm, every swing lifts 3 cm) | |
+| 3.4.12 | people_motion measure | lite | the "slides under 4 cm" check fails at 2 m/s (10.6 cm) **on `main` too** (15.5 cm). This check reads the feet of a far-away person (not pinned); near the camera they are pinned (3.2). Steps a second within limits (1.55, 1.96, 2.31) | fails (the same check) |
+| 3.4.13 | Final runs on the final code | lite and Mini | ai_chase, kids, ai_traffic, mini.mjs, boot Mini, boot Light, firstdrive: all pass | |
 
 ### 3.5 Picture strips (`web/test/shots/r31ai/`, small JPEGs)
 
