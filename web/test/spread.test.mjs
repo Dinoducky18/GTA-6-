@@ -8,7 +8,7 @@ const B = new FrameBudget();
 // a frame at a cap of 30 (33.3 ms): the drawing after the building work usually takes 8 ms
 const frame = (used, tail = 8, interval = 33.3, base = 2.5) => { B.begin(1000, 30, interval); B.tail = tail; return B.streamBudget(base, 1000 + used); };
 for (let i = 0; i < 40; i++) frame(10);
-ok(frame(10) > 2.5 && frame(10) <= 3.75, 'a light frame (10 ms used): more than the base, at most 1.5 times', frame(10).toFixed(2));
+ok(frame(10) === 2.5, 'a light frame (10 ms used): the base (no boost: BOOST 1)', frame(10).toFixed(2));
 ok(frame(17) === 2.5, 'a normal frame (17 ms used): the base', frame(17).toFixed(2));
 const cut = frame(19.5);
 ok(cut < 2.5 && cut >= SPREAD.MIN_MS, 'a fuller frame (19.5 ms): cut to what fits', cut.toFixed(2));
