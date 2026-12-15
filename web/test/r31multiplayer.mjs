@@ -337,6 +337,11 @@ try {
         const pf = await ev(P, () => { const s = window.__NH.perf.summary(); const part = (n) => { const x = s.parts.find((p) => p.name === n); return x ? x.avg : 0; }; const script = s.parts.reduce((a, p) => a + p.avg, 0); return { frames: s.frames, p50: s.p50, mp: part('multiplayer'), traffic: part('Traffic') + part('traffic visuals'), script }; });
         console.log(`[r31mp] ${P.name} (${P.ed}) cost in a session: multiplayer ${pf.mp.toFixed(2)} ms a frame of ${pf.script.toFixed(1)} ms of script (${(pf.mp / Math.max(0.01, pf.script) * 100).toFixed(1)} %), traffic ${pf.traffic.toFixed(2)} ms; frame median ${pf.p50.toFixed(0)} ms over ${pf.frames} frames`);
     }
+    // the watchdogs: their cost on the network tick, and what they noticed
+    for (const P of [A, B, C]) {
+        const w = await ev(P, () => { const W = window.__NH.mp.watch; return W ? { ticks: W.stats.ticks, avg: W.stats.ms / Math.max(1, W.stats.ticks), max: W.stats.max, deferred: W.stats.deferred, log: W.log.map((l) => `${l.name}: ${l.note}`) } : null; });
+        if (w) console.log(`[r31mp] ${P.name} watchdogs: ${(w.avg * 1000).toFixed(1)} us a network tick on average over ${w.ticks} ticks (worst ${(w.max * 1000).toFixed(0)} us, ${w.deferred} deferred); notes: ${w.log.slice(-6).join(' | ') || 'none'}`);
+    }
     // the line, as measured by the game
     for (const P of [B, C]) {
         const q = await ev(P, () => { const S = window.__NH.mp.session; return S ? { rtt: S.clock.rtt, loss: S.clock.loss, q: window.__NH.mp.netQ } : null; });
