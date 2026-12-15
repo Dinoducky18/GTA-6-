@@ -68,6 +68,33 @@ export class Modes {
         return true;
     }
 
+    // The races on offer: the game's own (ids 0-99) and the pack's circuits for this city (ids 100 and up)
+    raceList() {
+        const own = (this.game.activities && this.game.activities.races) || [];
+        const km = (r) => `${r.name} (${(r.len / 1000).toFixed(1)} km)`;
+        return [...own.map((r) => ({ id: r.id, name: r.name })), ...this.mp.pack.races.map((r, i) => ({ id: 100 + i, name: km(r) })), ...this.mp.pack.racesMini.map((r, i) => ({ id: 300 + i, name: `${km(r)}, all editions` }))];
+    }
+    // A race by id, as game/activities.js runs it; a pack circuit is made into one here, and checked against the roads
+    // (its start within 25 m of a street, every checkpoint within 30 m): null when it does not fit this game's map
+    raceById(id) {
+        const g = this.game, act = g.activities;
+        if (id < 100) return act && act.races ? act.races.find((r) => r.id === id) || null : null;
+        this.packRaces = this.packRaces || new Map();
+        if (this.packRaces.has(id)) return this.packRaces.get(id);
+        const c = id >= 300 ? this.mp.pack.racesMini[id - 300] : this.mp.pack.races[id - 100];
+        let race = null;
+        if (c) {
+            const plan = g.world.plan, nr = plan.nearestRoad(c.start[0], c.start[1], 25);
+            const near = (x, z) => !!plan.nearestRoad(x, z, 30);
+            if (nr && c.cp.every(([x, z], i) => i % 4 !== 0 || near(x, z))) {
+                const cps = c.cp.map(([x, z]) => ({ x, z, y: g.world.groundAt(x, z) }));
+                race = { id, name: c.name, start: { edge: nr.edge, t: nr.t, x: c.start[0], z: c.start[1], yaw: c.start[2] }, checkpoints: cps, length: c.len, par: Math.round(c.len / 21), pack: true };
+            }
+        }
+        this.packRaces.set(id, race);
+        return race;
+    }
+
     // ------------------------------------------------------------------ the host starts a mode
     start(m, raceId) {
         const S = this.S, g = this.game;
@@ -75,10 +102,10 @@ export class Modes {
         this.stand.clear(); this.results = null;
         if (m === 'free') { S.setMode({ m: 'free', state: 'on' }); this.onMode(S.mode); return; }
         if (m === 'race') {
-            const act = g.activities, races = act && act.races;
-            const race = races && (races.find((r) => r.id === raceId) || races[0]);
+            const act = g.activities;
+            const race = this.raceById(raceId) || (act && act.races && act.races[0]);
             if (!race) { this.mp.status('This city has no race here.', true); return; }
-            const s = g.laneSpot(race.start.edge, race.start.t);
+            const s = race.pack ? { x: race.start.x, z: race.start.z, yaw: race.start.yaw } : g.laneSpot(race.start.edge, race.start.t);
             const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
             const grid = [];
             let k = 0;
@@ -126,12 +153,15 @@ export class Modes {
         if (o.m !== 'coop' && this.coop) this.endCoop();
         if (o.m === 'race' && o.state === 'count') {
             const S = this.S, slot = o.grid.find((s) => s[0] === S.me);
-            const race = act && act.races && act.races.find((r) => r.id === o.race);
-            if (!race) return;
+            const race = this.raceById(o.race);
+            // (a circuit this game does not have, or that does not fit its map: watched)
+            if (!race) { this.race = { race: { name: 'a race', checkpoints: [] }, at: o.at, grid: o.grid, slot: null, cpSent: -1, watching: true }; g.ui.toast('A race is on that this edition does not have: watching', { kind: 'info', secs: 4 }); return; }
             this.race = { race, at: o.at, grid: o.grid, slot, cpSent: -1, watching: !slot };
             if (!slot) { g.ui.toast(`A race (${race.name}) is on: you join the next one`, { kind: 'info', secs: 4 }); return; }
             // into the chosen car on the grid
-            const car = this.carFor(slot);
+            // (with the pack: the car in its grid place's team colours)
+            const L = this.mp.pack.liveries, k = o.grid.indexOf(slot);
+            const car = this.carFor(slot, L.length ? L[k % L.length].paint : undefined);
             if (!car) return;
             if (act.current) act.endActivity();
             act.startRace(race);
@@ -167,15 +197,15 @@ export class Modes {
     }
 
     // This player in their lobby car (spawned beside them if they are not in it): the car, or null
-    carFor(slot) {
+    carFor(slot, paint) {
         const g = this.game, kind = this.my().car;
         const v = g.mode === 'drive' ? g.vehicle : null;
-        if (v && v.type === 'car' && (v.kind === kind || !SPECS[kind])) return v;
+        if (v && v.type === 'car' && (v.kind === kind || !SPECS[kind]) && paint === undefined) return v;
         if (!SPECS[kind]) return v;
         const P = g.playerPos();
         const x = slot ? slot[1] : P.x + 3, z = slot ? slot[2] : P.z, yaw = slot ? slot[3] : (g.player ? g.player.yaw : 0);
         let car;
-        try { car = g.spawnCar(kind, x, z, yaw, { paint: this.mp.myColour ? this.mp.myColour() : undefined }); } catch (e) { console.warn('[multiplayer] car', kind, e); return v; }
+        try { car = g.spawnCar(SPECS[kind] ? kind : (v && v.kind) || 'saloon', x, z, yaw, { paint: paint !== undefined ? paint : this.mp.myColour ? this.mp.myColour() : undefined }); } catch (e) { console.warn('[multiplayer] car', kind, e); return v; }
         if (g.mode === 'drive' && g.vehicle) { try { g.exitVehicle(); } catch (e) { /* already out */ } }
         g.enterVehicle(car, true);
         return car;

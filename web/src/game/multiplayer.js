@@ -130,12 +130,12 @@ export class Multiplayer {
         // (round 31)
         this.modes = new Modes(this);
         this.shared = new SharedTraffic(this);
-        this.pack = { emotes: [], outfits: [] };
+        this.pack = { emotes: [], outfits: [], liveries: [], races: [], racesMini: [] };
         this.knownRoom = null;            // the room code of the session (typed, made, or given in the welcome)
         this.rejoin = null;               // { code, until, tries } while coming back after a drop, or to a new host
         this.quickPage = 0;
         this.lastSent = null;             // this player's last state sent (for the teleport flag)
-        if (hasPack('mp')) loadMpPack((p) => packFile('mp', p)).then((d) => { this.pack = d; }, () => {});
+        if (hasPack('mp')) loadMpPack((p) => packFile('mp', p), MINI && CITY === 'miami' ? 'miami_mini' : CITY).then((d) => { this.pack = d; }, () => {});
         const ui = game.ui;
         if (!ui) return;
         ui.screens.push('mp');
@@ -342,7 +342,7 @@ export class Multiplayer {
         st.appendChild(el('p', 'small', `Now: ${now}.`));
         if (S.role === 'host') {
             const r2 = el('div', 'mprow');
-            const races = (this.game.activities && this.game.activities.races) || [];
+            const races = M.raceList();
             const sel = el('select'); sel.id = 'mprace'; sel.setAttribute('aria-label', 'Race');
             for (const r of races) { const o = el('option', '', r.name); o.value = String(r.id); sel.appendChild(o); }
             if (races.length) { r2.appendChild(sel); r2.appendChild(btn('Start race', () => { M.start('race', Number(sel.value)); this.game.ui.pop(); this.game.resume && this.game.resume(); }, 'primary')); }

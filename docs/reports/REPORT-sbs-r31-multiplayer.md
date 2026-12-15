@@ -23,7 +23,8 @@ Written for the owner: tables first, plain words, decimal numbering. Items that 
 | 1.13 | r30 multiplayer test reliable | **Much more reliable: 9 of the last 10 runs passed (the last 5 in a row)**, was 2 of 3. Causes: the host's car started wherever the last step left it, and a traffic queue could hold it. One rare stall remains unexplained and is now logged (3.4) |
 | 1.14 | Safety rules | **All kept** (2.6). Added: a host can make a **New room code** so a removed player cannot come back |
 | 1.15 | Mini | Works: a Mini player joined, raced, dropped and reconnected, and became the new host in the test. A Mini **host** takes 4 players (host + 3) **(Needs Discussion)**; Mini updates carry at most 16 entities and 8 shared traffic cars |
-| 1.16 | `mp` pack | **Built, honest size 10,605 bytes** in every edition: 16 emotes and 40 outfits (data only). Far below every cap; 4.2 says what could fill it |
+| 1.16 | `mp` pack | **Honest size: 326,135 bytes (Full and Light), 30,598 bytes (Mini).** 28 emotes, 40 outfits, 24 team liveries, and **440 race circuits** baked from each city's own roads (40 per city, plus 40 on the Mini island that all editions can race together). Data only. Far below every cap: the rest of the 395 MB would need content that does not exist here (4.2) |
+| 1.17 | Watchdogs (owner's addition) | **20 watchdogs, one job each** (2.7): each notices one fault, fixes it where that is safe, and logs one plain line. Each has its own test, which fakes its fault: 20 of 20 caught. Cost: about 2.5 microseconds per network tick in node and 40-115 microseconds in the browser, and none of it in the frame |
 
 ## 2.0 What was built
 
@@ -83,8 +84,38 @@ Written for the owner: tables first, plain words, decimal numbering. Items that 
 
 | # | File | What | Size |
 | --- | --- | --- | --- |
-| 2.5.1 | `emotes.json` | 16 emotes as key poses, original: Clap, Thumbs up, Point, Salute, Bow, Facepalm, Flex, Come here, Victory, Big wave, Think, Big shrug, Heart hands, Stretch, Air guitar, Look out. F4 twice opens them; friends without the pack see the name | 7,151 bytes |
+| 2.5.1 | `emotes.json` | 28 emotes as key poses, original: Clap, Thumbs up, Point, Salute, Bow, Facepalm, Flex, Come here, Victory, Big wave, Think, Big shrug, Heart hands, Stretch, Air guitar, Look out, Applause, Fist bump, High five, Arms crossed, Hands on hips, Nod yes, Shake no, Champion, Call me, Time out, This way, Thank you. Pressing F4 twice opens them; friends without the pack see the name only | 12,048 bytes |
 | 2.5.2 | `outfits.json` | 40 outfits (shirt, trousers, shoes, hair colours) for the lobby; friends see you in it | 3,454 bytes |
+| 2.5.3 | `liveries.json` | 24 team liveries: in a race, each grid place's car is painted in its team colour | 1,349 bytes |
+| 2.5.4 | `races/<city>.json` (10 cities) | 40 circuits per city (loops: start and finish together), each baked from that city's own road network by `web/tools/packs/mp_bake_races.mjs`: 2-12 km, a checkpoint every 150 m or so, with the grid's start line. The lobby offers them beside the game's six races; when one is chosen, each game checks it against its own roads first | 27-33 KB each, 295 KB together |
+| 2.5.5 | `races/miami_mini.json` | 40 circuits inside the Mini island. Every Miami game has them (Mini, Light and Full), so all editions can race together; they are numbered separately (300 up), so a Mini player and a Full player always mean the same circuit. A game that does not have the chosen circuit watches the race | 13,914 bytes |
+
+### 2.7 The watchdogs (`web/src/net/watchdogs.js`, owner's addition)
+
+They run on the session's own timer (10-15 times a second), not in the drawing. They are staggered: each has its own interval and offset, so at most 3 of the 20 run in one tick. They also share a time budget of 0.6 ms per tick (0.3 ms on Mini): any left over wait for the next tick. Each one logs a line like `[mp watch] <name>: <what>` to the console and to the "Session health" list on the Multiplayer screen.
+
+| # | Watchdog | Its one job | What it does when it finds trouble |
+| --- | --- | --- | --- |
+| 2.7.1 | update rate | The host's updates arrive often enough (joiner) | Shows friends a little further back (a bigger buffer) while updates are thin; back to normal after |
+| 2.7.2 | line | Loss and jitter spikes (joiner) | Sends its own state half as often while the line is poor (over 10 % lost or jitter over 120 ms), full rate again after |
+| 2.7.3 | clock drift | The session clock stays steady (joiner) | Measures the host's clock again after an unexplained jump |
+| 2.7.4 | snaps | A friend who keeps jumping | Gives that friend 60 ms more buffer (up to 400 ms) |
+| 2.7.5 | world sync | Time of day and weather match the host's (joiner) | Sets them again |
+| 2.7.6 | position desync | A friend drawn far (40 m+) from their latest news while news is fresh | Redraws that friend from the latest news |
+| 2.7.7 | slots | The player list is complete | Removes lobby entries for players who are gone; the host removes the newest players beyond the limit; notes duplicate names |
+| 2.7.8 | zombies | No figure or car left on screen for a player who is gone | Removes it |
+| 2.7.9 | heartbeat | A closed connection is not kept as a player (host) | Takes the player out; notes anyone silent for 5 s or more |
+| 2.7.10 | reconnect loop | A line that keeps dropping | Stops reconnecting after 4 attempts in 5 minutes and says so |
+| 2.7.11 | new host | After taking over as host, the room code really works | Reopens the room code |
+| 2.7.12 | bandwidth | Each joiner within 16 KB/s (Mini host: 6 KB/s) (host) | Fewer things per update for that joiner; more again when there is room |
+| 2.7.13 | bad messages | Broken, oversized or flooding messages | Counts them; the host removes a player who sends more than 300 bad messages in 5 s |
+| 2.7.14 | presets only | Quick messages and emotes stay the preset ones; nicknames stay clean | Cleans a rule-breaking nickname; flags a changed preset table |
+| 2.7.15 | removed stay out | A player the host removed cannot come back (host) | Removes them again if they return with their token (the session also refuses that token at the door); **makes a new room code once after each removal** |
+| 2.7.16 | bounds | Nobody drawn off the map, under the ground or at a broken place | Hides that player until their place is valid again |
+| 2.7.17 | race state | A race or job never hangs | The host ends a race still open 15 minutes after its start, or a job past its time; a joiner ends a mode the host has ended |
+| 2.7.18 | pack data | Outfits and emotes in use are ones this game has | Shows the session colour instead; resets your own outfit; flags a missing emote clip |
+| 2.7.19 | seats | Nobody rides in a car that is not being driven | Gets the rider out |
+| 2.7.20 | host load | A host whose game is slow (its timer firing late) | Shares fewer traffic cars (8) until it keeps up again |
 
 ### 2.6 Safety (rules file item 5): unchanged, and one addition
 
@@ -122,7 +153,10 @@ In the browser test (3.2) the host's car moved only 7-15 m in 10 s under softwar
 | --- | --- | --- |
 | 3.2.1 | `r31smooth.test.mjs` (node) | **passed** (17 checks), table 3.1 |
 | 3.2.2 | `r31net.test.mjs` (node): delta through 5 % loss and reordering, priority, budget, clock, lag compensation, bars, message checks | **passed** (16 checks): 863 of 900 updates decoded, **0 wrong**; 15.5 → 4.5 KB/s; clock within 13 ms through a 60-130 ms uneven line; a claim 15 m behind "now" accepted for "then" |
-| 3.2.3 | `r31mppack.test.mjs` (node): pack per edition, data only, reader, clips, hostile data | **passed** (13 checks) |
+| 3.2.3 | `r31mppack.test.mjs` (node): pack per edition, data only, reader, clips, 440 circuits (loops, gate spacing, length), hostile data | **passed** (15 checks) |
+| 3.2.3a | `r31watch.test.mjs` (node): each of the 20 watchdogs with its fault simulated; a healthy session gives no notes; staggering, budget and cost; a failing watchdog does not stop the others | **passed** (26 checks): 20 of 20 faults caught; at most 3 watchdogs in one tick; **2.5 microseconds per network tick** on average over 2 minutes |
+| 3.2.3b | `r31multiplayer.mjs` again with the pack's real circuits and liveries loaded on the three pages | **passed**: the lobby offers 86 races (6 own, 40 Miami, 40 Mini island); all three raced Mini-island circuit 300 ("Miami River Loop 1", 19 gates), each car in its grid place's team colour; watchdog cost on the network tick 40-115 microseconds (worst 1.7 ms once, on Mini, on its timer, not in a frame); on the slow Mini page acting as the new host, 'update rate' and 'snaps' reacted as designed; multiplayer per frame: Mini 0.20 ms (2.2 %), Light 0.35 ms (1.4 %), lite 0.29 ms (1.1 %) |
+| 3.2.3c | After these additions: boot Mini and Light, r30multiplayer (2 runs), r30tracker, mini, r30stuckpad, r30codes | **all passed** |
 | 3.2.4 | `r31multiplayer.mjs` (3 of 3 runs passed): **three browsers** (Light host, Mini and lite joiners) by room code through the test's own tracker, line 75 ± 25 ms each way, 3 % loss | **passed (35 checks)**: B in by room code 5.5 s, C 6.0 s; clock 4.2 / 74 ms off with round trips of 464 / 931 ms; bars shown; host's traffic shown on both joiners (shared cars 0.1-7 m from the host's, the delay included); ready and car choice reach the host; grid, one GO moment (seen within 117-497 ms on three slow screens); a 9 m grid error corrected to 0.00 m; a real checkpoint accepted, a false claim 50 m away refused; line cut → host drops B in 10.7 s → **B back in its own place 17.8 s after the cut**; host leaves → **B new host, C back in 9.0 s, same room code**; old host joins the running co-op job (all three on the taxi shift); only the test's tracker contacted, no web request |
 | 3.2.5 | Cost in a session (the game's own timings, same run) | Mini joiner: multiplayer **0.15 ms a frame = 2.1 %** of its script time (under the 3 % rule); Light host 0.19 ms (0.9 %); lite joiner 0.28 ms (1.4 %). Outside a session: nothing runs (one check per frame) |
 | 3.2.6 | Pictures (made by each run, git-ignored, not committed: 6 MB) | `web/test/shots/r31multiplayer/`: connection bars, watching the host drive, shared traffic, the lobby, race GO, standings, after reconnect, after a new host, join in progress |
@@ -167,11 +201,11 @@ In the browser test (3.2) the host's car moved only 7-15 m in 10 s under softwar
 
 | Edition | Cap | Pack | What is in it |
 | --- | --- | --- | --- |
-| Full | 395,000,000 bytes | **10,605 bytes** | 16 emotes, 40 outfits |
-| Light | 23,000,000 bytes | **10,605 bytes** | the same |
-| Mini | 8,000,000 bytes | **10,605 bytes** | the same |
+| Full | 395,000,000 bytes | **326,135 bytes** (14 files) | 28 emotes, 40 outfits, 24 liveries, 440 circuits (10 cities and the Mini island) |
+| Light | 23,000,000 bytes | **326,135 bytes** (14 files) | the same (Light plays the other cities with the Content pack) |
+| Mini | 8,000,000 bytes | **30,598 bytes** (4 files) | 28 emotes, 40 outfits, 24 liveries, the 40 Mini-island circuits |
 
-Why so small: networking is code and ships in the game; the pack holds only data, and the multiplayer data that exists today is small. What could honestly fill it (none of it is in the repository today) **(Needs Discussion)**: motion-captured emote clips (CC0/CC-BY), extra player character models and outfits with textures, multiplayer race circuits baked per city (loops with grids), sounds for emotes and horns, voice-free "radio chatter" for lobbies.
+Why so far below 395 MB: networking and the watchdogs are code (a few tens of kilobytes) and ship in the game; the pack holds only data. Every multiplayer item that could be made honestly here is in it. No padding was added. What could fill it further (none of it is in the repository or available here) **(Needs Discussion)**: motion-captured emote clips (for example CMU-derived CC0/CC-BY), player character models with textures, sounds for emotes and horns. More generated circuits would only repeat the same roads.
 
 ## 5.0 Open items
 
@@ -185,5 +219,7 @@ Why so small: networking is code and ships in the game; the pack holds only data
 | 5.6 | Smoothness vs delay: friends are shown a little further back on a jittery line (3.1) **(Needs Discussion)**: offer a "low delay" switch? |
 | 5.7 | Protocol version 2: round 30 games and round 31 games will not play together (they say so plainly) |
 | 5.8 | Your own figure keeps your wardrobe clothes; the outfit chosen in the lobby is how friends see you **(Needs Discussion)** |
-| 5.9 | `web/src/assets/packs.js` is a stand-in returning no pack; the packs worker's real module replaces it on merge (same two functions). The pack's emotes and outfits were tested through the reader in node, not yet through a real installed pack in a browser |
+| 5.9 | `web/src/assets/packs.js` is a stand-in returning no pack; the packs worker's real module replaces it on merge (same two functions). The pack's data was tested through the reader in node and loaded into the browser test's pages directly, not yet through a real installed pack |
+| 5.10a | Watchdog actions that remove a player (a flooding sender, someone back after removal) and the automatic new room code after each removal **(Needs Discussion)**: on by default |
+| 5.10b | Pack circuits are new routes on each city's streets, not hand-designed tracks; the prize money is as in single player **(Needs Discussion)** |
 | 5.10 | Still not tested on real school laptops or a school network (round 30, 8.11) **(Needs Discussion)** |

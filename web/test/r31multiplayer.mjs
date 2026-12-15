@@ -147,6 +147,11 @@ try {
     for (const P of [A, B, C]) { await ev(P, PILOT); await ev(P, () => document.getElementById('btn-play').click()); }
     for (const P of [A, B, C]) await until(P, () => window.__NH.state === 'playing', null, 300000, 'play');
     for (const P of [A, B, C]) await ev(P, RECORD);
+    // the multiplayer pack's real circuits and liveries, given to each game as its pack loader gives them (the packs
+    // container is not on this branch: assets/packs.js is its stand-in)
+    const packData = (f) => JSON.parse(fs.readFileSync(path.join(here, '..', 'tools', 'packs', 'mpdata', f), 'utf8'));
+    const liveries = packData('liveries.json').liveries, racesMini = packData('races/miami_mini.json').races, racesMiami = packData('races/miami.json').races;
+    for (const P of [A, B, C]) await ev(P, ([L, RM, R, mini]) => { const mp = window.__NH.mp; mp.pack.liveries = L; mp.pack.racesMini = RM; mp.pack.races = mini ? [] : R; }, [liveries, racesMini, racesMiami, P.ed === 'mini']);
     await Promise.all([gameWait(A, 2), gameWait(B, 2), gameWait(C, 2)]);
 
     // ---- 1
@@ -268,10 +273,14 @@ try {
     await openMp(A);
     await A.page.click('#mp button:has-text("I am ready")');
     await shot(A, '04-host-lobby.png');
+    const opts = await A.page.$$eval('#mprace option', (o) => o.map((x) => x.value));
+    check(opts.includes('300') && opts.includes('100'), 'the lobby offers the pack\'s circuits beside the game\'s races', `${opts.length} races`);
+    await A.page.selectOption('#mprace', '300');
     await A.page.click('#mp button:has-text("Start race")');
     for (const P of [A, B, C]) await ev(P, () => { const g = window.__NH; if (document.querySelector('#mp:not(.hidden)')) g.ui.pop(); if (g.state !== 'playing') g.resume(); });
     const started = await Promise.all([A, B, C].map((P) => until(P, () => { const R = window.__NH.mp.modes.race; return R && !R.watching; }, null, 20000, 'the race')));
-    check(started.every(Boolean), 'everyone is on the grid for the race', `B in its chosen car: ${carB}`);
+    const rinfo = await Promise.all([A, B, C].map((P) => ev(P, () => { const R = window.__NH.mp.modes.race, v = window.__NH.vehicle; return R && R.race ? `${R.race.name}, ${R.race.checkpoints.length} gates, paint ${v && v.opts ? (v.opts.paint >>> 0).toString(16) : '?'}` : 'none'; })));
+    check(started.every(Boolean), 'everyone is on the grid for a pack circuit, in team colours', `${rinfo.join(' | ')}; B chose ${carB}`);
     // C drives off its grid place before the host looks: the host puts it back
     await ev(C, () => { const v = window.__NH.vehicle; v.place(v.pos.x + 9, v.pos.y, v.pos.z + 3, v.yaw); });
     const fixed = await until(C, () => (window.__NH.mp.modes.fixesGot || 0) > 0 && !window.__NH.mp.modes.fixing, null, 20000, 'the correction');
