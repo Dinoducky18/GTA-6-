@@ -96,3 +96,56 @@ export const HD_MODELS = [
     { id: 'ceramic_pot', of: ['planter_pot_clay'], share: 0.25, tris: 1600, tex: 512 },
     { id: 'wicker_basket_01', of: ['cardboard_box_01'], share: 0.15, tris: 1600, tex: 512 },
 ];
+
+// 3. (round 31) Models for the HD pack (Full): Poly Haven furniture drawn in place of the box-built pieces of the same kind
+//    in every building's inside (world/interiors/props.js: a kind with a model is drawn with it, scaled to the kind's
+//    footprint). `kind`: the interior kind it stands for. Converted by fetch_assets.mjs --profile packmodels into
+//    web/assets/packmodels/ (three levels of detail, WebP textures), packed by web/tools/packs/hd.mjs (look/models/).
+//    In value order: the pieces seen most (restaurant and office chairs and tables, shop and office fittings) first.
+export const PACK_MODELS = [
+    { id: 'dining_chair_02', kinds: ['chair'], tris: 6000, tex: 2048 },
+    { id: 'WoodenTable_02', kinds: ['table'], tris: 3000, tex: 2048 },
+    { id: 'round_wooden_table_01', kinds: ['round'], tris: 6000, tex: 2048 },
+    { id: 'BarberShopChair_01', kinds: ['barberchair'], tris: 6000, tex: 2048 },
+    { id: 'metal_office_desk', kinds: ['desk'], tris: 6000, tex: 2048 },
+    { id: 'modern_arm_chair_01', kinds: ['officechair'], tris: 6000, tex: 2048 },
+    { id: 'Television_01', kinds: ['tvoff'], tris: 3000, tex: 2048 },
+    { id: 'drawer_cabinet', kinds: ['cabinet'], tris: 8000, tex: 2048 },
+    { id: 'painted_wooden_cabinet', kinds: ['wardrobe'], tris: 3000, tex: 2048 },
+    { id: 'electric_stove', kinds: ['stove'], tris: 6000, tex: 2048 },
+    { id: 'wooden_display_shelves_01', kinds: ['shoeshelf'], tris: 4000, tex: 2048 },
+    // more of each, so that a room is not one model repeated (a kind with several is drawn with one of them per piece)
+    { id: 'gallinera_chair', kinds: ['chair'], tris: 6000, tex: 2048 },
+    { id: 'painted_wooden_chair_02', kinds: ['chair'], tris: 2000, tex: 2048 },
+    { id: 'SchoolChair_01', kinds: ['chair'], tris: 5000, tex: 2048 },
+    { id: 'WoodenChair_01', kinds: ['chair'], tris: 6000, tex: 2048 },
+    { id: 'gallinera_table', kinds: ['table'], tris: 5000, tex: 2048 },
+    { id: 'dining_table', kinds: ['table'], tris: 2000, tex: 2048 },
+    { id: 'small_wooden_table_01', kinds: ['table'], tris: 3400, tex: 2048 },
+    { id: 'round_wooden_table_02', kinds: ['round'], tris: 4300, tex: 2048 },
+    { id: 'sofa_02', kinds: ['sofa'], tris: 3000, tex: 2048 },
+    { id: 'sofa_03', kinds: ['sofa'], tris: 6000, tex: 2048 },
+    { id: 'painted_wooden_sofa', kinds: ['sofa'], tris: 5800, tex: 2048 },
+    { id: 'GreenChair_01', kinds: ['armchair'], tris: 4200, tex: 2048 },
+    { id: 'mid_century_lounge_chair', kinds: ['armchair'], tris: 6000, tex: 2048 },
+    { id: 'chinese_armchair', kinds: ['armchair'], tris: 2700, tex: 2048 },
+    { id: 'modern_coffee_table_01', kinds: ['coffee'], tris: 4500, tex: 2048 },
+    { id: 'modern_coffee_table_02', kinds: ['coffee'], tris: 6000, tex: 2048 },
+    { id: 'coffee_table_round_01', kinds: ['coffee'], tris: 4000, tex: 2048 },
+    { id: 'painted_wooden_shelves', kinds: ['bookshelf'], tris: 600, tex: 2048 },
+    { id: 'steel_frame_shelves_02', kinds: ['shelf'], tris: 4400, tex: 2048 },
+    { id: 'steel_frame_shelves_03', kinds: ['shelf'], tris: 6000, tex: 2048 },
+    { id: 'worn_metal_rack', kinds: ['shelf'], tris: 6000, tex: 2048 },
+    { id: 'metal_stool_01', kinds: ['stool'], tris: 6000, tex: 2048 },
+    { id: 'metal_stool_02', kinds: ['stool'], tris: 6000, tex: 2048 },
+    { id: 'wooden_stool_02', kinds: ['stool'], tris: 6000, tex: 2048 },
+    { id: 'SchoolDesk_01', kinds: ['desk'], tris: 4200, tex: 2048 },
+    { id: 'television_02', kinds: ['tvoff'], tris: 2300, tex: 2048 },
+    { id: 'vintage_wooden_drawer_01', kinds: ['cabinet'], tris: 5200, tex: 2048 },
+    { id: 'painted_wooden_cabinet_02', kinds: ['wardrobe'], tris: 1000, tex: 2048 },
+    { id: 'chinese_cabinet', kinds: ['wardrobe'], tris: 8000, tex: 2048 },
+    // the beds of the homes and the hotels
+    { id: 'old_bed_frame', kinds: ['bed'], tris: 9000, tex: 2048 },
+    { id: 'GothicBed_01', kinds: ['bed'], tris: 9000, tex: 2048 },
+    { id: 'vintage_day_bed', kinds: ['single'], tris: 2700, tex: 2048 },
+];

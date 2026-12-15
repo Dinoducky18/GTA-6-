@@ -14,10 +14,11 @@ import { Rng } from '../../core/rng.js';
 import { PROPS } from './props.js';
 import { WALL_T } from './layout.js';
 import { CHAINS } from '../../data/chains.js';
+import { MINI } from '../../core/edition.js';     // (round 28: what kind of shop a chain's building is)
 import { F as PF } from '../../game/prices.js';
 // (round 31) cash in tills, safes and on tables: the old amounts x the reward factor (2026 dollars, prices.js);
 // the random draws are the same, so every building holds what it held, only in today's money
-const CASH = (v) => Math.round(v * PF.reward);     // (round 28: what kind of shop a chain's building is)
+const CASH = (v) => Math.round(v * PF.reward);
 
 const TINTS = [0x8a3b32, 0x2f5f8a, 0x3c7a4a, 0xb8862a, 0x6a4a8a, 0x4a4e58, 0xb86a3a, 0x2a7a7a, 0x9a9488, 0x7a2a4a];
 const FLOORS = { wood: 0x9a7248, tile: 0xb9b4a8, carpet: 0x5a6672, concrete: 0x7c7a76, lino: 0xa8b0a4, dark: 0x4a3626, marble: 0xcfc8ba, plank: 0x7a5a3a };
@@ -120,6 +121,57 @@ class Fit {
         return this.at(type, it.x + fx * dist + (o.side || 0) * fz, it.z + fz * dist - (o.side || 0) * fx, it.rot + Math.PI, { use: 'sit', tint: o.tint ?? 0x3a3f48, room: o.room, pad: -0.2, ...o });
     }
     person(x, z, yaw, pose, role, y, extra) { this.people.push({ x, z, yaw, pose, role, y: y ?? this.y, ...(extra || {}) }); }
+    // (round 31, hd look) the detail that makes a shop read as a real one, added after everything a room had before (so
+    // nothing that stood there moves): a ceiling of lit panels, a mat inside each way in, the brand's lit sign on a wall,
+    // a lit price board on the wall behind a counter. The Mini edition gets the sign and the board only (two draws).
+    ceilGrid(room) {
+        if (MINI) return;
+        const nx = Math.max(1, Math.floor((room.x1 - room.x0) / 2.4)), nz = Math.max(1, Math.floor((room.z1 - room.z0) / 2.4));
+        const ox = (room.x0 + room.x1) / 2 - (nx - 1) * 1.2, oz = (room.z0 + room.z1) / 2 - (nz - 1) * 1.2;
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) this.items.push({ t: 'ceilpanel', x: ox + i * 2.4, y: this.ceil, z: oz + j * 2.4, rot: 0, rect: [0, 0, 0, 0], h: 0 });
+    }
+    doorMats(room, tint) {
+        if (MINI) return;
+        for (const d of this.doors || []) {
+            const x = d.x - d.nx * 0.75, z = d.z - d.nz * 0.75;
+            if (x < room.x0 || x > room.x1 || z < room.z0 || z > room.z1) continue;
+            this.at('floormat', x, z, Math.atan2(d.nx, d.nz), { room, tint: tint ?? 0x051a53, force: true, ghost: true });
+        }
+    }
+    // which wall of a room a door is in (the side numbers of wall() above), or -1
+    doorSide(room) {
+        for (const d of this.doors || []) {
+            if (d.nz < -0.5 && Math.abs(d.z - room.z0) < 0.6) return 0;
+            if (d.nz > 0.5 && Math.abs(d.z - room.z1) < 0.6) return 2;
+            if (d.nx < -0.5 && Math.abs(d.x - room.x0) < 0.6) return 3;
+            if (d.nx > 0.5 && Math.abs(d.x - room.x1) < 0.6) return 1;
+        }
+        return -1;
+    }
+    // the walls of a shop dressed all round: skirting, a band in its colour, a chrome line (not where a door is: a band is
+    // left out where it would cross one)
+    wallBands(room, tint) {
+        if (MINI) return;
+        const L = [room.x1 - room.x0, room.z1 - room.z0];
+        for (const side of [0, 1, 2, 3]) {
+            const len = side === 0 || side === 2 ? L[0] : L[1], n = Math.floor(len / 3.0), o = (len - n * 3.0) / 2;
+            for (let i = 0; i < n; i++) {
+                const a = o + 1.5 + i * 3.0;
+                let x, z, rot;
+                if (side === 0) { x = room.x0 + a; z = room.z0 + 0.03; rot = 0; } else if (side === 2) { x = room.x0 + a; z = room.z1 - 0.03; rot = Math.PI; } else if (side === 3) { x = room.x0 + 0.03; z = room.z0 + a; rot = HALF; } else { x = room.x1 - 0.03; z = room.z0 + a; rot = -HALF; }
+                let door = false;
+                for (const d of this.doors || []) if (Math.abs(d.x - x) < 2.6 && Math.abs(d.z - z) < 2.6) { door = true; break; }
+                if (!door) this.items.push({ t: 'wallband', x, y: this.y, z, rot, tint, rect: [x, z, x, z], h: 0 });
+            }
+        }
+    }
+    brandSign(room, tint, sides) { return this.wall(room, 'wallsign', { tint, clear: 0.0, gap: 0.0, ghost: true, sides }); }
+    // a lit price board on the wall behind a counter (a counter stands `gap` from its wall, its keeper between)
+    priceBoard(cnt, tint, gap = 1.0) {
+        if (!cnt) return null;
+        const fx = Math.sin(cnt.rot), fz = Math.cos(cnt.rot), back = gap + PROPS[cnt.t].size[1] / 2 - 0.06;
+        return this.at('priceboard', cnt.x - fx * back, cnt.z - fz * back, cnt.rot, { tint, force: true, ghost: true });
+    }
     lamp(room, type = 'lamp') {
         const cx = (room.x0 + room.x1) / 2, cz = (room.z0 + room.z1) / 2;
         if (type === 'lamp') { this.items.push({ t: 'lamp', x: cx, y: this.ceil, z: cz, rot: 0 }); return; }
@@ -336,6 +388,10 @@ const R = {
             for (let i = 0; i < 3; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true });
             for (let i = 0; i < 2; i++) if (F.opt(0.7)) F.wall(r, 'plant');
             for (const it of F.items) if ((it.t === 'table' || it.t === 'round') && it.x >= r.x0 && it.x <= r.x1 && it.z >= r.z0 && it.z <= r.z1) F.items.push({ t: 'pendant', x: it.x, y: F.ceil, z: it.z, rot: 0, tint: o.lampTint ?? 0x1f4a3a });
+            // (round 31) a drinks fountain beside the counter, the brand's lit sign, a mat at the door
+            if (rc && !MINI) { const fx = Math.sin(rc.rot), fz = Math.cos(rc.rot); for (const sd of [-1, 1]) if (F.at('sodafountain', rc.x + fz * 2.1 * sd - fx * 0.4, rc.z - fx * 2.1 * sd - fz * 0.4, rc.rot, { room: r })) break; }
+            F.brandSign(r, o.band ?? F.tint());
+            F.doorMats(r, o.band);
         }
         F.lamp(r, 'striplamp');
     },
@@ -515,6 +571,21 @@ const R = {
         const lk = F.wall(r, 'locker', { clear: 0.8 }); if (lk) lk.use = 'armour';
         const rd = F.wall(r, 'liftdoor', { clear: 1.2, gap: 0.0, tint: 0xffc837 }); if (rd) rd.use = 'range';
         F.lamp(r, 'striplamp');
+        // (round 31) target posters, the store's lit sign and a price board behind the counter, the ceiling, the mat
+        for (let i = 0; i < 2; i++) F.wall(r, 'targetposter', { tint: 0xffc837, clear: 0.0, gap: 0.0, ghost: true });
+        F.brandSign(r, 0x051a53); F.priceBoard(cnt, 0xffc837);
+        F.ceilGrid(r); F.doorMats(r, 0x051a53); F.wallBands(r, 0x051a53);
+        // the floor of a big store: islands of glass cases and racks of accessories, rows with aisles between
+        const w = r.x1 - r.x0, d = r.z1 - r.z0;
+        if (w > 9 && d > 9) {
+            const nx = Math.floor((w - 5) / 3.6), nz = Math.floor((d - 5) / 3.4);
+            for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+                if (!F.opt(MINI ? 0.4 : 0.85)) continue;
+                const x = r.x0 + 2.5 + (i + 0.5) * (w - 5) / nx, z = r.z0 + 2.5 + (j + 0.5) * (d - 5) / nz;
+                const g = F.at((i + j) % 3 === 2 ? 'gondola' : 'guncase', x, z, alongX ? 0 : HALF, { room: r, tint: 0x2a2c30, pad: 0.6 });
+                if (g && g.t === 'guncase') { g.use = 'guncase'; g.n = (i + j) % 3; }
+            }
+        }
     },
     // clothes shops, barbers and tattoo parlours (game/style.js opens its screen from the
     // counter, the rails, the mirror and the chairs)
@@ -531,6 +602,18 @@ const R = {
         for (let i = -1; i <= 1; i++) { const g = F.at('gondola', alongX ? cx + i * 3.2 : cx, alongX ? cz : cz + i * 3.2, alongX ? 0 : HALF, { room: r, tint: F.tint(), pad: 0.8 }); if (g) { g.use = 'stylerail'; g.cat = 'tops'; } }
         if (F.opt(0.7)) F.wall(r, 'plant');
         F.lamp(r, 'striplamp');
+        // (round 31) mannequins in the window (facing the street) and on the floor, tables of folded clothes, fitting rooms,
+        // the brand's lit sign, the ceiling, the mat
+        const ds = F.doorSide(r), brand = 0x2a0b3d;
+        for (let i = 0; i < (MINI ? 1 : 3); i++) { const mq = F.wall(r, 'mannequin', { tint: F.tint(), clear: 0.3, sides: ds >= 0 && i < 2 ? [ds] : undefined }); if (mq && i < 2 && ds >= 0) mq.rot += Math.PI; }
+        if (!MINI) {
+            const pod = F.wall(r, 'winpodium', { tint: 0xffc837, clear: 0.3, sides: ds >= 0 ? [ds] : undefined }); void pod;
+            for (let i = 0; i < 2; i++) F.at('foldtable', cx + (alongX ? (i ? 1 : -1) * 1.6 : 0.0), cz + (alongX ? 0.0 : (i ? 1 : -1) * 1.6), alongX ? 0 : HALF, { room: r, tint: F.tint(), pad: 0.7 });
+            for (let i = 0; i < 2; i++) F.wall(r, 'fittingroom', { tint: [0x2a0b3d, 0x7a0e12][i], clear: 0.9 });
+            for (let i = 0; i < 2; i++) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true });
+        }
+        F.brandSign(r, brand);
+        F.ceilGrid(r); F.doorMats(r, brand); F.wallBands(r, 0xffc837);
     },
     barbershop(F, r) {
         const cnt = F.wall(r, 'shopcounter', { tint: 0xb0121a, gap: 1.0, clear: 1.3 });
@@ -545,6 +628,11 @@ const R = {
         if (F.opt(0.8)) F.wall(r, 'plant');
         F.wall(r, 'sink', { clear: 0.7 });
         F.lamp(r, 'striplamp');
+        // (round 31) the wall of hair products, waiting chairs, posters, the lit sign, the ceiling, the mat
+        for (let i = 0; i < (MINI ? 1 : 2); i++) F.wall(r, 'productshelf', { clear: 0.6 });
+        if (!MINI) { for (let i = 0; i < 2; i++) F.wall(r, 'chair', { use: 'sit', tint: 0x2f5f8a, clear: 0.5 }); for (let i = 0; i < 2; i++) F.wall(r, 'poster', { tint: F.tint(), clear: 0.1, gap: 0.0, ghost: true }); }
+        F.brandSign(r, 0xb0121a);
+        F.ceilGrid(r); F.doorMats(r, 0xb0121a); F.wallBands(r, 0xb0121a);
     },
     tattooshop(F, r) {
         const cnt = F.wall(r, 'shopcounter', { tint: 0x1a1a1e, gap: 1.0, clear: 1.3 });
@@ -554,6 +642,9 @@ const R = {
         F.wall(r, 'sofa', { use: 'sit', tint: 0x4a4e58, clear: 0.7 });
         F.wall(r, 'workbench', { clear: 0.7 });
         F.lamp(r);
+        // (round 31) the inks on a shelf, the lit sign, the mat
+        if (!MINI) F.wall(r, 'productshelf', { clear: 0.6 });
+        F.brandSign(r, 0x8a1c24); F.doorMats(r, 0x1a1a1e);
     },
     gunsmith(F, r) {
         for (let i = 0; i < 2; i++) { const b = F.wall(r, 'workbench', { clear: 0.9 }); if (b) b.use = 'gunsmith'; }
@@ -845,6 +936,11 @@ function fitShop(F, r, o, kind) {
     if (F.opt(0.8)) F.wall(r, ['posters_a', 'posters_b', 'posters_c'][a0 % 3], { clear: 0.1, gap: 0.0, ghost: true });
     for (let i = 0; i < 2; i++) if (F.opt(0.8)) F.wall(r, 'poster', { tint: i === 0 ? brand : F.tint(), clear: 0.1, gap: 0.0, ghost: true });
     F.lamp(r, 'striplamp');
+    // (round 31) the brand's lit sign, a price board over the till, the ceiling, the mats; an electronics shop's window stands
+    F.brandSign(r, brand);
+    F.priceBoard(cnt, brand);
+    F.ceilGrid(r); F.doorMats(r, brand); F.wallBands(r, brand);
+    if (tech && !MINI) { const ds = F.doorSide(r); for (let i = 0; i < 2; i++) F.wall(r, 'winpodium', { tint: brand, clear: 0.4, sides: ds >= 0 ? [ds] : undefined }); }
 }
 
 function counterTill(F, cnt, buy, role, cash) {
@@ -893,6 +989,7 @@ export function* planSteps(B, s, density = 1) {
     const n = B.storeys.length;
     const y = st.floor, ceil = (s + 1 < n ? B.storeys[s + 1].floor : B.top) - 0.28;
     const F = new Fit(rng, y, ceil, density);
+    F.doors = s === 0 ? B.doors : [];
     const rect = { x0: p.x0 + WALL_T, x1: p.x1 - WALL_T, z0: p.z0 + WALL_T, z1: p.z1 - WALL_T };
     const plan = { use, rooms: [], walls: [], items: F.items, people: F.people, floorCol: FLOORS.concrete, wallCol: undefined, ceil };
     // kept clear: the stair core and its landings, the lift, the way in through each door
@@ -992,6 +1089,20 @@ export function* planSteps(B, s, density = 1) {
         for (let i = p0; i < F.people.length; i++) F.people[i].room = ri;
         if (role === 'club' || role === 'vclub') plan.lampLevel = 0.3; else if (role === 'bar' || role === 'vbar' || role === 'varcade') plan.lampLevel = 0.6; else if (role === 'vhall') plan.lampLevel = 0.45;
         things += F.items.length - n0;
+    }
+    // (round 31, hd look: nothing through the ceiling) a column reaches exactly to the ceiling; anything else taller than
+    // the room is drawn a little lower to fit under it (up to a quarter), or left out
+    {
+        let w = 0;
+        for (let i = 0; i < F.items.length; i++) {
+            const it = F.items[i];
+            if (it.h > 0 && it.y !== undefined && it.y < plan.ceil - 0.5) {
+                const room = plan.ceil - 0.01 - it.y;
+                if (it.t === 'column') { it.sy = room / it.h; it.h = room; } else if (it.h > room) { if (it.h > room * 1.25) continue; it.sy = room / it.h; it.h = room; }
+            }
+            F.items[w++] = it;
+        }
+        F.items.length = w;
     }
     return plan;
 }

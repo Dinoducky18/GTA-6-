@@ -272,6 +272,8 @@ export async function lookFromPacks(kind, cities = []) {
         if (!j) return null;
         let ix;
         try { ix = JSON.parse(new TextDecoder().decode(j)); } catch (e) { return null; }
+        // (integration) a Round 31 HD look index (format 'sbs-hd-look', web/tools/packs/hd.mjs) is read by hdlook.js, not here
+        if (!ix || typeof ix !== 'object' || ix.format) return null;
         const files = new Map(), list = [];
         for (const p of packPaths('hd')) {
             if (!/^look\/(a|ao)\//.test(p)) continue;

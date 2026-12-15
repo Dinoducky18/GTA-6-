@@ -225,7 +225,14 @@ export class Nature {
             return _c.setRGB((0.36 + 0.12 * rng.next()) * k, (0.46 + 0.1 * rng.next()) * k, (0.27 + 0.07 * rng.next()) * k);
         };
         // (each plant: x, y, z, width, height, turn, r, g, b; packed into one Float32Array per kind when the chunk is done)
-        const put = (kind, x, y, z, s, sy, col) => { rec[kind].push(x, y, z, s, sy, rng.float(0, Math.PI * 2), col.r, col.g, col.b); };
+        // (round 31, hd look: no shrub, flower or rosette on a roadway, a pavement's walking lane, a drive or a car park, and no
+        // tuft in a roadway beyond the gutter's crack or on a junction: world/keepoff.js. The random numbers are drawn as before)
+        const KO = plan.keepOff || null;
+        const put = (kind, x, y, z, s, sy, col) => {
+            const rot = rng.float(0, Math.PI * 2);
+            if (KO && (kind === 'tuft' ? KO.test(x, z, y, 0, 'road') : KO.test(x, z, y, s * 0.45, 'tree'))) return;
+            rec[kind].push(x, y, z, s, sy, rot, col.r, col.g, col.b);
+        };
         const tuft = (x, y, z, s) => { if (!DESERT && rng.chance(0.12)) put('flower', x, y, z, s * 1.1, s * 0.9, _c.setRGB(0.72, 0.78, 0.68)); else put('tuft', x, y, z, s * rng.float(0.8, 1.3), s, grass(rng.float(0.85, 1.1))); };
         const rosette = (x, y, z, s) => put('rosette', x, y, z, s, s * rng.float(0.8, 1.2), rng.chance(0.6) ? _c.setRGB(0.5, 0.62, 0.52) : _c.setRGB(0.42, 0.5, 0.3));
         const scrub = (x, y, z, s) => put('shrub', x, y, z, s, s * 0.7, DESERT ? _c.setRGB(0.62, 0.62, 0.42) : _c.setRGB(0.5, 0.6, 0.35));
@@ -357,7 +364,7 @@ export class Nature {
             if (!ok) continue;
             const sx = hash2(Math.round(n.x), 1, 3031) < 0.5 ? -1 : 1, sz = hash2(Math.round(n.z), 2, 3032) < 0.5 ? -1 : 1;
             const x = n.x + sx * (hw + walk - 0.6), z = n.z + sz * (hw + walk - 0.6);
-            if (blocked(x, z)) continue;
+            if (blocked(x, z) || (KO && KO.test(x, z, n.y ?? H(x, z), 0.15, 'prop'))) continue;
             rec.flag.push({ x, z, y: (n.y ?? H(x, z)) + 0.18, yaw: rng.float(0, 6.28) });
         }
         for (const k of ['tuft', 'shrub', 'rosette', 'flower']) rec[k] = Float32Array.from(rec[k]);

@@ -66,6 +66,12 @@ export const PROFILES = {
         q: { col: 82, nor: 78, ar: 74, atlas: 82, model: 84, modelNor: 80, modelArm: 74 }, atlas: 1, modelTex: 1, modelTris: 1, pano: 2048,
         hdModels: true,
     },
+    // (round 31: the HD pack's furniture, web/tools/assets_hd.config.mjs PACK_MODELS, into web/assets/packmodels/; models only)
+    packmodels: {
+        sets: { hero: [0, 0, 0], hero2: [0, 0, 0], std: [0, 0, 0], minor: [0, 0, 0], x: [0, 0, 0] },
+        q: { col: 82, nor: 78, ar: 74, atlas: 82, model: 84, modelNor: 80, modelArm: 74 }, atlas: 1, modelTex: 1, modelTris: 1, pano: 2048,
+        hdModels: true, packModels: true,
+    },
     large: {
         sets: { hero: [2048, 1024, 1024], hero2: [2048, 1024, 1024], std: [1024, 1024, 512], minor: [1024, 1024, 512], x: [1024, 1024, 512] },
         q: { col: 82, nor: 78, ar: 74, atlas: 82, model: 82, modelNor: 76, modelArm: 72 }, atlas: 1, modelTex: 1, modelTris: 1, pano: 2048,

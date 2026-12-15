@@ -1,0 +1,328 @@
+{
+ "html": "SBS-SandboxSimulator-Mini.html",
+ "window": "1366 x 768",
+ "fixed": 30,
+ "live": false,
+ "loadSeconds": 12.4,
+ "programsAtTitle": 109,
+ "playSeconds": 13.9,
+ "ownBench": true,
+ "cpu": {
+  "n": 2131,
+  "median": 3.8,
+  "p95": 5.4,
+  "p99": 7.8,
+  "max": 37.1,
+  "mean": 4.04
+ },
+ "hitches": {
+  "over2_5xMedian": 1,
+  "over37": 1,
+  "over50": 0,
+  "ratioMaxToMedian": 9.8
+ },
+ "garbage": {
+  "kbPerFrame": 225.3,
+  "collections": 97,
+  "collectedMB": 440.8
+ },
+ "draw": {
+  "callsMean": 59,
+  "callsMax": 112,
+  "trisMeanK": 119,
+  "programsAtStart": 111,
+  "programsAtEnd": 111,
+  "newPrograms": [],
+  "newTextures": 2,
+  "newGeometries": 50
+ },
+ "stream": {
+  "longestStep": 5.4,
+  "longestKind": "state 3, step 25/1/0",
+  "max": 3.1,
+  "over": 0,
+  "kinds": [
+   [
+    "silhouette: boxes",
+    26,
+    24.6,
+    5.4
+   ],
+   [
+    "ground first: cells",
+    57,
+    12.1,
+    2.7
+   ],
+   [
+    "full: props",
+    16,
+    4.1,
+    2.4
+   ],
+   [
+    "full: on",
+    16,
+    9.9,
+    1.7
+   ],
+   [
+    "ground first: roads",
+    113,
+    16.5,
+    1.5
+   ],
+   [
+    "cells",
+    213,
+    20,
+    0.9
+   ],
+   [
+    "release: full detail",
+    13,
+    5.2,
+    0.9
+   ],
+   [
+    "full: small",
+    16,
+    1.8,
+    0.4
+   ],
+   [
+    "plant",
+    26,
+    1.8,
+    0.3
+   ],
+   [
+    "release: off screen",
+    16,
+    1.2,
+    0.3
+   ],
+   [
+    "silhouette: tall",
+    26,
+    0.3,
+    0.2
+   ],
+   [
+    "full: colliders",
+    16,
+    1.2,
+    0.2
+   ]
+  ]
+ },
+ "listeners": [
+  {
+   "n": 13,
+   "max": 0.4,
+   "sum": 1,
+   "src": "(ch) => this.attach(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0.1,
+   "sum": 0.2,
+   "src": "(ch) => { if (ch.key !== 'static') add(ch); }"
+  },
+  {
+   "n": 13,
+   "max": 1,
+   "sum": 3.7,
+   "src": "(ch) => this.addChunk(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0.6,
+   "sum": 1.9,
+   "src": "(ch) => this.addChunk(ch)"
+  },
+  {
+   "n": 13,
+   "max": 0.1,
+   "sum": 0.1,
+   "src": "(ch) => {\nif (!this.boxState.size || !ch.boxes) return;\nfor "
+  },
+  {
+   "n": 13,
+   "max": 0,
+   "sum": 0,
+   "src": "(ch) => { const l = spotsOf(ch.boxes); if (l.length) { byChu"
+  }
+ ],
+ "bench": {
+  "pass": false,
+  "frames": 2131,
+  "fps": 12.758446826228939,
+  "low1": 8.56548523752446,
+  "low01": 4.615739639773553,
+  "worst": 216.6999969482422,
+  "p99": 100.0999984741211,
+  "late": 2131,
+  "late50": 2104,
+  "cpuAvg": 4.035664004823066,
+  "cpu99": 7.800000190734863,
+  "per": {
+   "drive": {
+    "n": 1140,
+    "avgMs": 81.45868511534573,
+    "fps": 12.276161818521834,
+    "low1": 8.244641049364613,
+    "low01": 4.614674730423949,
+    "worst": 216.6999969482422,
+    "p99": 100.0999984741211,
+    "late": 1140,
+    "late50": 1140,
+    "cpu": 4.078947365911383
+   },
+   "crash": {
+    "n": 211,
+    "avgMs": 88.85924295000555,
+    "fps": 11.253753315933889,
+    "low1": 6.3151246324333865,
+    "low01": 4.616805040726031,
+    "worst": 216.60000610351562,
+    "p99": 100.0999984741211,
+    "late": 211,
+    "late50": 211,
+    "cpu": 4.503791471228215
+   },
+   "walk": {
+    "n": 780,
+    "avgMs": 71.04410144121219,
+    "fps": 14.075763922885045,
+    "low1": 9.996251462900423,
+    "low01": 9.990010142293164,
+    "worst": 100.0999984741211,
+    "p99": 100,
+    "late": 780,
+    "late50": 753,
+    "cpu": 3.845769226551056
+   }
+  },
+  "canvas": [
+   1280,
+   720
+  ],
+  "window": [
+   1366,
+   768
+  ],
+  "drawnEnd": [
+   640,
+   360
+  ],
+  "drawnMin": [
+   608,
+   342
+  ],
+  "minScale": 0.9500000000000001,
+  "scaleEnd": 1,
+  "floorMax": 0,
+  "floorEnd": 0,
+  "look": "classic",
+  "crashes": 1,
+  "hz": 59.880239520958085,
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "log": [
+   "crash at the kerb side",
+   "crash: impact 15.9 m/s",
+   "other pavement"
+  ],
+  "edition": "mini",
+  "others": [],
+  "retroPicked": true,
+  "text": "SBS Mini benchmark - FAIL vs 30 fps average and 27 fps 1% low - classic look\nAverage 12.8 fps | 1% low 8.6 fps | 0.1% low 4.6 fps | worst frame 216.7 ms\nFrames 2131, late (over 37 ms) 2131, over 50 ms 2104; CPU per frame 4.0 ms avg, 7.8 ms 99th\nInternal resolution 640 x 360 at the end, lowest 608 x 342 (canvas 1280 x 720, window 1366 x 768, screen 60 Hz)\nFrame guard: lowest scale 95 %, quality steps taken 0 (at the end 0); look classic; crash yes\nBy part:\n  drive   12.3 fps avg, 1% low   8.2, worst  216.7 ms, late 1140\n  crash   11.3 fps avg, 1% low   6.3, worst  216.6 ms, late 211\n  walk    14.1 fps avg, 1% low  10.0, worst  100.1 ms, late 780\n1% low under 27: the Retro look is chosen for the next start (reload the page to use it, then run the benchmark again)\nGraphics: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\nBrowser: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36"
+ },
+ "heapMB": 307,
+ "slow": [
+  {
+   "phase": "drive",
+   "t": 4.2,
+   "cpu": 16.9,
+   "parts": [
+    [
+     "draw",
+     14.7
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 18.5,
+   "cpu": 17.4,
+   "parts": [
+    [
+     "blobs",
+     11.4
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "drive",
+   "t": 32.5,
+   "cpu": 15.1,
+   "parts": [
+    [
+     "draw",
+     13.3
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "crash",
+   "t": 1.1,
+   "cpu": 37.1,
+   "parts": [
+    [
+     "draw",
+     15.2
+    ],
+    [
+     "vehicle physics",
+     14.7
+    ],
+    [
+     "People",
+     2.8
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "crash",
+   "t": 3.3,
+   "cpu": 14.2,
+   "parts": [
+    [
+     "WeatherGame",
+     9.7
+    ],
+    [
+     "draw",
+     2.6
+    ]
+   ],
+   "note": ""
+  },
+  {
+   "phase": "walk",
+   "t": 15.7,
+   "cpu": 15.3,
+   "parts": [
+    [
+     "People",
+     11.6
+    ]
+   ],
+   "note": ""
+  }
+ ]
+}

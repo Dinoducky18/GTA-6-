@@ -16,18 +16,33 @@ import { interiorMaterial } from './material.js';
 import { BRANDED, EXTRA, FOLD } from '../brands/stock.js';
 import { WHITE_UV } from '../brands/atlas.js';
 import { FURN } from './furniture.js';
+import { HDL } from '../../assets/hdlook.js';
 
 // Round 10 (the full build): kinds drawn with a photographed model instead of boxes, once
 // that model has arrived (world/pbr/stream.js). The model is scaled to the kind's footprint
 // and stands on the floor; its front faces +z like the boxes'.
 const MODEL_FOR = { sofa: 'Sofa_01', armchair: 'ArmChair_01', coffee: 'CoffeeTable_01', bookshelf: 'wooden_bookshelf_worn', plant: 'potted_plant_02', shelf: 'steel_frame_shelves_01', till: 'CashRegister_01', stool: 'bar_chair_round_01' };
 const MGEO = new Map();
+// (round 31) the models a kind may be drawn with: the build's own, then the HD pack's furniture (assets/hdlook.js); a kind
+// with more than one is drawn with one of them per piece, by where the piece stands (pool keys 'kind@n': kindVariant below)
+function modelsOf(base) {
+    const own = MODEL_FOR[base], pk = HDL.modelFor[base];
+    return pk && pk.length ? (own ? [own, ...pk] : pk) : own ? [own] : null;
+}
+export function kindVariant(t, x, z) {
+    const list = modelsOf(t);
+    if (!list || list.length < 2 || !PBR.ready || !PBR.models) return t;
+    const h = Math.abs(Math.imul(Math.round(x * 4) + 1013, 73856093) ^ Math.imul(Math.round(z * 4) + 7, 19349663)) >>> 0;
+    return `${t}@${h % list.length}`;
+}
+const baseOf = (key) => { const i = key.indexOf('@'); return i < 0 ? key : key.slice(0, i); };
 function modelFor(type) {
-    const id = MODEL_FOR[type], m = id && PBR.ready && PBR.models && PBR.models[id];
+    const base = baseOf(type), list = modelsOf(base), v = type.length > base.length ? +type.slice(base.length + 1) : 0;
+    const id = list && list[v % list.length], m = id && PBR.ready && PBR.models && PBR.models[id];
     if (!m || !m.lods || !m.lods.length) return null;
     let g = MGEO.get(type);
     if (!g) {
-        const def = PROPS[type], lod = m.lods[0];
+        const def = PROPS[base], lod = m.lods[0];
         const [w, d, h] = def.size;
         const s = Math.min(w / Math.max(m.size[0], 0.01), d / Math.max(m.size[2], 0.01), h > 0 ? h * 1.15 / Math.max(m.size[1], 0.01) : 1e9);
         const geo = lod.geometry.clone();
@@ -195,6 +210,30 @@ export const PROPS = {
         ...[-0.45, -0.15, 0.15, 0.45].flatMap((x, k) => [[0.22, 0.08, 0.16, x, 0.8, 0.05, [0xd8a050, 0x8a4a22, 0xf2d8a8, 0xc8302a][k]], [0.2, 0.09, 0.16, x, 0.98, -0.05, [0xf4e0b8, 0xd8902a, 0x6a3a1a, 0xf6c8d0][k]]]),
         [1.36, 0.04, 0.02, 0, 1.12, 0.32, 0xfff0d0, 'e'], [1.4, 0.04, 0.68, 0, 1.13, 0, CHROME, 'm']] },
     pendant: { size: [0.4, 0.4, 0], parts: [[0.015, 0.7, 0.015, 0, -0.72, 0, BLACK], [0.34, 0.2, 0.34, 0, -0.9, 0, 0xffffff, 'p'], [0.2, 0.04, 0.2, 0, -0.93, 0, 0xffe0a8, 'e']] },
+    // (round 31, hd look: "the shops look bland") the fittings that make a shop read as a real one: mannequins in the
+    // window and on the floor, tables of folded clothes, a fitting room, the barber's wall of products, the brand's lit
+    // sign along a wall, a ceiling of lit panels, a mat at the door, a fast-food counter's drinks fountain, a window
+    // display stand, target posters at the gun counter, a lit price board over the tills
+    mannequin: { size: [0.55, 0.45, 1.85], solid: true, parts: [[0.5, 0.04, 0.4, 0, 0, 0, CHROME, 'm'], [0.04, 0.95, 0.04, 0, 0.04, 0, CHROME, 'm'], [0.36, 0.5, 0.22, 0, 0.98, 0, 0xffffff, 'p'], [0.32, 0.36, 0.2, 0, 0.62, 0, 0x2a3a5a],
+        [0.4, 0.08, 0.22, 0, 1.44, 0, 0xffffff, 'p'], [0.08, 0.48, 0.09, -0.23, 0.98, 0, 0xffffff, 'p'], [0.08, 0.48, 0.09, 0.23, 0.98, 0, 0xffffff, 'p'], [0.07, 0.1, 0.07, 0, 1.52, 0, 0xe6e2da], [0.16, 0.22, 0.18, 0, 1.62, 0, 0xe6e2da]] },
+    foldtable: { size: [1.6, 0.9, 0.9], solid: true, parts: [[1.6, 0.06, 0.9, 0, 0.78, 0, LWOOD], [1.5, 0.74, 0.8, 0, 0.04, 0, DWOOD], [1.62, 0.04, 0.92, 0, 0, 0, DARK],
+        ...Array.from({ length: 6 }, (_, k) => [0.4, 0.06 + (k % 3) * 0.03, 0.3, -0.5 + (k % 3) * 0.5, 0.84, k < 3 ? -0.2 : 0.2, [0xffffff, 0x2a3a5a, 0xb0362c, 0xe6dfcf, 0x3c7a4a, 0x141518][k], k % 2 ? undefined : 'p']).map((b) => (b[7] ? b : b.slice(0, 7)))] },
+    fittingroom: { size: [1.3, 1.3, 2.3], solid: true, parts: [[0.05, 2.2, 1.3, -0.62, 0, 0, W], [0.05, 2.2, 1.3, 0.62, 0, 0, W], [1.3, 2.2, 0.05, 0, 0, -0.62, W], [1.24, 0.03, 0.03, 0, 2.1, 0.6, CHROME, 'm'],
+        [0.6, 1.9, 0.03, -0.3, 0.18, 0.6, 0xffffff, 'p'], [0.5, 1.6, 0.02, 0, 0.3, -0.58, 0xc4d6de, 'm'], [0.3, 0.06, 0.2, 0, 0.45, -0.5, LWOOD], [0.2, 0.06, 0.01, 0.3, 2.0, 0.63, 0x3aff7a, 'e']] },
+    productshelf: { size: [1.4, 0.3, 1.9], solid: true, parts: [[1.4, 1.9, 0.04, 0, 0, -0.13, DWOOD], [1.4, 0.03, 0.28, 0, 0.9, 0, LWOOD], [1.4, 0.03, 0.28, 0, 1.3, 0, LWOOD], [1.4, 0.03, 0.28, 0, 1.7, 0, LWOOD],
+        ...Array.from({ length: 18 }, (_, k) => [0.08, 0.14 + (k % 3) * 0.04, 0.08, -0.6 + (k % 6) * 0.24, 0.93 + Math.floor(k / 6) * 0.4, 0, [0x1d2a44, 0xb0362c, 0xe0b030, 0x141518, 0x3c7a4a, 0xf2efe8][k % 6]]), [1.3, 0.05, 0.02, 0, 1.86, 0.14, 0xffe8c0, 'e']] },
+    wallsign: { size: [2.8, 0.08, 0], parts: [[2.8, 0.55, 0.05, 0, 2.3, 0, 0xffffff, 'p'], [2.4, 0.08, 0.02, 0, 2.52, 0.035, 0xfff6e0, 'e'], [1.8, 0.12, 0.02, -0.2, 2.38, 0.035, 0xfff6e0, 'e'], [0.3, 0.3, 0.02, 1.1, 2.42, 0.035, 0xfff6e0, 'e']] },
+    ceilpanel: { size: [2.4, 2.4, 0], parts: [[2.4, 0.03, 0.04, 0, -0.03, -1.18, GREY, 'm'], [2.4, 0.03, 0.04, 0, -0.03, 1.18, GREY, 'm'], [0.04, 0.03, 2.4, -1.18, -0.03, 0, GREY, 'm'], [0.04, 0.03, 2.4, 1.18, -0.03, 0, GREY, 'm'],
+        [1.14, 0.015, 1.14, -0.59, -0.02, -0.59, 0xf6f4ee], [1.14, 0.015, 1.14, 0.59, -0.02, 0.59, 0xf6f4ee], [1.1, 0.02, 1.1, 0.59, -0.035, -0.59, 0xfffaf0, 'e'], [1.1, 0.02, 1.1, -0.59, -0.035, 0.59, 0xfffaf0, 'e']] },
+    floormat: { size: [1.8, 1.1, 0.02], parts: [[1.8, 0.015, 1.1, 0, 0, 0, 0x2a2c30], [1.6, 0.017, 0.9, 0, 0, 0, 0xffffff, 'p'], [1.4, 0.019, 0.7, 0, 0, 0, 0x2a2c30]] },
+    sodafountain: { size: [1.3, 0.65, 1.7], solid: true, parts: [[1.3, 0.95, 0.65, 0, 0, 0, CHROME, 'm'], [1.3, 0.75, 0.4, 0, 0.95, -0.12, 0x23262b], ...[-0.45, -0.15, 0.15, 0.45].map((x, k) => [0.24, 0.42, 0.02, x, 1.2, 0.09, [0xc8102e, 0x1e5bd8, 0x3c7a4a, 0xe0b030][k], 'e']),
+        ...[-0.45, -0.15, 0.15, 0.45].map((x) => [0.06, 0.1, 0.06, x, 1.0, 0.1, CHROME, 'm']), [1.32, 0.04, 0.6, 0, 0.94, 0.02, BLACK], [0.12, 0.2, 0.12, -0.55, 1.75, -0.1, W], [0.12, 0.2, 0.12, -0.38, 1.75, -0.1, W]] },
+    winpodium: { size: [1.4, 0.9, 0.4], solid: true, parts: [[1.4, 0.3, 0.9, 0, 0, 0, W], [1.44, 0.04, 0.94, 0, 0.3, 0, 0xffffff, 'p'], [0.5, 0.36, 0.4, -0.3, 0.34, 0, CREAM], [0.3, 0.2, 0.3, 0.35, 0.34, 0.1, 0xffffff, 'p']] },
+    targetposter: { size: [1.8, 0.05, 0], parts: [[0.8, 1.0, 0.02, -0.45, 1.3, 0, 0xe9e4d8], [0.6, 0.6, 0.01, -0.45, 1.5, 0.015, 0x1d2a44], [0.3, 0.3, 0.012, -0.45, 1.65, 0.018, 0xe9e4d8], [0.1, 0.1, 0.014, -0.45, 1.75, 0.02, RED],
+        [0.8, 1.0, 0.02, 0.45, 1.3, 0, 0xffffff, 'p'], [0.6, 0.12, 0.01, 0.45, 2.1, 0.015, BLACK], [0.5, 0.5, 0.01, 0.45, 1.45, 0.015, 0x2a2c30]] },
+    priceboard: { size: [2.6, 0.1, 0], parts: [[2.6, 0.7, 0.06, 0, 2.05, 0, BLACK], ...[-0.86, 0, 0.86].flatMap((x, k) => [[0.8, 0.6, 0.012, x, 2.1, 0.035, [0xfff1d6, 0xd8f0ff, 0xfff1d6][k], 'e'], [0.6, 0.06, 0.014, x, 2.55, 0.04, 0xffffff, 'p'], [0.5, 0.03, 0.014, x - 0.05, 2.38, 0.04, DARK], [0.55, 0.03, 0.014, x, 2.28, 0.04, DARK], [0.4, 0.03, 0.014, x - 0.1, 2.18, 0.04, DARK]])] },
+    // a run of wall: a dark skirting board, a band in the shop's colour at waist height with a chrome line over it
+    wallband: { size: [3.0, 0.05, 0], parts: [[3.0, 0.14, 0.025, 0, 0, 0, DARK], [3.0, 0.3, 0.02, 0, 0.95, 0, 0xffffff, 'p'], [3.0, 0.025, 0.03, 0, 1.27, 0, CHROME, 'm']] },
     rxcounter: { size: [3.0, 0.8, 2.6], solid: true, parts: [[3.0, 1.05, 0.7, 0, 0, 0, W], [3.04, 0.05, 0.78, 0, 1.05, 0, 0xd8d2c4], [3.0, 0.5, 0.06, 0, 2.05, -0.3, 0xffffff, 'p'], [0.36, 0.12, 0.02, -1.0, 2.24, -0.26, 0x3aff7a, 'e'], [0.12, 0.36, 0.02, -1.0, 2.12, -0.26, 0x3aff7a, 'e'],
         [0.28, 0.16, 0.3, 0.8, 1.1, 0, DARK], [0.24, 0.13, 0.01, 0.8, 1.2, -0.14, 0x8fe0a8, 'e'], [2.8, 0.8, 0.3, 0, 1.15, -0.32, CREAM], ...[-1.1, -0.4, 0.3, 1.0].map((x, j) => [0.5, 0.5, 0.2, x, 1.2, -0.3, [W, 0xf6e0a0, 0xd8eaf8, 0xf4d0d8][j]])] },
 };
@@ -209,6 +248,8 @@ for (const [k, f] of Object.entries(EXTRA)) if (PROPS[k]) PROPS[k] = { ...PROPS[
 // (every edition: the brand kinds folded into a few, world/brands/stock.js FOLD: each kind seen is a draw call, and the
 // many kinds cost Full's store views a fifth of their time; Full keeps its rounded products, Light and Mini have boxes)
 const LITE_KINDS = true;
+// (round 31) the Mini edition draws the new shop fittings with kinds a shop already has (no draw call more in a shop)
+const MINI_FOLD = { wallsign: 'neon', priceboard: 'menuboard', mannequin: 'clothesrail', productshelf: 'shelf' };
 let BRAND_MAT = null;
 const brandMat = () => BRAND_MAT || (BRAND_MAT = interiorMaterial(true, true));
 
@@ -256,9 +297,10 @@ export class PropPools {
     pool(type) {
         let p = this.pools.get(type);
         if (p) return p;
-        const def = PROPS[type];
+        const def = PROPS[baseOf(type)];
         if (!def) return null;
         const mdl = modelFor(type);
+        if (!mdl && type !== baseOf(type)) return this.pool(baseOf(type));      // (a variant whose model is not there: the kind's own pool)
         let geo = mdl ? mdl.geo : GEO.get(type);
         if (!geo) {
             // (making a kind's geometry costs a moment: only a few milliseconds' worth a frame, the rest next frame)
@@ -268,7 +310,11 @@ export class PropPools {
             GEO.set(type, geo);
             this.budget -= performance.now() - t0;
         }
-        const big = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp' || type.startsWith('gondola_') || type.startsWith('cooler_') || type.startsWith('shelf_');
+        const bt = baseOf(type);
+        const big = bt === 'chair' || bt === 'shelf' || bt === 'gondola' || bt === 'desk' || bt === 'officechair' || bt === 'lamp' || bt === 'striplamp' || bt.startsWith('gondola_') || bt.startsWith('cooler_') || bt.startsWith('shelf_');
+        void big;
+        const bigOld = type === 'chair' || type === 'shelf' || type === 'gondola' || type === 'desk' || type === 'officechair' || type === 'lamp' || type === 'striplamp' || type.startsWith('gondola_') || type.startsWith('cooler_') || type.startsWith('shelf_');
+        void bigOld;
         const cap = big ? this.cap : Math.max(24, Math.round(this.cap * 0.4));
         const mesh = makeInstanced(mdl ? geo.clone() : geo, mdl ? mdl.material : def.stock ? brandMat() : this.material, cap, true, [{ name: 'aLamp', size: 1 }]);
         mesh.frustumCulled = false;
@@ -297,10 +343,10 @@ export class PropPools {
 
     // item: { t, x, y, z, rot, tint, hidden }; lamp: 0 to 1, how lit the room is
     add(it, lamp) {
-        const p = this.pool(LITE_KINDS ? FOLD[it.t] || it.t : it.t);
+        const p = this.pool(kindVariant(LITE_KINDS ? FOLD[it.t] || (MINI && MINI_FOLD[it.t]) || it.t : it.t, it.x, it.z));
         if (!p || p.n >= p.cap) return;
         _q.setFromAxisAngle(_up, it.rot || 0);
-        _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc, it.sc) : _s.set(1, 1, 1));
+        _m.compose(_p.set(it.x, it.y, it.z), _q, it.sc ? _s.set(it.sc, it.sc * (it.sy || 1), it.sc) : _s.set(1, it.sy || 1, 1));      // (round 31: sy, a piece fitted under a low ceiling)
         const i = p.n++;
         _m.toArray(p.mesh.instanceMatrix.array, i * 16);
         _c.setHex(it.tint === undefined || p.model ? 0xffffff : it.tint);

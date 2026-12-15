@@ -20,6 +20,7 @@
 import { fetchBytes, isStreamedBuild } from './store.js';
 import { rememberExpanse, EXPANSE } from '../world/expanse/index.js';
 import { loadCarModels } from '../vehicles/carglb.js';
+import { hasPack, packFile } from './packs.js';
 
 const BASE = 'assets/hdpack/';
 const FORMAT = 'sbs-hd-pack', VERSION = 2, VERSIONS = [1, 2];      // (round 26: version 2 adds XUASTC sets and map data; version 1 packs still load)
@@ -30,6 +31,18 @@ const CAR_RE = /^cars\/([a-z0-9_]{1,40})\.glb$/;      // (round 29: car bodies f
 const SHA_RE = /^[0-9a-f]{64}$/;
 const MAX_FILE = 48 * 1048576, MAX_FILES = 600;
 
+// (round 31) where the files are read from: the folder beside the page (as before), or the HD pack of the round-31 packs
+// (assets/packs.js: its hdpack/ files, the same layout; web/tools/packs/hd.mjs puts them there). r31 is tried first.
+let r31 = false;
+async function readBytes(p) {
+    if (r31) { const b = await packFile('hd', `hdpack/${p}`); if (!b) throw new Error(`the HD pack has no ${p}`); return new Uint8Array(b); }
+    return fetchBytes(`${BASE}${p}`);
+}
+async function readJson(p) {
+    if (r31) { const b = await packFile('hd', `hdpack/${p}`); return b ? JSON.parse(new TextDecoder().decode(new Uint8Array(b))) : null; }
+    const r = await fetch(`${BASE}${p}`, { cache: 'no-store' });
+    return r.ok ? r.json() : null;
+}
 export const HDPACK = { on: false, where: '', id: '', sets: 0, files: 0, bytes: 0, verified: false, problem: '', read: 0, hashed: 0, failed: 0 };
 let index = null;
 const byPath = new Map();
@@ -105,7 +118,9 @@ export async function hdPackInit() {
     Object.assign(HDPACK, { on: false, id: '', sets: 0, files: 0, bytes: 0, verified: false, problem: '', voices: false, where: bridge() ? 'this computer (app data folder)' : `the folder ${BASE} beside the page` });
     if (window.__NH_EDITION !== 'hd' || !isStreamedBuild()) return false;
     try {
-        const d = bridge();
+        r31 = hasPack('hd') && !!(await packFile('hd', 'hdpack/index.json'));
+        if (r31) HDPACK.where = 'the HD pack';
+        const d = r31 ? null : bridge();
         if (d) {
             // (the app has checked the index and every file's size; a pack with a problem is not used)
             const st = await d.status();
@@ -113,9 +128,7 @@ export async function hdPackInit() {
             if (st.problem) { Object.assign(HDPACK, { id: st.id, problem: st.problem }); rememberExpanse('', null); return false; }
             HDPACK.verified = !!st.verified;
         }
-        const r = await fetch(`${BASE}index.json`, { cache: 'no-store' });
-        if (!r.ok) { rememberExpanse('', null); return false; }
-        const h = await r.json();
+        const h = await readJson('index.json');
         if (!h || h.empty) { rememberExpanse('', null); return false; }
         const why = await checkIndex(h);
         if (why) { HDPACK.problem = why; console.warn(`HD texture pack not used: ${why}`); rememberExpanse('', null); return false; }
@@ -135,8 +148,7 @@ async function readExpanse(packId) {
     const f = byPath.get('map/expanse.json');
     if (!f) { rememberExpanse(packId, null); return; }
     try {
-        const r = await fetch(`${BASE}${f.path}`, { cache: 'no-store' });
-        const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+        const b = await readBytes(f.path).catch(() => null);
         if (!b || b.byteLength !== f.bytes || await sha256Hex(b) !== f.sha256) { console.warn('HD texture pack: its map data does not match its hash: not used'); rememberExpanse(packId, null); return; }
         rememberExpanse(packId, JSON.parse(new TextDecoder().decode(b)));
     } catch (e) { console.warn('HD texture pack: its map data cannot be read:', e.message || e); rememberExpanse(packId, null); }
@@ -147,7 +159,7 @@ async function readCars() {
     const src = {};
     for (const f of list) {
         try {
-            const b = await fetchBytes(`${BASE}${f.path}`);
+            const b = await readBytes(f.path);
             if (b.byteLength !== f.bytes || (subtle() && await sha256Hex(b, false) !== f.sha256)) { console.warn(`HD texture pack: ${f.path} does not match its index: not used`); continue; }
             src[CAR_RE.exec(f.path)[1]] = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
         } catch (e) { console.warn(`HD texture pack: ${f.path} cannot be read: ${e.message || e}`); }
@@ -162,7 +174,7 @@ export function hdPackHas(id) { return HDPACK.on && (byPath.has(`tex/${id}_col.k
 export async function hdPackBytes(id, map) {
     const f = byPath.get(`tex/${id}_${map}.ktx2`) || byPath.get(`tex/${id}_${map}.webp`);
     if (!f) throw new Error(`the HD texture pack has no ${id}_${map}`);
-    const b = await fetchBytes(`${BASE}${f.path}`);
+    const b = await readBytes(f.path);
     HDPACK.read++;
     let bad = b.byteLength !== f.bytes ? 'has the wrong size' : '';
     if (!bad && subtle()) { HDPACK.hashed++; if (await sha256Hex(b, false) !== f.sha256) bad = 'does not match its hash'; }
@@ -177,8 +189,7 @@ export async function hdPackVerify(progress) {
     let n = 0, problem = '';
     for (const f of index.files) {
         try {
-            const r = await fetch(`${BASE}${f.path}`, { cache: 'no-store' });
-            const b = r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+            const b = await readBytes(f.path).catch(() => null);
             if (!b) problem = `${f.path} is missing`; else if (b.byteLength !== f.bytes) problem = `${f.path} has the wrong size`; else if (await sha256Hex(b) !== f.sha256) problem = `${f.path} does not match its hash`;
         } catch (e) { problem = `${f.path} cannot be read`; }
         if (problem) break;

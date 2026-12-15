@@ -748,6 +748,28 @@ export class City {
         return false;
     }
 
+    // (round 31) A chunk already on screen whose trees were taken off a place given a new use (a garage's way in, world/keepoff.js):
+    // its tree instances again from its list, and the colliders of the trees that went switched off. keep(t): stays.
+    retree(ch, keep) {
+        if (!ch || !ch.trees || !ch.trees.length) return 0;
+        const gone = ch.trees.filter((t) => !keep(t));
+        if (!gone.length) return 0;
+        ch.trees = ch.trees.filter((t) => keep(t));
+        for (const c of this.colliders.query ? gone.flatMap((t) => this.colliders.query(t.x, t.z, 0.6)) : []) if (c.tree || (c.type !== undefined && c.r < 1 && !c.prop && !c.parked)) { for (const t of gone) if (Math.abs(c.x - t.x) < 0.05 && Math.abs(c.z - t.z) < 0.05) c.alive = false; }
+        if (!ch.treeData) return gone.length;
+        const key = ch.key;
+        for (const type of TREE_TYPES) {
+            const fs = this.treeFields[type], near = fs.some((f) => f.chunks && f.chunks.has(key));
+            fs.ring.remove(key); for (const f of fs) f.remove(key);
+            const items = ch.trees.filter((t) => t.type === type);
+            if (!items.length) { delete ch.treeData[type]; continue; }
+            const data = ch.treeData[type] = chunkData(items, this.matrixOfTree, null, ch.cx, ch.cz, ch.rad);
+            fs.ring.add(key, data);
+            if (near) for (const f of fs) f.add(key, data);
+        }
+        return gone.length;
+    }
+
     // Out of full detail again (also when it was only part of the way there).
     detachFull(ch) {
         const key = ch.key, F = this.F;
