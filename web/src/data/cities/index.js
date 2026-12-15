@@ -12,8 +12,14 @@ import chicago from './chicago.js';
 import sanfrancisco from './sanfrancisco.js';
 import neworleans from './neworleans.js';
 import seattle from './seattle.js';
+// (round 31) the regions of the Content pack: their map data is in the pack only
+import pinecrest from './pinecrest.js';
+import redmesa from './redmesa.js';
+import gullisles from './gullisles.js';
+import millbrook from './millbrook.js';
+import capeharbor from './capeharbor.js';
 
-export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle };
+export const CITIES = { miami, newyork, atlanta, losangeles, lasvegas, houston, chicago, sanfrancisco, neworleans, seattle, pinecrest, redmesa, gullisles, millbrook, capeharbor };
 export const cityList = () => CITY_IDS.map((id) => CITIES[id]);
 // the city this page plays
 export const CITY_DEF = CITIES[CITY];

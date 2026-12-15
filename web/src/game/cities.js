@@ -13,7 +13,8 @@
 //
 // Nothing here runs per frame except the marker check, four times a second, with no allocation.
 
-import { CITY, CITY_IDS, CITIES_ON, cityCarried, chooseCity } from '../core/city.js';
+import { CITY, CITY_IDS, CITIES_ON, REGION_IDS, cityCarried, chooseCity } from '../core/city.js';
+const later = (c) => (REGION_IDS.includes(c.id) ? 'with the Content pack' : 'coming');
 import { CITIES, CITY_DEF } from '../data/cities/index.js';
 import { hasSave } from '../core/settings.js';
 import { CITYMAP } from '../core/city.js';
@@ -37,6 +38,14 @@ export class Cities {
         this.titleUi();
     }
     others() { return this.list.filter((c) => c.id !== CITY); }
+    // (round 31) the Content pack's regions are known once its index is read (game/content/): the chooser and the
+    // Flights app offer them from then on
+    refresh() {
+        const was = this.on;
+        this.on = this.list.some((c) => c.id !== CITY && canPlay(c));
+        if (typeof document !== 'undefined') { for (const id of ['btn-city', 'citybox']) { const e = document.getElementById(id); if (e) e.remove(); } this.titleUi(); }
+        if (this.on && !was) this.hookPhone();
+    }
 
     // ---------------------------------------------------------------- going
     // Save (when a game is running), remember the city, load the page again in it.
@@ -81,7 +90,7 @@ export class Cities {
             row.dataset.city = c.id;
             row.disabled = !ok || cur;
             row.style.cssText = `display:block;width:100%;text-align:left;margin:0.35rem 0;padding:0.6rem 0.8rem;border-radius:0.5rem;border:1px solid rgba(255,255,255,${cur ? 0.6 : 0.16});background:${cur ? 'rgba(0,171,235,0.25)' : 'rgba(255,255,255,0.06)'};color:#fff;cursor:${ok && !cur ? 'pointer' : 'default'};opacity:${ok ? 1 : 0.45};font:inherit;`;
-            row.innerHTML = `<b>${c.name}</b>${c.state ? `, ${c.state}` : ''}${cur ? ' &middot; you are here' : ok ? '' : ' &middot; coming'}<div class="small" style="opacity:0.8">${c.blurb || ''}</div>`;
+            row.innerHTML = `<b>${c.name}</b>${c.state ? `, ${c.state}` : ''}${cur ? ' &middot; you are here' : ok ? '' : ` &middot; ${later(c)}`}<div class="small" style="opacity:0.8">${c.blurb || ''}</div>`;
             if (ok && !cur) row.addEventListener('click', (e) => { e.stopPropagation(); this.fly(c.id, { title: true, quiet: true }); });
             card.appendChild(row);
         }
@@ -110,7 +119,7 @@ export class Cities {
             const ok = canPlay(c);
             const b = document.createElement('button');
             b.className = 'ph-item'; b.dataset.city = c.id; b.disabled = !ok;
-            b.innerHTML = `<b>${c.name}</b><span style="float:right;opacity:0.7">${ok ? 'Fly' : 'coming'}</span>`;
+            b.innerHTML = `<b>${c.name}</b><span style="float:right;opacity:0.7">${ok ? 'Fly' : later(c)}</span>`;
             if (ok) b.addEventListener('click', () => this.fly(c.id));
             el.appendChild(b);
         }

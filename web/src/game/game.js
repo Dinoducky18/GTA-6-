@@ -109,6 +109,7 @@ import { installMiniBench } from './minibench.js';
 import { RecvShadowSweep } from '../render/recvshadow.js';
 import { installMiniEdge } from './miniedge.js';
 import { installCities } from './cities.js';
+import { installContent } from './content/index.js';
 import { installPlay22 } from './r22play.js';      // (round 22) city stories, travel, city collectables and activities
 import { installReport } from './report.js';
 import { installSavePort } from './saveport.js';
@@ -418,6 +419,7 @@ export class Game {
         installCities(this);                 // (round 21) the cities: the title screen's chooser, the Flights app, the flight points (cities.js)
         if (!MINI || CITYMAP) installPlay22(this);      // (round 24: and in a city the Content pack brings to Mini)
         // (round 22, before round 24:)      // (round 22) a story in each new city, the wallet and the flight scenes, city collectables and activities (r22play.js)
+        installContent(this);                // (round 31) the Content pack: its regions, missions and things to find (content/; nothing without the pack)
         installReport(this);                 // (round 22) Settings, Support: a report to copy or save for support (report.js)
         installSavePort(this);               // (round 22) saves to and from a file in the settings; in the desktop app, a save brought over from an older edition (saveport.js)
         if (MINI && !CITYMAP) installMiniEdge(this);    // sbs-mini: the edge of the island's sea (miniedge.js; round 24: not in a Content pack city, whose own map is the land)

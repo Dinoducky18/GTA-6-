@@ -1,0 +1,2 @@
+// Gull Isles (round 31, Content pack): a placeholder until its region is laid out. Plain data. No imports.
+export default { id: 'gullisles', name: 'Gull Isles', state: '', ready: false, pack: 'content', blurb: 'A new region of the Content pack.', area: { w: 0, e: 0.01, s: 0, n: 0.01 }, districts: [], belt: {}, waters: [], flights: [], biome: { trees: 'temperate' }, weather: { climate: 'temperate' }, colors: { sign: '#3a5a2a' }, police: 'Gull Isles Sheriff', cast: [] };
