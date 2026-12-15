@@ -105,8 +105,24 @@ try {
     const t2 = Date.now();
     await restart();
     const s1 = await state();
-    const lp = await page.evaluate(() => ({ on: window.__NH_LOOKPACK.on, fromPack: !!window.__NH_LOOKPACK.fromPack, problem: window.__NH_LOOKPACK.problem, files: window.__NH_LOOKPACK.files }));
-    ok(lp.on && lp.fromPack && !lp.problem && lp.files > 0, `the HD pack's look data reaches the older Look loader (${lp.files} files)`);
+    const lp = await page.evaluate(() => ({ on: window.__NH_LOOKPACK.on, fromPack: !!window.__NH_LOOKPACK.fromPack, problem: window.__NH_LOOKPACK.problem, files: window.__NH_LOOKPACK.files, hl: window.__NH_HDLOOK ? { on: window.__NH_HDLOOK.on, sets: window.__NH_HDLOOK.sets, sky: window.__NH_HDLOOK.sky, problem: window.__NH_HDLOOK.problem } : null }));
+    // (with the HD originals at build time the pack is the Round 31 'sbs-hd-look' kind, read by assets/hdlook.js; without them
+    // it carries the older Look pack's data, read by the older Look loader)
+    // (Mini: the pack's pictures are used only with the Modern look and its surfaces on, chosen by the player: the default
+    // Classic look keeps Mini's frame time. So on Mini, turn those on, start again, and check the pictures are then in use.)
+    if (ed === 'mini' && lp.hl && !lp.hl.on && !lp.hl.problem) {
+        await page.evaluate(() => { localStorage.setItem('sbs.mini.look', 'modern'); localStorage.setItem('sbs.mini.surf', 'on'); });
+        await page.reload({ timeout: 600000 }); await title();
+        lp.hl = await page.evaluate(() => ({ on: window.__NH_HDLOOK.on, sets: window.__NH_HDLOOK.sets, sky: window.__NH_HDLOOK.sky, problem: window.__NH_HDLOOK.problem }));
+        console.log('[packs] (Mini: Classic look leaves the HD pictures unused, as designed; checked with the Modern look and surfaces on)');
+        await page.evaluate(() => { localStorage.removeItem('sbs.mini.look'); localStorage.removeItem('sbs.mini.surf'); });
+    }
+    if (lp.hl && lp.hl.on) ok(!lp.hl.problem && lp.hl.sets > 0, `the HD pack's Round 31 look is in use (${lp.hl.sets} texture sets, sky ${lp.hl.sky ? 'yes' : 'no'})`);
+    else ok(lp.on && lp.fromPack && !lp.problem && lp.files > 0, `the HD pack's look data reaches the older Look loader (${lp.files} files)${lp.hl && lp.hl.problem ? ` (HD look: ${lp.hl.problem})` : ''}`);
+    // (the motion capture: in the Content pack on Light, in the HD pack on Mini; game/mocappack.js reads content, then hd)
+    let mp = null;
+    for (let k = 0; k < 40; k++) { mp = await page.evaluate(() => (window.__NH_MPACK ? { on: window.__NH_MPACK.on, tried: window.__NH_MPACK.tried, clips: window.__NH_MPACK.clips, cycles: window.__NH_MPACK.cycles, error: window.__NH_MPACK.error } : null)); if (mp && mp.tried && (mp.on || mp.error)) break; await new Promise((r) => setTimeout(r, 500)); }
+    ok(mp && mp.on && mp.clips > 0, `the motion capture is read from the packs (${mp ? `${mp.clips} clips, ${mp.cycles} walk cycles${mp.error ? `, ${mp.error}` : ''}` : 'not loaded'})`);
     ok(!await fatal() && s1.kinds.content.on && s1.kinds.opt.on && s1.kinds.hd.on && !s1.kinds.mp.on, `after Restart now: the Content, HD and Optimization packs in use (${((Date.now() - t2) / 1000).toFixed(0)} s to the title screen)`);
     const r = await page.evaluate(async () => {
         const P = window.__NH_PACKS;
