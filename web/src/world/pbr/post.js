@@ -7,6 +7,8 @@
 // quality presets (settings.js: QUALITY[..].fx). Where the browser cannot draw into
 // floating-point targets the scene goes straight to the canvas, as it always could.
 
+import { cityLook } from '../../render/colorlut.js';      // (round 31: the city-and-hour grade)
+import { CITY } from '../../core/city.js';
 import { Pipeline, PASS_PRESETS } from '../../render/pipeline.js';
 import { Csm } from '../../render/csm.js';
 import { PlanarReflection } from '../../render/wetroad.js';
@@ -224,7 +226,8 @@ export class Post {
     // (round 19) what the settings choose of the look and can change at once
     applyLook() {
         const g = this.game, fx = this.fx, s = g && g.settings ? g.settings : {};
-        this.pipeline.lut.set(MINI ? 'natural' : s.colorPreset || 'natural');
+        // (round 31: 'city' is built a few slices a frame by fill(), from the hour and the city)
+        if (MINI || s.colorPreset !== 'city') this.pipeline.lut.set(MINI ? 'natural' : s.colorPreset || 'natural');
         PBR_UNIFORMS.nhLook.value.x = fx.specAA || 0;
         if (this.aniso.set(POTATO ? 0 : fx.aniso || 0) && g && g.scene) this.aniso.apply(g.scene);
         this.allocateProbe();
@@ -365,6 +368,12 @@ export class Post {
         f.aberration = 0.0065 * f.speed;
         f.drops = this.fx.drops && s.lensDrops !== false && !reduced && g.state === 'playing' ? sstep(0.55, 0.95, w.rain) * 0.9 : 0;
         f.grain = s.grain ? 0.035 : 0;
+        // (round 31) Lens (Settings, Picture: off by default, never in Mini): the look of a real camera lens all the time, not
+        // only at speed: a soft vignette, a faint colour fringe at the edges, a little more glow round bright lights. The
+        // same last pass and its numbers: no new shader, no new pass (web/test/r31look.mjs measures it)
+        if (s.lensFx && !MINI) { f.vignette += 0.12; f.aberration += 0.0018; }
+        // (round 31) the city-and-hour grade: the table follows the hour, four slices of it a frame when it changes
+        if (!MINI && s.colorPreset === 'city' && this.pipeline && this.pipeline.lut.begin) { const L = this.pipeline.lut; L.begin(cityLook(CITY, g.hour || 12)); L.step(4); }
         if (g.slowmo && g.slowmo.w > 0) g.slowmo.grade(f);      // SLOW-MOTION MOMENTS: vignette, fringes, grain, a paler grade (game/slowmo.js)
         // bloom: lamps and windows glow more at night, the sun's glare by day
         // (round 19, bloom tuning: lights glow without washing the picture out) a higher threshold by day, so that sunlit
@@ -375,7 +384,7 @@ export class Post {
         // occlusion a little stronger where it is drawn at full quality, High and up)
         f.threshold = 4.6 - (MINI ? 2.8 : 3.3) * night - 0.6 * gold;
         f.knee = f.threshold * 0.42;
-        f.bloom = 0.27 + (MINI ? 0.27 : 0.4) * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold;
+        f.bloom = 0.27 + (MINI ? 0.27 : 0.4) * night + 0.12 * sky.dusk * (1 - night) + 0.03 * gold + (s.lensFx && !MINI ? 0.05 : 0);
         this.look20(f, sky, w, e, gold);
         f.ao = !MINI && this.fx.ssao >= 8 ? 1.0 : 0.8;
         // ---- (round 19) the look's numbers
