@@ -53,6 +53,7 @@ export function dressExtra(plan, C, zones, have, density = 1, masks, placed = {}
     const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (taken.has(tkey(x + a * 2, z + b * 2))) return true; return false; };
     const offRoad = (x, z) => { const c = cell(x, z); return c >= 0 && !road[c] && C.occ[c] < 2; };
     const any = () => rng.float(0, Math.PI * 2);
+    const KO = plan.keepOff || null;
     const put = (id, x, z, rot, opt = {}) => {
         if (Array.isArray(id)) { const ok = id.filter((k) => have[k]); if (!ok.length) return false; id = rng.pick(ok); }
         if (!have[id]) return false;
@@ -61,6 +62,11 @@ export function dressExtra(plan, C, zones, have, density = 1, masks, placed = {}
         const y = opt.y !== undefined ? opt.y : H(x, z) + (opt.lift || 0);
         if (y < (opt.minY ?? 0.6) && opt.y === undefined) return false;
         const fit = EXTRA_FIT[id] || {};
+        // (round 31, hd look: the rule of world/keepoff.js, as in world/pbr/dressing.js)
+        if (KO && !/sea_marker|life_jacket|security_camera/.test(id)) {
+            const sc = (fit.s || 1) * (opt.s || 1), plant = /tree|shrub|plant|grass|weed|root|stump|bark|boulder|rock|stone|planter/.test(id);
+            if (KO.test(x, z, y, (plant ? 0.45 : 0.3) * Math.min(sc, 2.5), plant ? 'tree' : 'prop')) return false;
+        }
         (out[id] || (out[id] = [])).push({ x, y, z, rot: rot + (fit.yaw || 0), s: (fit.s || 1) * (opt.s || 1), tilt: 0 });
         if (!opt.soft) mark(x, z);
         return true;

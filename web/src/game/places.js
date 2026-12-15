@@ -22,6 +22,12 @@ import { makeTextTexture } from '../world/textures.js';
 import { SignAtlas } from './signatlas.js';     // (round 16: the boards in one texture)
 import { styleName, classify, partStoreys } from '../world/interiors/layout.js';
 import { signAniso } from '../world/pbr/surfq.js';     // (round 19)
+import { box, merge } from '../core/geom.js';
+import { MINI } from '../core/edition.js';
+// (round 31) the kinds of place that get a shop front (game/stores.js chains: shop, petrol, restaurant ...; game/style.js;
+// the gun stores, the dealers, the going-out places)
+const SHOP_FRONT = /shop|store|petrol|restaurant|cafe|bar|clothes|barber|tattoo|dealer|gunstore|pharm|grocer|diner|bakery|club|arcade|bowling|cinema|gym/;
+const shopFrontMat = { solid: null, glow: null };
 
 export const DEALERS = [
     { kind: 'economy', name: 'Meridian Motors', sub: 'everyday cars' },
@@ -65,6 +71,7 @@ export class Places {
         if (i < 0) return;
         const p = this.list[i];
         this.list.splice(i, 1);
+        if (p.front) { this.signs.remove(p.front); for (const ch of p.front.children) ch.geometry.dispose(); }
         if (p.sign) {
             this.signs.remove(p.sign); p.sign.geometry.dispose();
             if (p.sign.userData.slot >= 0) this.atlas.remove(p.sign.userData.slot); else { p.sign.material.map.dispose(); p.sign.material.dispose(); }
@@ -123,9 +130,37 @@ export class Places {
             this.signs.add(m);
             p.sign = m;
         }
+        // (round 31, hd look: "the shops look bland") a fuller shop front: a striped awning in the shop's colour over the
+        // door, a lit sign box standing out from the wall, lamps either side of the door (lit at night). Not in Mini.
+        if (!MINI && SHOP_FRONT.test(kind) && typeof document !== 'undefined') p.front = this.shopFront(d, inf.ground, (extra.sign && extra.sign.bg) || extra.band || (kind === 'gunstore' ? '#051A53' : null), (extra.sign && extra.sign.color) || null);
         this.list.push(p);
         for (const fn of this.onPlace) fn(p);
         return p;
+    }
+    shopFront(d, ground, bg, fg) {
+        const col = (v, dflt) => (typeof v === 'number' ? v : typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v) ? parseInt(v.replace('#', ''), 16) : dflt);
+        const c = col(bg, 0x00abeb), c2 = col(fg, 0xffffff);
+        const lit = (k) => { const r = ((k >> 16) & 255) / 255, g = ((k >> 8) & 255) / 255, b = (k & 255) / 255, m = Math.max(r, g, b, 0.01), f = Math.min(1, 0.85 / m); return (Math.round(r * f * 255) << 16) | (Math.round(g * f * 255) << 8) | Math.round(b * f * 255); };
+        const W = 4.4, m = [0, 0.8, 0, 0], P = [], G = [];
+        // the awning: a sloped canopy with stripes, its valance, two arms to the wall
+        P.push(box(W, 0.05, 1.45, c, 0, 2.95, 0.68, m, 0.3, 0, 0));
+        for (let i = 0; i < 6; i++) P.push(box(W / 12, 0.02, 1.46, 0xf4f4f0, -W / 2 + W / 12 * (2 * i + 1.5), 2.985, 0.68, m, 0.3, 0, 0));
+        P.push(box(W, 0.26, 0.03, c, 0, 2.6, 1.38, m), box(W, 0.04, 0.035, 0xf4f4f0, 0, 2.6, 1.39, m));
+        for (const sx of [-1, 1]) P.push(box(0.04, 0.04, 1.5, 0x23262b, sx * (W / 2 - 0.1), 2.85, 0.7, m, 0.62, 0, 0));
+        // lamps either side of the door: a dark housing, a warm glow
+        for (const sx of [-1, 1]) { P.push(box(0.18, 0.3, 0.14, 0x23262b, sx * (W / 2 + 0.35), 2.3, 0.07, m)); G.push(box(0.12, 0.18, 0.02, 0xfff0c8, sx * (W / 2 + 0.35), 2.33, 0.15, m)); }
+        // the sign box standing out from the wall on a bracket: the shop's colour, a white border, lit
+        const sx = W / 2 + 1.0;
+        P.push(box(0.05, 0.05, 1.25, 0x23262b, sx, 3.95, 0.62, m), box(0.05, 0.05, 1.25, 0x23262b, sx, 3.15, 0.62, m));
+        G.push(box(0.16, 0.86, 1.06, lit(c), sx, 3.12, 0.72, m), box(0.17, 0.12, 0.8, c2, sx, 3.5, 0.72, m), box(0.17, 0.08, 0.6, c2, sx, 3.32, 0.72, m));
+        const grp = new THREE.Group();
+        grp.add(new THREE.Mesh(merge(P), shopFrontMat.solid || (shopFrontMat.solid = new THREE.MeshLambertMaterial({ vertexColors: true }))));
+        grp.add(new THREE.Mesh(merge(G), shopFrontMat.glow || (shopFrontMat.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))));
+        grp.position.set(d.x, ground, d.z);
+        grp.rotation.y = Math.atan2(d.nx, d.nz);
+        grp.name = 'places: shop front';
+        this.signs.add(grp);
+        return grp;
     }
 
     // Now and then: give the spots and the squares whose buildings have arrived their places.
