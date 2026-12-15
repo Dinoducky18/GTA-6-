@@ -15,24 +15,28 @@ const IDX = MOCAP_CH.map((n) => P[n]);
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // decoded clips: { v, st, on, kind, subj, tab: Float32Array(NC * (TS + 1)), mean: Float32Array(NC) }
-const CLIPS = MOCAP_CLIPS.map((c) => {
+// (round 31: K and Q given, for the Content pack's cycles, which carry their own)
+function decode(c, K = MOCAP_K, Qn = MOCAP_Q) {
     const tab = new Float32Array(NC * (TS + 1)), mean = new Float32Array(NC);
     for (let j = 0; j < NC; j++) {
         const k = c.c[j];
-        mean[j] = k[0] / MOCAP_Q;
+        mean[j] = k[0] / Qn;
         for (let s = 0; s <= TS; s++) {
             let v = k[0];
-            for (let h = 1; h <= MOCAP_K; h++) { const ph = TAU * h * s / TS; v += k[2 * h - 1] * Math.cos(ph) + k[2 * h] * Math.sin(ph); }
-            tab[j * (TS + 1) + s] = v / MOCAP_Q;
+            for (let h = 1; h <= K; h++) { const ph = TAU * h * s / TS; v += k[2 * h - 1] * Math.cos(ph) + k[2 * h] * Math.sin(ph); }
+            tab[j * (TS + 1) + s] = v / Qn;
         }
     }
     return { v: c.v, st: c.st, on: c.on, kind: c.k, subj: c.n.split('_')[0], name: c.n, tab, mean };
-});
+}
+const CLIPS = MOCAP_CLIPS.map((c) => decode(c));
 // families: the cycles of one captured person, slowest first (every family has walks and runs: those without runs
 // borrow the runs of all)
-const ALLC = CLIPS.slice().sort((a, b) => a.v - b.v);
-const FAM = [];
-{
+const ALLC = [], FAM = [];
+function families() {
+    ALLC.length = 0; FAM.length = 0;
+    for (const c of CLIPS) ALLC.push(c);
+    ALLC.sort((a, b) => a.v - b.v);
     const by = new Map();
     for (const c of ALLC) { if (!by.has(c.subj)) by.set(c.subj, []); by.get(c.subj).push(c); }
     const runs = ALLC.filter((c) => c.kind === 'run');
@@ -47,10 +51,24 @@ const FAM = [];
         for (let i = 0; i < fam.length - 1; i++) if (fam[i + 1].v - fam[i].v > 0.45) for (const c of ALLC) if (c.v > fam[i].v + 0.15 && c.v < fam[i + 1].v - 0.15) fill.push(c);
         FAM.push(fam.concat(fill).sort((a, b) => a.v - b.v));
     }
-    if (!FAM.length && ALLC.length) FAM.push(ALLC);
+    if (!FAM.length && ALLC.length) FAM.push(ALLC.slice());
+    MOCAP_INFO.clips = CLIPS.length; MOCAP_INFO.families = FAM.length; MOCAP_INFO.names = CLIPS.map((c) => c.name);
 }
+export const MOCAP_INFO = { clips: 0, families: 0, names: [], packCycles: 0 };
+families();
 export const MOCAP_ON = FAM.length > 0;
-export const MOCAP_INFO = { clips: CLIPS.length, families: FAM.length, names: CLIPS.map((c) => c.name) };
+// (round 31) more walking and running cycles from the Content pack (game/mocappack.js): slow walks, walks and jogs of
+// more people. Added to the game's own and the families made again; a person made after this walks with the new ones
+// too (someone already about keeps his family). Rows in the format of mocap_data.js, with their own K and Q.
+export function addGaitRows(data) {
+    if (!data || !Array.isArray(data.rows) || !data.rows.length) return 0;
+    if (data.CH && data.CH.join(',') !== MOCAP_CH.join(',')) return 0;          // (another channel order: not ours)
+    const have = new Set(CLIPS.map((c) => c.name));
+    let n = 0;
+    for (const r of data.rows) { if (have.has(r.n) || !r.c || r.c.length !== NC) continue; CLIPS.push(decode(r, data.K || MOCAP_K, data.Q || MOCAP_Q)); n++; }
+    if (n) { families(); MOCAP_INFO.packCycles += n; }
+    return n;
+}
 
 // which family a person walks with
 export function mocapFamily(seed) { return FAM.length ? FAM[Math.abs(Math.floor(seed * 7.31)) % FAM.length] : null; }

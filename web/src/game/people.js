@@ -24,6 +24,8 @@ import { installCarFx } from './carfx.js';
 import { gunHand } from './characters.js';
 import { animLod, REACH } from '../core/animlod.js';      // (round 16: animation level of detail by distance)
 import { LIP_N, lipTrack, lipPose } from './lipsync.js';      // (round 22: mouths that move with what is said)
+import { MPACK, loadMocapPack, mpackPick } from './mocappack.js';      // (round 31: the Content pack's motion capture)
+import { SAMPLED_LEN } from './poses.js';
 
 // (round 23) every figure of a list marked not yet seen this frame (Map.forEach: no iterator objects)
 const unseen = (e) => { e.seen = false; };
@@ -48,6 +50,8 @@ export class People {
         this.pool = new FigurePool(game.scene, 3600, { camera: game.camera, quality: game.quality ? game.quality.name : 'high' });
         this.time = 0;
         this.heat = 0;
+        // (round 31) the Content pack's everyday motions, when the pack is there (nothing changes without it)
+        loadMocapPack();
         // what the animators need to know of the world: the ground under a foot and what it is
         const world = game.world;
         ANIM_EVENTS.ground = (x, z, y) => world.groundAt(x, z, y);
@@ -592,7 +596,7 @@ export class People {
                 // added later in different orders (a ragdoll, a line said, a fight, the animation schedule's lodI) gave the records a
                 // dozen shapes, and every fraction updatePeds() read from one was a new number object)
                 e = { fig, anim: new Animator(fig), habit: hash(p.slot * 7.7 + p.x), partner: null, lookAt: 0, eyes: new THREE.Vector3(),
-                    seen: false, rag: null, ragTried: false, carry: null, night: false, dancing: false, kickUntil: 0, hitAt: 0, hitUntil: 0,
+                    seen: false, rag: null, ragTried: false, carry: null, night: false, dancing: false, mbody: null, kickUntil: 0, hitAt: 0, hitUntil: 0,
                     speakUntil: 0, speakMood: '', lip: null, lipT0: 0, lipSecs: 0, lipT: 0, kept: null, blend: 0, frozen: false, dying: null, cover: null,
                     impSum: 0, impT: 0, lodI: undefined, ped: p };      // (ped: the townsperson this record draws, for the loops over the records)
                 this.carryFor(p, e);
@@ -655,7 +659,7 @@ export class People {
                 an.move(Math.max(4.6, p.cur || 5.5), adt, true, 0.12, e.habit < 0.2 ? FLEE_FLAIL : e.habit < 0.4 ? FLEE_LOOK : e.habit < 0.5 ? FLEE_CROUCH : null);      // (round 20: a tenth run bent double)
                 an.playUpperBody(p.wave ? 'panic' : null);
                 effort = 1;
-            } else if (p.mode === 'idle' || p.mode === 'wait') {
+            } else if (p.mode === 'idle' || (p.mode === 'wait' && !(p.cur > 0))) {      // (round 31: stepping into one's place at the kerb is walked)
                 // (round 10) standing about: a fighter's stance, a dance, or one of the idle variants (idleBody);
                 // turning on the spot still takes anim.move's shuffling steps
                 const body = p.mode === 'idle' ? this.idleBody(p, e, game) : null;
@@ -725,6 +729,7 @@ export class People {
         // (round 10) a fighter keeps the guard up (the kick and the blow taken have arms of their own); a dancer's arms dance
         if (p.fighting && p.mode === 'idle') { an.playUpperBody(this.time < e.kickUntil || this.time < e.hitUntil ? null : 'guard'); return; }
         if (e.dancing) { an.playUpperBody(null); return; }
+        if (e.mbody && an.name === e.mbody) { an.playUpperBody(null); if (e.partner) e.fig.yaw = Math.atan2(e.partner.x - p.x, e.partner.z - p.z); return; }      // (round 31: a captured whole-body clip has its own arms)
         if (p.mode === 'wait') { an.playUpperBody(e.habit > 0.8 ? 'text' : null); return; }
         if (!e.partner || e.partner.mode !== 'idle') {
             e.partner = null;
@@ -739,6 +744,10 @@ export class People {
             // they take turns
             const mine = Math.floor(this.time / 3.5 + (p.slot < q.slot ? 0 : 1)) % 2 === 0;
             an.playUpperBody(mine ? this.talkClip(p, e) : 'listen');
+        } else if (!e.carry && MPACK.on && e.habit >= 0.65 && e.habit < 0.85 && MPACK.gesture.length) {
+            // (round 31) the Content pack's captured gestures: a phone call, a drink, a wave, a new one every 20 s
+            const g = mpackPick('gesture', hash(p.slot * 2.3 + Math.floor(this.time / 20)));
+            an.playUpperBody(g, SAMPLED_LEN[g] || 4);
         } else an.playUpperBody(e.carry || (e.habit < 0.15 ? 'phoneTalk' : e.habit < 0.3 ? 'phone' : e.habit < 0.42 ? 'phoneText' : e.habit < 0.55 ? 'text' : e.habit < 0.65 ? 'listen' : null));      // (round 10: carrying, phoneTalk, phoneText)
     }
 
@@ -747,13 +756,27 @@ export class People {
     // the nightlife streets (downtown, the beach) some dance; most others take an idle variant, a
     // different one every twenty seconds or so.
     idleBody(p, e, game) {
-        e.dancing = false;
+        e.dancing = false; e.mbody = null;
         if (p.fighting) return this.time < e.kickUntil ? 'kick' : this.time > e.hitAt && this.time < e.hitUntil ? 'hitReact' : 'fightStance';
         if (p.scene) return p.scene.body;                      // (round 22: someone in a scene of street life, streetlife.js)
         if (p.wave || p.mission) return null;
         const h = game.hour;
-        if (e.night && (h >= 21 || h < 4) && e.habit > 0.3 && e.habit < 0.75) { e.dancing = true; return DANCES[p.slot % DANCES.length]; }
+        // (round 31: with the Content pack, most dancers dance one of its captured dances, a new one every half minute)
+        if (e.night && (h >= 21 || h < 4) && e.habit > 0.3 && e.habit < 0.75) {
+            e.dancing = true;
+            const kd = hash(p.slot * 1.9 + Math.floor((this.time + e.habit * 30) / 30));
+            const md = MPACK.on && kd < 0.75 ? mpackPick('dance', kd / 0.75) : null;
+            if (md) { e.mbody = md; return md; }
+            return DANCES[p.slot % DANCES.length];
+        }
         const k = hash(p.slot * 3.1 + Math.floor((this.time + e.habit * 20) / 20));
+        // (round 31) with the Content pack: two people talking talk with their whole body half the time (a captured
+        // conversation, a laugh, an argument), and a third of those standing alone stand as a captured person waits
+        if (MPACK.on) {
+            const k2 = hash(p.slot * 7.7 + Math.floor((this.time + e.habit * 20) / 20));
+            const m = e.partner && k2 < 0.5 ? mpackPick('talk', k2 * 2) : !e.partner && k < 0.7 && k2 < 0.35 ? mpackPick('idle', k2 / 0.35) : null;
+            if (m) { e.mbody = m; return m; }
+        }
         return k < 0.7 ? IDLE_VARIANTS[Math.floor(k / 0.7 * IDLE_VARIANTS.length) % IDLE_VARIANTS.length] : null;
     }
     // (round 10) Decided once, when a townsperson's figure is made: shopping bags for some near a store
@@ -891,7 +914,9 @@ export class People {
             if (adt < 0) { s.fig.drawKept(); continue; }
             if (s.habit < 0.6) {
                 s.anim.play('sit', s.sitArg || (s.sitArg = { recline: 0.14, knee: 1.45, spread: 0.1 }));
-                s.anim.playUpperBody(s.habit < 0.15 ? 'phoneText' : s.habit < 0.35 ? 'text' : 'phone');      // (round 10: phoneText for some)
+                // (round 31: with the Content pack, some fidget as captured people do on a stool: chin in hand, a hand on a knee)
+                const sf = MPACK.on && s.habit >= 0.35 && s.habit < 0.5 ? mpackPick('seated', hash(s.habit * 13.1 + Math.floor(this.time / 25))) : null;
+                s.anim.playUpperBody(sf || (s.habit < 0.15 ? 'phoneText' : s.habit < 0.35 ? 'text' : 'phone'));      // (round 10: phoneText for some)
             } else this.benchLife(s, b, adt);
             s.anim.update(adt);
             this.sweat(s.fig, adt, 0);
