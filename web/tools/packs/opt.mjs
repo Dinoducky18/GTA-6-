@@ -59,7 +59,8 @@ export async function collect({ edition = 'full', cap = 395000000 } = {}) {
         const n = makeCity(mapEd, city, outDir);
         if (!n) continue;
         // (value: the start-up time the skyline saves comes first, then the light baked while driving; Miami first)
-        items.push({ path: `sky/${city}.bin`, file: path.join(outDir, 'sky', `${city}.bin`), bytes: n.skyBytes, value: (city === 'miami' ? 1e6 : 0) + n.skyMs * 10, info: n });
+        // (a map whose tall buildings are all landmarks has nothing for the pack to keep: no file)
+        if (n.skyItems > 0) items.push({ path: `sky/${city}.bin`, file: path.join(outDir, 'sky', `${city}.bin`), bytes: n.skyBytes, value: (city === 'miami' ? 1e6 : 0) + n.skyMs * 10, info: n });
         items.push({ path: `bake/${city}.bin`, file: path.join(outDir, 'bake', `${city}.bin`), bytes: n.bakeBytes, value: (city === 'miami' ? 1e6 : 0) + n.bakeMs, info: n });
     }
     items.sort((a, b) => b.value - a.value);

@@ -41,7 +41,7 @@
 import { circleVs } from '../world/collision.js';
 
 export const WD = {
-    CHECK: 0.25, STUCK_DEPTH: 0.12, EMBED_S: 1.0, TRAP_S: 1.5, PROBE: 0.6,
+    CHECK: 0.25, STUCK_DEPTH: 0.12, EMBED_S: 1.0, TRAP_S: 3, PROBE: 0.6,
     SEQ_STEP_S: 6, SEQ_ALL_S: 16, UNDER_M: 3,
     FLIP_UP: 0.35, FLIP_S: 2.5, WEDGE_S: 3.5, STILL_S: 12, SIT_S: 2.5, MENU_S: 3,
     TRAFFIC_EVERY: 1, TRAFFIC_S: 6, MISSION_S: 60, LOG: 60,

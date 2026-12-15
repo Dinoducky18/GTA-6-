@@ -13,7 +13,8 @@
 //   heavy  room under MIN_ROOM: the building work waits for the next frame (at most SKIP_MAX frames running, then it
 //          takes MIN_MS whatever: the city never stops filling in); the chunks right round the camera are not affected
 //          (stream.js builds what must be there now outside any budget)
-//   light  room over the base: the work may take up to BOOST x the base (the city fills in faster when there is time)
+//   light  room over 2.5 x the base: the work may take up to BOOST x the base (the city fills in faster when there is time),
+//          always leaving 1.5 x the base of the room unused
 //   after a hitch (a frame over HITCH x the usual), the next COOL frames take at most MIN_MS: two long frames running
 //          are what a player sees as a stutter
 //   a machine that is late anyway (the frame used, plus its tail, already over LATE x its budget) keeps the base: holding
@@ -22,7 +23,7 @@
 // FB.stats counts the frames cut, skipped and boosted (the performance report and web/test/r31spread.mjs read them).
 // web/test/spread.test.mjs tests the rule with no browser.
 
-export const SPREAD = { SHARE: 0.9, MIN_ROOM: 0.4, MIN_MS: 0.6, SKIP_MAX: 2, BOOST: 2, HITCH: 2.2, COOL: 2, LATE: 1.6 };
+export const SPREAD = { SHARE: 0.85, MIN_ROOM: 0.4, MIN_MS: 0.6, SKIP_MAX: 2, BOOST: 1.5, HITCH: 2.2, COOL: 2, LATE: 1.6 };
 
 export class FrameBudget {
     constructor() {
@@ -56,7 +57,7 @@ export class FrameBudget {
         }
         this.skip = 0;
         if (room < base) { this.stats.cut++; return Math.max(SPREAD.MIN_MS, room); }
-        if (room > base * 1.5) { this.stats.boosted++; return Math.min(room - base * 0.5, base * SPREAD.BOOST); }
+        if (room > base * 2.5) { this.stats.boosted++; return Math.min(room - base * 1.5, base * SPREAD.BOOST); }
         return base;
     }
 

@@ -8,12 +8,12 @@ const B = new FrameBudget();
 // a frame at a cap of 30 (33.3 ms): the drawing after the building work usually takes 8 ms
 const frame = (used, tail = 8, interval = 33.3, base = 2.5) => { B.begin(1000, 30, interval); B.tail = tail; return B.streamBudget(base, 1000 + used); };
 for (let i = 0; i < 40; i++) frame(10);
-ok(frame(10) > 2.5 && frame(10) <= 5, 'a light frame (10 ms used): more than the base, at most twice', frame(10).toFixed(2));
-ok(frame(19) === 2.5, 'a normal frame (19 ms used): the base', frame(19).toFixed(2));
-const cut = frame(21.5);
-ok(cut < 2.5 && cut >= SPREAD.MIN_MS, 'a fuller frame (21.5 ms): cut to what fits', cut.toFixed(2));
-const s1 = frame(25), s2 = frame(25), s3 = frame(25);
-ok(s1 === 0 && s2 === 0 && s3 === SPREAD.MIN_MS, 'a heavy frame (25 ms): waits, at most two frames running, then the minimum', `${s1}, ${s2}, ${s3}`);
+ok(frame(10) > 2.5 && frame(10) <= 3.75, 'a light frame (10 ms used): more than the base, at most 1.5 times', frame(10).toFixed(2));
+ok(frame(17) === 2.5, 'a normal frame (17 ms used): the base', frame(17).toFixed(2));
+const cut = frame(19.5);
+ok(cut < 2.5 && cut >= SPREAD.MIN_MS, 'a fuller frame (19.5 ms): cut to what fits', cut.toFixed(2));
+const s1 = frame(24), s2 = frame(24), s3 = frame(24);
+ok(s1 === 0 && s2 === 0 && s3 === SPREAD.MIN_MS, 'a heavy frame (24 ms): waits, at most two frames running, then the minimum', `${s1}, ${s2}, ${s3}`);
 B.begin(1000, 30, 33); const after = (B.begin(2000, 30, 120), B.streamBudget(2.5, 2005));
 ok(after === SPREAD.MIN_MS, 'just after a hitch (120 ms): the minimum', after);
 ok(frame(60, 20) === 2.5, 'a machine that is late anyway (60 ms used, 20 more to come): the base, the city keeps filling in');
