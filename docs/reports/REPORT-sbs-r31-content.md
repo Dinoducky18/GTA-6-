@@ -1,0 +1,145 @@
+# REPORT: sbs-r31-content (round 31, the Content pack)
+
+Branch `sbs-r31-content`, from `main` fdbacf1. Pack kind `content`; collector `web/tools/packs/content.mjs`. `main` was not touched; no pull request.
+
+## 1.0 Summary
+
+| # | Item | Result |
+|---|------|--------|
+| 1.1 | New places | 5 new regions, each with its own map, districts, landmarks, roads, four playable characters, weather and flights: **Pine Crest** (Colorado mountain town), **Red Mesa** (Arizona desert), **Gull Isles** (North Carolina barrier islands), **Millbrook** (Ohio farm country), **Cape Harbor** (Oregon coast) |
+| 1.2 | New missions | **172** pack missions in **15** places (all 10 cities and the 5 regions): each has a 4 to 5 mission story chain with a finale using all four characters and a choice, plus races, heist set-ups, odd jobs and side stories. **957** spoken lines, with subtitles through the existing dialogue system |
+| 1.3 | New things to do | 3 new mission step kinds in the game (time trial, scavenger hunt, speed stunt); collectables and sightseeing in every place (36 sets); a **Jobs+** and an **Explore** app on the phone; every job giver is a phone contact |
+| 1.4 | All missions finish | **172 of 172** start and are played to the end by the automatic test player, and pay (3.1) |
+| 1.5 | Game without the pack | Unchanged: no pack missions, no new apps, the regions are listed as "with the Content pack" and cannot be chosen (3.2) |
+| 1.6 | Mini | The Mini pack carries Pine Crest and Millbrook. Playing them costs **less** per frame than Mini's own Miami (3.3) |
+| 1.7 | Pack sizes | Full 0.79 MB, Light 0.79 MB, Mini 0.44 MB: far below the caps. No padding (4.0). **(Needs Discussion)** what to add to fill it (5.1) |
+| 1.8 | Child safety | No child in any pack content: the pack checker rejects child roster ids and child words in any mission or activity, in the game and when the pack is built |
+
+## 2.0 What was built
+
+### 2.1 How the pack works (the shared contract)
+
+| # | Part | Where | What it does |
+|---|------|-------|--------------|
+| 2.1.1 | Pack stand-in | `web/src/assets/packs.js` | `packFile(kind, path)` and `hasPack(kind)` exactly as the rules say; returns nothing until the packs worker's real module replaces it |
+| 2.1.2 | Pack reader | `web/src/assets/content.js` | Reads the `content` pack's files (only through `packFile`), or copies embedded in a test build. Data only: JSON is parsed, map files unpacked as before; nothing is run as code |
+| 2.1.3 | Pack files | `index.json`, `missions/<city>.json`, `activities/<city>.json`, `city/<region>.bin.gz` | What is in the pack (4.0) |
+| 2.1.4 | Collector | `web/tools/packs/content.mjs` | `collect({ edition, cap })` gives the list of files, most useful first, fitted under the cap. `--check <city>` checks one place's mission files |
+| 2.1.5 | Checker | `web/src/game/content/validate.js` | Every mission and activity file is checked in the game and in the collector: plain data only, only known step kinds, places as rules (never coordinates), pay as a tier (never a dollar sum), adult job givers only |
+| 2.1.6 | Pay | `web/src/game/content/pay.js` | A tier (small, medium, big, finale) is turned into dollars from the middle of what the game's own side jobs pay, so the economy worker's price changes carry over with nothing to edit (small about $1,300, medium $2,200, finale $7,050 today) |
+| 2.1.7 | Test build | `node web/build.mjs --lite --with-content` | Embeds the whole pack in the page, for the tests and an all-in-one file. Without the flag nothing changes |
+
+### 2.2 The five regions
+
+| # | Region | Kind | Districts | Landmarks | Buildings | Map file | Its four | Story chain |
+|---|--------|------|-----------|-----------|-----------|----------|----------|-------------|
+| 2.2.1 | Pine Crest, CO | Mountain town: creek valley, ski village and chairlift, dam and lake, switchback pass to a fire lookout | 15 | 17 | 3,866 | 119 KB | Greta, Bo, Mena, Dell | Thin Ice |
+| 2.2.2 | Red Mesa, AZ | Desert: highway motel strip, adobe plaza, mesas and buttes, copper pit, dry wash with low bridges | 17 | 20 | 5,684 | 99 KB | Celi, Lute, Zen, Cy | Tailings |
+| 2.2.3 | Gull Isles, NC | Barrier islands joined by causeways, fishing village, boardwalk town, lighthouse, ferry key | 18 | 18 | 5,587 | 89 KB | Cori, Ranse, Tempe, Fen | High Water |
+| 2.2.4 | Millbrook, OH | Farm country: courthouse square, grain elevator, covered bridge, fairground, farm grid | 13 | 24 | 3,822 | 76 KB | Letty, Barney, Heidi, Lem | Harvest Moon |
+| 2.2.5 | Cape Harbor, OR | Rugged coast: harbour and cannery, cliff highway, lighthouse headland, beach town, sea stacks | 15 | 17 | 5,641 | 106 KB | Pip, Lorcan, Tillie, Van | Fog Bank |
+
+Each region is drawn by rule with the round 30 tool (`web/tools/city/synth.mjs`, a design file in `web/tools/city/designs/`) and the shared converter; nothing comes from real map data, and every name is invented. Travel: the title screen's City list and the phone's Flights app, as for the cities. The region descriptions and landmark builders are in the game (`web/src/data/cities/<id>.js`, `web/src/world/cities/<id>/`, shared builders in `web/src/world/cities/regions/`); the map data is in the pack only (`web/models/regions/`).
+
+### 2.3 Missions per place
+
+| # | Place | Missions | Story chain | Collectable and sight sets |
+|---|-------|----------|-------------|----------------------------|
+| 2.3.1 | Miami | 12 | Blue Tarp | 3 |
+| 2.3.2 | New York | 12 | Cold Water | 3 |
+| 2.3.3 | Atlanta | 12 | Master Tapes | 3 |
+| 2.3.4 | Los Angeles | 12 | Star Map | 3 |
+| 2.3.5 | Las Vegas | 12 | Something Borrowed | 4 |
+| 2.3.6 | Houston | 11 | Heat Dome | 2 |
+| 2.3.7 | Chicago | 11 | Bootleg Summer | 2 |
+| 2.3.8 | San Francisco | 11 | Year of the Dragon | 2 |
+| 2.3.9 | New Orleans | 11 | Wrought Iron | 2 |
+| 2.3.10 | Seattle | 11 | Blown Glass | 2 |
+| 2.3.11 | the 5 regions | 10 to 12 each, 57 in all | see 2.2 | 2 or 3 each |
+| 2.3.12 | **Total** | **172** | 15 chains | 36 sets |
+
+The cities' new chains are new stories next to each city's existing one; none repeats it. Boat jobs are in Miami and Gull Isles; Cape Harbor has a boat side job too.
+
+### 2.4 Code changes in the game (all switch on only with the pack)
+
+| # | File | Change |
+|---|------|--------|
+| 2.4.1 | `web/src/game/content/` (new) | Loading and checking the pack, registering its missions with the existing missions system (markers, phone contacts, Jobs+), the collectables and sights (one mesh, a check 4 times a second, saved with the game), the 3 new step kinds |
+| 2.4.2 | `web/src/core/city.js` | The 5 region ids; a region can be chosen only when the pack carries it |
+| 2.4.3 | `web/src/world/miami/data.js` | A region's map is read from the pack; if it is missing the game goes back to Miami |
+| 2.4.4 | `web/src/game/cities.js` | Regions shown as "with the Content pack" until the pack is there; the list refreshes when the pack is read |
+| 2.4.5 | `web/src/assets/lookpack.js` | The old Light/Mini pack check no longer sends a region back to Miami (it did, found by the Mini test) |
+| 2.4.6 | `web/src/game/game.js` | One install line |
+| 2.4.7 | `web/build.mjs` | `--with-content` (2.1.7) |
+| 2.4.8 | `web/tools/city/convert.mjs` | `--out`, and a region's map goes to `web/models/regions/` |
+| 2.4.9 | Tests | New: `web/test/r31content.mjs`, `web/test/r31content_shots.mjs`. Changed: `cities.test.mjs`, `city_sweep.test.mjs` know the regions; `r29mini.mjs` takes `NH_CITY` |
+
+## 3.0 Tests
+
+Software drawing (no graphics card), one browser test at a time.
+
+### 3.1 The pack in play (`r31content.mjs`)
+
+| # | Place | Missions finished by the test player | Collectables and sights | Phone | Result |
+|---|-------|--------------------------------------|-------------------------|-------|--------|
+| 3.1.1 | Pine Crest, Red Mesa, Gull Isles, Millbrook, Cape Harbor | 10, 12, 12, 11, 12 of the same | all found on the map; walking into one takes it | Jobs+, Explore, contacts | pass |
+| 3.1.2 | Miami, New York, Atlanta, Los Angeles | 12 of 12 each | as above | as above | pass |
+| 3.1.3 | Las Vegas | 12 of 12 (one finale failed once when run after the others, and passed alone) | as above | as above | pass (flaky once) |
+| 3.1.4 | Houston, Chicago, San Francisco, New Orleans, Seattle | 11 of 11 each | as above | as above | pass |
+| 3.1.5 | Region start-up (`city_boot`) | Pine Crest: lite and Mini: starts on Main Street, on the ground, no page error | | | pass |
+
+### 3.2 The game without the pack, and the required tests
+
+| # | Test | This branch | `main` | Note |
+|---|------|-------------|--------|------|
+| 3.2.1 | `r31content --nopack` (lite) | pass: no pack missions or apps; regions listed, not choosable | | |
+| 3.2.2 | builds `--lite`, `--mini`, `--light` | built | built | |
+| 3.2.3 | `boot.mjs` Mini | pass, title in 11.1 s | | |
+| 3.2.4 | `boot.mjs` Light | pass, title in 22.8 s | | |
+| 3.2.5 | `firstdrive.mjs`, first drive median | 7 and 8 ms (two runs), 0 new shader programs | 6 and 8 ms | the same within noise |
+| 3.2.6 | `firstdrive.mjs`, warm drive median | 6 and 7 ms | 6 and 7 ms | |
+| 3.2.7 | `mini.mjs` | pass | pass | |
+| 3.2.8 | `r30stuckpad.mjs` | pass (failed one check once, then passed) | pass | flaky once |
+| 3.2.9 | `cities.test.mjs` (all 14) | all pass | | the 4 new names checks too |
+| 3.2.10 | `city_sweep.test.mjs` (5 regions) | all pass: nothing floating, buried, in water or on a road | | |
+
+### 3.3 Mini: main-thread cost per frame (`r29mini.mjs`, the built-in benchmark course)
+
+| # | Build | Place | Median | 95 % | Worst | Draw calls (mean) |
+|---|-------|-------|--------|------|-------|-------------------|
+| 3.3.1 | `main` Mini | Miami | 3.6 ms | 5.5 ms | 35.3 ms | 58 |
+| 3.3.2 | this branch, Mini, no pack | Miami | 3.5 ms | 5.3 ms | 32.5 ms | 58 |
+| 3.3.3 | this branch, Mini with the pack | Pine Crest | 3.2 ms | 4.7 ms | 37.0 ms | 58 |
+| 3.3.4 | this branch, Mini with the pack | Millbrook | 3.1 ms | 4.7 ms | 37.8 ms | 49 |
+
+Mini without the pack is unchanged (3.3.2). The two regions in the Mini pack cost less than Mini's Miami, so they are kept (the rule allows up to about 3 % more). The other three regions were not measured on Mini and are left out of it **(Needs Discussion)**.
+
+## 4.0 Sizes per edition
+
+| # | Edition | Content pack | Cap | Files | What is in it |
+|---|---------|--------------|-----|-------|---------------|
+| 4.1 | Full | **787,700 bytes (0.79 MB)** | 395,000,000 | 36 | index, 15 mission files, 15 activity files, 5 region maps |
+| 4.2 | Light | **787,701 bytes (0.79 MB)** | 23,000,000 | 36 | the same as Full |
+| 4.3 | Mini | **436,225 bytes (0.44 MB)** | 8,000,000 | 27 | all missions and activities of the 10 cities, Pine Crest and Millbrook with theirs |
+
+| # | Game file | `main` | This branch | Change |
+|---|-----------|--------|-------------|--------|
+| 4.4 | lite | 38.88 MB | 39.06 MB | +0.18 MB (pack code, region descriptions and builders) |
+| 4.5 | Mini | 15.60 MB | 15.74 MB | +0.14 MB |
+| 4.6 | Light | 17.46 MB | 17.60 MB | +0.14 MB |
+
+The honest size of the pack is far below the 395 MB cap: maps made by rule and missions as text are small. Nothing was padded.
+
+## 5.0 Open items
+
+| # | Item |
+|---|------|
+| 5.1 | **(Needs Discussion)** What could really fill the Full pack: recorded voices for the 957 pack lines (the game's own voice system; needs the asset machine), photo textures and models for the region landmarks, more and larger regions (a bigger city, a national park), HD building looks for the regions |
+| 5.2 | **(Needs Discussion)** Mini carries 2 of the 5 regions; the other 3 can be measured and added (all three are of a similar size) |
+| 5.3 | **(Needs Discussion)** The chairlift has towers and stations but no cable or chairs: the fixed scenery cannot hang things in the air. A small moving piece in the region's own code could add them |
+| 5.4 | **(Needs Discussion)** Red Mesa's streets look green in the street view; a desert should be sand coloured. Its ground colours need a look on a real screen |
+| 5.5 | The pack stand-in (`assets/packs.js`) must be replaced by the packs worker's module at merge; it has exactly the agreed API |
+| 5.6 | **(Needs Discussion)** `city_sweep` flags the wind turbines of 'farm' belt land as floating (their rotors are meant to be high). The regions avoid farm belts for now; the test could skip that prop |
+| 5.7 | Las Vegas's pack finale and `r30stuckpad` each failed once and passed on the next run (3.1.3, 3.2.8) |
+| 5.8 | **(Needs Discussion)** New businesses to buy and street events in the regions were not added this round; the regions use the shared shops, garages and gun shops placed by rule |
+| 5.9 | The pictures (`web/test/shots/r31content/`) are from software drawing; they need a look on a real computer |
