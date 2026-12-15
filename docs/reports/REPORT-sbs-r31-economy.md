@@ -14,9 +14,9 @@ The owner's request: *"for all people, make the starting cash 20k-100k based on 
 | 1.4 | Files changed | About 150 files: the price table, plus the call sites in shops, cars, guns, garage, jobs, missions, heists, story, crime, business, phone, casino and city games |
 | 1.5 | Balance check | New `web/test/economy.test.mjs`: **1,149 of 1,149** checks pass (3.1) |
 | 1.6 | Old saves | Money kept; anyone below their new starting cash is raised to it once **(Needs Discussion)** (2.5) |
-| 1.7 | Tests | Builds of Mini, Light and Full pass. `boot` passes on Mini and Light. `firstdrive`, `mini` and `r30stuckpad` pass. Area tests: 3.2 |
+| 1.7 | Tests | Builds of Mini, Light and Full pass. `boot` passes on Mini and Light. `firstdrive`, `mini` and `r30stuckpad` pass. 23 area tests: no new failures against `main` (3.4) |
 | 1.8 | Sizes | +33 KB in each edition (+0.2 %) (4.0) |
-| 1.9 | Open items | 12 items for the owner (5.0) |
+| 1.9 | Open items | 15 items for the owner (5.0) |
 
 ## 2.0 What was built
 
@@ -207,7 +207,7 @@ Before and after, a few examples:
 | 3.2.4 | `firstdrive.mjs` | Full | Pass: first drive median 6 ms; warm drive median 4 ms, worst 25 ms, 0 new shader programs | Same as main (the economy adds no per-frame work) |
 | 3.2.5 | `mini.mjs` | Mini | Pass | |
 | 3.2.6 | `r30stuckpad.mjs` | Full | Pass | Same |
-| 3.2.7 | Area tests (missions, heists, shops, venues, casino ...) | Full | See 3.4 | |
+| 3.2.7 | 23 area tests (missions, heists, shops, venues, casino ...) | Full | 14 pass; 9 fail exactly as on `main` or are flaky (3.4) | No new failure |
 | 3.2.8 | Node tests touched by the change | — | `enginebuilder.test.mjs`, `carbody.test.mjs` and `r30codes.test.mjs` pass. `r19surfaces.test.mjs` fails one check ("natural ground hex-tiled"); that check is not about prices, and its price checks pass | |
 
 Test files updated to the new amounts: achievements, crewcall, finale, grand, heists, missions, venues, lasvegas_casino, sidejobs, keys, citygames, customs, stores, style, heat, phone, business, travel22, garage.
@@ -216,9 +216,17 @@ Test files updated to the new amounts: achievements, crewcall, finale, grand, he
 
 The first Mini and Light builds would not start: "Cannot access 'usd' before initialization". The bundle runs each `import` where it stands, and five files had the price import below code that used it. All imports of `prices.js` now sit at the top of their file, and boot passes. **Other workers: keep imports at the top (2.2).**
 
-### 3.4 Area tests
+### 3.4 Area tests (browser, one at a time, Full "lite" build; failures compared with `main` 50c6a9e built the same way)
 
-See the table that follows (filled in from the run below).
+| # | Test | This branch | `main` | Verdict |
+|---|------|-------------|--------|---------|
+| 3.4.1 | missions, heists, crewcall, achievements, sidejobs, keys, stores, garage, r30shopping | Pass | — | Pass |
+| 3.4.2 | travel22, lasvegas_casino, income | Pass (after updating the amounts they check: starting cash, a $100 sports-book stake, rent timing slack as a share) | — | Pass |
+| 3.4.3 | business | Pass (promotion $4,800). It failed twice before: a random inspection fine or raid during the walk moved money. The check now reads the promotion's own line in the phone's money log | Pass | Pass; see 5.15 |
+| 3.4.4 | finale, heat | Pass on the second run. First run: finale stopped at a hacking step, heat at "0 stars"; neither is a money check | Pass | Flaky, not price-related |
+| 3.4.5 | phone | Bank list and Uber Eats ($34) fixed. Still failing: the app list, the d-pad, food healing (all fail on `main` too). The cab-ride checks failed once because the AI cab got stuck and took the automatic short cut (the fare charged was right); they passed on the first run | Same failures | Same as main, plus one flaky cab |
+| 3.4.6 | venues | Club door at $19 passes. 3 checks fail (walking into the club, sound inside, the dance prompt) | The same 3 fail | Same as main |
+| 3.4.7 | grand, customs, style, bodyshop, jobs, citygames | Fail | Fail with the same messages (grand: 36 names not 20; body shop ring; Ralph Lauren door; fire job; New York activity) | Same as main: not caused by this branch |
 
 ## 4.0 Sizes per edition
 
@@ -247,4 +255,5 @@ No pack: this is base-game work. Mini cost per frame: none. The prices are worke
 | 5.11 | **Two side-job goals** in `hdact/index.js` ("Earn $50,000 from side jobs", "Collect $100,000 …") and the achievement goals: achievements were scaled ×8, these two were not | Left | Scale them too |
 | 5.12 | **CPI 2025 and 2026 levels and the car valuations** are rounded figures from the news releases and price guides, not one dated quote each | Used as written | A check against the BLS table and one KBB / Hagerty lookup per car |
 | 5.13 | Business groups (×14 thresholds): car wash, diner and campsite are no longer "vandals" raids; the motel joins the gang group | Kept | Per-kind groups |
+| 5.15 | Random inspection fines and raids now take 2026-sized sums (a $2,981 fine seen in a test), so they show more in a short play session | Scaled with the prices | Lower fines for inspections |
 | 5.14 | Brand clothing prices were already near 2024 list prices; the CPI factor may put them about 20 % high | Kept | Leave brands at their figures |
