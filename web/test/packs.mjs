@@ -122,6 +122,13 @@ try {
     // (the motion capture: in the Content pack on Light, in the HD pack on Mini; game/mocappack.js reads content, then hd)
     let mp = null;
     for (let k = 0; k < 40; k++) { mp = await page.evaluate(() => (window.__NH_MPACK ? { on: window.__NH_MPACK.on, tried: window.__NH_MPACK.tried, clips: window.__NH_MPACK.clips, cycles: window.__NH_MPACK.cycles, error: window.__NH_MPACK.error } : null)); if (mp && mp.tried && (mp.on || mp.error)) break; await new Promise((r) => setTimeout(r, 500)); }
+    // (round 32) Light's Content pack carries the most-seen cars (tools/packs/content.mjs LIGHT_CARS), read by assets/carpack.js
+    if (ed === 'light') {
+        const { LIGHT_CARS } = await import('../tools/packs/content.mjs');
+        let cp = null;
+        for (let k = 0; k < 40; k++) { cp = await page.evaluate(() => (window.__NH_CARPACK ? { ...window.__NH_CARPACK } : null)); if (cp && cp.cars) break; await new Promise((r) => setTimeout(r, 500)); }
+        ok(cp && cp.on && cp.cars === LIGHT_CARS.length && !cp.refused, `the Content pack's ${LIGHT_CARS.length} cars are in the game (${cp ? `${cp.cars} read, ${cp.refused} refused, ${cp.ms} ms` : 'not loaded'})`);
+    }
     ok(mp && mp.on && mp.clips > 0, `the motion capture is read from the packs (${mp ? `${mp.clips} clips, ${mp.cycles} walk cycles${mp.error ? `, ${mp.error}` : ''}` : 'not loaded'})`);
     ok(!await fatal() && s1.kinds.content.on && s1.kinds.opt.on && s1.kinds.hd.on && !s1.kinds.mp.on, `after Restart now: the Content, HD and Optimization packs in use (${((Date.now() - t2) / 1000).toFixed(0)} s to the title screen)`);
     const r = await page.evaluate(async () => {
