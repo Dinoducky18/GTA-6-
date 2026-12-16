@@ -1,5 +1,5 @@
 // Round 31 integration: the car bodies ship once, in the Full Content pack (web/tools/packs/content.mjs cars/<id>.glb,
-// read by src/assets/carpack.js), never in Light or Mini packs, and the older HD texture pack leaves them out unless
+// read by src/assets/carpack.js); Light takes only the most-seen cars (LIGHT_CARS, round 32), Mini none, and the older HD texture pack leaves them out unless
 // --hd-pack-cars (web/build.mjs).
 //   node --import ./web/test/lib/three-node.mjs web/test/r31carpack.test.mjs
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fails = 0;
 const ok = (c, what) => { console.log(`[carpack] ${c ? 'ok  ' : 'FAIL'} ${what}`); if (!c) fails++; };
-const { collect, CAPS } = await import('../tools/packs/content.mjs');
+const { collect, CAPS, LIGHT_CARS } = await import('../tools/packs/content.mjs');
 const { pathAllowed } = await import('../src/assets/pack_format.js');
 const cdir = path.join(WEB, 'assets', 'cars');
 const embed = new Set(JSON.parse(fs.readFileSync(path.join(cdir, 'embed.json'), 'utf8')));
@@ -25,7 +25,9 @@ ok(total <= CAPS.full, `Full Content pack under its cap: ${total.toLocaleString(
 for (const ed of ['light', 'mini']) {
     const items = await collect({ edition: ed });
     const t = items.reduce((n, f) => n + size(f), 0);
-    ok(!items.some((f) => f.path.startsWith('cars/')), `${ed}: no cars in the Content pack`);
+    const lc = items.filter((f) => f.path.startsWith('cars/')).map((f) => path.basename(f.path, '.glb')).sort();
+    if (ed === 'mini') ok(lc.length === 0, 'mini: no cars in the Content pack');
+    else ok(lc.length === LIGHT_CARS.length && LIGHT_CARS.every((id) => lc.includes(id)), `light: the ${LIGHT_CARS.length} most-seen cars in the Content pack (${lc.join(', ')})`);
     ok(t <= CAPS[ed], `${ed}: ${t.toLocaleString('en-US')} bytes, under ${CAPS[ed].toLocaleString('en-US')}`);
 }
 const build = fs.readFileSync(path.join(WEB, 'build.mjs'), 'utf8');

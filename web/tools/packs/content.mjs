@@ -30,6 +30,8 @@ const WEB = path.join(HERE, '..', '..');
 const SRC = (p) => pathToFileURL(path.join(WEB, 'src', p)).href;
 export const CAPS = { full: 395_000_000, light: 23_000_000, mini: 8_000_000 };
 // the regions Mini carries (measured on the Mini build: REPORT-sbs-r31-content.md 3.0); the others are Light and Full only
+// (round 32) the Light Content pack's cars, most seen in traffic first (src/ai/traffic.js mixes, carprofiles.js VARIANTS)
+export const LIGHT_CARS = ['taxi', 'pickup', 'taxicv', 'saloon'];
 export const MINI_REGIONS = ['pinecrest', 'millbrook', 'redmesa', 'gullisles', 'capeharbor'];
 // the step kinds the game's missions system knows in every city (missions/steps.js, story/city/steps.js, game/content/steps.js)
 export const STEP_KINDS = ['scene', 'goto', 'enter', 'pickup', 'follow', 'chase', 'escape', 'defend', 'kill', 'steal', 'photo', 'plant', 'hack', 'crack', 'deliver', 'lose', 'survive', 'wait', 'switch', 'choice', 'race', 'dash', 'table', 'trial', 'hunt', 'stunt'];
@@ -122,6 +124,13 @@ export async function collect({ edition = 'full', cap } = {}) {
         const embed = new Set(fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : []);
         const cars = fs.existsSync(cdir) ? fs.readdirSync(cdir).filter((f) => /^[a-z0-9_]{1,40}\.glb$/.test(f) && !embed.has(f.slice(0, -4))).sort() : [];
         for (const f of cars) { const file = path.join(cdir, f), n = fs.statSync(file).size; if (used + n > room) continue; keep.push({ path: `cars/${f}`, file, size: n, kind: 'car' }); used += n; }
+    }
+    // (round 32, owner) Light: the four car bodies seen most in traffic (taxi, pickup, the Crown Victoria taxi, saloon: about
+    // 12 % of the cars on the road), as their Light copies (web/assets/cars/light/<id>.glb), in the room left. The same
+    // reader takes them (src/assets/carpack.js). Light's other cars keep the built-in bodies.
+    if (ed === 'light') {
+        const ldir = path.join(WEB, 'assets', 'cars', 'light');
+        for (const id of LIGHT_CARS) { const file = path.join(ldir, `${id}.glb`); if (!fs.existsSync(file)) continue; const n = fs.statSync(file).size; if (used + n > room) continue; keep.push({ path: `cars/${id}.glb`, file, size: n, kind: 'car' }); used += n; }
     }
     const pplBytes = people.reduce((n, x) => n + x.bytes.length, 0);
     if (people.length && used + pplBytes <= room) { keep.push(...people); used += pplBytes; }

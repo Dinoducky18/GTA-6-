@@ -27,6 +27,7 @@ export const CONTENT_STEPS = {
             let len = 0; for (let k = 1; k < o.gates.length; k++) len += dist(o.gates[k - 1], o.gates[k]);
             o.k = 0; o.limit = o.def.secs || Math.max(40, Math.round(len / (o.def.pace || 17)) + 15);
             if (o.gates.length) M.route(o.gates[0], 'Gate 1', 9);
+            o.p = { ...start, provisional: false };      // (round 32) the gates are laid from this place: the place checks in missions.js leave the route on Gate 1
             if (o.def.rivals) o.rivals = M.spawnRivals(start, o.def.rivals, o.gates);
         },
         update(M, m, o) {

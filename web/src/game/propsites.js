@@ -409,7 +409,8 @@ export function planProperty(plan, C, opts = {}) {
 
 // (round 23) homes in another city: how many, and each city's level of prices against Miami's
 const CITY_HOMES = 9;
-const CITY_PRICE = { newyork: 1.9, losangeles: 1.6, lasvegas: 0.8, atlanta: 0.75, sanfrancisco: 2.0, seattle: 1.4, chicago: 1.0, neworleans: 0.7,
+const CITY_PRICE = { newyork: 3.4, losangeles: 1.6, lasvegas: 0.52,      // (round 32, owner: New York's dearest about $3M, Las Vegas's about $1.2M)
+    atlanta: 0.75, sanfrancisco: 2.0, seattle: 1.4, chicago: 1.0, neworleans: 0.7,
     // (round 31 integration) the Content pack's five regions, priced as small places, not as Miami (the old fallback of 1).
     // Proposed levels (Needs Discussion in the integration report): a farm-country county seat and a desert highway town
     // are among the cheapest home markets in the country; a mountain ski-and-mill town and an island beach strip carry a

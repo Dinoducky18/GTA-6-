@@ -585,6 +585,7 @@ export const STEPS = {
             o.gates = M.raceGates(start, o.def.legs || 3, o.def.key || m.def.id);
             o.k = 0; o.limit = o.def.secs || Math.round((o.gates.len || 1500) / (o.def.pace || 19));
             M.route(o.gates[0], 'Gate 1', 9);
+            o.p = { ...start, provisional: false };      // (round 32) the gates are laid from this place: the place checks in missions.js leave the route on Gate 1
             if (o.def.rivals) o.rivals = M.spawnRivals(start, o.def.rivals, o.gates);
         },
         update(M, m, o) {
